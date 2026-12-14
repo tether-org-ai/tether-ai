@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Node
+node_modules/
+.pnpm-store/
+
+# Build outputs
+src/tether/web/dist/
+site/src/content/docs/
+site/dist/
+site/.astro/
+
+# Local tools and editors
+.serena/
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+*.swp
+
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+.claude/settings.local.json
