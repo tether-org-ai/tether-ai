@@ -11,7 +11,7 @@ ARG UID=1000
 ARG GID=1000
 RUN groupmod -o -g "${GID}" node \
  && usermod -o -u "${UID}" -g "${GID}" node \
- && mkdir -p /venv /app/web/node_modules /app/site/node_modules /home/node/.cache \
+ && mkdir -p /venv /app/web/node_modules /app/site/node_modules /home/node/.cache/uv /home/node/.cache/pre-commit \
  && chown -R node:node /venv /app /home/node \
  && corepack enable
 

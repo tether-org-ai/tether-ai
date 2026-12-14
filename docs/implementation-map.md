@@ -21,7 +21,7 @@ Goal: a runnable, tested, packaged empty app. `make dev` serves a page; `uvx --f
 | 1.1.1 | [x] Dev image: Node LTS, pnpm, uv, Python 3.12 (`docker/dev.Dockerfile`) | 🤖 | `docker build` succeeds |
 | 1.1.2 | [x] Dev stack: `api`, `web`, `docs`, `tools` services with the code mounted (`docker/compose.dev.yaml`) | 🤖 | `docker compose config` is valid |
 | 1.1.3 | [x] Makefile: `setup`, `dev`, `stop`, `shell`, `check`, `test`, `lint`, `clean`, `help` | 🤖 | `make help` lists the targets |
-| 1.1.4 | [ ] Git hooks that run the checks in the `tools` container (`.githooks/`) | 🤖 | a bad commit message is refused |
+| 1.1.4 | [x] Git hooks that run the checks in the `tools` container (`.githooks/`) | 🤖 | a bad commit message is refused |
 
 ### Phase 1.2 · Python package
 
