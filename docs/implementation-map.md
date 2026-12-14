@@ -107,7 +107,7 @@ Goal: real, anonymised agent files in `tests/fixtures/`, so every adapter is bui
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 3.1.1 | [ ] String scrubber: text to same-shape filler, ids hashed consistently, emails and home paths swapped, secrets dropped; identifiers kept | 🤖 | the same input always gives the same output |
+| 3.1.1 | [x] String scrubber: text to same-shape filler, ids hashed consistently, emails and home paths swapped, secrets dropped; identifiers kept | 🤖 | the same input always gives the same output |
 | 3.1.2 | [ ] JSON and JSONL files: values scrubbed, keys and structure kept | 🤖 | a scrubbed transcript still parses |
 | 3.1.3 | [ ] SQLite databases: text and JSON columns scrubbed, credential tables emptied, binary columns flagged | 🤖 | a scrubbed copy opens and keeps its schema |
 | 3.1.4 | [ ] `tether dev scrub <source> <target>`: whole folders, file and folder names too, then a leftover check that refuses to finish if the user name, home path or an email remains | 🤖 | the check passes on a scrubbed copy |
