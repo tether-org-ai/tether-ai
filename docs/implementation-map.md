@@ -73,7 +73,7 @@ Goal: the types every other part is built on, the settings and data folder, safe
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 2.2.1 | [ ] UIR 1.0 models: session, messages, blocks, usage, raw records, dropped items | 🤖 | round-trips through JSON |
+| 2.2.1 | [x] UIR 1.0 models: session, messages, blocks, usage, raw records, dropped items | 🤖 | round-trips through JSON |
 | 2.2.2 | [ ] Active path and tool-call pairing validator | 🤖 | tree and pairing tests pass |
 | 2.2.3 | [ ] JSON Schema export (`schemas/uir-1.0.json`) checked in CI | 🤖 | CI fails when the schema is stale |
 
