@@ -13,7 +13,7 @@ x-dev: &dev
       GID: "${TETHER_GID:-1000}"
   init: true
   environment:
-    TETHER_DEV_HOME: /app/tests/fixtures/home   # fixtures by default, never your real data
+    TETHER_DEV_HOME: "${TETHER_DEV_HOME:-/app/tests/fixtures/home}"   # fixtures by default; make dev-real uses /host-home
     TETHER_API_URL: http://api:8765
     WATCHFILES_FORCE_POLLING: "${TETHER_POLLING:-false}"
     CHOKIDAR_USEPOLLING: "${TETHER_POLLING:-false}"
