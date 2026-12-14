@@ -6,8 +6,10 @@ Every line logged while handling a request or an operation carries its id
 
 import logging
 import logging.handlers
+import re
 import sys
 import uuid
+from collections.abc import MutableMapping
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +20,36 @@ MAX_BYTES = 10 * 1024 * 1024
 BACKUPS = 4  # tether.log plus 4 rotated files: 5 files of 10 MB
 _HANDLER_TAG = "_tether_handler"
 
+SECRET_KEY = re.compile(r"(key|token|secret|passw|auth|cookie|credential|bearer|session_id)", re.IGNORECASE)
+MAX_VALUE = 200
+REDACTED = "[redacted]"
+_TRUSTED = {"level", "logger", "timestamp", "request_id", "operation_id", "exception"}
+
+
+def _clean(key: str, value: Any) -> Any:
+    if SECRET_KEY.search(key):
+        return REDACTED
+    if isinstance(value, dict):
+        return {str(k): _clean(str(k), v) for k, v in value.items()}
+    if isinstance(value, list | tuple):
+        return [_clean(key, v) for v in value]
+    if isinstance(value, str) and len(value) > MAX_VALUE:
+        return f"{value[:MAX_VALUE]}…[{len(value) - MAX_VALUE} more characters]"
+    return value
+
+
+def redact(_logger: Any, _method: str, event_dict: MutableMapping[str, Any]) -> MutableMapping[str, Any]:
+    """Remove secrets and cut long values before anything is written (NFR-PRIV-01).
+
+    Any field named like a secret (token, api_key, password, cookie, ...) is
+    replaced, at any depth; any string over 200 characters is cut. Message
+    text is never passed to the logger in the first place.
+    """
+    for key in list(event_dict):
+        if key not in _TRUSTED:
+            event_dict[key] = _clean("" if key == "event" else key, event_dict[key])
+    return event_dict
+
 
 def shared_processors() -> list[Any]:
     return [
@@ -25,6 +57,7 @@ def shared_processors() -> list[Any]:
         structlog.stdlib.add_log_level,
         structlog.stdlib.add_logger_name,
         structlog.processors.TimeStamper(fmt="iso", utc=True),
+        redact,
     ]
 
 

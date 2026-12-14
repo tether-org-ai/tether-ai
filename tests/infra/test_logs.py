@@ -47,3 +47,35 @@ def test_configuring_twice_does_not_duplicate_lines(log_dir: Path) -> None:
     configure_logging("DEBUG", log_dir)
     get_logger().info("once")
     assert [r["event"] for r in lines(log_dir)].count("once") == 1
+
+
+TOKEN = "ghp_1234567890abcdefghijklmnopqrstuvwxyz"  # noqa: S105 - fake value for the test
+
+
+def test_secret_fields_are_redacted_at_any_depth(log_dir: Path) -> None:
+    get_logger().info(
+        "mcp.copied",
+        api_key=TOKEN,
+        server={"name": "github", "env": {"GITHUB_TOKEN": TOKEN}, "headers": [{"Authorization": TOKEN}]},
+    )
+    text = (log_dir / LOG_FILE).read_text()
+    assert TOKEN not in text
+    record = lines(log_dir)[-1]
+    assert record["api_key"] == "[redacted]"
+    assert record["server"] == {
+        "name": "github",
+        "env": {"GITHUB_TOKEN": "[redacted]"},
+        "headers": [{"Authorization": "[redacted]"}],
+    }
+
+
+def test_long_values_are_cut(log_dir: Path) -> None:
+    get_logger().info("index.read", path="/x" * 300)
+    value = str(lines(log_dir)[-1]["path"])
+    assert value.endswith("more characters]")
+    assert len(value) < 260
+
+
+def test_standard_library_messages_are_cut_too(log_dir: Path) -> None:
+    logging.getLogger("third.party").info("y" * 1000)
+    assert len(str(lines(log_dir)[-1]["event"])) < 260

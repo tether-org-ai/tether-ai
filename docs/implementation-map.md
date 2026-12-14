@@ -90,7 +90,7 @@ Goal: the types every other part is built on, the settings and data folder, safe
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 2.4.1 | [x] structlog: readable console, JSON file with rotation, request and operation ids | 🤖 | log lines carry ids |
-| 2.4.2 | [ ] Redaction of secret-looking fields and long values | 🤖 | a token never reaches the log |
+| 2.4.2 | [x] Redaction of secret-looking fields and long values | 🤖 | a token never reaches the log |
 
 ### Phase 2.5 · `history.db`
 
