@@ -1,3 +1,6 @@
+from pathlib import Path
+
+import pytest
 from typer.testing import CliRunner
 
 from tether import __version__
@@ -12,7 +15,7 @@ def test_version() -> None:
     assert result.output.strip() == f"tether {__version__}"
 
 
-def test_doctor_lists_versions_and_data_folder(monkeypatch, tmp_path) -> None:
+def test_doctor_lists_versions_and_data_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("TETHER_HOME", str(tmp_path / "home"))
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0
