@@ -1128,6 +1128,7 @@ version = "0.0.0"
 source = { editable = "." }
 dependencies = [
     { name = "fastapi" },
+    { name = "pydantic" },
     { name = "typer" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -1145,6 +1146,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.168.0" },
+    { name = "pydantic", specifier = ">=2.13" },
     { name = "typer", specifier = ">=0.29" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.57.0" },
 ]
