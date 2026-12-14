@@ -101,7 +101,30 @@ Goal: the types every other part is built on, the settings and data folder, safe
 
 ## Tier 3 · Agent formats and fixtures (🧑 creates the test sessions first)
 
-Phases: 3.1 `tether dev scrub` · 3.2 fixture kit per agent with expected outputs · 3.3 close the TBV items in `docs/formats/`.
+Goal: real, anonymised agent files in `tests/fixtures/`, so every adapter is built and tested against what the agents really write, with nothing private committed.
+
+### Phase 3.1 · `tether dev scrub`
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 3.1.1 | [ ] String scrubber: text to same-shape filler, ids hashed consistently, emails and home paths swapped, secrets dropped; identifiers kept | 🤖 | the same input always gives the same output |
+| 3.1.2 | [ ] JSON and JSONL files: values scrubbed, keys and structure kept | 🤖 | a scrubbed transcript still parses |
+| 3.1.3 | [ ] SQLite databases: text and JSON columns scrubbed, credential tables emptied, binary columns flagged | 🤖 | a scrubbed copy opens and keeps its schema |
+| 3.1.4 | [ ] `tether dev scrub <source> <target>`: whole folders, file and folder names too, then a leftover check that refuses to finish if the user name, home path or an email remains | 🤖 | the check passes on a scrubbed copy |
+
+### Phase 3.2 · Fixture kit (🧑 test sessions from `docs/formats/test-sessions.md` first)
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 3.2.1 | [ ] 🧑 Create the test sessions in every agent | 🧑 | "sessions are ready" |
+| 3.2.2 | [ ] Fixture homes per agent and version under `tests/fixtures/home/`, scrubbed | 🤖 | the leftover check passes |
+| 3.2.3 | [ ] Test helpers: a temporary home built from the fixtures for every test (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `TETHER_HOME`) | 🤖 | tests never see the real home |
+
+### Phase 3.3 · Close the open format questions
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 3.3.1 | [ ] Re-inspect the new sessions and update `docs/formats/` (tool calls, forks, archive, CLI vs desktop) | 🤖 | no TBV left that blocks v0.1 |
 
 ## Tier 4 · Read adapters
 
