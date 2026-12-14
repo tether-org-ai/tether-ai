@@ -45,7 +45,7 @@ Goal: a runnable, tested, packaged empty app. `make dev` serves a page; `uvx --f
 |---|---|---|---|
 | 1.4.1 | [x] Vite + React + TypeScript app in `web/`, pnpm lockfile | 🤖 | `pnpm build` works |
 | 1.4.2 | [x] ESLint, Prettier, Vitest, `tsc --noEmit` | 🤖 | `make lint test` covers the web app |
-| 1.4.3 | [ ] Vite proxy to the API; health shown on the page | 🤖 | `make dev` shows "API ok" |
+| 1.4.3 | [x] Vite proxy to the API; health shown on the page | 🤖 | `make dev` shows "API ok" |
 | 1.4.4 | [ ] CI: web job; Dependabot for npm | 🤖 | CI green |
 
 ### Phase 1.5 · Packaging
