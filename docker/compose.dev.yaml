@@ -1,0 +1,67 @@
+# Development stack. Run it through the Makefile (make dev, make test, ...).
+# The repository is bind-mounted at /app, so a saved file reloads the app.
+# Installed packages live in named volumes, never in the checkout.
+name: tether-dev
+
+x-dev: &dev
+  image: tether-dev:latest
+  build:
+    context: ..
+    dockerfile: docker/dev.Dockerfile
+    args:
+      UID: "${TETHER_UID:-1000}"
+      GID: "${TETHER_GID:-1000}"
+  init: true
+  environment:
+    TETHER_DEV_HOME: "${TETHER_DEV_HOME:-/app/tests/fixtures/home}"   # fixtures by default; make dev-real uses /host-home
+    TETHER_API_URL: http://api:8765
+    WATCHFILES_FORCE_POLLING: "${TETHER_POLLING:-false}"
+    CHOKIDAR_USEPOLLING: "${TETHER_POLLING:-false}"
+
+services:
+  api:
+    <<: *dev
+    command: sh -c "uv sync --frozen && tether serve --reload --host 0.0.0.0 --no-browser"
+    ports: ["127.0.0.1:8765:8765"]
+    volumes:
+      - ..:/app
+      - venv:/venv
+      - uv-cache:/home/node/.cache/uv
+      - ${HOME}:/host-home:ro                   # real data, read-only (make dev-real)
+
+  web:
+    <<: *dev
+    command: sh -c "pnpm --dir web install --frozen-lockfile && pnpm --dir web dev --host 0.0.0.0"
+    ports: ["127.0.0.1:5173:5173"]
+    volumes:
+      - ..:/app
+      - web-modules:/app/web/node_modules
+    depends_on: [api]
+
+  docs:
+    <<: *dev
+    profiles: [docs]
+    command: sh -c "pnpm --dir site install --frozen-lockfile && pnpm --dir site dev --host 0.0.0.0"
+    ports: ["127.0.0.1:4321:4321"]
+    volumes:
+      - ..:/app
+      - site-modules:/app/site/node_modules
+
+  tools:
+    <<: *dev
+    profiles: [tools]                            # never started by `up`; used by `run`
+    command: bash
+    volumes:
+      - ..:/app
+      - venv:/venv
+      - uv-cache:/home/node/.cache/uv
+      - web-modules:/app/web/node_modules
+      - site-modules:/app/site/node_modules
+      - pre-commit-cache:/home/node/.cache/pre-commit
+
+volumes:
+  venv: {}
+  uv-cache: {}
+  web-modules: {}
+  site-modules: {}
+  pre-commit-cache: {}

@@ -61,4 +61,4 @@ Releases are automated with [release-please](https://github.com/googleapis/relea
 
 ## Questions and reports
 
-GitHub Issues are turned off; work is planned in the repository's docs. For security problems, follow [SECURITY.md](SECURITY.md). For anything else, contact the maintainer through GitHub ([@yassermessahli](https://github.com/yassermessahli)).
+Bug reports and feature ideas are welcome in [GitHub Issues](https://github.com/tether-org-ai/tether-ai/issues). The project's own work is planned in the repository's docs and tracked through tags and releases. For security problems, never open a public issue: follow [SECURITY.md](SECURITY.md).

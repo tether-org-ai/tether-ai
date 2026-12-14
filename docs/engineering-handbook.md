@@ -1059,7 +1059,7 @@ jobs:
 
 ## 12. Project management: branches, the map, tags and releases
 
-We don't use GitHub issues, project boards or labels. The plan lives in the **implementation map** (`docs/project/implementation-map.md`), progress shows in the **commit history**, and what shipped shows in **tags and releases**.
+GitHub Issues are open for **bug reports and ideas from users**. We don't use them, project boards or labels to plan our own work: the plan lives in the **implementation map** (`docs/project/implementation-map.md`), progress shows in the **commit history**, and what shipped shows in **tags and releases**.
 
 ### 12.1 How work flows
 
@@ -1112,7 +1112,7 @@ In **Settings → General → Pull Requests**: allow merge commits only, untick 
 - **Release PR checks:** release-please opens its PR with the built-in `GITHUB_TOKEN`, so GitHub holds its CI runs until someone with write access clicks **Approve workflows to run** on the PR. That's you, once per release.
 - **Dependabot:** set `target-branch: dev` and `commit-message: { prefix: "build", include: "scope" }` in `dependabot.yml`, so update PRs go to `dev` with Conventional messages.
 
-### 12.5 Tracking without issues
+### 12.5 Tracking the work
 
 | Question | Where the answer lives |
 |---|---|
@@ -1123,7 +1123,7 @@ In **Settings → General → Pull Requests**: allow merge commits only, untick 
 | What shipped in a version? | The GitHub release notes and `CHANGELOG.md`, both written by release-please |
 | A bug was found | Claude adds a task to the current phase (or a fix phase) in the map; the fix is a `fix:` commit like any other |
 
-Issues are turned off in **Settings → General → Features**. Security reports still work through private vulnerability reporting, which doesn't need issues.
+Issues stay on for users: a confirmed bug becomes a task in the map, and its fix commit closes the issue (`Fixes #N` in the commit body). Security reports never go to Issues; they use private vulnerability reporting.
 
 ### 12.6 Repository files that shape behaviour
 
@@ -1281,7 +1281,7 @@ Build in this order. Each milestone ends with something that runs, and teaches a
 
 **Your first week, concretely:**
 
-1. Set up the repo once (checklist in section 17): `dev` branch, rulesets, merge commits only, issues off.
+1. Set up the repo once (checklist in section 17): `dev` branch, rulesets, merge commits only.
 2. Read the implementation map's first tier: it lists every M0 task with its owner and commit message.
 3. Do your 🧑 tasks, then review and merge each phase PR as it comes. Read the commits one by one: each is one small step, which is the best way to learn the codebase.
 4. Write `docs/getting-started/index.md` *before* the code works. Writing the tutorial first shows you what the product must feel like.
@@ -1300,7 +1300,7 @@ Build in this order. Each milestone ends with something that runs, and teaches a
 - [ ] Settings → General → Pull Requests: **merge commits only** (squash and rebase off)
 - [ ] Ruleset on `main`: PR required, status checks required, no force-push, no deletion, linear history **off**, 0 required approvals
 - [ ] Ruleset on `dev`: no force-push, no deletion
-- [ ] Settings → General → Features: Issues off
+- [ ] Settings → General → Features: Issues on, Wiki, Projects and Discussions off
 - [ ] Repo public (Pages and branch rules need it on the Free plan)
 - [ ] Settings → Pages → Source: GitHub Actions
 - [ ] PyPI: pick a free project name, add a pending trusted publisher for `release.yml` + environment `pypi` (it does not reserve the name until the first publish)

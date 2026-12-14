@@ -1093,7 +1093,7 @@ The build ships one artefact for end users: a Python wheel that already contains
 - `main` is protected: CI must pass, and pull requests are merged with **merge commits only** (no squash, no rebase), so every task commit is kept. The maintainer reviews and merges each pull request.
 - Every commit is a Conventional Commit, checked by a `commit-msg` hook and by CI. Merge commits are not, so release-please counts only the task commits.
 - `pre-commit` runs `ruff`, `prettier`, `eslint` and a secret scanner (`gitleaks`) before each commit.
-- No GitHub issues: the map tracks the work, and tags and releases track what shipped. Requirement changes go through the `srs-change` process in SRS section 14.3.
+- GitHub Issues are open for bug reports and ideas from users. The maintainers' own work is tracked in the implementation map, and tags and releases track what shipped. Requirement changes go through the `srs-change` process in SRS section 14.3.
 
 ## 19. Deployment and upgrades
 
