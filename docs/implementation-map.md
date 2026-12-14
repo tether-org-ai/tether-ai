@@ -97,7 +97,7 @@ Goal: the types every other part is built on, the settings and data folder, safe
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 2.5.1 | [x] Migration runner: numbered SQL files, backup before migrating, one transaction | 🤖 | migrate, re-run and failure tests pass |
-| 2.5.2 | [ ] First migrations: the operations journal and the admin and sign-in tables | 🤖 | schema matches SDD 8.5 and 11.2 |
+| 2.5.2 | [x] First migrations: the operations journal and the admin and sign-in tables | 🤖 | schema matches SDD 8.5 and 11.2 |
 
 ## Tier 3 · Agent formats and fixtures (🧑 creates the test sessions first)
 
