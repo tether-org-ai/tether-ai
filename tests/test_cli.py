@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
 from typer.testing import CliRunner
@@ -23,6 +24,58 @@ def test_doctor_lists_versions_and_data_folder(monkeypatch: pytest.MonkeyPatch, 
     assert str(tmp_path / "home") in result.output
 
 
-def test_no_arguments_shows_help() -> None:
+@pytest.fixture
+def uvicorn_calls(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
+    """Record uvicorn.run calls instead of starting a server, and never open a browser."""
+    calls: list[dict[str, Any]] = []
+
+    def fake_run(app_path: str, **kwargs: Any) -> None:
+        calls.append({"app": app_path, **kwargs})
+
+    monkeypatch.setattr("tether.cli.uvicorn.run", fake_run)
+    monkeypatch.setattr("tether.cli.webbrowser.open", lambda url: True)
+    monkeypatch.delenv("TETHER_CONTAINER", raising=False)
+    return calls
+
+
+def test_serve_defaults_to_localhost(uvicorn_calls: list[dict[str, Any]]) -> None:
+    result = runner.invoke(app, ["serve", "--no-browser"])
+    assert result.exit_code == 0
+    assert uvicorn_calls == [
+        {
+            "app": "tether.api:create_app",
+            "factory": True,
+            "host": "127.0.0.1",
+            "port": 8765,
+            "reload": False,
+            "reload_dirs": None,
+        }
+    ]
+    assert "Warning" not in result.output
+
+
+def test_serve_warns_when_listening_on_the_network(uvicorn_calls: list[dict[str, Any]]) -> None:
+    result = runner.invoke(app, ["serve", "--host", "0.0.0.0", "--no-browser"])  # noqa: S104
+    assert result.exit_code == 0
+    assert "Warning" in result.output
+    assert uvicorn_calls[0]["host"] == "0.0.0.0"  # noqa: S104
+
+
+def test_serve_does_not_warn_inside_the_container(
+    uvicorn_calls: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TETHER_CONTAINER", "1")
+    result = runner.invoke(app, ["serve", "--host", "0.0.0.0", "--no-browser"])  # noqa: S104
+    assert "Warning" not in result.output
+
+
+def test_reload_watches_the_package(uvicorn_calls: list[dict[str, Any]]) -> None:
+    runner.invoke(app, ["serve", "--reload", "--no-browser"])
+    assert uvicorn_calls[0]["reload"] is True
+    assert uvicorn_calls[0]["reload_dirs"][0].endswith("tether")
+
+
+def test_no_command_starts_the_server(uvicorn_calls: list[dict[str, Any]]) -> None:
     result = runner.invoke(app, [])
-    assert "doctor" in result.output
+    assert result.exit_code == 0
+    assert len(uvicorn_calls) == 1
