@@ -66,7 +66,7 @@ Goal: the types every other part is built on, the settings and data folder, safe
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 2.1.1 | [x] Base model, agent ids, surfaces, accounts, profiles, session refs and the stable session key | 🤖 | key is stable and tested |
-| 2.1.2 | [ ] Session metadata: sources, surfaces used, fingerprint | 🤖 | tests pass |
+| 2.1.2 | [x] Session metadata: sources, surfaces used, fingerprint | 🤖 | tests pass |
 | 2.1.3 | [ ] Skills and MCP servers, secrets masked in JSON, content and spec hashes | 🤖 | no secret value in any JSON output |
 
 ### Phase 2.2 · UIR (the neutral session format)
