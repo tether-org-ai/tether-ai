@@ -1,0 +1,16 @@
+# Dependency updates go to dev, like every other change.
+# Ecosystems for Python (uv), the web app (npm/pnpm) and Docker are added
+# when their manifests land in the repository.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]

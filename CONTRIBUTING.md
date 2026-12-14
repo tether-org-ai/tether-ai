@@ -1,0 +1,64 @@
+# Contributing to Tether.ai
+
+Thanks for your interest. This page explains how the project is organised and what a change needs before it is merged.
+
+## Project status
+
+Tether.ai is in early development. The requirements ([SRS](docs/SRS.md)), the design ([SDD](docs/SDD.md)) and the [agent format reports](docs/formats/README.md) are the reference for every change. If code and docs disagree, the docs are fixed first.
+
+## Development setup
+
+The app runs in containers with the code mounted for live reload, so you need only **git, Docker (with Compose), `make` and an editor** on your machine. No local Python or Node.js.
+
+```bash
+git clone https://github.com/tether-org-ai/tether-ai && cd tether-ai
+git switch dev
+make setup   # build the dev image, install dependencies, enable the git hooks
+make dev     # API on :8765 and the web app on :5173, both reloading on save
+```
+
+> [!NOTE]
+> The dev stack (`docker/compose.dev.yaml`, `Makefile`, `.githooks/`) is being added in the first development tier. Until it lands, the repository holds documentation and CI only.
+
+The [engineering handbook](docs/engineering-handbook.md) (chapter 6) describes the dev stack, and `make help` lists every command.
+
+## Branches
+
+| Branch | Purpose |
+|---|---|
+| `dev` | All development. Commits land here directly; there are no feature branches. |
+| `main` | Released history. It only receives pull requests from `dev` (one per phase) and release-please's release pull request. |
+
+Pull requests from `dev` to `main` are merged with **"Create a merge commit"**. Squash and rebase merges are disabled, so every commit on `dev` reaches `main` unchanged.
+
+## Commits
+
+- **One task, one commit.** A commit does one thing and leaves the build green.
+- **[Conventional Commits](https://www.conventionalcommits.org/)** for every commit: `type(scope): summary`, for example `feat(index): add full-text search` or `fix(codex): read rollout files with a BOM`.
+  - Types: `feat`, `fix`, `perf`, `refactor`, `docs`, `test`, `build`, `ci`, `chore`, `revert`.
+  - Scopes are optional; use the area you changed (`adapters`, `claude`, `codex`, `engine`, `index`, `api`, `cli`, `web`, `site`, `docker`).
+  - A breaking change adds `!` after the type or a `BREAKING CHANGE:` footer.
+- CI checks every commit message in a pull request. Versions and the changelog are generated from these messages, so they matter.
+- Pull request titles are plain text naming the phase (for example "Tier 1 · Phase 2: Foundations"), not Conventional Commits, because the merge commit must not be counted as a change of its own.
+
+## Definition of done
+
+A change is ready when:
+
+- [ ] It meets its requirement (the ID, such as `FR-SES-04`, is in the commit body or the pull request).
+- [ ] Tests cover it, and lint, type checks and tests pass (`make check`).
+- [ ] The docs in `docs/` are updated if behaviour changed.
+- [ ] Fixtures contain no real user data: anonymise them with `tether dev scrub`.
+- [ ] It never reads credential files and never writes to an agent's folder outside the safe-write engine.
+
+## Documentation
+
+All documentation is Markdown in `docs/`. The website is built from that folder with each release. Write plain Markdown that reads well on GitHub: tables, `<details>`, alerts (`> [!NOTE]`) and Mermaid diagrams are fine; raw CSS is not.
+
+## Releases
+
+Releases are automated with [release-please](https://github.com/googleapis/release-please). It keeps a release pull request open on `main`; merging it tags the version, writes the changelog and publishes the package, the Docker image and the website.
+
+## Questions and reports
+
+GitHub Issues are turned off; work is planned in the repository's docs. For security problems, follow [SECURITY.md](SECURITY.md). For anything else, contact the maintainer through GitHub ([@yassermessahli](https://github.com/yassermessahli)).

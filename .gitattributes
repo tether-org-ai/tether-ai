@@ -1,0 +1,11 @@
+* text=auto eol=lf
+
+# Binary assets
+*.png binary
+*.ico binary
+*.jpg binary
+
+# Generated or bundled files: keep out of diffs and language stats
+docs/design/ui-design.html linguist-generated -diff
+uv.lock linguist-generated
+pnpm-lock.yaml linguist-generated
