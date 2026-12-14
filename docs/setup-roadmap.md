@@ -1,0 +1,191 @@
+# Tether.ai Setup Roadmap (maintainer)
+
+<p align="center">
+  <img src="design/brand/logo/svg/tether-mark.svg" alt="Tether.ai logo" width="96">
+</p>
+
+This is **your** list: the manual setup only you can do, because it needs your accounts, your settings or your judgment. Claude does the coding and writes every file (workflows, `dependabot.yml`, `pyproject.toml`…); this list makes the accounts and settings ready for those files.
+
+- Do the steps **in order**. Each phase says *when* it's needed.
+- Tick each box as you go (edit this file, or tell Claude to tick it in a commit).
+- **🔔 Tell Claude** marks a step Claude is waiting for.
+- Exact menus can move a little as GitHub and PyPI change their UI; the setting names stay the same.
+
+| Phase | What | When | Time |
+|---|---|---|---|
+| 0 | Decisions | Before anything | 15 min |
+| 1 | Your machine (host tools for the Docker dev stack) | Before anything | 15 min |
+| 2 | GitHub organization | Before Tier 0 | 10 min |
+| 3 | GitHub repository | Before Tier 0 | 20 min |
+| 4 | Security and Dependabot | Before Tier 0 | 10 min |
+| 5 | GitHub Pages | Before Tier 0 | 5 min |
+| 6 | PyPI | Before Tier 0 ends | 15 min |
+| 7 | Release environment | Before Tier 0 ends | 5 min |
+| 8 | After the first CI run | During Tier 0 | 10 min |
+| 9 | Coding agents and sample sessions | Before Tier 2 (format spike) | 1–2 h |
+| 10 | First release | End of the last tier | 30 min |
+
+---
+
+## Phase 0 · Decisions
+
+These change file contents, so Claude needs them first.
+
+- [ ] **License:** MIT or Apache-2.0 (SRS section 14.2). MIT is shorter; Apache-2.0 adds a patent grant.
+- [ ] **PyPI name:** `tether-ai` is already taken by another project. Pick a free name and check it at `https://pypi.org/project/<name>/` (a 404 page means it's free). It's also what users type: `uvx <name>`.
+- [ ] **Command name:** `tether` may clash with the other project's command. Keep `tether` or pick another.
+- [ ] **Visibility:** the repo will be **public**. GitHub's Free plan doesn't publish Pages, enforce rulesets or give unlimited CI minutes for private repos.
+- [ ] 🔔 **Tell Claude** the four answers.
+
+## Phase 1 · Your machine
+
+We run the app **in Docker containers** with the code mounted for live reload (handbook chapter 6), so Python, Node, uv and pnpm are **not** installed on your machine. You only need what runs on the host.
+
+- [ ] Install the host tools and check each one answers:
+
+  | Tool | Why | Check |
+  |---|---|---|
+  | git | Clone, commit, push | `git --version` |
+  | Docker Engine with the Compose plugin (or Docker Desktop) | Runs the dev stack | `docker compose version`, and `docker run --rm hello-world` **without** `sudo` (add yourself to the `docker` group, then log out and in) |
+  | make | Short commands (`make dev`, `make test`) | `make --version` |
+  | GitHub CLI | Claude opens pull requests with it | `gh --version` |
+  | Any editor | Editing the mounted code | — |
+
+- [ ] Sign in the GitHub CLI: `gh auth login` (GitHub.com, SSH). Then `gh auth status` must show you logged in.
+- [ ] Turn on two-factor authentication on your GitHub account if it's not already on (Settings → Password and authentication).
+- [ ] Later, once Claude has pushed the dev stack (Tier 0): run `make setup` once, then `make dev`, and open `http://localhost:5173`. Edit any file and watch the page update.
+
+## Phase 2 · GitHub organization (`tether-org-ai`)
+
+Org page → **Settings**:
+
+- [ ] **Authentication security:** require two-factor authentication for members.
+- [ ] **Actions → General → Workflow permissions:** "Read repository contents and packages permissions", and tick **"Allow GitHub Actions to create and approve pull requests"**. release-please needs this to open its release PR.
+- [ ] **Packages:** allow members to create **public** packages (for the Docker image on GHCR).
+- [ ] **Delete the unused `tether-website` repo:** repo → Settings → Danger Zone → Delete this repository.
+
+## Phase 3 · GitHub repository (`tether-org-ai/tether-ai`)
+
+Repo page → **Settings → General**:
+
+- [ ] **Danger Zone → Change visibility → Public.**
+- [ ] **About** (gear icon on the repo home page): description "One place to manage sessions, MCP servers and skills across your coding agents", website `https://tether-org-ai.github.io/tether-ai/`, topics `claude-code`, `codex`, `mcp`, `ai-agents`, `developer-tools`.
+- [ ] **Social preview:** upload `docs/design/brand/logo/png/social/github-social-preview-1280x640.png` (Settings → General → Social preview).
+- [ ] **Features:** untick **Issues**, **Wiki**, **Projects** and **Discussions**. We track work in the map, tags and releases.
+- [ ] **Pull Requests:**
+  - [ ] Tick **Allow merge commits**, default message "Default message".
+  - [ ] Untick **Allow squash merging** and **Allow rebase merging**.
+  - [ ] **Untick "Automatically delete head branches"**. If it stays on, GitHub deletes `dev` after every merge.
+  - [ ] Leave "Always suggest updating pull request branches" and "Allow auto-merge" off.
+- [ ] **Default branch:** `main`.
+- [ ] **Create the `dev` branch:** on the repo home page, branch menu → type `dev` → "Create branch dev from main".
+
+**Settings → Rules → Rulesets → New branch ruleset:**
+
+- [ ] Ruleset **`main`**, enforcement **Active**, target **Include default branch**:
+  - [ ] Restrict deletions
+  - [ ] Block force pushes
+  - [ ] Require a pull request before merging, **required approvals 0**, allowed merge methods **Merge** only. (Claude opens PRs from your account and GitHub doesn't let you approve your own PR, so 1 approval would block every merge.)
+  - [ ] Leave **Require linear history off**. Merge commits aren't linear.
+  - [ ] Status checks: leave for Phase 8. They can only be picked after CI has run once.
+- [ ] Ruleset **`dev`**, enforcement **Active**, target branch `dev`:
+  - [ ] Restrict deletions
+  - [ ] Block force pushes
+
+**Settings → Actions → General:**
+
+- [ ] Actions permissions: **Allow all actions and reusable workflows**. Claude pins every action to a commit SHA in the workflow files.
+- [ ] Workflow permissions: **read only**, and tick **Allow GitHub Actions to create and approve pull requests**.
+- [ ] 🔔 **Tell Claude** the repo is ready. Claude pushes the first commits to `dev`.
+
+## Phase 4 · Security and Dependabot
+
+Repo → **Settings → Advanced Security** (called "Code security" on some accounts):
+
+- [ ] **Private vulnerability reporting:** Enable. People can report security bugs privately without Issues.
+- [ ] **Dependabot alerts:** Enable.
+- [ ] **Dependabot security updates: leave off.** Their PRs always go to `main`, which would skip `dev`. Claude's `dependabot.yml` sends weekly *version* updates to `dev` instead, and those also fix vulnerable versions.
+- [ ] **Secret scanning** and **Push protection:** Enable. A commit containing a token is then blocked.
+- [ ] **Code scanning:** leave the "default setup" **off**. Claude adds a CodeQL workflow ("advanced setup"); having both makes them conflict.
+
+## Phase 5 · GitHub Pages
+
+- [ ] Repo → **Settings → Pages → Build and deployment → Source: GitHub Actions.** GitHub creates the `github-pages` environment by itself.
+- [ ] Nothing else now. The site goes live at `https://tether-org-ai.github.io/tether-ai/` on the first `docs.yml` manual run or the first release.
+
+## Phase 6 · PyPI
+
+- [ ] Create an account at `https://pypi.org/account/register/` and turn on two-factor authentication (PyPI requires it to publish).
+- [ ] Create a **pending trusted publisher**: Account → **Publishing** → GitHub tab:
+
+  | Field | Value |
+  |---|---|
+  | PyPI project name | the name from Phase 0 |
+  | Owner | `tether-org-ai` |
+  | Repository name | `tether-ai` |
+  | Workflow name | `release.yml` |
+  | Environment name | `pypi` |
+
+- [ ] Optional: repeat the same steps on `https://test.pypi.org` to rehearse a release without touching the real index.
+
+> [!WARNING]
+> A pending publisher **does not reserve the name**. If someone registers it before our first publish, the publisher is invalidated and you redo this step with a new name. That's one reason to reach v0.1.0 quickly.
+
+No API token is needed: PyPI trusts our `release.yml` through OIDC.
+
+## Phase 7 · Release environment
+
+Repo → **Settings → Environments → New environment** → `pypi`:
+
+- [ ] **Required reviewers:** add yourself. Every PyPI publish then waits for your click.
+- [ ] Leave **Prevent self-review** unticked (you're the only reviewer).
+- [ ] **Deployment branches and tags:** Selected branches → add `main`.
+
+## Phase 8 · After the first CI run
+
+Claude pushes the workflows during Tier 0 and opens the first PR. Once its checks have run once:
+
+- [ ] Edit the **`main` ruleset → Require status checks to pass:** add the checks from `ci.yml`, `commits.yml` and `codeql.yml` that appear in the search box. Leave "Require branches to be up to date before merging" **off**, to avoid extra syncs.
+- [ ] Review and merge the PR with **Create a merge commit**.
+- [ ] 🔔 **Tell Claude** it's merged.
+
+## Phase 9 · Coding agents and sample sessions
+
+Claude needs real files from each agent to learn their formats (the "format spike"). Use a throwaway project folder with no secrets in it, for example `~/tether-sandbox`.
+
+- [ ] Install and sign in to each agent:
+  - [ ] Claude Code (CLI)
+  - [ ] Claude Desktop (use its Code tab too)
+  - [ ] Codex CLI
+  - [ ] Codex desktop app
+  - [ ] OpenCode
+  - [ ] Cursor
+  - [ ] Antigravity
+- [ ] In each agent, inside `~/tether-sandbox`:
+  - [ ] Create **2–3 sessions**: one short chat, one where the agent edits a file and runs a command, and one that you resume once.
+  - [ ] Add **one MCP server** (any harmless one, e.g. a filesystem server limited to the sandbox).
+  - [ ] Add **one skill or rule** where the agent supports it.
+- [ ] For Codex, start one session in the CLI and one in the desktop app, and note whether each app lists the other's session.
+- [ ] Write down each agent's **version** (Help → About, or `--version`).
+- [ ] The exact steps and prompts are in [`formats/test-sessions.md`](formats/test-sessions.md).
+- [ ] 🔔 **Tell Claude** the versions and that the sessions exist. Claude reads them, then writes scrubbed fixtures (no real content leaves your machine).
+
+## Phase 10 · First release (v0.1.0)
+
+When the last tier is merged, release-please opens a PR named `chore(main): release 0.1.0`.
+
+- [ ] On that PR, click **Approve workflows to run**. GitHub holds CI for PRs opened by the bot token.
+- [ ] Read the version and changelog, then merge with **Create a merge commit**.
+- [ ] Watch **Actions → release**. When the `pypi` job waits, click **Review deployments → Approve**.
+- [ ] After the first image push: org → **Packages** → the image → **Package settings**:
+  - [ ] Change visibility to **Public**.
+  - [ ] Check it is linked to the `tether-ai` repo.
+- [ ] Check from a clean environment (no Python needed on your machine):
+  - [ ] `docker run --rm ghcr.io/astral-sh/uv:python3.12-bookworm-slim uvx <pypi-name> doctor` installs from PyPI and runs.
+  - [ ] `docker compose up -d` with the published compose file works.
+  - [ ] The website shows v0.1.0.
+- [ ] 🔔 **Tell Claude** the result. Claude syncs `dev` with `main` and starts the next tier.
+
+---
+
+<sub>Claude's side of the work (every task, file and commit) lives in the implementation map. This file only lists what needs you.</sub>
