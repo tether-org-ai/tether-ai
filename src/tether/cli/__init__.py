@@ -4,20 +4,27 @@ The CLI calls the service layer in-process, so it works with or without a
 running server (SDD section 12).
 """
 
+import ipaddress
 import os
 import platform
 import sys
+import threading
+import webbrowser
 from pathlib import Path
 from typing import Annotated
 
 import typer
+import uvicorn
 
+import tether
 from tether import __version__
+
+DEFAULT_HOST = "127.0.0.1"
+DEFAULT_PORT = 8765
 
 app = typer.Typer(
     name="tether",
     help="Tether.ai: see, search and manage your coding agents' sessions, MCP servers and skills.",
-    no_args_is_help=True,
     add_completion=False,
 )
 
@@ -28,14 +35,56 @@ def _print_version(value: bool) -> None:
         raise typer.Exit()
 
 
-@app.callback()
+@app.callback(invoke_without_command=True)
 def main(
+    ctx: typer.Context,
     version: Annotated[
         bool | None,
         typer.Option("--version", "-V", help="Show the version and exit.", callback=_print_version, is_eager=True),
     ] = None,
 ) -> None:
-    """Tether.ai command line."""
+    """Tether.ai command line. With no command, it starts the server and opens the browser."""
+    if ctx.invoked_subcommand is None:
+        serve()
+
+
+def _is_loopback(host: str) -> bool:
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+@app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="Address to listen on.")] = DEFAULT_HOST,
+    port: Annotated[int, typer.Option(help="Port to listen on.")] = DEFAULT_PORT,
+    reload: Annotated[bool, typer.Option("--reload", help="Restart when the code changes (development).")] = False,
+    no_browser: Annotated[bool, typer.Option("--no-browser", help="Don't open the browser.")] = False,
+) -> None:
+    """Start the Tether.ai server (and open it in the browser)."""
+    in_container = os.environ.get("TETHER_CONTAINER") == "1"
+    if not _is_loopback(host) and not in_container:
+        typer.secho(
+            f"Warning: listening on {host} makes Tether.ai reachable from other machines. "
+            "Every page still needs the admin sign-in; put a TLS reverse proxy in front of it (NFR-SEC-02).",
+            fg=typer.colors.YELLOW,
+            err=True,
+        )
+    url = f"http://{DEFAULT_HOST if host in ('0.0.0.0', '::') else host}:{port}/"  # noqa: S104 - display only
+    typer.echo(f"Tether.ai {__version__} on {url}")
+    if not no_browser:
+        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+    uvicorn.run(
+        "tether.api:create_app",
+        factory=True,
+        host=host,
+        port=port,
+        reload=reload,
+        reload_dirs=[str(Path(tether.__file__).parent)] if reload else None,
+    )
 
 
 def data_dir() -> Path:
