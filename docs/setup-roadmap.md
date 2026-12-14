@@ -27,6 +27,9 @@ This is **your** list: the manual setup only you can do, because it needs your a
 
 ---
 
+> [!NOTE]
+> **Done with `gh` on 14 December 2026:** every ticked box in phases 2 to 8. Still yours: two-factor authentication and public packages for the org (phase 2), the social preview image (phase 3), and the PyPI account and pending publisher (phase 6).
+
 ## Phase 0 · Decisions
 
 These change file contents, so Claude needs them first.
@@ -60,58 +63,58 @@ We run the app **in Docker containers** with the code mounted for live reload (h
 Org page → **Settings**:
 
 - [ ] **Authentication security:** require two-factor authentication for members.
-- [ ] **Actions → General → Workflow permissions:** "Read repository contents and packages permissions", and tick **"Allow GitHub Actions to create and approve pull requests"**. release-please needs this to open its release PR.
+- [x] **Actions → General → Workflow permissions:** "Read repository contents and packages permissions", and tick **"Allow GitHub Actions to create and approve pull requests"**. release-please needs this to open its release PR.
 - [ ] **Packages:** allow members to create **public** packages (for the Docker image on GHCR).
-- [ ] **Delete the unused `tether-website` repo:** repo → Settings → Danger Zone → Delete this repository.
+- [x] **Delete the unused `tether-website` repo:** repo → Settings → Danger Zone → Delete this repository.
 
 ## Phase 3 · GitHub repository (`tether-org-ai/tether-ai`)
 
 Repo page → **Settings → General**:
 
-- [ ] **Danger Zone → Change visibility → Public.**
-- [ ] **About** (gear icon on the repo home page): description "One place to manage sessions, MCP servers and skills across your coding agents", website `https://tether-org-ai.github.io/tether-ai/`, topics `claude-code`, `codex`, `mcp`, `ai-agents`, `developer-tools`.
+- [x] **Danger Zone → Change visibility → Public.**
+- [x] **About** (gear icon on the repo home page): description "One place to manage sessions, MCP servers and skills across your coding agents", website `https://tether-org-ai.github.io/tether-ai/`, topics `claude-code`, `codex`, `mcp`, `ai-agents`, `developer-tools`.
 - [ ] **Social preview:** upload `docs/design/brand/logo/png/social/github-social-preview-1280x640.png` (Settings → General → Social preview).
-- [ ] **Features:** untick **Issues**, **Wiki**, **Projects** and **Discussions**. We track work in the map, tags and releases.
-- [ ] **Pull Requests:**
-  - [ ] Tick **Allow merge commits**, default message "Default message".
-  - [ ] Untick **Allow squash merging** and **Allow rebase merging**.
-  - [ ] **Untick "Automatically delete head branches"**. If it stays on, GitHub deletes `dev` after every merge.
-  - [ ] Leave "Always suggest updating pull request branches" and "Allow auto-merge" off.
-- [ ] **Default branch:** `main`.
-- [ ] **Create the `dev` branch:** on the repo home page, branch menu → type `dev` → "Create branch dev from main".
+- [x] **Features:** **Issues** on (for bug reports and ideas); **Wiki**, **Projects** and **Discussions** off.
+- [x] **Pull Requests:**
+  - [x] Tick **Allow merge commits**, default message "Default message".
+  - [x] Untick **Allow squash merging** and **Allow rebase merging**.
+  - [x] **Untick "Automatically delete head branches"**. If it stays on, GitHub deletes `dev` after every merge.
+  - [x] Leave "Always suggest updating pull request branches" and "Allow auto-merge" off.
+- [x] **Default branch:** `main`.
+- [x] **Create the `dev` branch:** on the repo home page, branch menu → type `dev` → "Create branch dev from main".
 
 **Settings → Rules → Rulesets → New branch ruleset:**
 
-- [ ] Ruleset **`main`**, enforcement **Active**, target **Include default branch**:
-  - [ ] Restrict deletions
-  - [ ] Block force pushes
-  - [ ] Require a pull request before merging, **required approvals 0**, allowed merge methods **Merge** only. (Claude opens PRs from your account and GitHub doesn't let you approve your own PR, so 1 approval would block every merge.)
-  - [ ] Leave **Require linear history off**. Merge commits aren't linear.
-  - [ ] Status checks: leave for Phase 8. They can only be picked after CI has run once.
-- [ ] Ruleset **`dev`**, enforcement **Active**, target branch `dev`:
-  - [ ] Restrict deletions
-  - [ ] Block force pushes
+- [x] Ruleset **`main`**, enforcement **Active**, target **Include default branch**:
+  - [x] Restrict deletions
+  - [x] Block force pushes
+  - [x] Require a pull request before merging, **required approvals 0**, allowed merge methods **Merge** only. (Claude opens PRs from your account and GitHub doesn't let you approve your own PR, so 1 approval would block every merge.)
+  - [x] Leave **Require linear history off**. Merge commits aren't linear.
+  - [x] Status checks: leave for Phase 8. They can only be picked after CI has run once.
+- [x] Ruleset **`dev`**, enforcement **Active**, target branch `dev`:
+  - [x] Restrict deletions
+  - [x] Block force pushes
 
 **Settings → Actions → General:**
 
-- [ ] Actions permissions: **Allow all actions and reusable workflows**. Claude pins every action to a commit SHA in the workflow files.
-- [ ] Workflow permissions: **read only**, and tick **Allow GitHub Actions to create and approve pull requests**.
-- [ ] 🔔 **Tell Claude** the repo is ready. Claude pushes the first commits to `dev`.
+- [x] Actions permissions: **Allow all actions and reusable workflows**. Claude pins every action to a commit SHA in the workflow files.
+- [x] Workflow permissions: **read only**, and tick **Allow GitHub Actions to create and approve pull requests**.
+- [x] 🔔 **Tell Claude** the repo is ready. Claude pushes the first commits to `dev`.
 
 ## Phase 4 · Security and Dependabot
 
 Repo → **Settings → Advanced Security** (called "Code security" on some accounts):
 
-- [ ] **Private vulnerability reporting:** Enable. People can report security bugs privately without Issues.
-- [ ] **Dependabot alerts:** Enable.
-- [ ] **Dependabot security updates: leave off.** Their PRs always go to `main`, which would skip `dev`. Claude's `dependabot.yml` sends weekly *version* updates to `dev` instead, and those also fix vulnerable versions.
-- [ ] **Secret scanning** and **Push protection:** Enable. A commit containing a token is then blocked.
-- [ ] **Code scanning:** leave the "default setup" **off**. Claude adds a CodeQL workflow ("advanced setup"); having both makes them conflict.
+- [x] **Private vulnerability reporting:** Enable. People can report security bugs privately without Issues.
+- [x] **Dependabot alerts:** Enable.
+- [x] **Dependabot security updates: leave off.** Their PRs always go to `main`, which would skip `dev`. Claude's `dependabot.yml` sends weekly *version* updates to `dev` instead, and those also fix vulnerable versions.
+- [x] **Secret scanning** and **Push protection:** Enable. A commit containing a token is then blocked.
+- [x] **Code scanning:** leave the "default setup" **off**. Claude adds a CodeQL workflow ("advanced setup"); having both makes them conflict.
 
 ## Phase 5 · GitHub Pages
 
-- [ ] Repo → **Settings → Pages → Build and deployment → Source: GitHub Actions.** GitHub creates the `github-pages` environment by itself.
-- [ ] Nothing else now. The site goes live at `https://tether-org-ai.github.io/tether-ai/` on the first `docs.yml` manual run or the first release.
+- [x] Repo → **Settings → Pages → Build and deployment → Source: GitHub Actions.** GitHub creates the `github-pages` environment by itself.
+- [x] Nothing else now. The site goes live at `https://tether-org-ai.github.io/tether-ai/` on the first `docs.yml` manual run or the first release.
 
 ## Phase 6 · PyPI
 
@@ -137,17 +140,17 @@ No API token is needed: PyPI trusts our `release.yml` through OIDC.
 
 Repo → **Settings → Environments → New environment** → `pypi`:
 
-- [ ] **Required reviewers:** add yourself. Every PyPI publish then waits for your click.
-- [ ] Leave **Prevent self-review** unticked (you're the only reviewer).
-- [ ] **Deployment branches and tags:** Selected branches → add `main`.
+- [x] **Required reviewers:** add yourself. Every PyPI publish then waits for your click.
+- [x] Leave **Prevent self-review** unticked (you're the only reviewer).
+- [x] **Deployment branches and tags:** Selected branches → add `main`.
 
 ## Phase 8 · After the first CI run
 
 Claude pushes the workflows during Tier 0 and opens the first PR. Once its checks have run once:
 
-- [ ] Edit the **`main` ruleset → Require status checks to pass:** add the checks from `ci.yml`, `commits.yml` and `codeql.yml` that appear in the search box. Leave "Require branches to be up to date before merging" **off**, to avoid extra syncs.
-- [ ] Review and merge the PR with **Create a merge commit**.
-- [ ] 🔔 **Tell Claude** it's merged.
+- [x] Edit the **`main` ruleset → Require status checks to pass:** add the checks from `ci.yml`, `commits.yml` and `codeql.yml` that appear in the search box. Leave "Require branches to be up to date before merging" **off**, to avoid extra syncs.
+- [x] Review and merge the PR with **Create a merge commit**.
+- [x] 🔔 **Tell Claude** it's merged.
 
 ## Phase 9 · Coding agents and sample sessions
 
