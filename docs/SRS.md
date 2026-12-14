@@ -82,7 +82,7 @@ Tools for parts of this job already exist, each as a separate project: MCP confi
 ### 2.3 Operating environment
 
 - **OS:** Linux and macOS are Must for R1. Windows is Should for R4.
-- **Runtime:** Python 3.11 or later. Started with `uvx tether-ai` or `pipx run tether-ai`. No Node.js is needed at run time.
+- **Runtime:** Python 3.11 or later. Started with `uvx tether-hub` or `pipx run tether-hub`. No Node.js is needed at run time.
 - **Browser:** current Chrome, Firefox, Safari and Edge.
 - **Docker:** an optional image, run with Docker Compose and the agent folders bind-mounted (section 11).
 
@@ -368,17 +368,17 @@ Tether.ai must be fast on a large history, safe on localhost and on a network be
 | NFR-COMP-01  | Compatibility | Each adapter lists the agent versions it was tested on. Tether.ai warns when it finds a newer version and switches that agent to read-only. | Must     |
 | NFR-MAINT-01 | Extensibility | Adapters are plug-ins loaded through Python entry points. A new agent needs no change to the core or the UI.                                | Must     |
 | NFR-MAINT-02 | Quality       | Core test coverage is at least 80%. Every adapter has round-trip tests built from real, anonymised session files.                           | Must     |
-| NFR-USE-01   | Usability     | `uvx tether-ai` opens the browser in under 30 seconds. The only first-run step is creating the admin password on one screen; discovered data shows right after. | Must     |
+| NFR-USE-01   | Usability     | `uvx tether-hub` opens the browser in under 30 seconds. The only first-run step is creating the admin password on one screen; discovered data shows right after. | Must     |
 | NFR-USE-02   | Usability     | Every destructive action asks for confirmation and shows exactly what will change.                                                          | Must     |
 | NFR-A11Y-01  | Accessibility | Full keyboard navigation and WCAG 2.1 AA colour contrast.                                                                                   | Should   |
 
 ## 11. Distribution and deployment
 
-The main way to install is one command, `uvx tether-ai`. Docker is a second option for servers and homelabs. Both run the same Python package, with the web UI built in as static files.
+The main way to install is one command, `uvx tether-hub`. Docker is a second option for servers and homelabs. Both run the same Python package, with the web UI built in as static files.
 
 ### 11.1 Package and CLI
 
-- One Python package on PyPI named `tether-ai`, with the React UI built into the wheel. It installs the command `tether`, plus `tether-ai` as an alias so that `uvx tether-ai` works. The Python import package is `tether`.
+- One Python package on PyPI named `tether-hub` (the name `tether-ai` belongs to another project), with the React UI built into the wheel. It installs the command `tether`, plus `tether-hub` as an alias so that `uvx tether-hub` works. The Python import package is `tether`.
 - `tether` with no arguments starts the server and opens the browser.
 - `tether init` is the onboarding step. It finds agents and profiles, prints a summary, and asks for profile labels.
 - `tether admin reset-password` resets a forgotten admin password (FR-AUTH-07).
@@ -395,7 +395,7 @@ The main way to install is one command, `uvx tether-ai`. Docker is a second opti
 ```yaml
 services:
   tether:
-    image: ghcr.io/<org>/tether-ai:latest
+    image: ghcr.io/tether-org-ai/tether-ai:latest
     user: "${UID}:${GID}"
     ports: ["127.0.0.1:8765:8765"]
     environment:
@@ -416,7 +416,7 @@ The MVP is R1: a read-only hub for six agents, with the Docker image. Each relea
 
 1. **R1 — Read-only hub (MVP).** Agents: Claude Code, Claude Desktop, Codex (CLI and desktop app), Cursor, OpenCode, Antigravity. All read-only. Where a format can't be read reliably (Cursor desktop messages are the main risk), the session is listed with its metadata and marked "content not supported yet".
    - Sessions: FR-SES-01 to 06 and 18. Skills: FR-SKL-01 to 03. MCP: FR-MCP-01 to 03. Accounts: FR-ACC-01 to 03.
-   - Safety: FR-SAFE-01 and 09. Access control: FR-AUTH-01 to 07. Package: `uvx tether-ai`, `tether init` and the Docker image with its Compose file.
+   - Safety: FR-SAFE-01 and 09. Access control: FR-AUTH-01 to 07. Package: `uvx tether-hub`, `tether init` and the Docker image with its Compose file.
    - Gate: AC-1 to AC-5, AC-12, AC-15 and AC-16 pass.
 2. **R2 — Safe writes.** Claude Code, Claude Desktop and Codex (Cursor, OpenCode and Antigravity stay read-only).
    - Safety layer: FR-SAFE-02 to 08.
@@ -439,7 +439,7 @@ A release is accepted when its criteria pass on a test machine set up from the p
 
 | ID    | Release | Test                                                                                                                                                                        | Pass condition                                                                                                                                                                                                                           |
 | ----- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| AC-1  | R1      | Run `uvx tether-ai` on the fixture machine.                                                                                                                                 | Every fixture session is listed with the right agent and account. The count matches the files on disk.                                                                                                                                   |
+| AC-1  | R1      | Run `uvx tether-hub` on the fixture machine.                                                                                                                                 | Every fixture session is listed with the right agent and account. The count matches the files on disk.                                                                                                                                   |
 | AC-2  | R1      | Search a phrase that exists in only one Codex message body.                                                                                                                 | That session is the first result, in under 500 ms, and opens at the matching message.                                                                                                                                                    |
 | AC-3  | R1      | Export three sessions to Markdown.                                                                                                                                          | Every user and assistant message is present, in order.                                                                                                                                                                                   |
 | AC-4  | R1      | Open the skills and MCP matrix views.                                                                                                                                       | Every fixture skill and server appears in the right cells. Secret values are masked.                                                                                                                                                     |
@@ -476,8 +476,8 @@ The biggest risk is that agents change their internal formats without notice. Ve
 ### 14.2 Open questions
 
 - [x] Project name: **Tether.ai** (decided 9 December 2026). Logo in `docs/design/brand/`.
-- [ ] Whether `tether-ai` is free on PyPI and GitHub Container Registry.
-- [ ] License: MIT or Apache-2.0.
+- [x] Package name: `tether-hub` on PyPI (decided 14 December 2026; `tether-ai` is taken). The repository and the container image stay `tether-ai`.
+- [x] License: MIT (decided 14 December 2026).
 - [ ] Check every TBV entry in section 3 on real installs.
 - [ ] Confirm the account fields stored in Claude Desktop's `local_<id>.json` files.
 - [ ] Which model providers the optional handoff summary supports.
@@ -485,6 +485,7 @@ The biggest risk is that agents change their internal formats without notice. Ve
 ### 14.3 Change control
 
 - This SRS is version **0.3 (draft)**, dated 10 December 2026.
+- 0.3 (also, 14 December): the PyPI package is `tether-hub`; license MIT.
 - 0.3 (also, 14 December): agents are grouped by session store: Claude, Codex and OpenCode are one agent each (CLI and desktop together, told apart by a surface label); Cursor and Cursor CLI, and Antigravity and Antigravity CLI, are separate agents that share some configuration files. MCP servers and skills are shown per configuration file.
 - 0.3 (also, 14 December): added FR-ACC-07 (copy a Claude Desktop session to another account) and FR-SES-18 (surface label: Desktop, CLI or VS Code); FR-ACC-04 reworded as a real move.
 - 0.3 (also, 10 to 13 December): R1 now covers six agents, read-only (Cursor, OpenCode and Antigravity moved forward from R3 and R4; Gemini CLI is no longer scheduled) and includes the Docker image; AC-12 moved to R1; added AC-16 and AC-17 and the account table in section 7.1.

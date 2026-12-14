@@ -31,10 +31,10 @@ This is **your** list: the manual setup only you can do, because it needs your a
 
 These change file contents, so Claude needs them first.
 
-- [ ] **License:** MIT or Apache-2.0 (SRS section 14.2). MIT is shorter; Apache-2.0 adds a patent grant.
-- [ ] **PyPI name:** `tether-ai` is already taken by another project. Pick a free name and check it at `https://pypi.org/project/<name>/` (a 404 page means it's free). It's also what users type: `uvx <name>`.
-- [ ] **Command name:** `tether` may clash with the other project's command. Keep `tether` or pick another.
-- [ ] **Visibility:** the repo will be **public**. GitHub's Free plan doesn't publish Pages, enforce rulesets or give unlimited CI minutes for private repos.
+- [x] **License:** MIT (decided 14 December 2026).
+- [x] **PyPI name:** `tether-hub` (decided 14 December 2026; `tether-ai` is taken).
+- [x] **Command name:** `tether`, with `tether-hub` as an alias (decided 14 December 2026).
+- [x] **Visibility:** public (decided 14 December 2026).
 - [ ] 🔔 **Tell Claude** the four answers.
 
 ## Phase 1 · Your machine
@@ -120,7 +120,7 @@ Repo → **Settings → Advanced Security** (called "Code security" on some acco
 
   | Field | Value |
   |---|---|
-  | PyPI project name | the name from Phase 0 |
+  | PyPI project name | `tether-hub` |
   | Owner | `tether-org-ai` |
   | Repository name | `tether-ai` |
   | Workflow name | `release.yml` |
@@ -181,7 +181,7 @@ When the last tier is merged, release-please opens a PR named `chore(main): rele
   - [ ] Change visibility to **Public**.
   - [ ] Check it is linked to the `tether-ai` repo.
 - [ ] Check from a clean environment (no Python needed on your machine):
-  - [ ] `docker run --rm ghcr.io/astral-sh/uv:python3.12-bookworm-slim uvx <pypi-name> doctor` installs from PyPI and runs.
+  - [ ] `docker run --rm ghcr.io/astral-sh/uv:python3.12-bookworm-slim uvx tether-hub doctor` installs from PyPI and runs.
   - [ ] `docker compose up -d` with the published compose file works.
   - [ ] The website shows v0.1.0.
 - [ ] 🔔 **Tell Claude** the result. Claude syncs `dev` with `main` and starts the next tier.

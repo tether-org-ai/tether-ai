@@ -18,7 +18,7 @@ Tether.ai is one Python process: a FastAPI server, background workers and two SQ
 | Survive format changes  | Version gating per adapter; unknown fields kept as passthrough; contract tests on real fixtures      | C-4, NFR-COMP-01, NFR-REL-01 |
 | Easy to extend          | Adapters are entry-point plug-ins with a shared contract test suite                                  | NFR-MAINT-01                 |
 | Fast on large histories | Incremental fingerprint scan, a process pool for the first index, SQLite FTS5, virtualised UI lists  | NFR-PERF-\*                  |
-| Zero setup              | `uvx tether-ai` starts the server, finds agents and opens the browser                                | NFR-USE-01                   |
+| Zero setup              | `uvx tether-hub` starts the server, finds agents and opens the browser                                | NFR-USE-01                   |
 | Safe on any network     | Single admin login (Argon2id), `HttpOnly` session cookie, rate-limited sign-in, Host and Origin checks | NFR-SEC-\*                   |
 
 ### 1.2 Design principles
@@ -1103,9 +1103,9 @@ There are three ways to run Tether.ai: `uvx` for a quick try, `pipx` or `uv tool
 
 | Method  | Command                                                 | Notes                                                                                                             |
 | ------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Try it  | `uvx tether-ai`                                         | Cached environment; always the latest release                                                                     |
-| Install | `uv tool install tether-ai` or `pipx install tether-ai` | Puts `tether` on the PATH                                                                                         |
-| Upgrade | `uv tool upgrade tether-ai`                             | The app prints a notice when a newer release exists, only if the user turned on the update check (off by default) |
+| Try it  | `uvx tether-hub`                                         | Cached environment; always the latest release                                                                     |
+| Install | `uv tool install tether-hub` or `pipx install tether-hub` | Puts `tether` on the PATH                                                                                         |
+| Upgrade | `uv tool upgrade tether-hub`                             | The app prints a notice when a newer release exists, only if the user turned on the update check (off by default) |
 
 Only one server runs per data folder: `run/server.pid` plus a file lock. A second `tether` call opens the browser on the running server instead of starting another.
 
@@ -1163,7 +1163,7 @@ R1 is built in eight milestones, each ending in something that runs and is teste
 7. **M6 Web app (read).** Setup and sign-in screens, shell and navigation, Sessions list, Session viewer, Search, Skills matrix, MCP matrix, Accounts, Welcome, Settings (read-only parts), export.
    - Done when: Playwright runs AC-1 to AC-5 and AC-15 green.
 8. **M7 Release v0.1.** Docs (quick start, FAQ, adapter guide draft), README with GIFs, `release.yml`, PyPI name reserved.
-   - Done when: `uvx tether-ai` works on a clean Linux and macOS machine; tag `v0.1.0`.
+   - Done when: `uvx tether-hub` works on a clean Linux and macOS machine; tag `v0.1.0`.
 
 ### 20.2 R2 — safe writes (v0.2)
 
@@ -1209,8 +1209,8 @@ The decisions below are binding for R1 and R2. Each one becomes a file in `docs/
 - [x] M2 spike, first pass: all agents inspected on one machine, reports in `docs/formats/`.
 - [ ] M2 spike, second pass: create the extra sessions listed at the end of `docs/formats/README.md` and close the TBV items in each report.
 - [ ] M2 spike: Claude Code and Codex tool names for the first tool map.
-- [ ] PyPI and GitHub Container Registry availability of `tether-ai` (SRS 14.2). The name Tether.ai is decided.
-- [ ] License: MIT or Apache-2.0 (SRS 14.2).
+- [x] Package name `tether-hub` on PyPI; repository and image `tether-ai` (decided 14 December 2026).
+- [x] License: MIT (decided 14 December 2026).
 - [ ] Handoff model providers in the first version.
 - [ ] Named API tokens for scripts that call the HTTP API (FR-AUTH-08, R3: created in Settings, shown once, stored hashed).
 - [x] SRS: authentication requirements added in SRS 0.3 (section 8.3, FR-AUTH-01 to 08, NFR-SEC-01 to 04, AC-15).

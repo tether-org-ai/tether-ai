@@ -73,10 +73,10 @@ flowchart LR
     ghrel["GitHub Releases<br/>notes · wheel · SBOM"]
   end
 
-  pypi["📦 PyPI<br/>tether-ai"]
+  pypi["📦 PyPI<br/>tether-hub"]
 
   subgraph USER["🧑 A user"]
-    uvx["uvx tether-ai"]
+    uvx["uvx tether-hub"]
     compose["docker compose up -d"]
     browser["Browser<br/>localhost:8765"]
     read["Reads the docs"]
@@ -100,7 +100,7 @@ flowchart LR
 
 | Channel | Command | For whom | Built by |
 |---|---|---|---|
-| PyPI wheel | `uvx tether-ai` | Developers on their own laptop (the main path) | `release.yml` → `uv build` → trusted publishing |
+| PyPI wheel | `uvx tether-hub` | Developers on their own laptop (the main path) | `release.yml` → `uv build` → trusted publishing |
 | Docker image | `docker compose up -d` | Homelab and dev servers, people who don't want Python | `release.yml` → `docker buildx` → GHCR |
 | Docs website | open the URL | Everyone, before and after installing | `release.yml` → Astro Starlight → GitHub Pages |
 
@@ -119,9 +119,9 @@ The product is called **Tether.ai**. That is the *brand*: it goes in titles, the
 | GitHub organization | `tether-org-ai` | Already created; `tether-ai` was taken by another account |
 | GitHub repository | `tether-org-ai/tether-ai` | Already created; one repo for the app, the docs and the website |
 | Website address | `https://tether-org-ai.github.io/tether-ai/` | GitHub Pages serves a project site at `<org>.github.io/<repo>/`. A custom domain later removes the `/tether-ai/` part |
-| PyPI distribution | `tether-ai` | PyPI ignores case and normalises names to lowercase (PEP 503), so `Tether-ai` and `tether-ai` are the same package. Write it lowercase to match what tools print |
+| PyPI distribution | `tether-hub` | `tether-ai` is taken on PyPI by another project, and PyPI refuses new names that differ from an existing one only by separators (so `tetherai` is out too). Lowercase, as tools print it |
 | Python import package | `tether` | PEP 8: module names are short and all lowercase; a dot is not allowed in an import name |
-| Command | `tether` (alias `tether-ai`) | Linux and macOS commands are case-sensitive; users expect lowercase. The alias makes `uvx tether-ai` work, because `uvx` runs the command with the same name as the package |
+| Command | `tether` (alias `tether-hub`) | Linux and macOS commands are case-sensitive; users expect lowercase. The alias makes `uvx tether-hub` work, because `uvx` runs the command with the same name as the package |
 | Data folder | `~/.tether/` | Lowercase hidden folders are the convention (`~/.claude`, `~/.codex`) |
 | Environment variables | `TETHER_HOME`, `TETHER_ADMIN_USERNAME`… | Environment variables are uppercase by convention |
 | Docker image | `ghcr.io/tether-org-ai/tether-ai` | **Required:** image references must be lowercase. `ghcr.io/tether-org-ai/Tether-ai` is rejected by Docker |
@@ -505,7 +505,7 @@ You run `make` on the host; each target calls Docker Compose for you.
 
 ## 7. Packaging and the `uvx` install
 
-### 7.1 What `uvx tether-ai` does
+### 7.1 What `uvx tether-hub` does
 
 ```mermaid
 sequenceDiagram
@@ -513,10 +513,10 @@ sequenceDiagram
   participant X as uvx
   participant P as PyPI
   participant T as tether (process)
-  U->>X: uvx tether-ai
-  X->>P: resolve latest tether-ai wheel + deps
+  U->>X: uvx tether-hub
+  X->>P: resolve latest tether-hub wheel + deps
   X->>X: create a cached, isolated environment
-  X->>T: run the `tether-ai` command
+  X->>T: run the `tether-hub` command
   T->>T: detect agents, open ~/.tether, start server on 127.0.0.1:8765
   T-->>U: opens /setup#code=… on first run (create the admin), /login after that
 ```
@@ -527,7 +527,7 @@ The user needs no Node.js and no clone: the wheel already contains the built Rea
 
 ```toml
 [project]
-name = "tether-ai"
+name = "tether-hub"
 version = "0.1.0"                    # updated by release-please, never by hand
 requires-python = ">=3.11"
 dependencies = ["fastapi", "uvicorn[standard]", "pydantic>=2", "typer", "rich",
@@ -535,7 +535,7 @@ dependencies = ["fastapi", "uvicorn[standard]", "pydantic>=2", "typer", "rich",
 
 [project.scripts]
 tether = "tether.cli:app"            # the main command
-tether-ai = "tether.cli:app"         # alias so `uvx tether-ai` works
+tether-hub = "tether.cli:app"        # alias so `uvx tether-hub` works
 
 [project.entry-points."tether.adapters"]   # plug-in discovery (NFR-MAINT-01)
 claude         = "tether.adapters.claude:Adapter"          # Claude Code CLI and Claude Desktop
@@ -573,11 +573,11 @@ flowchart LR
 
 | Install method | Command | Good for |
 |---|---|---|
-| Try once | `uvx tether-ai` | First look, always the latest |
-| Install | `uv tool install tether-ai` | Daily use; `tether` on your `PATH` |
-| Alternative | `pipx install tether-ai` | People who already use pipx |
-| Pin a version | `uvx tether-ai@0.2.1` | Reproducing a bug report |
-| Upgrade | `uv tool upgrade tether-ai` | |
+| Try once | `uvx tether-hub` | First look, always the latest |
+| Install | `uv tool install tether-hub` | Daily use; `tether` on your `PATH` |
+| Alternative | `pipx install tether-hub` | People who already use pipx |
+| Pin a version | `uvx tether-hub@0.2.1` | Reproducing a bug report |
+| Upgrade | `uv tool upgrade tether-hub` | |
 
 > [!TIP]
 > **🎓 Lesson: entry points are a plug-in system for free.** `[project.entry-points."tether.adapters"]` lets *any* installed package register an adapter. A community member can publish `tether-adapter-zed` on PyPI, and Tether.ai discovers it with `importlib.metadata.entry_points(group="tether.adapters")`, with no change to our code.
@@ -850,7 +850,7 @@ gitGraph
   "packages": {
     ".": {
       "release-type": "python",             // bumps version in pyproject.toml
-      "package-name": "tether-ai",
+      "package-name": "tether-hub",
       "bump-minor-pre-major": true,          // breaking changes bump 0.x → 0.(x+1), not 1.0
       "include-component-in-tag": false,     // tags look like v0.2.0
       "changelog-sections": [
@@ -923,7 +923,7 @@ jobs:
 
 ### 10.3 Pre-releases and hotfixes
 
-- **Release candidates**: before a big release (R2 changes how we write files!), publish `0.2.0rc1` to PyPI (`uvx tether-ai@0.2.0rc1`) and image tag `0.2.0-rc.1`, and ask early users to test.
+- **Release candidates**: before a big release (R2 changes how we write files!), publish `0.2.0rc1` to PyPI (`uvx tether-hub@0.2.0rc1`) and image tag `0.2.0-rc.1`, and ask early users to test.
 - **Hotfix**: a `fix:` PR merged to `main` produces a patch release. Before 1.0 we don't maintain old branches; after 1.0, a `release/1.x` branch can receive backported fixes.
 
 ---
@@ -960,7 +960,7 @@ flowchart LR
 | Urgent doc fix between releases | Run `docs.yml` by hand with ref `main`. Only safe when `main` documents nothing unreleased yet; otherwise wait for the next release |
 | Re-publish the current release (e.g. after a theme fix) | Run `docs.yml` by hand with an empty ref: it rebuilds from the latest release tag |
 
-So the website always matches what `uvx tether-ai` installs today. A user never reads about a feature that isn't released yet.
+So the website always matches what `uvx tether-hub` installs today. A user never reads about a feature that isn't released yet.
 
 **Why a sync step?** Starlight loads pages only from `site/src/content/docs/` (its `docsLoader()` has a fixed folder), and every page needs a `title` in its front matter. The sync script bridges our plain Markdown to that: it copies files, turns the first `# Heading` into `title:`, and rewrites `.md` links into site URLs. The generated folder is git-ignored.
 
@@ -1276,7 +1276,7 @@ Build in this order. Each milestone ends with something that runs, and teaches a
 | **M4 Index + search** | SQLite schema, scanner, watcher, FTS5 | SQL, indexing, concurrency | Benchmarks meet targets |
 | **M5 API + CLI** | FastAPI routers, auth, SSE, Typer commands | HTTP security, async, CLI design | API security tests pass |
 | **M6 Web app** | Screens from `docs/design/ui-design.html` | React, data fetching, virtualised lists, a11y | Playwright AC-1…AC-5 green |
-| **M7 Release v0.1** | release-please, PyPI, README GIFs | Shipping | `uvx tether-ai` works on a clean machine |
+| **M7 Release v0.1** | release-please, PyPI, README GIFs | Shipping | `uvx tether-hub` works on a clean machine |
 | **R2…** | Engine, plans UI, transfer, sharing | Transactions, fault injection, containers | AC-6…AC-14 |
 
 **Your first week, concretely:**
@@ -1320,7 +1320,7 @@ Build in this order. Each milestone ends with something that runs, and teaches a
 - [ ] For risky releases: RC published and tested by at least one other person
 - [ ] Release PR: click **Approve workflows to run**, then check the version and changelog read well
 - [ ] Merge → watch `release.yml` → approve the `pypi` environment
-- [ ] Verify: `uvx tether-ai@X.Y.Z doctor`, `docker run ghcr.io/tether-org-ai/tether-ai:X.Y.Z`, website shows the new version
+- [ ] Verify: `uvx tether-hub@X.Y.Z doctor`, `docker run ghcr.io/tether-org-ai/tether-ai:X.Y.Z`, website shows the new version
 - [ ] Merge `main` back into `dev`
 - [ ] Announce (README badge, social)
 
