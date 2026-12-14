@@ -24,6 +24,7 @@ dependencies = [
     "fastapi>=0.168.0",
     "pydantic>=2.13",
     "pydantic-settings>=2.16.4",
+    "structlog>=26.1.0",
     "typer>=0.29",
     "uvicorn[standard]>=0.57.0",
 ]
