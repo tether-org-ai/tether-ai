@@ -1,0 +1,10 @@
+.git
+.venv
+**/node_modules
+**/__pycache__
+dist
+build
+site/dist
+site/.astro
+src/tether/web/dist
+.serena
