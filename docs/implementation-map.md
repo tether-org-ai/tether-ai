@@ -53,7 +53,7 @@ Goal: a runnable, tested, packaged empty app. `make dev` serves a page; `uvx --f
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 1.5.1 | [x] Hatch build hook: the wheel must contain `web/dist` | 🤖 | a wheel without the UI fails to build |
-| 1.5.2 | [ ] The server serves the built web app | 🤖 | the wheel serves the page |
+| 1.5.2 | [x] The server serves the built web app | 🤖 | the wheel serves the page |
 | 1.5.3 | [ ] CI: build the wheel and smoke-test it with `uvx` | 🤖 | CI green |
 | 1.5.4 | [ ] release-please switches to the Python strategy (version in `pyproject.toml`) | 🤖 | config validated |
 
