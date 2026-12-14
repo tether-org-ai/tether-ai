@@ -3,7 +3,7 @@ name: ci
 on:
   pull_request:
   push:
-    branches: [dev, main]
+    branches: [main]   # dev is checked through its pull requests
 
 permissions:
   contents: read

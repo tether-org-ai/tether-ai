@@ -3,7 +3,7 @@ name: codeql
 on:
   pull_request:
   push:
-    branches: [dev, main]
+    branches: [main]   # dev is checked through its pull requests
   schedule:
     - cron: "17 4 * * 1"   # weekly, Monday 04:17 UTC
 
