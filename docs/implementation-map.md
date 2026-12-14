@@ -27,10 +27,10 @@ Goal: a runnable, tested, packaged empty app. `make dev` serves a page; `uvx --f
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 1.2.1 | [ ] `pyproject.toml` (`tether-hub`, `src/tether`, commands `tether` and `tether-hub`), `uv.lock` | 🤖 | `uv sync` works in the dev image |
-| 1.2.2 | [ ] Version and CLI entry: `tether --version`, `tether doctor` (stub) | 🤖 | both commands run |
-| 1.2.3 | [ ] Tooling: ruff, mypy (strict), pytest with coverage, import-linter layers | 🤖 | `make lint test` pass |
-| 1.2.4 | [ ] CI: Python job (Ubuntu and macOS × 3.11 to 3.13), Dependabot for uv | 🤖 | CI green |
+| 1.2.1 | [x] `pyproject.toml` (`tether-hub`, `src/tether`, commands `tether` and `tether-hub`), `uv.lock` | 🤖 | `uv sync` works in the dev image |
+| 1.2.2 | [x] Version and CLI entry: `tether --version`, `tether doctor` (stub) | 🤖 | both commands run |
+| 1.2.3 | [x] Tooling: ruff, mypy (strict), pytest with coverage, import-linter layers | 🤖 | `make lint test` pass |
+| 1.2.4 | [x] CI: Python job (Ubuntu and macOS × 3.11 to 3.13), Dependabot for uv | 🤖 | CI green |
 
 ### Phase 1.3 · Server skeleton
 

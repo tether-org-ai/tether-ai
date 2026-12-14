@@ -36,3 +36,42 @@ jobs:
         with:
           args: --offline --no-progress --include-fragments=none './**/*.md'
           fail: true
+
+  python:
+    name: Python ${{ matrix.python }} on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: ${{ matrix.python }}
+          enable-cache: true
+      - name: Install (exact versions from uv.lock)
+        run: uv sync --locked
+      - name: Lint and format
+        run: uv run --frozen ruff check --output-format github && uv run --frozen ruff format --check
+      - name: Type check
+        run: uv run --frozen mypy
+      - name: Import layers
+        run: uv run --frozen lint-imports
+      - name: Tests
+        run: uv run --frozen pytest
+
+  python-ok:
+    # One stable check name for the branch ruleset, whatever the matrix contains.
+    name: Python
+    if: always()
+    needs: python
+    runs-on: ubuntu-latest
+    steps:
+      - name: All Python jobs passed
+        env:
+          RESULT: ${{ needs.python.result }}
+        run: test "$RESULT" = success
