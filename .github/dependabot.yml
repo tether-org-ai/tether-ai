@@ -1,6 +1,5 @@
 # Dependency updates go to dev, like every other change.
-# Ecosystems for the web app (npm/pnpm) and Docker are added when their
-# manifests land in the repository.
+# The Docker ecosystem is added when the production Dockerfile lands.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -26,3 +25,19 @@ updates:
     groups:
       python:
         patterns: ["*"]
+
+  - package-ecosystem: npm
+    directory: /web
+    target-branch: dev
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      web:
+        patterns: ["*"]
+    ignore:
+      # TypeScript 7 has no JavaScript API yet; typescript-eslint needs it.
+      - dependency-name: typescript
+        versions: [">=7"]
