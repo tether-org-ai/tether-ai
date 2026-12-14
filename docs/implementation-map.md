@@ -36,7 +36,7 @@ Goal: a runnable, tested, packaged empty app. `make dev` serves a page; `uvx --f
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 1.3.1 | [ ] FastAPI app factory with `/api/health` | 🤖 | test passes |
+| 1.3.1 | [x] FastAPI app factory with `/api/health` | 🤖 | test passes |
 | 1.3.2 | [ ] `tether serve` (Uvicorn, 127.0.0.1:8765, `--reload`, `--no-browser`) | 🤖 | `make dev` serves `/api/health` |
 
 ### Phase 1.4 · Web app skeleton
