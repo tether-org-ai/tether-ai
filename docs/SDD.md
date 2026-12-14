@@ -1112,7 +1112,7 @@ Only one server runs per data folder: `run/server.pid` plus a file lock. A secon
 ### 19.2 Upgrades and migrations
 
 - **`index.db`:** a schema mismatch deletes and rebuilds it (section 7.1).
-- **`history.db`:** numbered SQL files in `engine/migrations/` (`0001_init.sql`, ...). At start-up the app copies `history.db` to `history.db.bak-<version>`, then applies the missing files in one transaction.
+- **`history.db`:** numbered SQL files in `src/tether/infra/migrations/` (`0001_operations.sql`, ...), applied by `tether.infra.history_db`. At start-up the app copies `history.db` to `history.db.bak-<version>`, then applies the missing files in one transaction.
 - **`config.toml`:** a `config_version` key; old keys are migrated in code and the file is rewritten with a backup.
 - **Snapshots:** each manifest carries its format version, so undo works across upgrades. A snapshot that is too old to read is reported, never silently skipped.
 
