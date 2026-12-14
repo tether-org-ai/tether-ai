@@ -81,7 +81,7 @@ Goal: the types every other part is built on, the settings and data folder, safe
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 2.3.1 | [ ] Settings: defaults, `config.toml`, `TETHER_*` variables, CLI flags (in that order of precedence) | 🤖 | precedence tests pass |
+| 2.3.1 | [x] Settings: defaults, `config.toml`, `TETHER_*` variables, CLI flags (in that order of precedence) | 🤖 | precedence tests pass |
 | 2.3.2 | [ ] Data folder layout with private permissions (0700 folders, 0600 files) | 🤖 | permission tests pass |
 | 2.3.3 | [ ] `tether doctor` reports the settings sources and the data folder | 🤖 | doctor shows them |
 
