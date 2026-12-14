@@ -5,6 +5,8 @@ SHELL := /bin/bash
 export TETHER_UID := $(shell id -u)
 export TETHER_GID := $(shell id -g)
 
+# Docker would create these mount points as root inside the checkout; make them ours first.
+MOUNTS  := $(shell mkdir -p web/node_modules site/node_modules)
 COMPOSE := docker compose -f docker/compose.dev.yaml
 RUN     := $(COMPOSE) run --rm --no-deps tools
 
