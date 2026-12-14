@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Share a session</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&amp;family=IBM+Plex+Sans+Condensed:wght@500;600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#18202B}a:hover{color:#000}
+:focus-visible{outline:2px solid #3D63DD;outline-offset:2px}
+code{font-family:'IBM Plex Mono',monospace;font-size:12.5px}
+label.field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500}
+label.field input,label.field textarea{font:inherit;font-weight:400;font-size:14px;color:#18202B;border:1px solid #D5DAE1;border-radius:8px;padding:9px 12px;background:#FFFFFF}
+label.field textarea{resize:none;height:64px;line-height:20px}
+.hit{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:8px;border:1px solid #E1E4E9}
+.box{flex:none;width:18px;height:18px;border-radius:5px;background:#18202B;color:#fff;display:grid;place-items:center;margin-top:1px}
+.box.off{background:#FFFFFF;border:1.5px solid #9AA3B1;box-sizing:border-box}
+</style>
+</head>
+<body>
+<div style="min-height:100vh; box-sizing:border-box; padding:48px 20px; background:#4A525F; font-family:'IBM Plex Sans',system-ui,sans-serif; color:#18202B; font-size:14px">
+<div role="dialog" aria-modal="true" aria-labelledby="t-title" style="max-width:880px; margin:0 auto; background:#FFFFFF; border-radius:14px; overflow:hidden">
+
+<div style="display:flex; align-items:flex-start; gap:16px; padding:24px 28px 0">
+<div style="flex:1; min-width:0">
+<h1 id="t-title" style="margin:0; font-family:'IBM Plex Sans Condensed',sans-serif; font-weight:600; font-size:28px; line-height:34px">Share this session</h1>
+<p style="margin:4px 0 0; color:#566070">Fix flaky OAuth refresh test</p>
+</div>
+<a href="#" aria-label="Close" style="width:40px; height:40px; border-radius:8px; display:grid; place-items:center; color:#566070"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+</div>
+
+<div style="margin:20px 28px 0; padding:22px 24px; border-radius:12px; background:#18202B; color:#E6EAF0; display:flex; align-items:center; gap:20px">
+<span style="width:64px; height:64px; border-radius:14px; background:#FFFFFF; display:grid; place-items:center; flex:none; box-sizing:border-box"><img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMDAgMTAwIiBjbGFzcz0idy1mdWxsIiBmaWxsPSJoc2woMTQuOCwgNjMuMSUsIDU5LjYlKSI+PHBhdGggZD0ibTE5LjYgNjYuNSAxOS43LTExIC4zLTEtLjMtLjVoLTFsLTMuMy0uMi0xMS4yLS4zTDE0IDUzbC05LjUtLjUtMi40LS41TDAgNDlsLjItMS41IDItMS4zIDIuOS4yIDYuMy41IDkuNS42IDYuOS40TDM4IDQ5LjFoMS42bC4yLS43LS41LS40LS40LS40TDI5IDQxbC0xMC42LTctNS42LTQuMS0zLTItMS41LTItLjYtNC4yIDIuNy0zIDMuNy4zLjkuMiAzLjcgMi45IDggNi4xTDM3IDM2bDEuNSAxLjIuNi0uNC4xLS4zLS43LTEuMUwzMyAyNWwtNi0xMC40LTIuNy00LjMtLjctMi42Yy0uMy0xLS40LTItLjQtM2wzLTQuMkwyOCAwbDQuMi42TDMzLjggMmwyLjYgNiA0LjEgOS4zTDQ3IDI5LjlsMiAzLjggMSAzLjQuMyAxaC43di0uNWwuNS03LjIgMS04LjcgMS0xMS4yLjMtMy4yIDEuNi0zLjggMy0yTDYxIDIuNmwyIDIuOS0uMyAxLjgtMS4xIDcuN0w1OSAyNy4xbC0xLjUgOC4yaC45bDEtMS4xIDQuMS01LjQgNi45LTguNiAzLTMuNUw3NyAxM2wyLjMtMS44aDQuM2wzLjEgNC43LTEuNCA0LjktNC40IDUuNi0zLjcgNC43LTUuMyA3LjEtMy4yIDUuNy4zLjRoLjdsMTItMi42IDYuNC0xLjEgNy42LTEuMyAzLjUgMS42LjQgMS42LTEuNCAzLjQtOC4yIDItOS42IDItMTQuMyAzLjMtLjIuMS4yLjMgNi40LjYgMi44LjJoNi44bDEyLjYgMSAzLjMgMiAxLjkgMi43LS4zIDItNS4xIDIuNi02LjgtMS42LTE2LTMuOC01LjQtMS4zaC0uOHYuNGw0LjYgNC41IDguMyA3LjVMODkgODAuMWwuNSAyLjQtMS4zIDItMS40LS4yLTkuMi03LTMuNi0zLTgtNi44aC0uNXYuN2wxLjggMi43IDkuOCAxNC43LjUgNC41LS43IDEuNC0yLjYgMS0yLjctLjYtNS44LTgtNi05LTQuNy04LjItLjUuNC0yLjkgMzAuMi0xLjMgMS41LTMgMS4yLTIuNS0yLTEuNC0zIDEuNC02LjIgMS42LTggMS4zLTYuNCAxLjItNy45LjctMi42di0uMkg0OUw0MyA3MmwtOSAxMi4zLTcuMiA3LjYtMS43LjctMy0xLjUuMy0yLjhMMjQgODZsMTAtMTIuOCA2LTcuOSA0LTQuNi0uMS0uNWgtLjNMMTcuMiA3Ny40bC00LjcuNi0yLTIgLjItMyAxLTEgOC01LjVaIi8+PC9zdmc+" alt="" width="38" height="38" style="flex:none; border-radius:3px; display:block"></span>
+<div style="flex:1; min-width:0">
+<code style="font-size:14px; color:#FFFFFF; word-break:break-all">fix-flaky-oauth-refresh-test.tether</code>
+<div style="font-size:13px; color:#98A2B3; margin-top:4px">Claude Code session · 142 messages, 61 tool calls, 2 images · about 3.1 MB</div>
+</div>
+<svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#98A2B3" stroke-width="1.6" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M9 14l3 3 3-3"/></svg>
+</div>
+
+<div style="display:flex; flex-wrap:wrap; gap:28px; padding:24px 28px">
+<section style="flex:1 1 380px; min-width:0; display:flex; flex-direction:column; gap:16px">
+<h2 style="margin:0; font-size:16px; font-weight:600">What they get</h2>
+<ul style="list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:12px">
+<li style="display:flex; gap:12px"><span style="flex:none; width:26px; height:26px; border-radius:50%; background:#E3F1EA; color:#17603F; display:grid; place-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><span style="line-height:20px"><strong style="font-weight:600">The whole conversation,</strong> with tool output and thinking. In Claude Code it resumes exactly as it is here; other agents follow the usual transfer rules.</span></li>
+<li style="display:flex; gap:12px"><span style="flex:none; width:26px; height:26px; border-radius:50%; background:#E3F1EA; color:#17603F; display:grid; place-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span><span style="line-height:20px"><strong style="font-weight:600">Where the code was:</strong> <code>github.com/acme/billing-api</code>, branch <code>main</code> at <code>9c4e1f2</code>, so they can check out the same commit.</span></li>
+<li style="display:flex; gap:12px"><span style="flex:none; width:26px; height:26px; border-radius:50%; background:#FFF4D6; color:#6B4800; display:grid; place-items:center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="M12 8v5M12 16.5v.5"/></svg></span><span style="line-height:20px"><strong style="font-weight:600">2 files were not committed.</strong> Their contents are not in the package; push them if the other person needs them.</span></li>
+</ul>
+<label class="field">Shown as
+<input type="text" value="Sam">
+</label>
+<label class="field"><span>Note for them <span style="font-weight:400; color:#566070">(optional)</span></span>
+<textarea>The flaky test is fixed, but CI hasn't confirmed it yet. Pick up from the last message.</textarea>
+</label>
+</section>
+
+<section style="flex:1 1 300px; min-width:0; display:flex; flex-direction:column; gap:12px">
+<h2 style="margin:0; font-size:16px; font-weight:600">2 values look like secrets</h2>
+<p style="margin:0; font-size:13px; line-height:20px; color:#566070">Ticked values are replaced with <code>[hidden by sharer]</code>. Untick any you want to keep.</p>
+<div class="hit"><span class="box"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+<div style="min-width:0"><code style="color:#3B4452">STRIPE_KEY=sk_live_••••a91f</code><div style="font-size:13px; color:#566070; margin-top:2px">Bash output, 09:14</div></div></div>
+<div class="hit"><span class="box"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" aria-hidden="true"><path d="M5 12l5 5 9-10"/></svg></span>
+<div style="min-width:0"><code style="color:#3B4452">Authorization: Bearer ••••7c20</code><div style="font-size:13px; color:#566070; margin-top:2px">Read of <code>.env.test</code>, 09:20</div></div></div>
+<p style="margin:4px 0 0; font-size:13px; line-height:20px; color:#566070">Nothing changes on this computer. Send the file however you like; Tether.ai doesn't upload it anywhere.</p>
+</section>
+</div>
+
+<div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:16px 28px; border-top:1px solid #E1E4E9; background:#F8F9FB">
+<span style="font-size:13px; color:#566070">Saves to <code>~/Downloads</code></span>
+<span style="flex:1"></span>
+<a href="#" style="height:40px; padding:0 16px; border-radius:8px; font-weight:500; text-decoration:none; display:inline-flex; align-items:center; color:#566070">Cancel</a>
+<a href="#" style="height:40px; padding:0 20px; border-radius:8px; background:#18202B; color:#FFFFFF; font-weight:600; text-decoration:none; display:inline-flex; align-items:center">Save package</a>
+</div>
+</div>
+</div>
+</body>
+</html>
