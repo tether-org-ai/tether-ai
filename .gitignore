@@ -34,3 +34,4 @@ site/.astro/
 .env.*
 !.env.example
 .claude/settings.local.json
+*.tsbuildinfo

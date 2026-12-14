@@ -3,5 +3,6 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 export TETHER_UID="$(id -u)" TETHER_GID="$(id -g)"
+mkdir -p web/node_modules site/node_modules   # mount points Docker would otherwise create as root
 exec docker compose -f docker/compose.dev.yaml run --rm --no-deps -T tools \
   uvx pre-commit run --hook-stage commit-msg --commit-msg-filename "$1"
