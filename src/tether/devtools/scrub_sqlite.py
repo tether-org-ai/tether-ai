@@ -19,12 +19,105 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from tether.devtools.scrub_json import scrub_value
-from tether.devtools.scrub_text import SECRET_KEY, TextScrubber
+from tether.devtools.scrub_text import REDACTED, SECRET_KEY, TextScrubber
 
 SECRET_TABLE = re.compile(r"(credential|secret|token|cookie|password|auth|env_secret|account)", re.IGNORECASE)
 FTS_SHADOW_PARTS = ("data", "idx", "content", "docsize", "config")
 KEY_COLUMNS = ("key", "k")
-WORD = re.compile(r"[A-Za-z][A-Za-z.\-]{0,39}")
+WORD = re.compile(r"[A-Za-z][A-Za-z\-]{0,39}")
+# Words that make up the key names adapters look rows up by (VS Code workbench keys, Cursor, OpenCode, Antigravity).
+# A key part outside this list is scrubbed like any other text; add words with --keep-word after reviewing them.
+KEY_VOCABULARY = frozenset(
+    [
+        "workbench",
+        "panel",
+        "sidebar",
+        "view",
+        "views",
+        "viewlet",
+        "editor",
+        "explorer",
+        "terminal",
+        "debug",
+        "scm",
+        "extensions",
+        "chat",
+        "agent",
+        "agents",
+        "composer",
+        "composerData",
+        "composerHeaders",
+        "cursorAuth",
+        "cursor",
+        "anysphere",
+        "mcp",
+        "memento",
+        "telemetry",
+        "storage",
+        "state",
+        "agentKv",
+        "blob",
+        "blobs",
+        "bubble",
+        "bubbleId",
+        "checkpoint",
+        "checkpointId",
+        "codeBlockDiff",
+        "messageRequestContext",
+        "history",
+        "conversation",
+        "conversations",
+        "session",
+        "sessions",
+        "workspace",
+        "workspaces",
+        "project",
+        "projects",
+        "settings",
+        "config",
+        "theme",
+        "layout",
+        "activity",
+        "bar",
+        "status",
+        "last",
+        "active",
+        "selected",
+        "recent",
+        "opened",
+        "files",
+        "folders",
+        "tabs",
+        "groups",
+        "ItemTable",
+        "cursorDiskKV",
+        "global",
+        "user",
+        "profile",
+        "profiles",
+        "notification",
+        "notifications",
+        "onboarding",
+        "welcome",
+        "version",
+        "migration",
+        "migrations",
+        "lastUpdated",
+        "created",
+        "updated",
+        "time",
+        "id",
+        "ids",
+        "name",
+        "title",
+        "data",
+        "content",
+        "text",
+        "application",
+        "application-support",
+        "applicationSupport",
+    ]
+)
 
 
 @dataclass
@@ -38,28 +131,38 @@ def _quote(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-def scrub_key_name(value: str, scrubber: TextScrubber) -> str:
+def scrub_key_name(value: str, scrubber: TextScrubber, extra_words: frozenset[str] = frozenset()) -> str:
     """A key such as composerData:<uuid> or workbench.panel.sidebar: the adapters look rows up by these names.
 
-    Each part between ':' and '/' is kept only when it is a plain word without the user's name; ids are replaced
-    consistently and everything else goes through the full scrubber.
+    The key is split at ':' '/' and '.'; a word stays only when it is in KEY_VOCABULARY (or the caller's extra
+    words) and does not contain the user's name. Anything else, ids and paths included, goes through the full
+    scrubber. A key that holds the home folder or a path is scrubbed as a whole.
     """
+    if scrubber.home in value or scrubber.username.lower() in value.lower():
+        return scrubber.text(value, "")
+    vocabulary = KEY_VOCABULARY | extra_words
 
-    def part(token: str) -> str:
-        if WORD.fullmatch(token) and scrubber.username.lower() not in token.lower():
+    def word(token: str) -> str:
+        if token in vocabulary or token.lower() in {w.lower() for w in vocabulary}:
             return token
         return scrubber.text(token, "")
 
-    return re.sub(r"[^:/]+", lambda m: part(m.group(0)), value)
+    return re.sub(r"[A-Za-z0-9_\-]+", lambda m: word(m.group(0)), value)
 
 
 def _scrub_cell(
-    value: object, column: str, scrubber: TextScrubber, report: SqliteReport, where: str, row_key: str = ""
+    value: object,
+    column: str,
+    scrubber: TextScrubber,
+    report: SqliteReport,
+    where: str,
+    row_key: str = "",
+    extra_words: frozenset[str] = frozenset(),
 ) -> object:
     if isinstance(value, str) and column in KEY_COLUMNS:
-        return scrub_key_name(value, scrubber)
-    if isinstance(value, str) and row_key and column not in KEY_COLUMNS:
-        return scrub_value(value, scrubber, row_key)
+        return scrub_key_name(value, scrubber, extra_words)
+    if isinstance(value, str) and row_key and SECRET_KEY.search(row_key):
+        return REDACTED  # a row keyed like a secret keeps no value; the row's key may only make this stricter
     if isinstance(value, str):
         return scrub_value(value, scrubber, column)
     if isinstance(value, bytes):
@@ -68,12 +171,14 @@ def _scrub_cell(
         except UnicodeDecodeError:
             report.zeroed_blobs[where] = report.zeroed_blobs.get(where, 0) + 1
             return bytes(len(value))
-        scrubbed = scrub_value(text, scrubber, row_key or column)
+        scrubbed = scrub_value(text, scrubber, column)
         return scrubbed.encode("utf-8") if isinstance(scrubbed, str) else json.dumps(scrubbed).encode()
     return value
 
 
-def scrub_sqlite(source: Path, target: Path, scrubber: TextScrubber) -> SqliteReport:
+def scrub_sqlite(
+    source: Path, target: Path, scrubber: TextScrubber, extra_key_words: frozenset[str] = frozenset()
+) -> SqliteReport:
     report = SqliteReport()
     src = sqlite3.connect(f"file:{source}?mode=ro", uri=True)
     dst = sqlite3.connect(target)
@@ -109,7 +214,7 @@ def scrub_sqlite(source: Path, target: Path, scrubber: TextScrubber) -> SqliteRe
                     if isinstance(key, str) and SECRET_KEY.search(key):
                         dst.execute(f"DELETE FROM {_quote(name)} WHERE {_quote(key_column)} = ?", (key,))  # noqa: S608
                         report.deleted_secret_keys += 1
-            _scrub_rows(dst, name, columns, scrubber, report)
+            _scrub_rows(dst, name, columns, scrubber, report, extra_key_words)
         for name in fts:  # full-text indexes keep copies of the words: drop them and recreate them empty
             create = next(sql for table, sql in tables if table == name)
             dst.execute(f"DROP TABLE {_quote(name)}")
@@ -130,7 +235,12 @@ def _row_key(columns: list[str], values: list[object]) -> str:
 
 
 def _scrub_rows(
-    db: sqlite3.Connection, table: str, columns: list[str], scrubber: TextScrubber, report: SqliteReport
+    db: sqlite3.Connection,
+    table: str,
+    columns: list[str],
+    scrubber: TextScrubber,
+    report: SqliteReport,
+    extra_words: frozenset[str],
 ) -> None:
     has_rowid = True
     try:
@@ -142,8 +252,10 @@ def _scrub_rows(
         rows = db.execute(f"SELECT rowid, {column_list} FROM {_quote(table)}").fetchall()  # noqa: S608
         assignments = ", ".join(f"{_quote(c)} = ?" for c in columns)
         for rowid, *values in rows:
+            row_key = _row_key(columns, values)
             cleaned = [
-                _scrub_cell(v, c, scrubber, report, f"{table}.{c}") for c, v in zip(columns, values, strict=True)
+                _scrub_cell(v, c, scrubber, report, f"{table}.{c}", row_key, extra_words)
+                for c, v in zip(columns, values, strict=True)
             ]
             db.execute(f"UPDATE {_quote(table)} SET {assignments} WHERE rowid = ?", (*cleaned, rowid))  # noqa: S608
         return
@@ -153,6 +265,7 @@ def _scrub_rows(
     for values in rows:
         row_key = _row_key(columns, list(values))
         cleaned = [
-            _scrub_cell(v, c, scrubber, report, f"{table}.{c}", row_key) for c, v in zip(columns, values, strict=True)
+            _scrub_cell(v, c, scrubber, report, f"{table}.{c}", row_key, extra_words)
+            for c, v in zip(columns, values, strict=True)
         ]
         db.execute(f"INSERT INTO {_quote(table)} ({column_list}) VALUES ({placeholders})", cleaned)  # noqa: S608

@@ -43,7 +43,11 @@ KEEP_NAMES = {
     "prompt-history.jsonl", "codex.db", "conversation-search.db", "data.sqlite",
 }  # fmt: skip
 UUID_IN_NAME = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
-STRUCTURAL_NAME = re.compile(r"^[a-z_-]{0,24}$")
+UUID_NAME = re.compile(
+    r"^(?P<prefix>(rollout|agent|local|deleted|session|conversation)[_-])(?P<stamp>[0-9T:.-]*)"
+    r"(?P<uuid>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"
+    r"(?P<ext>\.(jsonl|json|db|sqlite|md|pb))?$"
+)
 
 
 def _target_name(scrubber: TextScrubber, name: str) -> str:
@@ -53,14 +57,28 @@ def _target_name(scrubber: TextScrubber, name: str) -> str:
     encoded_home = scrubber.home.rstrip("/").replace("/", "-").replace(".", "-")
     if name.startswith(encoded_home):
         return scrubber.encoded_folder(name)
-    if UUID_IN_NAME.search(name):
-        replaced = UUID_IN_NAME.sub(lambda m: scrubber.uuid(m.group(0)), name)
-        outside = UUID_IN_NAME.sub("", name)
-        return replaced if STRUCTURAL_NAME.match(re.sub(r"[0-9T:.-]+", "", outside)) else scrubber.segment(replaced)
+    named = UUID_NAME.match(name)
+    if named:  # a known prefix, a timestamp, an id and a known extension: only the id is replaced
+        return (
+            named.group("prefix")
+            + named.group("stamp")
+            + scrubber.uuid(named.group("uuid"))
+            + (named.group("ext") or "")
+        )
+    if UUID_IN_NAME.fullmatch(name):
+        return scrubber.uuid(name)
+    if UUID_IN_NAME.search(name):  # anything else around an id may be private: hash the whole name
+        return scrubber.segment(UUID_IN_NAME.sub(lambda m: scrubber.uuid(m.group(0)), name))
     return scrubber.segment(name)
 
 
-def scrub_tree(source: Path, target: Path, scrubber: TextScrubber, extra_terms: list[str] | None = None) -> TreeReport:
+def scrub_tree(
+    source: Path,
+    target: Path,
+    scrubber: TextScrubber,
+    extra_terms: list[str] | None = None,
+    key_words: frozenset[str] = frozenset(),
+) -> TreeReport:
     report = TreeReport()
     if target.exists() and any(target.iterdir()):
         raise FileExistsError(f"{target} is not empty")
@@ -86,7 +104,7 @@ def scrub_tree(source: Path, target: Path, scrubber: TextScrubber, extra_terms: 
         suffix = path.suffix.lower()
         try:
             if head == SQLITE_MAGIC:
-                report.sqlite[rel_text] = scrub_sqlite(path, out, scrubber)
+                report.sqlite[rel_text] = scrub_sqlite(path, out, scrubber, key_words)
             elif suffix == ".jsonl":
                 out.write_text(scrub_jsonl_text(path.read_text(encoding="utf-8"), scrubber), encoding="utf-8")
             elif suffix == ".json":
@@ -113,11 +131,22 @@ def leftover_terms(scrubber: TextScrubber, extra: list[str]) -> list[str]:
     return sorted({t for t in terms if t and len(t) >= 3})
 
 
+def _variants(term: str) -> list[bytes]:
+    """The ways a term can sit in a file: UTF-8, UTF-16 either way, and JSON-escaped (slashes as \\/)."""
+    forms = {term, term.replace("/", "\\/")}
+    out: list[bytes] = []
+    for form in forms:
+        low = form.lower()
+        out += [low.encode("utf-8"), low.encode("utf-16-le"), low.encode("utf-16-be")]
+    return out
+
+
 def find_leftovers(folder: Path, scrubber: TextScrubber, extra: list[str] | None = None) -> list[str]:
     """Search every file (and file name) for the user name, the home folder, emails that aren't example.com
-    and anything in `extra`. Returns "path: term" lines; empty means clean."""
+    and anything in `extra`, in UTF-8, UTF-16 and JSON-escaped forms. Returns "path: term" lines; empty means clean."""
     terms = leftover_terms(scrubber, extra or [])
-    email = re.compile(rb"[A-Za-z0-9._%+-]+@(?!example\.com)[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+    email = re.compile(rb"[A-Za-z0-9._%+-]+@(?!example\.com(?![A-Za-z0-9.-]))[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+    email16 = re.compile("[A-Za-z0-9._%+-]+@(?!example\\.com(?![A-Za-z0-9.-]))[A-Za-z0-9.-]+\\.[A-Za-z]{2,}")
     found: list[str] = []
     for path in sorted(folder.rglob("*")):
         rel = path.relative_to(folder).as_posix()
@@ -129,9 +158,13 @@ def find_leftovers(folder: Path, scrubber: TextScrubber, extra: list[str] | None
         data = path.read_bytes()
         lowered = data.lower()
         for term in terms:
-            if term.lower().encode() in lowered:
+            if any(variant in lowered for variant in _variants(term)):
                 found.append(f"{rel}: contains {term!r}")
-        if email.search(data):
+        if email.search(data) or any(
+            email16.search(data[offset:].decode(enc, "ignore"))
+            for enc in ("utf-16-le", "utf-16-be")
+            for offset in (0, 1)
+        ):
             found.append(f"{rel}: contains an email address")
     return found
 

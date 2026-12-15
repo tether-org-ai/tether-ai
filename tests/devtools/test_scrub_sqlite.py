@@ -139,3 +139,36 @@ def test_key_names_are_scrubbed_and_secret_keys_deleted_in_any_key_column(tmp_pa
     assert "workbench.panel.sidebar" in keys
     assert any(k.startswith("composerData:") and "0d04ac5e" not in k for k in keys)
     assert not any("alice" in k for k in keys)
+
+
+def test_unknown_words_in_key_names_are_scrubbed_but_vocabulary_words_stay(tmp_path: Path) -> None:
+    source, target = tmp_path / "src.db", tmp_path / "out.db"
+    db = sqlite3.connect(source)
+    db.execute("CREATE TABLE ItemTable (key TEXT, value TEXT)")
+    for key in ["workbench.panel.sidebar", "acme-billing.lastOpened", "projects/acme-billing", "/home/alice/code/x"]:
+        db.execute("INSERT INTO ItemTable VALUES (?, ?)", (key, "v"))
+    db.commit()
+    db.close()
+    scrub_sqlite(source, target, TextScrubber(home=HOME, salt=b"s"))
+    keys = [r[0] for r in sqlite3.connect(target).execute("SELECT key FROM ItemTable")]
+    assert "workbench.panel.sidebar" in keys
+    assert not any("acme" in k.lower() or "alice" in k.lower() or "billing" in k.lower() for k in keys)
+    # a word the reviewer approved can be allowed explicitly
+    out2 = tmp_path / "out2.db"
+    scrub_sqlite(source, out2, TextScrubber(home=HOME, salt=b"s"), frozenset({"lastOpened"}))
+    assert any(k.endswith(".lastOpened") for (k,) in sqlite3.connect(out2).execute("SELECT key FROM ItemTable"))
+
+
+def test_a_row_key_can_make_scrubbing_stricter_but_never_looser(tmp_path: Path) -> None:
+    source, target = tmp_path / "src.db", tmp_path / "out.db"
+    db = sqlite3.connect(source)
+    db.execute("CREATE TABLE kv (k TEXT, type TEXT)")
+    db.execute("INSERT INTO kv VALUES ('model', 'acme-internal-2')")  # a structural row key must not keep the value
+    db.execute("INSERT INTO kv VALUES ('sessionToken', 'whatever')")  # secret-looking keys are deleted anyway
+    db.commit()
+    db.close()
+    scrub_sqlite(source, target, TextScrubber(home=HOME, salt=b"s"))
+    rows = sqlite3.connect(target).execute("SELECT k, type FROM kv").fetchall()
+    assert rows
+    assert all("acme" not in value for _key, value in rows)
+    assert all(key != "sessionToken" for key, _value in rows)

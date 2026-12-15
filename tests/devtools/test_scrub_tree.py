@@ -86,3 +86,34 @@ def test_cli_command_reports_clean_and_failure(tmp_path: Path) -> None:
     assert bad.exit_code == 1
     assert "still holds private data" in bad.output
     assert not (tmp_path / "bad").exists()
+
+
+def test_file_names_keep_known_affixes_and_hide_everything_else(tmp_path: Path) -> None:
+    from tether.devtools.scrub_tree import _target_name
+
+    s = TextScrubber(home=HOME, salt=b"s")
+    uid = "0d04ac5e-7f04-4c5f-a934-56ec978ecfe4"
+    ok = _target_name(s, f"rollout-2026-12-14T10-00-00-{uid}.jsonl")
+    assert ok.startswith("rollout-2026-12-14T10-00-00-")
+    assert ok.endswith(".jsonl")
+    assert uid not in ok
+    for private in (f"acme-billing-{uid}.jsonl", f"{uid}-alice-notes.md", f"local_{uid}.secret-project"):
+        assert "acme" not in _target_name(s, private)
+        assert "alice" not in _target_name(s, private)
+        assert "secret" not in _target_name(s, private)
+    assert _target_name(s, uid) != uid
+
+
+def test_leftover_check_sees_utf16_json_escaped_and_lookalike_emails(tmp_path: Path) -> None:
+    out = tmp_path / "fixture"
+    out.mkdir()
+    s = TextScrubber(home=HOME, salt=b"s")
+    (out / "wide.txt").write_bytes("path /home/alice/x".encode("utf-16-le"))
+    (out / "escaped.json").write_text('{"p": "\\/home\\/alice\\/code"}')
+    (out / "mail.txt").write_text("bob@example.com.evil.dz")
+    (out / "fine.txt").write_text("user1@example.com")
+    found = "\n".join(find_leftovers(out, s))
+    assert "wide.txt" in found
+    assert "escaped.json" in found
+    assert "mail.txt" in found
+    assert "fine.txt" not in found

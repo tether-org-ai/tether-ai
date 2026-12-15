@@ -51,6 +51,9 @@ def scrub(
     home: Annotated[
         Path | None, typer.Option(help="The real home folder whose name must not survive (default: yours).")
     ] = None,
+    keep_word: Annotated[
+        list[str] | None, typer.Option("--keep-word", help="Extra words that may stay in database key names.")
+    ] = None,
     also: Annotated[
         list[str] | None, typer.Option(help="Extra words that must not survive (project or company names).")
     ] = None,
@@ -61,7 +64,7 @@ def scrub(
 
     scrubber = TextScrubber(home=str(home or Path.home()))
     try:
-        result = scrub_tree(source, target, scrubber, also)
+        result = scrub_tree(source, target, scrubber, also, frozenset(keep_word or []))
     except FileExistsError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(2) from exc
