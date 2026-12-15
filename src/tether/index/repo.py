@@ -1,0 +1,237 @@
+"""Read and write index.db rows (SDD 7.1). Secrets are masked before they reach the index (FR-MCP-03): the index
+holds what the screens show, never a clear value."""
+
+import hashlib
+import json
+import sqlite3
+from collections.abc import Iterable, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+from tether.domain.extensions import McpEntry, Skill, mask_secret
+from tether.domain.identity import Profile, SessionRef
+from tether.domain.session import SessionMeta, SessionSource
+
+TIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
+
+
+def iso(moment: datetime) -> str:
+    """UTC, fixed width: text order is time order, so indexes on these columns sort correctly."""
+    return moment.astimezone(UTC).strftime(TIME_FORMAT)
+
+
+def parse_iso(text: str) -> datetime:
+    return datetime.strptime(text, TIME_FORMAT).replace(tzinfo=UTC)
+
+
+def _key(*parts: object) -> str:
+    return hashlib.sha256("\0".join(str(p) for p in parts).encode()).hexdigest()[:16]
+
+
+def mask_spec(entry: McpEntry) -> str:
+    """The server definition as the screens show it: secrets masked, other keys of the native entry listed by name."""
+    server = entry.server
+    return json.dumps(
+        {
+            "command": server.command,
+            "args": server.args,
+            "url": server.url,
+            "env": {k: mask_secret(v.get_secret_value()) for k, v in sorted(server.env.items())},
+            "headers": {k: mask_secret(v.get_secret_value()) for k, v in sorted(server.headers.items())},
+            "extra_keys": sorted(server.extra),
+        },
+        sort_keys=True,
+    )
+
+
+class Repo:
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self.conn = conn
+
+    # --- profiles --------------------------------------------------------------------------------
+
+    def upsert_profile(
+        self, profile: Profile, *, agent_version: str | None = None, writable: bool = False, now: datetime | None = None
+    ) -> None:
+        account = profile.account
+        self.conn.execute(
+            """INSERT INTO profiles (id, agent, kind, root, label, account_uuid, org_uuid, email, display_name,
+                                      agent_version, writable, detected_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET agent=excluded.agent, kind=excluded.kind, root=excluded.root,
+                 label=excluded.label, account_uuid=excluded.account_uuid, org_uuid=excluded.org_uuid,
+                 email=excluded.email, display_name=excluded.display_name, agent_version=excluded.agent_version,
+                 writable=excluded.writable, detected_at=excluded.detected_at""",
+            (
+                profile.id,
+                profile.agent,
+                profile.kind,
+                str(profile.root),
+                profile.label,
+                account.account_uuid if account else None,
+                account.org_uuid if account else None,
+                account.email if account else None,
+                account.display_name if account else None,
+                agent_version,
+                int(writable),
+                iso(now or datetime.now(UTC)),
+            ),
+        )
+
+    def profile_ids(self) -> set[str]:
+        return {row["id"] for row in self.conn.execute("SELECT id FROM profiles")}
+
+    def delete_profile(self, profile_id: str) -> None:
+        """Remove a profile and, through the cascade, its sessions. Their message text and the profile's skills and
+        MCP entries go too."""
+        self.conn.execute(
+            "DELETE FROM messages_fts WHERE session_key IN (SELECT key FROM sessions WHERE profile_id=?)", (profile_id,)
+        )
+        self.conn.execute("DELETE FROM skills WHERE profile_id = ?", (profile_id,))
+        self.conn.execute("DELETE FROM mcp_entries WHERE profile_id = ?", (profile_id,))
+        self.conn.execute("DELETE FROM profiles WHERE id = ?", (profile_id,))
+
+    # --- sessions --------------------------------------------------------------------------------
+
+    def upsert_session(self, meta: SessionMeta, *, est_tokens: int | None = None, now: datetime | None = None) -> None:
+        self.conn.execute(
+            """INSERT INTO sessions (key, agent, profile_id, native_id, title, cwd, created_at, updated_at,
+                 message_count, size_bytes, est_tokens, models, surfaces, account_uuid, archived, listed_in, sources,
+                 fingerprint, live, indexed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               ON CONFLICT(key) DO UPDATE SET title=excluded.title, cwd=excluded.cwd, created_at=excluded.created_at,
+                 updated_at=excluded.updated_at, message_count=excluded.message_count,
+                 size_bytes=excluded.size_bytes, est_tokens=excluded.est_tokens, models=excluded.models,
+                 surfaces=excluded.surfaces, account_uuid=excluded.account_uuid, archived=excluded.archived,
+                 listed_in=excluded.listed_in, sources=excluded.sources, fingerprint=excluded.fingerprint,
+                 live=excluded.live, indexed_at=excluded.indexed_at""",
+            (
+                meta.key,
+                meta.ref.agent,
+                meta.ref.profile_id,
+                meta.ref.native_id,
+                meta.title,
+                str(meta.cwd) if meta.cwd else None,
+                iso(meta.created_at),
+                iso(meta.updated_at),
+                meta.message_count,
+                meta.size_bytes,
+                est_tokens,
+                json.dumps(meta.models),
+                json.dumps(meta.surfaces),
+                meta.account_uuid,
+                int(meta.archived),
+                json.dumps(meta.listed_in),
+                json.dumps([s.model_dump(mode="json") for s in meta.sources]),
+                meta.fingerprint,
+                int(meta.live),
+                iso(now or datetime.now(UTC)),
+            ),
+        )
+
+    def session_fingerprints(self, profile_id: str) -> dict[str, str]:
+        rows = self.conn.execute("SELECT key, fingerprint FROM sessions WHERE profile_id = ?", (profile_id,))
+        return {row["key"]: row["fingerprint"] for row in rows}
+
+    def delete_sessions(self, keys: Iterable[str]) -> None:
+        for key in keys:
+            self.conn.execute("DELETE FROM messages_fts WHERE session_key = ?", (key,))
+            self.conn.execute("DELETE FROM sessions WHERE key = ?", (key,))
+
+    def get_session(self, key: str) -> SessionMeta | None:
+        row = self.conn.execute("SELECT * FROM sessions WHERE key = ?", (key,)).fetchone()
+        return self._meta(row) if row else None
+
+    def set_live(self, keys: Iterable[str], live: bool) -> None:
+        for key in keys:
+            self.conn.execute("UPDATE sessions SET live = ? WHERE key = ?", (int(live), key))
+
+    @staticmethod
+    def _meta(row: sqlite3.Row) -> SessionMeta:
+        return SessionMeta(
+            ref=SessionRef(agent=row["agent"], profile_id=row["profile_id"], native_id=row["native_id"]),
+            title=row["title"],
+            cwd=Path(row["cwd"]) if row["cwd"] else None,
+            created_at=parse_iso(row["created_at"]),
+            updated_at=parse_iso(row["updated_at"]),
+            message_count=row["message_count"],
+            size_bytes=row["size_bytes"],
+            models=json.loads(row["models"]),
+            surfaces=json.loads(row["surfaces"]),
+            account_uuid=row["account_uuid"],
+            archived=bool(row["archived"]),
+            listed_in=json.loads(row["listed_in"]),
+            sources=[SessionSource.model_validate(s) for s in json.loads(row["sources"])],
+            fingerprint=row["fingerprint"],
+            live=bool(row["live"]),
+        )
+
+    # --- message text ----------------------------------------------------------------------------
+
+    def replace_messages(self, session_key: str, rows: Sequence[tuple[str, str, str, str]]) -> None:
+        """Replace a session's searchable text. Rows are (message_id, role, timestamp, text)."""
+        self.conn.execute("DELETE FROM messages_fts WHERE session_key = ?", (session_key,))
+        self.conn.executemany(
+            "INSERT INTO messages_fts (text, session_key, message_id, role, ts) VALUES (?, ?, ?, ?, ?)",
+            [(text, session_key, message_id, role, ts) for message_id, role, ts, text in rows],
+        )
+
+    # --- skills and MCP --------------------------------------------------------------------------
+
+    def replace_skills(self, profile_id: str, skills: Iterable[Skill], now: datetime | None = None) -> None:
+        stamp = iso(now or datetime.now(UTC))
+        self.conn.execute("DELETE FROM skills WHERE profile_id = ?", (profile_id,))
+        self.conn.executemany(
+            """INSERT OR REPLACE INTO skills (key, agent, profile_id, scope, project, name, description, path,
+                                               content_hash, indexed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            [
+                (
+                    _key(s.agent, s.profile_id, s.scope, s.project, s.name, s.path),
+                    s.agent,
+                    s.profile_id,
+                    s.scope,
+                    str(s.project) if s.project else None,
+                    s.name,
+                    s.description,
+                    str(s.path),
+                    s.content_hash,
+                    stamp,
+                )
+                for s in skills
+            ],
+        )
+
+    def replace_mcp(self, profile_id: str, entries: Iterable[McpEntry], now: datetime | None = None) -> None:
+        stamp = iso(now or datetime.now(UTC))
+        self.conn.execute("DELETE FROM mcp_entries WHERE profile_id = ?", (profile_id,))
+        self.conn.executemany(
+            """INSERT OR REPLACE INTO mcp_entries (key, agent, profile_id, scope, project, source, name, transport,
+                                                    enabled, spec_masked, spec_hash, indexed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            [
+                (
+                    _key(e.agent, e.profile_id, e.scope, e.source, e.project, e.server.name),
+                    e.agent,
+                    e.profile_id,
+                    e.scope,
+                    str(e.project) if e.project else None,
+                    str(e.source),
+                    e.server.name,
+                    e.server.transport,
+                    int(e.server.enabled),
+                    mask_spec(e),
+                    e.spec_hash,
+                    stamp,
+                )
+                for e in entries
+            ],
+        )
+
+    # --- meta ------------------------------------------------------------------------------------
+
+    def set_meta(self, key: str, value: str) -> None:
+        self.conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
+
+    def get_meta(self, key: str) -> str | None:
+        row = self.conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+        return str(row["value"]) if row else None
