@@ -41,6 +41,7 @@ KEEP_NAMES = {
     "hooks.json", "rules.json", "plugin.json", "version.json", "agent-host-version.json", "active_sessions.json",
     "external_agent_session_imports.json", "app_storage.json", "window_state.json", "frecency.jsonl", "model.json",
     "prompt-history.jsonl", "codex.db", "conversation-search.db", "data.sqlite",
+    "skills",  # the folder adapters list skills from; the skill folders inside it are still renamed
 }  # fmt: skip
 UUID_IN_NAME = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 UUID_NAME = re.compile(
