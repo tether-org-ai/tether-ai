@@ -30,6 +30,7 @@ CODES: dict[str, tuple[int, str]] = {
     "VERIFY_FAILED": (500, "The write was rolled back after the check"),
     "UNAUTHENTICATED": (401, "Sign in first"),
     "INVALID_CREDENTIALS": (401, "Wrong username or password"),
+    "WRONG_CURRENT_PASSWORD": (403, "The current password is wrong"),
     "TOO_MANY_ATTEMPTS": (429, "Too many failed sign-in attempts"),
     "ALREADY_SET_UP": (409, "The admin account already exists"),
     "SETUP_CODE_INVALID": (403, "The setup code is missing or wrong"),

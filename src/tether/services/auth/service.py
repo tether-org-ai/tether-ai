@@ -37,6 +37,21 @@ class Login:
 
 
 @dataclass(frozen=True)
+class AccountInfo:
+    username: str
+    created_at: str
+    password_changed_at: str
+
+
+@dataclass(frozen=True)
+class AccountChange:
+    account: AccountInfo
+    username_changed: bool
+    password_changed: bool
+    other_sessions_ended: int
+
+
+@dataclass(frozen=True)
 class AuthStatus:
     setup_required: bool
     authenticated: bool
@@ -232,3 +247,89 @@ class AuthService:
             authenticated=session is not None,
             username=admin.username if session and admin else None,
         )
+
+    # --- the account: username, password, sessions -------------------------------------------------------------
+
+    def account(self) -> AccountInfo:
+        with self.services.history() as conn:
+            admin = AdminStore(conn).get()
+        if admin is None:  # pragma: no cover - a signed-in session implies an admin
+            raise InvalidCredentials
+        return AccountInfo(admin.username, admin.created_at, admin.password_changed_at)
+
+    def change_account(
+        self,
+        session_id: str,
+        current_password: str,
+        *,
+        new_username: str | None,
+        new_password: str | None,
+        address: str,
+    ) -> AccountChange:
+        """Change the username, the password or both. The current password is required and is checked under the same
+        back-off as signing in, so a stolen session cannot be used to guess it. The new values are checked first (that
+        needs no secret), then everything is written in one transaction; a new password ends every other session."""
+        if new_username is None and new_password is None:
+            raise ValueError("nothing to change")
+        with self.services.history() as conn:
+            before = AdminStore(conn).get()
+        if before is None:  # pragma: no cover - a signed-in session implies an admin
+            raise InvalidCredentials
+        name = normalise_username(new_username) if new_username is not None else before.username  # UsernameError
+        if new_password is not None:
+            check_policy(new_password, name)  # PasswordPolicyError
+
+        wait = self.throttle.begin(address)
+        if wait > 0:
+            log.warning("account_change_blocked", client=address, retry_after_s=round(wait))
+            raise TooManyAttempts(wait)
+        try:
+            ended = self._apply_account_change(session_id, current_password, before, name, new_password)
+        except InvalidCredentials:
+            failure = self.throttle.fail(address)
+            log.warning("account_change_refused", client=address, failures=failure.failures)
+            raise
+        except BaseException:
+            self.throttle.abandon(address)
+            raise
+        self.throttle.succeed(address)
+        username_changed = name != before.username
+        if username_changed:
+            log.info("username_changed", old=before.username, new=name, client=address)
+        if new_password is not None:
+            log.info("password_changed", username=name, sessions_ended=ended, client=address)
+        return AccountChange(self.account(), username_changed, new_password is not None, ended)
+
+    def _apply_account_change(
+        self, session_id: str, current_password: str, before: Admin, name: str, new_password: str | None
+    ) -> int:
+        with self._hashing, self.services.history() as conn:
+            store = AdminStore(conn)
+            if not self.passwords.verify(before.password_hash, current_password).ok:
+                raise InvalidCredentials
+            new_hash = self.passwords.hash(new_password) if new_password is not None else None
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if name != before.username:
+                    store.set_username(name)
+                ended = 0
+                if new_hash is not None:
+                    store.set_password_hash(new_hash)
+                    ended = self._sessions(conn).end_all(keep=session_id)
+                conn.execute("COMMIT")
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+        return ended
+
+    def list_sessions(self) -> list[Session]:
+        with self.services.history() as conn:
+            return self._sessions(conn).list()
+
+    def end_session(self, session_id: str) -> bool:
+        with self.services.history() as conn:
+            return self._sessions(conn).end(session_id)
+
+    def end_all_sessions(self) -> int:
+        with self.services.history() as conn:
+            return self._sessions(conn).end_all()
