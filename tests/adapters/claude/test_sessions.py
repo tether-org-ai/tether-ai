@@ -44,7 +44,7 @@ def assistant(model: str = "claude-sonnet-5-5", when: str = "2026-12-01T10:01:00
 
 
 def listed(home: Path) -> list[SessionMeta]:
-    adapter = Adapter(home=home, env={})
+    adapter = Adapter(home=home, env={}, platform="linux")
     profile = next(p for p in adapter.detect() if p.kind == "config-dir")
     return list(adapter.list_sessions(profile))
 
@@ -181,7 +181,7 @@ def test_a_session_with_a_running_process_is_live(isolated_home: Path) -> None:
     (sessions / f"{os.getpid()}.abc.key").write_text("peer-token-never-read")
     assert live_session_ids(isolated_home / ".claude") == {SID}
     assert listed(isolated_home)[0].live is True
-    adapter = Adapter(home=isolated_home, env={})
+    adapter = Adapter(home=isolated_home, env={}, platform="linux")
     assert adapter.is_live(adapter.detect()[0]) is True
 
 
@@ -192,7 +192,7 @@ def test_a_transcript_written_seconds_ago_makes_the_profile_live(isolated_home: 
     old = time.time() - 3600
     os.utime(path, (old, old))
     assert recently_written(root) is False
-    adapter = Adapter(home=isolated_home, env={})
+    adapter = Adapter(home=isolated_home, env={}, platform="linux")
     profile: Profile = adapter.detect()[0]
     assert adapter.is_live(profile) is False
     assert listed(isolated_home)[0].live is False

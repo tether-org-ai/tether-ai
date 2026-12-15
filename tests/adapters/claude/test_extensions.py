@@ -17,7 +17,7 @@ SECRET = "sk-live-abcdef0123456789"  # noqa: S105  # gitleaks:allow - a made-up 
 def setup(home: Path, state: dict[str, Any]) -> tuple[Adapter, Profile]:
     (home / ".claude").mkdir(exist_ok=True)
     (home / ".claude.json").write_text(json.dumps(state))
-    adapter = Adapter(home=home, env={})
+    adapter = Adapter(home=home, env={}, platform="linux")
     return adapter, adapter.detect()[0]
 
 
@@ -86,7 +86,7 @@ def test_the_same_definition_hashes_the_same_whatever_its_name(isolated_home: Pa
 
 def test_a_missing_or_broken_state_file_means_no_servers(isolated_home: Path) -> None:
     (isolated_home / ".claude").mkdir()
-    adapter = Adapter(home=isolated_home, env={})
+    adapter = Adapter(home=isolated_home, env={}, platform="linux")
     assert adapter.read_mcp(adapter.detect()[0]) == []
     (isolated_home / ".claude.json").write_text("{broken")
     assert adapter.read_mcp(adapter.detect()[0]) == []
@@ -98,7 +98,7 @@ def test_desktop_servers_come_from_the_desktop_config_file(isolated_home: Path) 
     (folder / "claude_desktop_config.json").write_text(
         json.dumps({"preferences": {}, "mcpServers": {"fs": {"command": "npx", "args": ["fs"]}}})
     )
-    adapter = Adapter(home=isolated_home, env={})
+    adapter = Adapter(home=isolated_home, env={}, platform="linux")
     [desktop] = adapter.detect()
     [entry] = adapter.read_mcp(desktop)
     assert (entry.server.name, entry.scope, entry.source) == ("fs", "user", folder / "claude_desktop_config.json")
@@ -162,7 +162,7 @@ def test_credential_files_and_links_inside_a_skill_are_never_read(isolated_home:
 
 
 def test_the_fixture_has_one_global_skill_and_no_servers(fixture_home: Callable[..., Path]) -> None:
-    adapter = Adapter(home=fixture_home(FIXTURE), env={})
+    adapter = Adapter(home=fixture_home(FIXTURE), env={}, platform="linux")
     cli = adapter.detect()[0]
     [skill] = adapter.list_skills(cli)
     assert skill.scope == "global"

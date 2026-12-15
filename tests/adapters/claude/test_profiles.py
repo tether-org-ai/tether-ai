@@ -27,7 +27,7 @@ def test_the_fixture_home_has_one_cli_profile_and_two_desktop_accounts(
     fixture_home: Callable[..., Path],
 ) -> None:
     home = fixture_home(FIXTURE)
-    profiles = Adapter(home=home, env={}).detect()
+    profiles = Adapter(home=home, env={}, platform="linux").detect()
     kinds = sorted(p.kind for p in profiles)
     assert kinds == ["config-dir", "desktop-account", "desktop-account"]
     assert profiles[0].id == "claude:~/.claude"
@@ -39,7 +39,7 @@ def test_the_cli_account_comes_from_non_secret_fields_of_the_account_file(
     fixture_home: Callable[..., Path],
 ) -> None:
     home = fixture_home(FIXTURE)
-    cli = Adapter(home=home, env={}).detect()[0]
+    cli = Adapter(home=home, env={}, platform="linux").detect()[0]
     assert cli.account is not None
     assert cli.account.account_uuid == ACCOUNT_A
     assert cli.account.org_uuid == ORG_A
@@ -52,7 +52,7 @@ def test_a_desktop_account_borrows_the_email_of_the_cli_account_with_the_same_uu
     home = fixture_home(FIXTURE)
     desktop = {
         p.account.account_uuid: p
-        for p in Adapter(home=home, env={}).detect()
+        for p in Adapter(home=home, env={}, platform="linux").detect()
         if p.kind == "desktop-account" and p.account
     }
     same = desktop[ACCOUNT_A]
@@ -67,12 +67,12 @@ def test_a_desktop_account_borrows_the_email_of_the_cli_account_with_the_same_uu
 
 def test_profile_ids_are_stable_between_runs(fixture_home: Callable[..., Path]) -> None:
     home = fixture_home(FIXTURE)
-    adapter = Adapter(home=home, env={})
+    adapter = Adapter(home=home, env={}, platform="linux")
     assert [p.id for p in adapter.detect()] == [p.id for p in adapter.detect()]
 
 
 def test_an_empty_home_has_no_profiles(isolated_home: Path) -> None:
-    assert Adapter(home=isolated_home, env={}).detect() == []
+    assert Adapter(home=isolated_home, env={}, platform="linux").detect() == []
 
 
 def test_extra_config_folders_are_found_once_with_their_label(isolated_home: Path, tmp_path: Path) -> None:
@@ -82,7 +82,7 @@ def test_extra_config_folders_are_found_once_with_their_label(isolated_home: Pat
     other = tmp_path / "elsewhere" / "claude"  # outside the home folder, so its id keeps the full path
     other.mkdir(parents=True)
     env = {"CLAUDE_CONFIG_DIR": str(work)}  # also found by the glob: still one profile
-    profiles = Adapter(home=isolated_home, env=env, extra_profiles=[(other, "Side project")]).detect()
+    profiles = Adapter(home=isolated_home, env=env, platform="linux", extra_profiles=[(other, "Side project")]).detect()
     assert [p.id for p in profiles] == ["claude:~/.claude-work", f"claude:{other}"]
     assert profiles[0].account is not None
     assert profiles[0].account.email == "a@b.c"  # a custom folder keeps its state file inside itself
@@ -94,7 +94,7 @@ def test_look_alike_folders_without_claude_content_are_skipped(isolated_home: Pa
     (isolated_home / ".claude-code-cache").mkdir()
     (isolated_home / ".claude-notes").mkdir()
     (isolated_home / ".claude-notes" / "skills").mkdir()
-    ids = [p.id for p in Adapter(home=isolated_home, env={}).detect()]
+    ids = [p.id for p in Adapter(home=isolated_home, env={}, platform="linux").detect()]
     assert ids == ["claude:~/.claude-notes"]
 
 

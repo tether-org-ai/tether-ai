@@ -56,7 +56,7 @@ def pointer(home: Path, account: str = ACCOUNT, local: str = LOCAL, cli: str | N
 
 
 def profiles(home: Path) -> tuple[Adapter, Profile, dict[str, Profile]]:
-    adapter = Adapter(home=home, env={})
+    adapter = Adapter(home=home, env={}, platform="linux")
     found = adapter.detect()
     cli = next(p for p in found if p.kind == "config-dir")
     desktop = {p.account.account_uuid: p for p in found if p.kind == "desktop-account" and p.account}
@@ -157,7 +157,7 @@ def test_changing_a_pointer_changes_the_listing_fingerprint(isolated_home: Path)
 
 def test_the_fixture_merges_pointers_into_its_transcripts(fixture_home: Callable[..., Path]) -> None:
     home = fixture_home(FIXTURE)
-    adapter = Adapter(home=home, env={})
+    adapter = Adapter(home=home, env={}, platform="linux")
     profiles_found = adapter.detect()
     cli = profiles_found[0]
     listed: list[SessionMeta] = list(adapter.list_sessions(cli))

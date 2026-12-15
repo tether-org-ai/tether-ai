@@ -28,7 +28,7 @@ def build(home: Path, records: list[dict[str, Any]]) -> UIRSession:
     path = home / ".claude" / "projects" / "-p" / f"{SID}.jsonl"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(json.dumps(r) for r in records) + "\n")
-    adapter = Adapter(home=home, env={})
+    adapter = Adapter(home=home, env={}, platform="linux")
     profile = adapter.detect()[0]
     return adapter.read_session(SessionRef(agent="claude", profile_id=profile.id, native_id=SID))
 
@@ -60,7 +60,7 @@ def test_every_fixture_session_reads_into_a_valid_tree_that_keeps_every_native_r
     fixture_home: Callable[..., Path],
 ) -> None:
     home = fixture_home(FIXTURE)
-    adapter = Adapter(home=home, env={})
+    adapter = Adapter(home=home, env={}, platform="linux")
     profile = adapter.detect()[0]
     for meta in adapter.list_sessions(profile):
         session = adapter.read_session(meta.ref)
@@ -78,7 +78,7 @@ def test_every_fixture_session_reads_into_a_valid_tree_that_keeps_every_native_r
 
 def test_the_viewer_gets_text_thinking_tool_calls_and_results(fixture_home: Callable[..., Path]) -> None:
     home = fixture_home(FIXTURE)
-    adapter = Adapter(home=home, env={})
+    adapter = Adapter(home=home, env={}, platform="linux")
     seen: set[str] = set()
     for meta in adapter.list_sessions(adapter.detect()[0]):
         for message in adapter.read_session(meta.ref).messages:
@@ -90,7 +90,7 @@ def test_a_session_started_in_desktop_and_continued_in_the_cli_labels_each_messa
     fixture_home: Callable[..., Path],
 ) -> None:
     home = fixture_home(FIXTURE)
-    adapter = Adapter(home=home, env={})
+    adapter = Adapter(home=home, env={}, platform="linux")
     meta = next(m for m in adapter.list_sessions(adapter.detect()[0]) if len(m.surfaces) == 2)
     surfaces = [m.surface for m in adapter.read_session(meta.ref).messages if m.surface]
     assert surfaces[0] == "desktop"
@@ -221,7 +221,7 @@ def test_a_half_written_last_record_is_ignored_and_the_title_comes_from_the_tran
         + "\n"
         + '{"type": "assi'
     )
-    adapter = Adapter(home=isolated_home, env={})
+    adapter = Adapter(home=isolated_home, env={}, platform="linux")
     session = adapter.read_session(SessionRef(agent="claude", profile_id=adapter.detect()[0].id, native_id=SID))
     assert session.title == "My title"
     assert len(session.messages) == 1
@@ -232,7 +232,7 @@ def test_resume_command_adds_the_config_folder_only_for_non_default_profiles(iso
         transcript = isolated_home / folder / "projects" / "-p" / f"{SID}.jsonl"
         transcript.parent.mkdir(parents=True)
         transcript.write_text(json.dumps(user("u1", None, "hi")) + "\n")
-    adapter = Adapter(home=isolated_home, env={})
+    adapter = Adapter(home=isolated_home, env={}, platform="linux")
     default, work = adapter.detect()
     ref = SessionRef(agent="claude", profile_id=default.id, native_id=SID)
     assert adapter.resume_command(ref) == f"claude --resume {SID}"

@@ -15,7 +15,7 @@ from tether.domain.identity import Profile
 class ClaudeContract(AdapterContract):
     @pytest.fixture
     def adapter(self, fixture_home: Callable[..., Path]) -> AgentAdapter:
-        return Adapter(home=fixture_home("claude/2.1.339"), env={})
+        return Adapter(home=fixture_home("claude/2.1.339"), env={}, platform="linux")
 
 
 class TestClaudeConfigFolder(ClaudeContract):
