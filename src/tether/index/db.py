@@ -9,9 +9,13 @@ from tether.index.schema import PRAGMAS, SCHEMA_VERSION, TABLES
 def connect(path: Path) -> sqlite3.Connection:
     """A connection with the cache's settings. Statements run in autocommit unless the caller opens a transaction."""
     conn = sqlite3.connect(path, isolation_level=None)
-    conn.row_factory = sqlite3.Row
-    for pragma in PRAGMAS:
-        conn.execute(pragma)
+    try:
+        conn.row_factory = sqlite3.Row
+        for pragma in PRAGMAS:
+            conn.execute(pragma)
+    except BaseException:
+        conn.close()  # a file that is not a database fails on the first PRAGMA; do not leave the connection open
+        raise
     return conn
 
 

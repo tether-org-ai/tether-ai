@@ -1,13 +1,23 @@
 """Shared test setup: every test runs in a throwaway home, never the real one (SDD 17.2)."""
 
+import gc
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 
 FIXTURES = Path(__file__).parent / "fixtures" / "home"
 AGENT_ENV = ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "OPENCODE_DB")
+
+
+@pytest.fixture(autouse=True)
+def collect_garbage_after_each_test() -> Iterator[None]:
+    """Python 3.13+ warns when a SQLite connection is dropped without being closed, and the warning is raised when the
+    garbage collector gets to it, in whichever test happens to be running. Collecting after every test makes a leak
+    fail in the test that caused it."""
+    yield
+    gc.collect()
 
 
 @pytest.fixture(autouse=True)
