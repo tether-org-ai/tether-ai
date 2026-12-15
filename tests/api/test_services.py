@@ -10,6 +10,7 @@ from tests.adapters.fakes import FakeAdapter
 from tether.adapters.registry import LoadedAdapter, Registry
 from tether.api.app import create_app
 from tether.api.deps import IndexDep, ServicesDep
+from tether.infra import history_db
 from tether.infra.settings import Settings
 from tether.services.container import Services, build_services
 
@@ -109,3 +110,17 @@ def test_a_scanner_for_a_background_thread_has_its_own_connection(tmp_path: Path
     thread.start()
     thread.join(10)
     assert result["report"].failures == []
+
+
+def test_history_connections_belong_to_the_caller_and_return_named_columns(tmp_path: Path) -> None:
+    services = make_services(tmp_path)
+    history_db.migrate(services.data.history_db, "0.0.0")
+    with services.history() as conn:
+        row = conn.execute("SELECT count(*) AS n FROM admin").fetchone()
+        assert row["n"] == 0
+    try:
+        conn.execute("SELECT 1")
+    except sqlite3.ProgrammingError:
+        pass
+    else:  # pragma: no cover
+        raise AssertionError("closed after the block")

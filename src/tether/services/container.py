@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from tether.adapters import registry as adapter_registry
 from tether.adapters.registry import Registry
 from tether.index import db as index_db
+from tether.infra import history_db
 from tether.infra.datadir import DataDir
 from tether.infra.settings import Settings
 from tether.services.events import EventBus
@@ -32,6 +33,16 @@ class Services:
     def index(self) -> Iterator[sqlite3.Connection]:
         """A connection to index.db for the calling thread, closed when the block ends."""
         conn = index_db.connect(self.data.index_db)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    @contextmanager
+    def history(self) -> Iterator[sqlite3.Connection]:
+        """A connection to history.db (the journal, the admin and the sign-in sessions) for the calling thread."""
+        conn = history_db.connect(self.data.history_db)
+        conn.row_factory = sqlite3.Row
         try:
             yield conn
         finally:

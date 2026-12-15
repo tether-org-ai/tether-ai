@@ -24,3 +24,12 @@ def get_index(services: ServicesDep) -> Iterator[sqlite3.Connection]:
 
 
 IndexDep = Annotated[sqlite3.Connection, Depends(get_index)]
+
+
+def get_history(services: ServicesDep) -> Iterator[sqlite3.Connection]:
+    """A history.db connection for this request, closed afterwards."""
+    with services.history() as conn:
+        yield conn
+
+
+HistoryDep = Annotated[sqlite3.Connection, Depends(get_history)]
