@@ -134,7 +134,7 @@ Goal: every agent's sessions, skills, MCP servers and accounts readable through 
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 4.1.1 | [ ] Adapter protocol, capabilities, profile discovery and read interfaces (SDD 5.1) | 🤖 | a fake adapter satisfies the protocol |
+| 4.1.1 | [x] Adapter protocol, capabilities, profile discovery and read interfaces (SDD 5.1) | 🤖 | a fake adapter satisfies the protocol |
 | 4.1.2 | [ ] Registry: entry-point loading, a broken adapter disabled and reported, never fatal | 🤖 | tests with a good and a failing adapter |
 | 4.1.3 | [ ] Version gating: installed version lookup, untested versions lose `*.write` and warn | 🤖 | tests for older, tested and newer versions |
 | 4.1.4 | [ ] SDK helpers: streaming JSONL reader with offsets, read-only SQLite opener with table allow-list, front matter | 🤖 | tests incl. a half-written last line |
