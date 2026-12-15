@@ -4,6 +4,7 @@ Each thread opens its own SQLite connection. `state` tells the status route and 
 """
 
 import threading
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
@@ -28,8 +29,17 @@ class ScanState:
 
 
 class Background:
-    def __init__(self, services: Services, *, watch: bool = True) -> None:
+    def __init__(
+        self,
+        services: Services,
+        *,
+        watch: bool = True,
+        chores: list[tuple[float, Callable[[], object]]] | None = None,
+    ) -> None:
+        """`chores` are small jobs repeated every N seconds on their own thread, such as deleting expired sign-ins."""
         self.services = services
+        self.chores = chores or []
+        self._chore_threads: list[threading.Thread] = []
         self.state = ScanState()
         self.first_scan_done = threading.Event()
         self._watch = watch
@@ -46,8 +56,19 @@ class Background:
                 debounce_ms=1000,
             )
             self._watcher.start()
+        for interval, job in self.chores:
+            thread = threading.Thread(target=self._repeat, args=(interval, job), name="tether-chore", daemon=True)
+            thread.start()
+            self._chore_threads.append(thread)
         self._scan_thread = threading.Thread(target=self._scan, name="tether-scan", daemon=True)
         self._scan_thread.start()
+
+    def _repeat(self, interval: float, job: Callable[[], object]) -> None:
+        while not self._stop.wait(interval):
+            try:
+                job()
+            except Exception as exc:
+                log.error("chore_failed", job=getattr(job, "__name__", "job"), error=f"{type(exc).__name__}: {exc}")
 
     def _scan(self) -> None:
         self.state.running = True
@@ -83,5 +104,7 @@ class Background:
         self._stop.set()
         if self._watcher is not None:
             self._watcher.stop(STOP_TIMEOUT_S)
+        for thread in self._chore_threads:
+            thread.join(STOP_TIMEOUT_S)
         if self._scan_thread is not None:
             self._scan_thread.join(STOP_TIMEOUT_S)

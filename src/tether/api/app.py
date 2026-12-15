@@ -20,6 +20,7 @@ from tether.services.background import Background
 from tether.services.container import Services, build_services
 
 log = get_logger(__name__)
+SESSION_CLEANUP_S = 3600.0  # expired sign-ins are deleted at start-up and once an hour
 
 
 def display_url(host: str, port: int) -> str:
@@ -65,7 +66,8 @@ def create_app(
         setup_url = auth.prepare(display_url(given.settings.server.host, given.settings.server.port))
         if setup_url:
             announce_setup(setup_url)
-        background = Background(given)
+        auth.purge_expired()
+        background = Background(given, chores=[(SESSION_CLEANUP_S, auth.purge_expired)])
         app.state.background = background
         if start_background:
             background.start()

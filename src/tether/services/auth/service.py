@@ -2,11 +2,16 @@
 
 import hmac
 import secrets
+import sqlite3
 import threading
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import datetime, timedelta
 
 from tether.infra.logs import get_logger
-from tether.services.auth.errors import AlreadySetUp, SetupCodeInvalid, UnattendedSetupError
+from tether.services.auth.errors import AlreadySetUp, InvalidCredentials, SetupCodeInvalid, UnattendedSetupError
 from tether.services.auth.passwords import PasswordPolicyError, Passwords, check_policy
+from tether.services.auth.sessions import Session, SessionStore, utcnow
 from tether.services.auth.store import Admin, AdminExists, AdminStore, UsernameError, normalise_username
 from tether.services.container import Services
 
@@ -14,10 +19,31 @@ log = get_logger(__name__)
 SETUP_CODE_BYTES = 32
 
 
+@dataclass(frozen=True)
+class Login:
+    token: str
+    """The cookie value. Shown to the browser once and never stored."""
+    session: Session
+    username: str
+
+
+@dataclass(frozen=True)
+class AuthStatus:
+    setup_required: bool
+    authenticated: bool
+    username: str | None
+
+
 class AuthService:
-    def __init__(self, services: Services, passwords: Passwords | None = None) -> None:
+    def __init__(
+        self,
+        services: Services,
+        passwords: Passwords | None = None,
+        clock: Callable[[], datetime] = utcnow,
+    ) -> None:
         self.services = services
         self.passwords = passwords or Passwords()
+        self.clock = clock
         self._setup_code: str | None = None
         self._lock = threading.Lock()
 
@@ -28,6 +54,20 @@ class AuthService:
     @property
     def setup_required(self) -> bool:
         return self._setup_code is not None or not self.has_admin()
+
+    def _sessions(self, conn: sqlite3.Connection) -> SessionStore:
+        settings = self.services.settings.auth
+        return SessionStore(
+            conn,
+            idle=timedelta(hours=settings.idle_timeout_hours),
+            absolute=timedelta(days=settings.session_max_days),
+            clock=self.clock,
+        )
+
+    @property
+    def cookie_max_age(self) -> int:
+        """The cookie lives as long as a session can, in seconds."""
+        return self.services.settings.auth.session_max_days * 86400
 
     # --- first run ---------------------------------------------------------------------------------------------
 
@@ -88,3 +128,54 @@ class AuthService:
         with self.services.history() as conn:
             AdminStore(conn).create(name, self.passwords.hash(password))
         log.info("admin_created_unattended", username=name)
+
+    # --- signing in and out ------------------------------------------------------------------------------------
+
+    def open_session(self, user_agent: str | None, client_addr: str | None) -> tuple[str, Session]:
+        """Start a session for the admin without a password: used right after setup, when they just chose one."""
+        with self.services.history() as conn:
+            return self._sessions(conn).create(user_agent, client_addr)
+
+    def login(self, username: str, password: str, user_agent: str | None, client_addr: str | None) -> Login:
+        """Check the credentials and start a session. A wrong username and a wrong password raise the same error
+        after the same amount of work, and an outdated password hash is replaced while the password is at hand."""
+        with self.services.history() as conn:
+            store = AdminStore(conn)
+            admin = store.get()
+            if admin is None or admin.username != username.strip().lower():
+                self.passwords.verify_nothing(password)  # as slow as a real check
+                raise InvalidCredentials
+            verified = self.passwords.verify(admin.password_hash, password)
+            if not verified.ok:
+                raise InvalidCredentials
+            if verified.new_hash:
+                store.set_password_hash(verified.new_hash, changed=False)
+            token, session = self._sessions(conn).create(user_agent, client_addr)
+        return Login(token, session, admin.username)
+
+    def resolve(self, token: str | None) -> Session | None:
+        """The live session for a cookie value, or None."""
+        with self.services.history() as conn:
+            return self._sessions(conn).resolve(token)
+
+    def logout(self, token: str | None) -> None:
+        with self.services.history() as conn:
+            sessions = self._sessions(conn)
+            session = sessions.resolve(token)
+            if session:
+                sessions.end(session.id)
+
+    def purge_expired(self) -> int:
+        """Delete sessions past their idle or absolute limit (at start-up and once an hour)."""
+        with self.services.history() as conn:
+            return self._sessions(conn).purge_expired()
+
+    def status(self, token: str | None) -> AuthStatus:
+        with self.services.history() as conn:
+            admin = AdminStore(conn).get()
+            session = self._sessions(conn).resolve(token) if admin else None
+        return AuthStatus(
+            setup_required=admin is None,
+            authenticated=session is not None,
+            username=admin.username if session and admin else None,
+        )

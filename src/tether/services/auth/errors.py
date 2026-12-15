@@ -15,3 +15,7 @@ class SetupCodeInvalid(AuthError):
 
 class UnattendedSetupError(AuthError):
     """TETHER_ADMIN_USERNAME / TETHER_ADMIN_PASSWORD_FILE are set but cannot create the admin."""
+
+
+class InvalidCredentials(AuthError):
+    """Wrong username or wrong password. One error for both, so the answer cannot tell them apart."""

@@ -6,7 +6,9 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
+from tether.api.errors import ApiError
 from tether.services.auth.service import AuthService
+from tether.services.auth.sessions import COOKIE_NAME, Session
 from tether.services.container import Services
 
 
@@ -24,6 +26,23 @@ def get_auth(request: Request) -> AuthService:
 
 
 AuthDep = Annotated[AuthService, Depends(get_auth)]
+
+
+def get_session(request: Request, auth: AuthDep) -> Session | None:
+    """The signed-in session of this request, from its cookie; None when signed out."""
+    return auth.resolve(request.cookies.get(COOKIE_NAME))
+
+
+SessionDep = Annotated[Session | None, Depends(get_session)]
+
+
+def require_session(session: SessionDep) -> Session:
+    if session is None:
+        raise ApiError("UNAUTHENTICATED", "Sign in first.")
+    return session
+
+
+SignedIn = Annotated[Session, Depends(require_session)]
 
 
 def get_index(services: ServicesDep) -> Iterator[sqlite3.Connection]:
