@@ -2,6 +2,8 @@ import json
 import sqlite3
 from pathlib import Path
 
+from tests.sqlite_helpers import query
+
 from tether.devtools.scrub_sqlite import scrub_sqlite
 from tether.devtools.scrub_text import TextScrubber
 
@@ -57,6 +59,7 @@ def test_scrubbed_copy_keeps_schema_and_drops_everything_private(tmp_path: Path)
     assert created == 1797000000000
     assert db.execute("SELECT COUNT(*) FROM credential").fetchone() == (0,)
     assert [r[0] for r in db.execute("SELECT key FROM ItemTable")] == ["workbench.panel"]
+    db.close()
     assert report.emptied_tables == ["credential"]
     assert report.deleted_secret_keys == 1
     assert report.zeroed_blobs == {"blobs.v": 1}
@@ -85,7 +88,7 @@ def test_triggers_cannot_copy_original_values_back(tmp_path: Path) -> None:
     db.close()
     scrub_sqlite(source, target, TextScrubber(home=HOME, salt=b"s"))
     assert PRIVATE.encode() not in target.read_bytes()
-    assert sqlite3.connect(target).execute("SELECT COUNT(*) FROM audit").fetchone() == (0,)
+    assert query(target, "SELECT COUNT(*) FROM audit")[0] == (0,)
 
 
 def test_analyze_statistics_and_lookalike_table_names_are_handled(tmp_path: Path) -> None:
@@ -104,7 +107,7 @@ def test_analyze_statistics_and_lookalike_table_names_are_handled(tmp_path: Path
     raw = target.read_bytes()
     assert PRIVATE.encode() not in raw
     assert b"Acme" not in raw
-    names = {r[0] for r in sqlite3.connect(target).execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    names = {r[0] for r in query(target, "SELECT name FROM sqlite_master WHERE type='table'")}
     assert not names & {"sqlite_stat1", "sqlite_stat4"}
 
 
@@ -134,7 +137,7 @@ def test_key_names_are_scrubbed_and_secret_keys_deleted_in_any_key_column(tmp_pa
     db.commit()
     db.close()
     scrub_sqlite(source, target, TextScrubber(home=HOME, salt=b"s"))
-    keys = [r[0] for r in sqlite3.connect(target).execute("SELECT k FROM kv")]
+    keys = [r[0] for r in query(target, "SELECT k FROM kv")]
     assert not any("secret" in k for k in keys)
     assert "workbench.panel.sidebar" in keys
     assert any(k.startswith("composerData:") and "0d04ac5e" not in k for k in keys)
@@ -150,13 +153,13 @@ def test_unknown_words_in_key_names_are_scrubbed_but_vocabulary_words_stay(tmp_p
     db.commit()
     db.close()
     scrub_sqlite(source, target, TextScrubber(home=HOME, salt=b"s"))
-    keys = [r[0] for r in sqlite3.connect(target).execute("SELECT key FROM ItemTable")]
+    keys = [r[0] for r in query(target, "SELECT key FROM ItemTable")]
     assert "workbench.panel.sidebar" in keys
     assert not any("acme" in k.lower() or "alice" in k.lower() or "billing" in k.lower() for k in keys)
     # a word the reviewer approved can be allowed explicitly
     out2 = tmp_path / "out2.db"
     scrub_sqlite(source, out2, TextScrubber(home=HOME, salt=b"s"), frozenset({"lastOpened"}))
-    assert any(k.endswith(".lastOpened") for (k,) in sqlite3.connect(out2).execute("SELECT key FROM ItemTable"))
+    assert any(k.endswith(".lastOpened") for (k,) in query(out2, "SELECT key FROM ItemTable"))
 
 
 def test_a_row_key_can_make_scrubbing_stricter_but_never_looser(tmp_path: Path) -> None:
@@ -168,7 +171,7 @@ def test_a_row_key_can_make_scrubbing_stricter_but_never_looser(tmp_path: Path) 
     db.commit()
     db.close()
     scrub_sqlite(source, target, TextScrubber(home=HOME, salt=b"s"))
-    rows = sqlite3.connect(target).execute("SELECT k, type FROM kv").fetchall()
+    rows = query(target, "SELECT k, type FROM kv")
     assert rows
     assert all("acme" not in value for _key, value in rows)
     assert all(key != "sessionToken" for key, _value in rows)
