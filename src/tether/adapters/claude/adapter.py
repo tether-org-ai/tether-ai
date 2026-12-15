@@ -5,6 +5,7 @@ import shlex
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
+from tether.adapters.claude.desktop import Pointer, read_pointers
 from tether.adapters.claude.profiles import AGENT, find_profiles
 from tether.adapters.claude.reader import read_transcript
 from tether.adapters.claude.sessions import live_session_ids, meta_for, recently_written, transcripts
@@ -45,13 +46,41 @@ class Adapter:
             return False  # Desktop accounts share the transcript store of the config folder
         return bool(live_session_ids(profile.root)) or recently_written(profile.root)
 
+    def _pointers(self, profiles: list[Profile] | None = None) -> list[Pointer]:
+        found: list[Pointer] = []
+        for profile in profiles if profiles is not None else self.detect():
+            if profile.kind == "desktop-account":
+                found.extend(read_pointers(profile.root, profile.id))
+        return found
+
     def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
-        """Sessions of a config folder, from its transcripts. Desktop account folders list their pointers (4.2.4)."""
-        if profile.kind != "config-dir":
+        """A config folder lists its transcripts; a Desktop account lists the sessions its pointers name.
+
+        Both read the same transcript store (ADR-10), so a session started in Desktop shows up in each, and a
+        config folder's entry says which Desktop accounts list it.
+        """
+        profiles = self.detect()
+        if profile.kind == "config-dir":
+            by_transcript: dict[str, list[Pointer]] = {}
+            for pointer in self._pointers(profiles):
+                for transcript_id in pointer.transcript_ids:
+                    by_transcript.setdefault(transcript_id, []).append(pointer)
+            live = live_session_ids(profile.root)
+            for path in transcripts(profile.root):
+                meta = meta_for(
+                    path, profile.id, self.id, live=path.stem in live, pointers=by_transcript.get(path.stem, ())
+                )
+                if meta is not None:
+                    yield meta
             return
-        live = live_session_ids(profile.root)
-        for path in transcripts(profile.root):
-            meta = meta_for(path, profile.id, self.id, live=path.stem in live)
+        stores = [p.root for p in profiles if p.kind == "config-dir"]
+        files = {path.stem: path for root in reversed(stores) for path in transcripts(root)}
+        account_uuid = profile.account.account_uuid if profile.account else None
+        for pointer in read_pointers(profile.root, profile.id):
+            transcript = files.get(pointer.cli_session_id or "")
+            if transcript is None:
+                continue  # the pointer's transcript is gone: nothing to show, read or transfer
+            meta = meta_for(transcript, profile.id, self.id, pointers=[pointer], account_uuid=account_uuid)
             if meta is not None:
                 yield meta
 

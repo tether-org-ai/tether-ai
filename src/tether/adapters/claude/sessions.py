@@ -9,12 +9,13 @@ import os
 import re
 import sys
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from tether.adapters.claude.desktop import Pointer
 from tether.adapters.sdk.jsonl import read_jsonl
 from tether.domain.identity import SessionRef, Surface
 from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
@@ -125,8 +126,20 @@ def transcripts(root: Path) -> Iterator[Path]:
                 yield from sorted(folder.glob("*.jsonl"))
 
 
-def meta_for(path: Path, profile_id: str, agent: str, *, live: bool = False) -> SessionMeta | None:
-    """The listing entry for one transcript, or None when it holds no conversation."""
+def meta_for(
+    path: Path,
+    profile_id: str,
+    agent: str,
+    *,
+    live: bool = False,
+    pointers: Sequence[Pointer] = (),
+    account_uuid: str | None = None,
+) -> SessionMeta | None:
+    """The listing entry for one transcript, or None when it holds no conversation.
+
+    `pointers` are the Desktop pointers that name this transcript (ADR-10): they add their title, their file to the
+    sources and their account to `listed_in`.
+    """
     scan = scan_transcript(path)
     if scan.conversation_records == 0:
         return None
@@ -134,7 +147,12 @@ def meta_for(path: Path, profile_id: str, agent: str, *, live: bool = False) -> 
     stamp = datetime.fromtimestamp(stat.st_mtime, tz=UTC)
     created = scan.created or stamp
     updated = max(scan.updated or stamp, created)
-    title = scan.custom_title or scan.ai_title or (clean_title(scan.first_prompt) if scan.first_prompt else None)
+    newest = max(pointers, key=lambda p: p.last_activity or datetime.min.replace(tzinfo=UTC), default=None)
+    pointer_title = newest.title if newest else None
+    first_prompt = clean_title(scan.first_prompt) if scan.first_prompt else None
+    title = scan.custom_title or pointer_title or scan.ai_title or first_prompt
+    stamps = [FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns)]
+    stamps += [p.stamp for p in pointers if p.stamp]
     return SessionMeta(
         ref=SessionRef(agent=agent, profile_id=profile_id, native_id=path.stem),
         title=clean_title(title) if title else None,
@@ -145,8 +163,14 @@ def meta_for(path: Path, profile_id: str, agent: str, *, live: bool = False) -> 
         size_bytes=stat.st_size,
         models=scan.models,
         surfaces=scan.surfaces,
-        sources=[SessionSource(role="transcript", path=path)],
-        fingerprint=fingerprint([FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns)]),
+        account_uuid=account_uuid,
+        archived=bool(pointers) and all(p.archived for p in pointers),
+        listed_in=sorted({p.profile_id for p in pointers}),
+        sources=[
+            SessionSource(role="transcript", path=path),
+            *(SessionSource(role="pointer", path=p.path) for p in pointers),
+        ],
+        fingerprint=fingerprint(stamps),
         live=live,
     )
 

@@ -1,0 +1,171 @@
+"""Claude Desktop pointers merged into the transcript store (ADR-10)."""
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from tether.adapters.claude.adapter import Adapter
+from tether.adapters.claude.desktop import archived_ids, read_pointers, tombstones
+from tether.domain.identity import Profile
+from tether.domain.session import SessionMeta
+
+FIXTURE = "claude/2.1.339"
+ACCOUNT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+OTHER = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+ORG = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+SID = "11111111-2222-3333-4444-555555555555"
+LOCAL = "22222222-3333-4444-5555-666666666666"
+
+
+def transcript(home: Path, session_id: str = SID, title: str | None = None) -> None:
+    path = home / ".claude" / "projects" / "-p" / f"{session_id}.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    records: list[dict[str, Any]] = [
+        {
+            "type": "user",
+            "uuid": "u1",
+            "message": {"role": "user", "content": "hello"},
+            "timestamp": "2026-12-01T10:00:00Z",
+            "entrypoint": "claude-desktop",
+            "cwd": "/work",
+        }
+    ]
+    if title:
+        records.append({"type": "custom-title", "customTitle": title})
+    path.write_text("\n".join(json.dumps(r) for r in records) + "\n")
+
+
+def pointer(home: Path, account: str = ACCOUNT, local: str = LOCAL, cli: str | None = SID, **more: Any) -> Path:
+    folder = home / ".config" / "Claude" / "claude-code-sessions" / account / ORG
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / f"local_{local}.json"
+    data: dict[str, Any] = {
+        "sessionId": f"local_{local}",
+        "cliSessionId": cli,
+        "title": "Desktop title",
+        "cwd": "/work",
+        "createdAt": 1796119200000,
+        "lastActivityAt": 1796122800000,
+        "model": "claude-sonnet-5-5",
+        "isArchived": False,
+        **more,
+    }
+    path.write_text(json.dumps(data))
+    return path
+
+
+def profiles(home: Path) -> tuple[Adapter, Profile, dict[str, Profile]]:
+    adapter = Adapter(home=home, env={})
+    found = adapter.detect()
+    cli = next(p for p in found if p.kind == "config-dir")
+    desktop = {p.account.account_uuid: p for p in found if p.kind == "desktop-account" and p.account}
+    return adapter, cli, {str(k): v for k, v in desktop.items()}
+
+
+def test_a_pointer_adds_its_title_account_and_file_to_the_transcript_session(isolated_home: Path) -> None:
+    transcript(isolated_home)
+    pointer(isolated_home)
+    adapter, cli, desktop = profiles(isolated_home)
+    [meta] = adapter.list_sessions(cli)
+    assert meta.title == "Desktop title"
+    assert meta.listed_in == [desktop[ACCOUNT].id]
+    assert [s.role for s in meta.sources] == ["transcript", "pointer"]
+    [from_desktop] = adapter.list_sessions(desktop[ACCOUNT])
+    assert from_desktop.ref.native_id == SID
+    assert from_desktop.ref.profile_id == desktop[ACCOUNT].id
+    assert from_desktop.account_uuid == ACCOUNT
+    assert from_desktop.key != meta.key, "one session per profile; the index joins them by transcript"
+
+
+def test_a_custom_title_in_the_transcript_beats_the_desktop_title(isolated_home: Path) -> None:
+    transcript(isolated_home, title="Renamed in the CLI")
+    pointer(isolated_home)
+    adapter, cli, _ = profiles(isolated_home)
+    assert next(adapter.list_sessions(cli)).title == "Renamed in the CLI"
+
+
+def test_two_accounts_can_list_the_same_session(isolated_home: Path) -> None:
+    transcript(isolated_home)
+    pointer(isolated_home, ACCOUNT)
+    pointer(isolated_home, OTHER, local="33333333-4444-5555-6666-777777777777", title="Other title")
+    adapter, cli, desktop = profiles(isolated_home)
+    [meta] = adapter.list_sessions(cli)
+    assert sorted(meta.listed_in) == sorted(p.id for p in desktop.values())
+    assert [len(list(adapter.list_sessions(p))) for p in desktop.values()] == [1, 1]
+
+
+def test_an_earlier_transcript_of_a_desktop_session_is_listed_in_desktop_too(isolated_home: Path) -> None:
+    prior = "99999999-8888-7777-6666-555555555555"
+    transcript(isolated_home, prior)
+    transcript(isolated_home)
+    pointer(isolated_home, priorCliSessionIds=[prior])
+    adapter, cli, desktop = profiles(isolated_home)
+    listed = {m.ref.native_id: m for m in adapter.list_sessions(cli)}
+    assert listed[prior].listed_in == listed[SID].listed_in == [desktop[ACCOUNT].id]
+    assert [m.ref.native_id for m in adapter.list_sessions(desktop[ACCOUNT])] == [SID], "one entry per pointer"
+
+
+def test_archived_sessions_come_from_the_pointer_or_the_archive_index(isolated_home: Path) -> None:
+    transcript(isolated_home)
+    second = "44444444-5555-6666-7777-888888888888"
+    transcript(isolated_home, second)
+    path = pointer(isolated_home, isArchived=True)
+    pointer(isolated_home, local="55555555-6666-7777-8888-999999999999", cli=second)
+    archive = {"v": 1, "archived": ["local_55555555-6666-7777-8888-999999999999"]}
+    (path.parent / "archived-sessions.idx").write_text(json.dumps(archive))
+    adapter, _, desktop = profiles(isolated_home)
+    assert {m.ref.native_id: m.archived for m in adapter.list_sessions(desktop[ACCOUNT])} == {SID: True, second: True}
+
+
+def test_a_deleted_desktop_session_is_hidden_in_that_account(isolated_home: Path) -> None:
+    transcript(isolated_home)
+    path = pointer(isolated_home)
+    (path.parent / f"deleted_{LOCAL}").write_text("1796631077952")
+    adapter, cli, desktop = profiles(isolated_home)
+    assert list(adapter.list_sessions(desktop[ACCOUNT])) == []
+    [meta] = adapter.list_sessions(cli)
+    assert meta.listed_in == [], "the transcript remains: the CLI can still resume it"
+    assert tombstones(path.parent) == {f"local_{LOCAL}"}
+
+
+def test_a_pointer_whose_transcript_is_missing_is_not_listed(isolated_home: Path) -> None:
+    (isolated_home / ".claude" / "projects").mkdir(parents=True)
+    pointer(isolated_home, cli="00000000-0000-4000-8000-000000000000")
+    pointer(isolated_home, local="66666666-7777-8888-9999-000000000000", cli=None)
+    adapter, _, desktop = profiles(isolated_home)
+    assert list(adapter.list_sessions(desktop[ACCOUNT])) == []
+
+
+def test_unreadable_pointers_and_indexes_are_ignored(isolated_home: Path) -> None:
+    path = pointer(isolated_home)
+    (path.parent / "local_broken.json").write_text("{")
+    (path.parent / "local_list.json").write_text("[1]")
+    (path.parent / "archived-sessions.idx").write_text("nonsense")
+    assert [p.local_id for p in read_pointers(path.parent, "p")] == [f"local_{LOCAL}"]
+    assert archived_ids(path.parent) == set()
+
+
+def test_changing_a_pointer_changes_the_listing_fingerprint(isolated_home: Path) -> None:
+    transcript(isolated_home)
+    path = pointer(isolated_home)
+    adapter, cli, _ = profiles(isolated_home)
+    before = next(adapter.list_sessions(cli)).fingerprint
+    path.write_text(json.dumps({**json.loads(path.read_text()), "title": "Renamed"}))
+    assert next(adapter.list_sessions(cli)).fingerprint != before
+
+
+def test_the_fixture_merges_pointers_into_its_transcripts(fixture_home: Callable[..., Path]) -> None:
+    home = fixture_home(FIXTURE)
+    adapter = Adapter(home=home, env={})
+    profiles_found = adapter.detect()
+    cli = profiles_found[0]
+    listed: list[SessionMeta] = list(adapter.list_sessions(cli))
+    in_desktop = [m for m in listed if m.listed_in]
+    assert len(in_desktop) == 4
+    assert sum(m.archived for m in listed) == 1
+    for desktop in (p for p in profiles_found if p.kind == "desktop-account"):
+        for meta in adapter.list_sessions(desktop):
+            assert meta.listed_in == [desktop.id]
+            assert meta.account_uuid == desktop.account.account_uuid if desktop.account else False
+            assert adapter.read_session(meta.ref).account == desktop.account
