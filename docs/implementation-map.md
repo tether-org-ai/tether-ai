@@ -202,7 +202,68 @@ repository and the search, and imports only the domain. The scanner that joins a
 
 ## Tier 6 · API, access control and CLI
 
-Phases: 6.1 single-admin authentication (setup, login, sessions, back-off, `tether admin`) · 6.2 request checks · 6.3 read endpoints and SSE · 6.4 CLI read commands · 6.5 OpenAPI export and the typed web client.
+Goal: everything the web app and the terminal need to read, over one signed-in API and one command line. Read-only in v0.1; write routes arrive in R2. Built from SDD sections 11 and 12 and SRS 8.3 (FR-AUTH-01 to 07).
+
+### Phase 6.1 · App wiring
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 6.1.1 | [ ] App state: settings, both databases, registry, scanner, watcher and event bus built once and injected through dependencies (no router touches an adapter or the index directly) | 🤖 | a test app has every service; routers get them only through `Depends` |
+| 6.1.2 | [ ] Lifespan: open databases, run migrations, load adapters, first scan in a background thread, start the watcher, stop both cleanly | 🤖 | start and stop leave no thread or open connection; the first scan fills the index |
+| 6.1.3 | [ ] Error model: RFC 9457 `problem+json` with stable codes (SDD 11.5), unknown errors logged and hidden | 🤖 | every error response has `code`, `title`, `status`; a crash shows no traceback |
+| 6.1.4 | [ ] Read job runner: a pool of four workers for scans, exports and checks, jobs with progress | 🤖 | a job goes queued, running, done; failures are captured |
+
+### Phase 6.2 · Request checks
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 6.2.1 | [ ] Host allow-list middleware (`127.0.0.1`, `localhost`, `allowed_hosts`) | 🤖 | a rebinding `Host` gets 400 |
+| 6.2.2 | [ ] Origin check on every state-changing request | 🤖 | a wrong `Origin` gets 403; none passes for non-browser clients |
+| 6.2.3 | [ ] Trusted proxies: client address and `Secure` from `X-Forwarded-*` only from `trusted_proxies` | 🤖 | spoofed headers from other addresses are ignored |
+| 6.2.4 | [ ] `--read-only` mode: every plan and apply route answers 403 `READ_ONLY_MODE` | 🤖 | route table test |
+
+### Phase 6.3 · Single-admin authentication
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 6.3.1 | [ ] Password rules and hashing: Argon2id, 12 to 256 characters, common-password list, rehash on login | 🤖 | policy and rehash tests |
+| 6.3.2 | [ ] Admin store in `history.db`: one row at most, password change time | 🤖 | a second admin cannot be inserted |
+| 6.3.3 | [ ] Setup: one-time code printed and logged at start, `POST /api/auth/setup`, `409` afterwards, unattended setup from a password file | 🤖 | no code, no admin; the code dies with the admin |
+| 6.3.4 | [ ] Sessions: login, logout, cookie flags, idle and absolute expiry, only a hash stored, hourly clean-up | 🤖 | expiry and cookie tests; a copied database cannot sign in |
+| 6.3.5 | [ ] Back-off: per address and global limits, `429` with `Retry-After`, identical answer and timing for wrong user and wrong password, audit log lines | 🤖 | sixth failure waits; the log never holds a password |
+| 6.3.6 | [ ] Auth dependency on every route except health, status, setup and login; SSE ends with its session | 🤖 | a route table test: every other route answers 401 signed out |
+| 6.3.7 | [ ] Account routes: change username or password, list and end sessions, sign out everywhere | 🤖 | a password change ends all other sessions |
+| 6.3.8 | [ ] `tether admin show` and `reset-password [--generate]` | 🤖 | after a reset the old password and every session fail (AC-15) |
+
+### Phase 6.4 · Read endpoints and live events
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 6.4.1 | [ ] `GET /api/system/status`: version, adapters, agent versions, warnings (untested versions, unreadable formats), index state | 🤖 | schema and fixture tests |
+| 6.4.2 | [ ] `GET /api/sessions` with filters, sorting and cursor paging; `GET /api/sessions/{key}` | 🤖 | paging is stable while the index changes |
+| 6.4.3 | [ ] `GET /api/sessions/{key}/messages`: active path, pages of 200, `around=<message_id>` | 🤖 | a long fixture pages correctly and jumps to a message |
+| 6.4.4 | [ ] `GET /api/sessions/{key}/export`: Markdown and UIR JSON | 🤖 | a round trip of the UIR; Markdown snapshot |
+| 6.4.5 | [ ] `GET /api/search` over the search module, with problems reported | 🤖 | filter and snippet tests through HTTP |
+| 6.4.6 | [ ] `GET /api/skills` and `/api/mcp` as matrices per config file, secrets masked, `POST /api/mcp/reveal` one value at a time and logged | 🤖 | no secret in any response except a reveal |
+| 6.4.7 | [ ] `GET /api/accounts`, `PATCH` label, `GET /api/jobs/{id}` | 🤖 | labels persist in `config.toml` |
+| 6.4.8 | [ ] `GET /api/events` Server-Sent Events: `index.changed`, `job.*`, `warning`, `watcher.degraded` | 🤖 | an edited transcript produces an event in a client |
+
+### Phase 6.5 · Command line (read)
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 6.5.1 | [ ] Shared output helpers: `rich` tables, `--json` everywhere, exit codes, key prefixes of 6 or more characters | 🤖 | prefix and exit-code tests |
+| 6.5.2 | [ ] `tether init`, `doctor` (versions, paths, watcher, unverified formats), `index rebuild` | 🤖 | runs against the fixture home |
+| 6.5.3 | [ ] `tether list`, `search`, `show`, `export` | 🤖 | same results as the API |
+| 6.5.4 | [ ] `tether skills list\|show`, `mcp list\|show`, `accounts list\|label` | 🤖 | secrets masked in output |
+
+### Phase 6.6 · Contract with the web app
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 6.6.1 | [ ] OpenAPI export to `web/openapi.json`, CI fails when it is stale | 🤖 | `tether dev export-openapi --check` |
+| 6.6.2 | [ ] Typed client generated from it for the web app | 🤖 | the web build uses it and fails on a drifted type |
+| 6.6.3 | [ ] API security tests: Host, Origin, unauthenticated, brute force, secret masking (part of AC-15) | 🤖 | the suite passes |
 
 ## Tier 7 · Web app
 
