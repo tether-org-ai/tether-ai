@@ -23,7 +23,7 @@ def make_agent_folder(root: Path) -> Path:
     )
     (src / "settings.json").write_text(json.dumps({"theme": "dark", "email": "alice@acme.dz"}))
     (src / "auth.json").write_text('{"token": "must-never-be-copied"}')
-    (src / "notes.bin").write_bytes(b"\x00\x01\x02")
+    (src / "notes.bin").write_bytes(b"\xff\xfe\x00\x01")
     db = sqlite3.connect(src / "opencode.db")
     db.execute("CREATE TABLE s (id TEXT, title TEXT)")
     db.execute("INSERT INTO s VALUES (?, ?)", ("ses_ABC123", PRIVATE))
@@ -133,3 +133,21 @@ def test_skill_front_matter_keys_survive_and_values_do_not(tmp_path: Path) -> No
     assert "\ndescription: " in scrubbed
     assert "acme" not in scrubbed.lower()
     assert scrubbed.count("---") == 2
+
+
+def test_small_files_without_a_known_type_are_scrubbed_not_dropped(tmp_path: Path) -> None:
+    src = tmp_path / "agent"
+    src.mkdir()
+    (src / "archived-sessions.idx").write_text(
+        '{"v":1,"ids":["0d04ac5e-7f04-4c5f-a934-56ec978ecfe4"],"note":"alice private"}'
+    )
+    (src / "deleted_0d04ac5e-7f04-4c5f-a934-56ec978ecfe4").write_text("1797000000000")
+    (src / "blob.dat").write_bytes(b"\xff\xfe\x00\x01")
+    report = scrub_tree(src, tmp_path / "out", TextScrubber(home=HOME, salt=b"s"))
+    assert report.leftovers == []
+    names = sorted(p.name for p in (tmp_path / "out").iterdir())
+    assert "archived-sessions.idx" in names
+    assert any(n.startswith("deleted_") for n in names)
+    assert not any("0d04ac5e" in n for n in names)
+    assert "blob.dat" not in names
+    assert any("blob.dat" in line for line in report.skipped)

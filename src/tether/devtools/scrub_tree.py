@@ -72,6 +72,25 @@ def _target_name(scrubber: TextScrubber, name: str) -> str:
     return scrubber.segment(name)
 
 
+SMALL_TEXT_BYTES = 256 * 1024
+
+
+def _is_text(path: Path) -> bool:
+    try:
+        path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def _scrub_unknown_text(text: str, scrubber: TextScrubber) -> str:
+    """Small files with no known type (tombstones, index files): JSON when it parses, otherwise plain text."""
+    try:
+        return scrub_json_text(text, scrubber)
+    except ValueError:
+        return scrubber.prose(text)
+
+
 FRONT_LINE = re.compile(r"^(?P<key>[A-Za-z_][A-Za-z0-9_-]*):(?P<space>\s*)(?P<value>.*)$")
 
 
@@ -135,6 +154,8 @@ def scrub_tree(
                 out.write_text(_scrub_markdown(path.read_text(encoding="utf-8"), scrubber), encoding="utf-8")
             elif suffix in TEXT_SUFFIXES:
                 out.write_text(scrubber.prose(path.read_text(encoding="utf-8")), encoding="utf-8")
+            elif path.stat().st_size <= SMALL_TEXT_BYTES and _is_text(path):
+                out.write_text(_scrub_unknown_text(path.read_text(encoding="utf-8"), scrubber), encoding="utf-8")
             else:
                 report.skipped.append(f"{rel_text}: unknown file type {suffix or '(none)'}")
                 continue
