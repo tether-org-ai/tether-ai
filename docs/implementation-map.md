@@ -118,7 +118,7 @@ Goal: real, anonymised agent files in `tests/fixtures/`, so every adapter is bui
 |---|---|---|---|
 | 3.2.1 | [ ] 🧑 Create the test sessions in every agent | 🧑 | "sessions are ready" |
 | 3.2.2 | [ ] Fixture homes per agent and version under `tests/fixtures/home/`, scrubbed | 🤖 | the leftover check passes |
-| 3.2.3 | [ ] Test helpers: a temporary home built from the fixtures for every test (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `TETHER_HOME`) | 🤖 | tests never see the real home |
+| 3.2.3 | [x] Test helpers: a temporary home built from the fixtures for every test (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `TETHER_HOME`) | 🤖 | tests never see the real home |
 
 ### Phase 3.3 · Close the open format questions
 

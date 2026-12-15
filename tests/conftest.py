@@ -1,0 +1,40 @@
+"""Shared test setup: every test runs in a throwaway home, never the real one (SDD 17.2)."""
+
+import shutil
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+FIXTURES = Path(__file__).parent / "fixtures" / "home"
+AGENT_ENV = ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "OPENCODE_DB")
+
+
+@pytest.fixture(autouse=True)
+def isolated_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """A fresh empty home for every test, with Tether.ai's and the agents' variables pointed into it."""
+    home = tmp_path_factory.mktemp("home")
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.setenv("TETHER_HOME", str(home / ".tether"))
+    for name in AGENT_ENV:
+        monkeypatch.delenv(name, raising=False)
+    for name in ("TETHER_DEV_HOME", "TETHER_CONTAINER", "TETHER_API_URL"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
+    return home
+
+
+@pytest.fixture
+def fixture_home(isolated_home: Path) -> Callable[..., Path]:
+    """Copy parts of tests/fixtures/home into the test's home: fixture_home("claude/2.1.339") ..."""
+
+    def install(*names: str) -> Path:
+        for name in names:
+            source = FIXTURES / name
+            if not source.is_dir():
+                raise FileNotFoundError(f"no fixture folder {source}")
+            shutil.copytree(source, isolated_home, dirs_exist_ok=True)
+        return isolated_home
+
+    return install
