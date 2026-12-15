@@ -18,6 +18,7 @@ import uvicorn
 
 import tether
 from tether import __version__
+from tether.cli import dev
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
@@ -27,6 +28,7 @@ app = typer.Typer(
     help="Tether.ai: see, search and manage your coding agents' sessions, MCP servers and skills.",
     add_completion=False,
 )
+app.add_typer(dev.app, name="dev")
 
 
 def _print_version(value: bool) -> None:

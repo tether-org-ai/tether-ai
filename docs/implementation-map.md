@@ -59,7 +59,45 @@ Goal: a runnable, tested, packaged empty app. `make dev` serves a page; `uvx --f
 
 ## Tier 2 · Foundations
 
-Phases: 2.1 domain models (agents, profiles, sessions, surfaces) · 2.2 UIR models and JSON Schema export · 2.3 settings, `config.toml` and the data folder · 2.4 logging with redaction · 2.5 `history.db` migrations runner.
+Goal: the types every other part is built on, the settings and data folder, safe logging, and a migrated `history.db`. No agent code yet.
+
+### Phase 2.1 · Domain models (`tether.domain`)
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 2.1.1 | [x] Base model, agent ids, surfaces, accounts, profiles, session refs and the stable session key | 🤖 | key is stable and tested |
+| 2.1.2 | [x] Session metadata: sources, surfaces used, fingerprint | 🤖 | tests pass |
+| 2.1.3 | [x] Skills and MCP servers, secrets masked in JSON, content and spec hashes | 🤖 | no secret value in any JSON output |
+
+### Phase 2.2 · UIR (the neutral session format)
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 2.2.1 | [x] UIR 1.0 models: session, messages, blocks, usage, raw records, dropped items | 🤖 | round-trips through JSON |
+| 2.2.2 | [x] Active path and tool-call pairing validator | 🤖 | tree and pairing tests pass |
+| 2.2.3 | [x] JSON Schema export (`schemas/uir-1.0.json`) checked in CI | 🤖 | CI fails when the schema is stale |
+
+### Phase 2.3 · Settings and data folder
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 2.3.1 | [ ] Settings: defaults, `config.toml`, `TETHER_*` variables, CLI flags (in that order of precedence) | 🤖 | precedence tests pass |
+| 2.3.2 | [ ] Data folder layout with private permissions (0700 folders, 0600 files) | 🤖 | permission tests pass |
+| 2.3.3 | [ ] `tether doctor` reports the settings sources and the data folder | 🤖 | doctor shows them |
+
+### Phase 2.4 · Logging
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 2.4.1 | [ ] structlog: readable console, JSON file with rotation, request and operation ids | 🤖 | log lines carry ids |
+| 2.4.2 | [ ] Redaction of secret-looking fields and long values | 🤖 | a token never reaches the log |
+
+### Phase 2.5 · `history.db`
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 2.5.1 | [ ] Migration runner: numbered SQL files, backup before migrating, one transaction | 🤖 | migrate, re-run and failure tests pass |
+| 2.5.2 | [ ] First migrations: the operations journal and the admin and sign-in tables | 🤖 | schema matches SDD 8.5 and 11.2 |
 
 ## Tier 3 · Agent formats and fixtures (🧑 creates the test sessions first)
 
