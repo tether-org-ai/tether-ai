@@ -5,6 +5,7 @@ import os
 import shutil
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -39,6 +40,21 @@ def isolated_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.
     yield home
     for name in SET_BY_SERVE:  # a test that ran `serve` must not change the next one
         os.environ.pop(name, None)
+
+
+@pytest.fixture
+def gate_open(monkeypatch: pytest.MonkeyPatch) -> None:
+    """For tests of what surrounds a route (errors, Host and Origin checks, read-only mode), not of who may call it:
+    lets every /api request past the sign-in gate, so a probe route on an app without a lifespan can be called."""
+
+    class OpenGate:
+        def __init__(self, app: object) -> None:
+            self.app = app
+
+        async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
+            await self.app(scope, receive, send)  # type: ignore[operator]
+
+    monkeypatch.setattr("tether.api.security.SignInGuard", OpenGate)
 
 
 @pytest.fixture

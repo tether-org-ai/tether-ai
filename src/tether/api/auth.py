@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 from tether.api.deps import AuthDep
 from tether.api.errors import ApiError
-from tether.api.security import client_ip, is_secure
+from tether.api.security import client_ip, is_secure, throttle_key
 from tether.infra.logs import get_logger
 from tether.services.auth.errors import AlreadySetUp, InvalidCredentials, SetupCodeInvalid, TooManyAttempts
 from tether.services.auth.passwords import PasswordPolicyError
@@ -90,7 +90,13 @@ def login(body: LoginBody, request: Request, response: Response, auth: AuthDep) 
     """Sign in. One answer for a wrong username and a wrong password."""
     client = client_ip(request)
     try:
-        result = auth.login(body.username, body.password, request.headers.get("user-agent"), client)
+        result = auth.login(
+            body.username,
+            body.password,
+            request.headers.get("user-agent"),
+            client,
+            origin=throttle_key(request),
+        )
     except TooManyAttempts as exc:
         seconds = math.ceil(exc.retry_after)
         raise ApiError(

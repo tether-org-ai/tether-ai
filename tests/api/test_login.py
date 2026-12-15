@@ -466,3 +466,54 @@ def test_a_server_error_during_login_gives_the_slot_back(world: World) -> None:
             auth.login("yasser", "x", None, "203.0.113.60")
     auth._check_credentials = original
     assert auth.throttle.wait_for("203.0.113.60") == 0, "errors of ours are not wrong passwords"
+
+
+def test_a_proxy_on_this_machine_that_we_were_not_told_to_trust_gets_no_loopback_exemption(tmp_path: Path) -> None:
+    from tether.services.auth.throttle import GLOBAL_LIMIT
+
+    services = build_services(Settings(home=tmp_path / "h"), Registry())
+    history_db.migrate(services.data.history_db, "0.0.0")
+    with services.history() as conn:
+        AdminStore(conn).create("yasser", CHEAP.hash(GOOD))
+    app = create_app(web_dist=None, services=services, start_background=False)
+    with TestClient(app, base_url="http://localhost", client=("127.0.0.1", 5000)) as client:
+        auth = app.state.auth
+        auth.passwords = CHEAP
+        for i in range(GLOBAL_LIMIT):
+            address = f"10.1.{i // 200}.{i % 200}"
+            assert auth.throttle.begin(address) == 0
+            auth.throttle.fail(address)
+        body = {"username": "yasser", "password": GOOD}
+        direct = client.post("/api/auth/login", json=body)
+        assert direct.status_code == 200, "a person at this machine is not locked out by strangers"
+        client.post("/api/auth/logout")
+        through_proxy = client.post("/api/auth/login", json=body, headers={"X-Forwarded-For": "198.51.100.9"})
+        assert through_proxy.status_code == 429, "the same peer address, but a proxy is in between"
+        assert client.post("/api/auth/login", json=body, headers={"X-Real-IP": "198.51.100.9"}).status_code == 429
+        assert client.post("/api/auth/login", json=body, headers={"Forwarded": "for=198.51.100.9"}).status_code == 429
+
+
+class FakeRequest:
+    """Just the parts of a request that throttle_key reads."""
+
+    def __init__(self, host: str | None, **headers: str) -> None:
+        self.client = type("Client", (), {"host": host})() if host else None
+        self.headers = {name.replace("_", "-"): value for name, value in headers.items()}
+
+
+def test_only_a_loopback_request_with_forwarding_headers_is_rekeyed() -> None:
+    from typing import cast
+
+    from starlette.requests import Request
+
+    from tether.api.security import throttle_key
+
+    def key(request: FakeRequest) -> str:
+        return throttle_key(cast(Request, request))
+
+    assert key(FakeRequest("127.0.0.1", x_forwarded_for="198.51.100.9")) == "proxied:127.0.0.1"
+    assert key(FakeRequest("::1", forwarded="for=198.51.100.9")) == "proxied:::1"
+    assert key(FakeRequest("127.0.0.1")) == "127.0.0.1"
+    assert key(FakeRequest("203.0.113.5", x_forwarded_for="198.51.100.9")) == "203.0.113.5", "only loopback is rekeyed"
+    assert key(FakeRequest(None)) == "unknown"
+    assert key(FakeRequest("testclient", x_forwarded_for="198.51.100.9")) == "testclient", "not an IP: left alone"

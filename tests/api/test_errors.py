@@ -10,6 +10,8 @@ from pydantic import BaseModel
 from tether.api.app import create_app
 from tether.api.errors import CODES, PROBLEM_JSON, ApiError
 
+pytestmark = pytest.mark.usefixtures("gate_open")
+
 
 class Login(BaseModel):
     username: str

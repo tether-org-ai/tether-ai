@@ -11,6 +11,8 @@ from tether.api.security import client_behind_proxies, client_ip, is_secure
 from tether.infra.settings import ServerSettings, Settings
 from tether.services.container import build_services
 
+pytestmark = pytest.mark.usefixtures("gate_open")
+
 PROXY = ("10.0.0.5", 4321)
 OUTSIDER = ("203.0.113.50", 4321)
 

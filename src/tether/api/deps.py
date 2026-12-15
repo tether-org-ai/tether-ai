@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 
 from tether.api.errors import ApiError
+from tether.api.security import MISSING
 from tether.services.auth.service import AuthService
 from tether.services.auth.sessions import COOKIE_NAME, Session
 from tether.services.container import Services
@@ -28,11 +29,18 @@ def get_auth(request: Request) -> AuthService:
 AuthDep = Annotated[AuthService, Depends(get_auth)]
 
 
-def get_session(request: Request, auth: AuthDep) -> Session | None:
-    """The signed-in session of this request, from its cookie; None when signed out."""
+def current_session(request: Request) -> Session | None:
+    """The signed-in session of this request: the one the sign-in guard found, or a lookup of the cookie when the
+    request did not pass through it (never the case for /api in the app itself). None when signed out."""
+    found = request.scope.get("state", {}).get("session", MISSING)
+    if found is not MISSING:
+        session: Session | None = found
+        return session
+    auth: AuthService = request.app.state.auth
     return auth.resolve(request.cookies.get(COOKIE_NAME))
 
 
+get_session = current_session
 SessionDep = Annotated[Session | None, Depends(get_session)]
 
 

@@ -231,7 +231,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 | 6.3.3 | [x] Setup: one-time code printed and logged at start, `POST /api/auth/setup`, `409` afterwards, unattended setup from a password file | 🤖 | no code, no admin; the code dies with the admin |
 | 6.3.4 | [x] Sessions: login, logout, cookie flags, idle and absolute expiry, only a hash stored, hourly clean-up | 🤖 | expiry and cookie tests; a copied database cannot sign in |
 | 6.3.5 | [x] Back-off: per address and global limits, `429` with `Retry-After`, identical answer and timing for wrong user and wrong password, audit log lines | 🤖 | sixth failure waits; the log never holds a password |
-| 6.3.6 | [ ] Auth dependency on every route except health, status, setup and login; SSE ends with its session | 🤖 | a route table test: every other route answers 401 signed out |
+| 6.3.6 | [x] Sign-in guard in front of every `/api` route except health, status, setup, login and logout (default deny, before routing); `/api/openapi.json` behind it, no CDN docs page | 🤖 | a route table test: every other route answers 401 signed out |
 | 6.3.7 | [ ] Account routes: change username or password, list and end sessions, sign out everywhere | 🤖 | a password change ends all other sessions |
 | 6.3.8 | [ ] `tether admin show` and `reset-password [--generate]` | 🤖 | after a reset the old password and every session fail (AC-15) |
 | 6.3.9 | [ ] Open the browser on the setup link when the server starts on this machine and `open_browser` is on | 🤖 | `/setup#code=…` opens; a configured admin opens `/` |
@@ -247,7 +247,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 | 6.4.5 | [ ] `GET /api/search` over the search module, with problems reported | 🤖 | filter and snippet tests through HTTP |
 | 6.4.6 | [ ] `GET /api/skills` and `/api/mcp` as matrices per config file, secrets masked, `POST /api/mcp/reveal` one value at a time and logged | 🤖 | no secret in any response except a reveal |
 | 6.4.7 | [ ] `GET /api/accounts`, `PATCH` label, `GET /api/jobs/{id}` | 🤖 | labels persist in `config.toml` |
-| 6.4.8 | [ ] `GET /api/events` Server-Sent Events: `index.changed`, `job.*`, `warning`, `watcher.degraded` | 🤖 | an edited transcript produces an event in a client |
+| 6.4.8 | [ ] `GET /api/events` Server-Sent Events: `index.changed`, `job.*`, `warning`, `watcher.degraded`; the stream ends when its session expires or is ended | 🤖 | an edited transcript produces an event in a client; signing out closes the stream |
 
 ### Phase 6.5 · Command line (read)
 

@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 
 from tether.api import create_app
 
+pytestmark = pytest.mark.usefixtures("gate_open")
+
 
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:

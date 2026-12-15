@@ -3,6 +3,7 @@ import threading
 from pathlib import Path
 from typing import Any
 
+import pytest
 from fastapi import APIRouter
 from fastapi.testclient import TestClient
 
@@ -13,6 +14,8 @@ from tether.api.deps import IndexDep, ServicesDep
 from tether.infra import history_db
 from tether.infra.settings import Settings
 from tether.services.container import Services, build_services
+
+pytestmark = pytest.mark.usefixtures("gate_open")
 
 
 def make_services(tmp_path: Path) -> Services:

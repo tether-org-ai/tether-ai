@@ -79,9 +79,9 @@ def create_app(
     app = FastAPI(
         title="Tether.ai",
         version=__version__,
-        docs_url="/api/docs",
+        docs_url=None,  # the interactive docs page loads its code from a CDN; this app talks to nothing outside
         redoc_url=None,
-        openapi_url="/api/openapi.json",
+        openapi_url=None,  # served by system.router instead, behind the sign-in
         lifespan=lifespan,
     )
     errors.install(app)

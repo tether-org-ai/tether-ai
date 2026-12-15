@@ -11,6 +11,8 @@ from tether.api.security import authority, origin_matches
 from tether.infra.settings import Settings
 from tether.services.container import build_services
 
+pytestmark = pytest.mark.usefixtures("gate_open")
+
 METHODS = ("post", "put", "patch", "delete")
 
 

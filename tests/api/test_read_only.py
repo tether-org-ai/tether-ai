@@ -12,6 +12,8 @@ from tether.api.readonly import write_looking_routes, write_router
 from tether.infra.settings import Settings
 from tether.services.container import build_services
 
+pytestmark = pytest.mark.usefixtures("gate_open")
+
 
 def make_app(tmp_path: Path, *, read_only: bool) -> TestClient:
     settings = Settings(home=tmp_path / "h", read_only=read_only)

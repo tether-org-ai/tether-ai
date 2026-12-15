@@ -11,11 +11,13 @@ from functools import lru_cache
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI
-from starlette.requests import Request
+from starlette.concurrency import run_in_threadpool
+from starlette.requests import HTTPConnection, Request
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from tether.api.errors import problem_response
 from tether.infra.settings import ServerSettings
+from tether.services.auth.sessions import COOKIE_NAME
 
 LOOPBACK_NAMES = frozenset({"localhost", "127.0.0.1", "[::1]"})
 STATE_CHANGING = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -72,7 +74,7 @@ class HostGuard:
         if scope["type"] not in ("http", "websocket"):
             await self.app(scope, receive, send)
             return
-        host = Request(scope).headers.get("host")
+        host = HTTPConnection(scope).headers.get("host")  # a Request would refuse a websocket scope
         if host_allowed(host, server_settings(scope).allowed_hosts):
             await self.app(scope, receive, send)
             return
@@ -80,6 +82,9 @@ class HostGuard:
             shown = (host or "")[:100]
             response = problem_response(Request(scope), "BAD_HOST", f"The host {shown!r} is not allowed.")
             await response(scope, receive, send)
+        else:
+            await receive()  # the connect message comes first; answering it with a close rejects the handshake
+            await send({"type": "websocket.close", "code": 1008})
 
 
 IpNetwork = ipaddress.IPv4Network | ipaddress.IPv6Network
@@ -130,7 +135,7 @@ class ProxyHeaders:
             client = scope.get("client")
             if entries and client and _trusted(client[0], _networks(entries)):
                 networks = _networks(entries)
-                headers = Request(scope).headers
+                headers = HTTPConnection(scope).headers
                 forwarded_for = ", ".join(headers.getlist("x-forwarded-for"))
                 if forwarded_for:
                     scope["client"] = (client_behind_proxies(client[0], forwarded_for, networks), 0)
@@ -145,6 +150,24 @@ class ProxyHeaders:
 def client_ip(request: Request) -> str:
     """The address of the client after proxy handling (the rate limits and the audit log use this)."""
     return request.client.host if request.client else "unknown"
+
+
+FORWARDING_HEADERS = ("x-forwarded-for", "x-forwarded-proto", "x-forwarded-host", "x-real-ip", "forwarded")
+
+
+def throttle_key(request: Request) -> str:
+    """The key the sign-in back-off uses for this request: the client address, except that a request from loopback
+    which carries forwarding headers is a proxy on this machine whose real client we were not told (trusted_proxies
+    unset, or a header we could not read). That is not a person at this machine, so it gets no loopback exemption from
+    the global block: it is keyed `proxied:127.0.0.1`, which the back-off treats like any remote address."""
+    address = client_ip(request)
+    if any(name in request.headers for name in FORWARDING_HEADERS):
+        try:
+            if ipaddress.ip_address(address).is_loopback:
+                return f"proxied:{address}"
+        except ValueError:
+            pass
+    return address
 
 
 def is_secure(request: Request) -> bool:
@@ -194,8 +217,55 @@ class OriginGuard:
         await response(scope, receive, send)
 
 
+PUBLIC_ROUTES = frozenset(
+    {
+        ("GET", "/api/health"),
+        ("GET", "/api/auth/status"),
+        ("POST", "/api/auth/setup"),
+        ("POST", "/api/auth/login"),
+        ("POST", "/api/auth/logout"),
+    }
+)
+"""The only API routes that answer without a session (SDD 11.2). Everything else under /api, a path that does not
+exist included, answers 401 when signed out, so adding a route can never leave one open by forgetting a decorator."""
+MISSING = object()
+
+
+class SignInGuard:
+    """Answer 401 UNAUTHENTICATED for every /api request without a live session, except `PUBLIC_ROUTES`.
+
+    This runs before routing, so it does not depend on which route matched (or whether any did), nor on the request
+    body parsing. The web app, which has to load for the sign-in page to appear, is not under /api and is not touched.
+    The session it finds is left in `scope["state"]["session"]` for the routes that need it."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        path = scope["path"]
+        method = scope.get("method", "GET")
+        if not path.startswith("/api/") or (scope["type"] == "http" and (method, path) in PUBLIC_ROUTES):
+            await self.app(scope, receive, send)
+            return
+        auth = scope["app"].state.auth
+        session = await run_in_threadpool(auth.resolve, HTTPConnection(scope).cookies.get(COOKIE_NAME))
+        if session is not None:
+            scope.setdefault("state", {})["session"] = session
+            await self.app(scope, receive, send)
+            return
+        if scope["type"] == "http":
+            await problem_response(Request(scope), "UNAUTHENTICATED", "Sign in first.")(scope, receive, send)
+        else:
+            await receive()  # the connect message comes first; answering it with a close rejects the handshake
+            await send({"type": "websocket.close", "code": 1008})
+
+
 def install(app: FastAPI) -> None:
     """Innermost first: the Origin check needs the scheme the proxy handling sets, so that runs outermost."""
+    app.add_middleware(SignInGuard)
     app.add_middleware(OriginGuard)
     app.add_middleware(HostGuard)
     app.add_middleware(ProxyHeaders)

@@ -147,14 +147,25 @@ class AuthService:
         with self.services.history() as conn:
             return self._sessions(conn).create(user_agent, client_addr)
 
-    def login(self, username: str, password: str, user_agent: str | None, client_addr: str | None) -> Login:
+    def login(
+        self,
+        username: str,
+        password: str,
+        user_agent: str | None,
+        client_addr: str | None,
+        *,
+        origin: str | None = None,
+    ) -> Login:
         """Check the credentials and start a session.
 
         A blocked address or a blocked server is refused first, before any hashing, and the check reserves a slot in
         the same step so parallel requests cannot all slip through before the first failure is counted. A wrong
         username and a wrong password then raise the same error after the same amount of work, and an outdated
-        password hash is replaced while the password is at hand."""
-        address = client_addr or UNKNOWN_ADDRESS
+        password hash is replaced while the password is at hand.
+
+        `client_addr` is who to record and show; `origin` is the key the back-off counts by (it differs only for a
+        request that came through a proxy we were not told to trust, see `api.security.throttle_key`)."""
+        address = origin or client_addr or UNKNOWN_ADDRESS
         wait = self.throttle.begin(address)
         if wait > 0:
             log.warning("login_blocked", client=address, retry_after_s=round(wait))
