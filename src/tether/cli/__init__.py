@@ -18,7 +18,7 @@ import uvicorn
 
 import tether
 from tether import __version__
-from tether.cli import dev
+from tether.cli import admin, dev
 from tether.infra.datadir import DataDir
 from tether.infra.settings import load_settings
 
@@ -30,6 +30,7 @@ app = typer.Typer(
     help="Tether.ai: see, search and manage your coding agents' sessions, MCP servers and skills.",
     add_completion=False,
 )
+app.add_typer(admin.app, name="admin")
 app.add_typer(dev.app, name="dev")
 
 

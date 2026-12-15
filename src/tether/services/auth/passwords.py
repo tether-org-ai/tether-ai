@@ -9,6 +9,7 @@
 """
 
 import re
+import secrets
 import unicodedata
 from dataclasses import dataclass
 from functools import lru_cache
@@ -128,3 +129,14 @@ class Passwords:
         if self._dummy is None:
             self._dummy = self.hasher.hash("tether-dummy-password-for-timing")
         self.verify(self._dummy, password)
+
+
+def generate_password() -> str:
+    """A random password that passes the policy: 24 characters from a URL-safe alphabet, about 140 bits."""
+    while True:
+        candidate = secrets.token_urlsafe(18)
+        try:
+            check_policy(candidate)
+        except PasswordPolicyError:  # rare: a run of one character, say
+            continue
+        return candidate

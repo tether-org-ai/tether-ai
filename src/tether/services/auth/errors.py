@@ -27,3 +27,7 @@ class TooManyAttempts(AuthError):
     def __init__(self, retry_after: float) -> None:
         super().__init__(f"try again in {retry_after:.0f} seconds")
         self.retry_after = retry_after
+
+
+class NoAdmin(AuthError):
+    """There is no admin account yet: nothing to show or reset."""

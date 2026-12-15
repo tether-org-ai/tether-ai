@@ -12,6 +12,7 @@ from tether.infra.logs import get_logger
 from tether.services.auth.errors import (
     AlreadySetUp,
     InvalidCredentials,
+    NoAdmin,
     SetupCodeInvalid,
     TooManyAttempts,
     UnattendedSetupError,
@@ -253,8 +254,8 @@ class AuthService:
     def account(self) -> AccountInfo:
         with self.services.history() as conn:
             admin = AdminStore(conn).get()
-        if admin is None:  # pragma: no cover - a signed-in session implies an admin
-            raise InvalidCredentials
+        if admin is None:
+            raise NoAdmin
         return AccountInfo(admin.username, admin.created_at, admin.password_changed_at)
 
     def change_account(
@@ -320,6 +321,29 @@ class AuthService:
             except BaseException:
                 conn.execute("ROLLBACK")
                 raise
+        return ended
+
+    def reset_password(self, new_password: str) -> int:
+        """Set a new password without the old one and end every session (SDD 11.2.4). Only code that already runs on
+        this machine with the data folder's permissions calls this: the CLI, never a route. Returns how many sessions
+        were ended. Raises NoAdmin, or PasswordPolicyError for a password that breaks the rules."""
+        with self.services.history() as conn:
+            admin = AdminStore(conn).get()
+        if admin is None:
+            raise NoAdmin
+        check_policy(new_password, admin.username)
+        with self._hashing:
+            new_hash = self.passwords.hash(new_password)
+        with self.services.history() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                AdminStore(conn).set_password_hash(new_hash)
+                ended = self._sessions(conn).end_all()
+                conn.execute("COMMIT")
+            except BaseException:
+                conn.execute("ROLLBACK")
+                raise
+        log.warning("password_reset", username=admin.username, sessions_ended=ended, via="cli")
         return ended
 
     def list_sessions(self) -> list[Session]:
