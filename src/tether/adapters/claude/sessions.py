@@ -100,11 +100,11 @@ def scan_transcript(path: Path) -> TranscriptScan:
         if kind == "user":
             last_assistant = None
             text = prompt_text(data)
-            if text is not None and not data.get("isSidechain"):
+            if text is not None:
                 scan.messages += 1
                 if scan.first_prompt is None and text.strip():
                     scan.first_prompt = text
-        elif kind == "assistant" and not data.get("isSidechain"):
+        elif kind == "assistant":
             message = data.get("message") or {}
             message_id = message.get("id")
             if message_id is None or message_id != last_assistant:
