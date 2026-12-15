@@ -190,7 +190,7 @@ repository and the search, and imports only the domain. The scanner that joins a
 
 | # | Task | Owner | Done when |
 |---|---|---|---|
-| 5.4.1 | [ ] Query parser: words, "phrases", filters (`agent:`, `account:`, `project:`, `after:`) | 🤖 | parser tests |
+| 5.4.1 | [x] Query parser: words, "phrases", filters (`agent:`, `account:`, `project:`, `after:`) | 🤖 | parser tests |
 | 5.4.2 | [ ] Run a query: filters as SQL, words as an escaped FTS5 match, best 3 hits per session, snippets | 🤖 | ranking and snippet tests |
 | 5.4.3 | [ ] Title and path matches merged above the text hits | 🤖 | merge tests |
 
