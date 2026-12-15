@@ -41,6 +41,9 @@ Changelog = "https://github.com/tether-org-ai/tether-ai/blob/main/CHANGELOG.md"
 tether = "tether.cli:app"
 tether-hub = "tether.cli:app"   # alias, so that `uvx tether-hub` works
 
+[project.entry-points."tether.adapters"]
+claude = "tether.adapters.claude:Adapter"
+
 [dependency-groups]
 dev = [
     "ruff",
