@@ -95,6 +95,7 @@ python_version = "3.11"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]   # tests import shared helpers as tests.<module>
 addopts = ["--strict-markers", "--cov=tether", "--cov-report=term-missing:skip-covered"]
 filterwarnings = ["error"]
 
