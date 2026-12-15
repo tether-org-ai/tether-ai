@@ -160,3 +160,14 @@ def test_prefixed_ids_keep_their_prefix_and_stay_linkable() -> None:
     assert out == f"local_{s.uuid(uid)}"  # the same replacement as the bare id inside a file name
     assert out != REDACTED
     assert s.text(f"agent-{uid}") == f"agent-{s.uuid(uid)}"
+
+
+def test_api_ids_keep_their_prefix_and_pair_up_after_scrubbing() -> None:
+    s = scrubber()
+    call, result = s.text("toolu_01A09q90qw90lq917835lq9", "id"), s.text("toolu_01A09q90qw90lq917835lq9", "tool_use_id")
+    assert call == result  # a tool call and its result still match
+    assert call.startswith("toolu_")
+    assert len(call) == len("toolu_01A09q90qw90lq917835lq9")
+    assert "01A09q90qw90lq917835lq9" not in call
+    assert s.text("toolu_01A09q90qw90lq917835lq9x", "id") != call
+    assert s.text("msg_01XFDUDYJgAACzvnptvVoYEL", "id").startswith("msg_")

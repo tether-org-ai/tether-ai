@@ -164,3 +164,15 @@ def test_agent_folder_names_and_bare_uuid_files_are_kept_or_replaced_correctly(t
     assert out.endswith(".jsonl")
     assert uid not in out
     assert len(out) == len(f"{uid}.jsonl")
+
+
+def test_the_skills_folder_keeps_its_name_but_each_skill_folder_is_renamed(tmp_path: Path) -> None:
+    skill = tmp_path / "agent" / "skills" / "acme-billing-helper"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("---\nname: helper\ndescription: does things\n---\nBody\n")
+    out = tmp_path / "fixture"
+    report = scrub_tree(tmp_path / "agent", out, TextScrubber(home=HOME, salt=b"s"), ["acme"])
+    assert report.leftovers == []
+    [renamed] = (out / "skills").iterdir()
+    assert renamed.name != "acme-billing-helper"
+    assert (renamed / "SKILL.md").is_file()

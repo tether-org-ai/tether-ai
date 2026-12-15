@@ -1,0 +1,124 @@
+"""The Claude adapter: Claude Code and Claude Desktop sessions, accounts, skills and MCP servers."""
+
+import os
+import shlex
+from collections.abc import Iterator, Mapping
+from pathlib import Path
+
+from tether.adapters.claude import extensions
+from tether.adapters.claude.desktop import Pointer, read_pointers
+from tether.adapters.claude.profiles import AGENT, desktop_data_dir, find_profiles
+from tether.adapters.claude.reader import read_transcript
+from tether.adapters.claude.sessions import live_session_ids, meta_for, recently_written, transcripts
+from tether.adapters.versions import run_version_command
+from tether.domain.extensions import McpEntry, Skill
+from tether.domain.identity import AccountInfo, Profile, SessionRef
+from tether.domain.session import SessionMeta
+from tether.domain.uir import UIRSession
+
+
+class Adapter:
+    id = AGENT
+    tested_versions = ["2.1.339"]  # noqa: RUF012 - the protocol declares a plain list attribute
+    capabilities = {"sessions.read", "skills.read", "mcp.read", "accounts"}  # noqa: RUF012
+
+    def __init__(
+        self,
+        home: Path | None = None,
+        env: Mapping[str, str] | None = None,
+        extra_profiles: list[tuple[Path, str | None]] | None = None,
+        platform: str | None = None,
+        mcp_key: bytes = b"",
+    ) -> None:
+        self.home = home or Path.home()
+        self.env = os.environ if env is None else env
+        self.extra_profiles = extra_profiles or []
+        self.platform = platform
+        self.mcp_key = mcp_key
+        """Key for MCP spec hashes. The MCP service recomputes them with the install key (SDD 10.2)."""
+
+    def detect(self) -> list[Profile]:
+        return find_profiles(self.home, self.env, self.extra_profiles, self.platform)
+
+    def account(self, profile: Profile) -> AccountInfo | None:
+        return profile.account
+
+    def installed_version(self) -> str | None:
+        return run_version_command(("claude", "--version"))
+
+    def is_live(self, profile: Profile) -> bool:
+        if profile.kind != "config-dir":
+            return False  # Desktop accounts share the transcript store of the config folder
+        return bool(live_session_ids(profile.root)) or recently_written(profile.root)
+
+    def _pointers(self, profiles: list[Profile] | None = None) -> list[Pointer]:
+        found: list[Pointer] = []
+        for profile in profiles if profiles is not None else self.detect():
+            if profile.kind == "desktop-account":
+                found.extend(read_pointers(profile.root, profile.id))
+        return found
+
+    def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
+        """A config folder lists its transcripts; a Desktop account lists the sessions its pointers name.
+
+        Both read the same transcript store (ADR-10), so a session started in Desktop shows up in each, and a
+        config folder's entry says which Desktop accounts list it.
+        """
+        profiles = self.detect()
+        if profile.kind == "config-dir":
+            by_transcript: dict[str, list[Pointer]] = {}
+            for pointer in self._pointers(profiles):
+                for transcript_id in pointer.transcript_ids:
+                    by_transcript.setdefault(transcript_id, []).append(pointer)
+            live = live_session_ids(profile.root)
+            for path in transcripts(profile.root):
+                meta = meta_for(
+                    path, profile.id, self.id, live=path.stem in live, pointers=by_transcript.get(path.stem, ())
+                )
+                if meta is not None:
+                    yield meta
+            return
+        stores = [p.root for p in profiles if p.kind == "config-dir"]
+        files = {path.stem: path for root in reversed(stores) for path in transcripts(root)}
+        account_uuid = profile.account.account_uuid if profile.account else None
+        for pointer in read_pointers(profile.root, profile.id):
+            transcript = files.get(pointer.cli_session_id or "")
+            if transcript is None:
+                continue  # the pointer's transcript is gone: nothing to show, read or transfer
+            meta = meta_for(transcript, profile.id, self.id, pointers=[pointer], account_uuid=account_uuid)
+            if meta is not None:
+                yield meta
+
+    def _locate(self, ref: SessionRef) -> tuple[Profile, Path]:
+        """The profile and transcript for a reference. A Desktop account's sessions live in a config folder's store."""
+        profiles = self.detect()
+        owner = next((p for p in profiles if p.id == ref.profile_id), None)
+        if owner is None:
+            raise KeyError(f"unknown profile {ref.profile_id}")
+        stores = [owner] if owner.kind == "config-dir" else [p for p in profiles if p.kind == "config-dir"]
+        for store in stores:
+            for path in transcripts(store.root):
+                if path.stem == ref.native_id:
+                    return owner, path
+        raise FileNotFoundError(f"no transcript for session {ref.native_id}")
+
+    def read_session(self, ref: SessionRef) -> UIRSession:
+        profile, path = self._locate(ref)
+        return read_transcript(path, ref.key, ref.native_id, profile.account)
+
+    def resume_command(self, ref: SessionRef) -> str:
+        profile, _ = self._locate(ref)
+        base = f"claude --resume {ref.native_id}"
+        if profile.kind == "config-dir" and profile.root != self.home / ".claude":
+            return f"CLAUDE_CONFIG_DIR={shlex.quote(str(profile.root))} {base}"
+        return base
+
+    def list_skills(self, profile: Profile) -> list[Skill]:
+        return extensions.list_skills(profile, self.home, self.id)
+
+    def read_mcp(self, profile: Profile) -> list[McpEntry]:
+        data_dir = desktop_data_dir(self.home, self.platform)
+        return extensions.read_mcp(profile, self.home, data_dir, self.id, self.mcp_key)
+
+    def config_sources(self, profile: Profile) -> list[Path]:
+        return extensions.config_sources(profile, self.home, desktop_data_dir(self.home, self.platform))

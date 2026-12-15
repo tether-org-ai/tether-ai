@@ -1,0 +1,106 @@
+"""Claude Desktop pointers (SDD 5.5, ADR-10).
+
+Desktop keeps each Code-tab session as a small pointer file next to a Claude Code transcript:
+`<account>/<org>/local_<id>.json`, naming the transcript in `cliSessionId` (and earlier ones in
+`priorCliSessionIds`). Archiving sets `isArchived` and adds the id to `archived-sessions.idx`; deleting leaves a
+tiny `deleted_<id>` tombstone. The account whose folder holds a pointer is the account that lists the session.
+"""
+
+import json
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+
+from tether.domain.session import FileStamp
+
+ARCHIVE_INDEX = "archived-sessions.idx"
+LOCAL_PREFIX = "local_"
+TOMBSTONE_PREFIX = "deleted_"
+
+
+@dataclass(frozen=True)
+class Pointer:
+    path: Path
+    profile_id: str
+    local_id: str  # "local_<uuid>", the file name without .json
+    cli_session_id: str | None
+    prior_ids: tuple[str, ...] = ()
+    title: str | None = None
+    cwd: str | None = None
+    created: datetime | None = None
+    last_activity: datetime | None = None
+    model: str | None = None
+    archived: bool = False
+    stamp: FileStamp | None = field(default=None, compare=False)
+
+    @property
+    def transcript_ids(self) -> tuple[str, ...]:
+        """Every transcript this Desktop session covers, current one first."""
+        return (*((self.cli_session_id,) if self.cli_session_id else ()), *self.prior_ids)
+
+
+def _millis(value: object) -> datetime | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    try:
+        return datetime.fromtimestamp(value / 1000, tz=UTC)
+    except (OverflowError, OSError, ValueError):
+        return None
+
+
+def _text(value: object) -> str | None:
+    return value if isinstance(value, str) and value else None
+
+
+def tombstones(folder: Path) -> set[str]:
+    """Local ids deleted in this account: `deleted_<uuid>` files. Their content (a timestamp) is not needed."""
+    return {
+        f"{LOCAL_PREFIX}{path.name[len(TOMBSTONE_PREFIX) :]}"
+        for path in folder.glob(f"{TOMBSTONE_PREFIX}*")
+        if path.is_file()
+    }
+
+
+def archived_ids(folder: Path) -> set[str]:
+    index = folder / ARCHIVE_INDEX
+    try:
+        data = json.loads(index.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return set()
+    archived = data.get("archived") if isinstance(data, dict) else None
+    return {item for item in archived if isinstance(item, str)} if isinstance(archived, list) else set()
+
+
+def read_pointers(folder: Path, profile_id: str) -> list[Pointer]:
+    """The live pointers of one Desktop account folder. Deleted sessions and unreadable files are left out."""
+    deleted, archived = tombstones(folder), archived_ids(folder)
+    found: list[Pointer] = []
+    for path in sorted(folder.glob(f"{LOCAL_PREFIX}*.json")):
+        local_id = path.stem
+        if local_id in deleted:
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            stat = path.stat()
+        except (OSError, ValueError):
+            continue
+        if not isinstance(data, dict):
+            continue
+        prior = data.get("priorCliSessionIds")
+        found.append(
+            Pointer(
+                path=path,
+                profile_id=profile_id,
+                local_id=local_id,
+                cli_session_id=_text(data.get("cliSessionId")),
+                prior_ids=tuple(i for i in prior if isinstance(i, str)) if isinstance(prior, list) else (),
+                title=_text(data.get("title")),
+                cwd=_text(data.get("cwd")),
+                created=_millis(data.get("createdAt")),
+                last_activity=_millis(data.get("lastActivityAt")),
+                model=_text(data.get("model")),
+                archived=data.get("isArchived") is True or local_id in archived,
+                stamp=FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns),
+            )
+        )
+    return found
