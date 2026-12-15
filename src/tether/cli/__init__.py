@@ -19,6 +19,8 @@ import uvicorn
 import tether
 from tether import __version__
 from tether.cli import dev
+from tether.infra.datadir import DataDir
+from tether.infra.settings import load_settings
 
 DEFAULT_HOST = "127.0.0.1"
 DEFAULT_PORT = 8765
@@ -89,21 +91,25 @@ def serve(
     )
 
 
-def data_dir() -> Path:
-    """Tether.ai's own data folder: $TETHER_HOME or ~/.tether (SDD section 14)."""
-    return Path(os.environ.get("TETHER_HOME", Path.home() / ".tether")).expanduser()
-
-
 @app.command()
 def doctor() -> None:
-    """Show versions, paths and what Tether.ai can see on this machine."""
+    """Show versions, settings, the data folder and what Tether.ai can see on this machine."""
+    settings = load_settings()
+    data = DataDir(settings.home)
+    overrides = sorted(name for name in os.environ if name.startswith("TETHER_"))
     rows = [
         ("Tether.ai", __version__),
         ("Python", f"{platform.python_version()} ({sys.executable})"),
         ("Platform", f"{platform.system()} {platform.release()} {platform.machine()}"),
-        ("Data folder", str(data_dir())),
+        ("Data folder", f"{data.root}" + ("" if data.root.exists() else " (created on first start)")),
+        ("Config file", f"{data.config_file}" + ("" if data.config_file.is_file() else " (not present: defaults)")),
+        ("Environment", ", ".join(overrides) if overrides else "no TETHER_* variables set"),
+        ("Server", f"http://{settings.server.host}:{settings.server.port}/"),
+        ("Agents home", str(settings.agents_home) + (" (TETHER_DEV_HOME)" if settings.dev_home else "")),
         ("Agents", "detection arrives with the adapters (implementation map, tier 4)"),
     ]
     width = max(len(name) for name, _ in rows)
     for name, value in rows:
         typer.echo(f"{name:<{width}}  {value}")
+    for problem in data.problems():
+        typer.secho(f"Warning: {problem}", fg=typer.colors.YELLOW)

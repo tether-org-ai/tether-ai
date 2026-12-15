@@ -16,12 +16,26 @@ def test_version() -> None:
     assert result.output.strip() == f"tether {__version__}"
 
 
-def test_doctor_lists_versions_and_data_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    monkeypatch.setenv("TETHER_HOME", str(tmp_path / "home"))
+def test_doctor_reports_settings_and_data_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    monkeypatch.setenv("TETHER_HOME", str(home))
+    monkeypatch.setenv("TETHER_SERVER__PORT", "9001")
     result = runner.invoke(app, ["doctor"])
     assert result.exit_code == 0
     assert "Tether.ai" in result.output
-    assert str(tmp_path / "home") in result.output
+    assert f"{home} (created on first start)" in result.output
+    assert "(not present: defaults)" in result.output
+    assert "TETHER_SERVER__PORT" in result.output
+    assert "http://127.0.0.1:9001/" in result.output
+
+
+def test_doctor_warns_about_an_open_data_folder(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    home.chmod(0o755)
+    monkeypatch.setenv("TETHER_HOME", str(home))
+    result = runner.invoke(app, ["doctor"])
+    assert "Warning:" in result.output
 
 
 @pytest.fixture

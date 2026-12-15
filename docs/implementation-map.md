@@ -81,23 +81,23 @@ Goal: the types every other part is built on, the settings and data folder, safe
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 2.3.1 | [ ] Settings: defaults, `config.toml`, `TETHER_*` variables, CLI flags (in that order of precedence) | 🤖 | precedence tests pass |
-| 2.3.2 | [ ] Data folder layout with private permissions (0700 folders, 0600 files) | 🤖 | permission tests pass |
-| 2.3.3 | [ ] `tether doctor` reports the settings sources and the data folder | 🤖 | doctor shows them |
+| 2.3.1 | [x] Settings: defaults, `config.toml`, `TETHER_*` variables, CLI flags (in that order of precedence) | 🤖 | precedence tests pass |
+| 2.3.2 | [x] Data folder layout with private permissions (0700 folders, 0600 files) | 🤖 | permission tests pass |
+| 2.3.3 | [x] `tether doctor` reports the settings sources and the data folder | 🤖 | doctor shows them |
 
 ### Phase 2.4 · Logging
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 2.4.1 | [ ] structlog: readable console, JSON file with rotation, request and operation ids | 🤖 | log lines carry ids |
-| 2.4.2 | [ ] Redaction of secret-looking fields and long values | 🤖 | a token never reaches the log |
+| 2.4.1 | [x] structlog: readable console, JSON file with rotation, request and operation ids | 🤖 | log lines carry ids |
+| 2.4.2 | [x] Redaction of secret-looking fields and long values | 🤖 | a token never reaches the log |
 
 ### Phase 2.5 · `history.db`
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 2.5.1 | [ ] Migration runner: numbered SQL files, backup before migrating, one transaction | 🤖 | migrate, re-run and failure tests pass |
-| 2.5.2 | [ ] First migrations: the operations journal and the admin and sign-in tables | 🤖 | schema matches SDD 8.5 and 11.2 |
+| 2.5.1 | [x] Migration runner: numbered SQL files, backup before migrating, one transaction | 🤖 | migrate, re-run and failure tests pass |
+| 2.5.2 | [x] First migrations: the operations journal and the admin and sign-in tables | 🤖 | schema matches SDD 8.5 and 11.2 |
 
 ## Tier 3 · Agent formats and fixtures (🧑 creates the test sessions first)
 
