@@ -13,7 +13,7 @@ from tether.adapters.registry import Registry
 from tether.api.app import create_app
 from tether.infra import history_db
 from tether.infra.settings import ServerSettings, Settings
-from tether.services.auth.errors import InvalidCredentials
+from tether.services.auth.errors import InvalidCredentials, TooManyAttempts
 from tether.services.auth.passwords import Passwords
 from tether.services.auth.sessions import COOKIE_NAME
 from tether.services.auth.store import AdminStore
@@ -349,7 +349,9 @@ def test_fifty_failures_block_every_address(world: World) -> None:
 
     auth = world.client.app.state.auth  # type: ignore[attr-defined]
     for i in range(GLOBAL_LIMIT):
-        auth.throttle.record_failure(f"10.1.{i // 200}.{i % 200}")
+        address = f"10.1.{i // 200}.{i % 200}"
+        assert auth.throttle.begin(address) == 0
+        auth.throttle.fail(address)
     blocked = world.login()
     assert blocked.status_code == 429  # type: ignore[attr-defined]
     assert blocked.headers["retry-after"] == "900"  # type: ignore[attr-defined]
@@ -414,3 +416,53 @@ def test_password_hashing_never_runs_more_than_four_at_once(world: World) -> Non
     for t in threads:
         t.join()
     assert 1 < peak[0] <= MAX_CONCURRENT_HASHES
+
+
+def test_parallel_wrong_guesses_cannot_get_past_the_limit_before_the_first_failure_is_counted(world: World) -> None:
+    import time
+
+    from tether.services.auth.throttle import FREE_FAILURES
+
+    auth = world.client.app.state.auth  # type: ignore[attr-defined]
+    hashed = []
+    lock = threading.Lock()
+
+    def slow(_password: str) -> None:
+        with lock:
+            hashed.append(1)
+        time.sleep(0.05)
+
+    auth.passwords.verify_nothing = slow
+    results: list[str] = []
+
+    def attempt() -> None:
+        try:
+            auth.login("nobody", "x", None, "203.0.113.50")
+        except InvalidCredentials:
+            results.append("wrong")
+        except TooManyAttempts:
+            results.append("blocked")
+
+    threads = [threading.Thread(target=attempt) for _ in range(40)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(hashed) == FREE_FAILURES, "only the free attempts were ever hashed"
+    assert results.count("wrong") == FREE_FAILURES
+    assert results.count("blocked") == 40 - FREE_FAILURES
+
+
+def test_a_server_error_during_login_gives_the_slot_back(world: World) -> None:
+    auth = world.client.app.state.auth  # type: ignore[attr-defined]
+
+    def explode(*_args: object, **_kwargs: object) -> None:
+        raise RuntimeError("disk on fire")
+
+    original = auth._check_credentials
+    auth._check_credentials = explode
+    for _ in range(12):
+        with contextlib.suppress(RuntimeError):
+            auth.login("yasser", "x", None, "203.0.113.60")
+    auth._check_credentials = original
+    assert auth.throttle.wait_for("203.0.113.60") == 0, "errors of ours are not wrong passwords"

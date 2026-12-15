@@ -716,6 +716,10 @@ sequenceDiagram
 #### 11.2.3 Brute-force protection
 
 - Failed logins are counted per client address and globally. After 5 failures from one address, that address waits 30 seconds, then the wait doubles at each further failure, up to 15 minutes. After 50 failures in an hour from all addresses, every login waits 15 minutes (`429 TOO_MANY_ATTEMPTS` with `Retry-After`).
+- The check and the counting are one atomic step: a sign-in reserves a slot before any hashing, so parallel requests cannot all pass before the first failure is counted. Inside the free failures only that many attempts can be in flight; once an address is waiting, one at a time; and in-flight attempts count towards the global limit. At most 4 passwords are hashed at the same time, the rest queue.
+- Addresses are grouped so the limits cannot be dodged cheaply: an IPv6 address counts as its /64 network, and an IPv4-mapped IPv6 address as the IPv4 one.
+- Loopback is exempt from the global block, and its own failures do not count towards it: distributed guessing cannot come from the machine itself, and a person at the machine must not be locked out by strangers. Loopback still backs off like any other address.
+- Known limit: someone who can reach the server remotely can use up the global limit (50 failures an hour from different networks) and so keep every remote sign-in waiting. That costs the admin a wait, not access: signing in from the machine itself still works, and restarting the server (`docker restart` in Docker) clears the counters. The alternative, letting known addresses through, would let a distributed guesser through as well.
 - Counters live in memory: a restart clears them, which needs access to the machine anyway.
 - Every login, failed login, setup, password change and reset is written to the log with time and client address, never with the password.
 - The login answer is the same for a wrong username and a wrong password, and takes the same time (a dummy hash is verified when the username is wrong).

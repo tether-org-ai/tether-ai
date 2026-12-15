@@ -150,18 +150,19 @@ class AuthService:
     def login(self, username: str, password: str, user_agent: str | None, client_addr: str | None) -> Login:
         """Check the credentials and start a session.
 
-        A blocked address or a blocked server is refused first, before any hashing. A wrong username and a wrong
-        password then raise the same error after the same amount of work, and an outdated password hash is replaced
-        while the password is at hand."""
+        A blocked address or a blocked server is refused first, before any hashing, and the check reserves a slot in
+        the same step so parallel requests cannot all slip through before the first failure is counted. A wrong
+        username and a wrong password then raise the same error after the same amount of work, and an outdated
+        password hash is replaced while the password is at hand."""
         address = client_addr or UNKNOWN_ADDRESS
-        wait = self.throttle.wait_for(address)
+        wait = self.throttle.begin(address)
         if wait > 0:
             log.warning("login_blocked", client=address, retry_after_s=round(wait))
             raise TooManyAttempts(wait)
         try:
             login = self._check_credentials(username, password, user_agent, client_addr)
         except InvalidCredentials:
-            failure = self.throttle.record_failure(address)
+            failure = self.throttle.fail(address)
             log.warning(
                 "login_failed",
                 client=address,
@@ -170,7 +171,10 @@ class AuthService:
                 global_block=failure.global_block,
             )
             raise
-        self.throttle.record_success(address)
+        except BaseException:
+            self.throttle.abandon(address)  # an error of ours is not a wrong password: give the slot back
+            raise
+        self.throttle.succeed(address)
         log.info("login_ok", username=login.username, client=address)
         return login
 
