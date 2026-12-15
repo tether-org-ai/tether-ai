@@ -47,6 +47,9 @@ ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+
 MODEL_KEYS = {"model", "modelId", "model_id", "requestedModel", "advisorModel"}
 ENUM_VALUE = re.compile(r"[A-Za-z][A-Za-z_-]{0,23}")  # words only: no digits, so no token-like values pass
 MODEL_NAME = re.compile(r"^(claude|gpt|o\d|gemini|grok|codex|opus|sonnet|haiku|composer|auto)[A-Za-z0-9._:/-]{0,40}$")
+API_ID = re.compile(
+    r"^(?P<prefix>(?:srvtoolu|toolu|msg|req|call|resp|fc|rs|chatcmpl|run|thread)[_-])(?P<tail>[A-Za-z0-9]{8,64})$"
+)
 PREFIXED_UUID = re.compile(
     r"^(?P<prefix>[A-Za-z]{1,12}[_-])(?P<uuid>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
 )
@@ -99,6 +102,14 @@ class TextScrubber:
         h = self._digest(value.lower()).hex()
         out = f"{h[:8]}-{h[8:12]}-4{h[13:16]}-a{h[17:20]}-{h[20:32]}"
         return out.upper() if value.isupper() else out
+
+    def api_id(self, prefix: str, tail: str) -> str:
+        """toolu_01Abc..., msg_01Xyz...: the prefix stays, the rest becomes same-length filler that is the same
+        wherever the id appears, so a tool call and its result still match."""
+        alphabet = "abcdefghijklmnopqrstuvwxyz0123456789"
+        digest = self._digest(prefix + tail)
+        stream = hashlib.shake_256(digest).digest(len(tail))
+        return prefix + "".join(alphabet[b % len(alphabet)] for b in stream)
 
     def email(self, value: str) -> str:
         key = value.lower()
@@ -204,6 +215,9 @@ class TextScrubber:
             return self.encoded_folder(stripped)
         if " " not in stripped and (stripped.startswith(("/", "~/")) or self.home in stripped):
             return self.path(stripped)
+        api = API_ID.match(stripped)
+        if api:  # ids an API assigns to messages, requests and tool calls; they pair records up, so they must survive
+            return self.api_id(api.group("prefix"), api.group("tail"))
         prefixed = PREFIXED_UUID.match(stripped)
         if prefixed:  # local_<uuid>, agent-<uuid>: the prefix stays and the id is replaced the way a bare id is
             return prefixed.group("prefix") + self.uuid(prefixed.group("uuid"))
