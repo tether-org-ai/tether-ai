@@ -139,7 +139,7 @@ Goal: every agent's sessions, skills, MCP servers and accounts readable through 
 | 4.1.3 | [x] Version gating: installed version lookup, untested versions lose `*.write` and warn | 🤖 | tests for older, tested and newer versions |
 | 4.1.4 | [x] SDK helpers: streaming JSONL reader with offsets, read-only SQLite opener with table allow-list, front matter | 🤖 | tests incl. a half-written last line |
 | 4.1.5 | [x] Credential deny-list: a guard every file read goes through | 🤖 | reading `auth.json` or `.credentials.json` raises |
-| 4.1.6 | [ ] Contract test kit: the shared read tests every adapter must pass | 🤖 | the fake adapter passes it |
+| 4.1.6 | [x] Contract test kit: the shared read tests every adapter must pass | 🤖 | the fake adapter passes it |
 
 ### Phase 4.2 · Claude (Code transcripts and Desktop pointers)
 
