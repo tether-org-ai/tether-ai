@@ -6,6 +6,7 @@ the settings are.
 """
 
 from collections.abc import Iterable
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI
 from starlette.requests import Request
@@ -15,6 +16,8 @@ from tether.api.errors import problem_response
 from tether.infra.settings import ServerSettings
 
 LOOPBACK_NAMES = frozenset({"localhost", "127.0.0.1", "[::1]"})
+STATE_CHANGING = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+DEFAULT_PORTS = {"http": "80", "https": "443"}
 
 
 def server_settings(scope: Scope) -> ServerSettings:
@@ -77,5 +80,48 @@ class HostGuard:
             await response(scope, receive, send)
 
 
+def authority(value: str, scheme: str) -> str:
+    """'Example.com:443' under https -> 'example.com': browsers leave a default port out of Origin and Host."""
+    name, port = split_host(value)
+    return name if port in (None, DEFAULT_PORTS.get(scheme)) else f"{name}:{port}"
+
+
+def origin_matches(origin: str, host: str | None, scheme: str) -> bool:
+    """Is `origin` this app's own origin: the same scheme and the same host and port as the request's Host?"""
+    if host is None:
+        return False
+    try:
+        parts = urlsplit(origin)
+    except ValueError:
+        return False
+    if parts.scheme != scheme or not parts.netloc or parts.path not in ("", "/") or parts.username or parts.query:
+        return False
+    return authority(parts.netloc, scheme) == authority(host, scheme)
+
+
+class OriginGuard:
+    """Answer 403 BAD_ORIGIN when a POST, PUT, PATCH or DELETE carries an Origin that is not the app's own.
+
+    Browsers always send Origin on these methods, so a hostile page cannot leave it out. A request without one comes
+    from a non-browser client such as curl, which the sign-in still protects. `Origin: null` is refused.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["method"] not in STATE_CHANGING:
+            await self.app(scope, receive, send)
+            return
+        request = Request(scope)
+        origin = request.headers.get("origin")
+        if origin is None or origin_matches(origin, request.headers.get("host"), scope.get("scheme", "http")):
+            await self.app(scope, receive, send)
+            return
+        response = problem_response(request, "BAD_ORIGIN", "This request came from another origin.")
+        await response(scope, receive, send)
+
+
 def install(app: FastAPI) -> None:
+    app.add_middleware(OriginGuard)
     app.add_middleware(HostGuard)

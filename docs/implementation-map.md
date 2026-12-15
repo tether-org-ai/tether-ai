@@ -218,7 +218,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 6.2.1 | [x] Host allow-list middleware (`127.0.0.1`, `localhost`, `allowed_hosts`) | 🤖 | a rebinding `Host` gets 400 |
-| 6.2.2 | [ ] Origin check on every state-changing request | 🤖 | a wrong `Origin` gets 403; none passes for non-browser clients |
+| 6.2.2 | [x] Origin check on every state-changing request | 🤖 | a wrong `Origin` gets 403; none passes for non-browser clients |
 | 6.2.3 | [ ] Trusted proxies: client address and `Secure` from `X-Forwarded-*` only from `trusted_proxies` | 🤖 | spoofed headers from other addresses are ignored |
 | 6.2.4 | [ ] `--read-only` mode: every plan and apply route answers 403 `READ_ONLY_MODE` | 🤖 | route table test |
 
