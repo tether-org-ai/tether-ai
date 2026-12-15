@@ -18,6 +18,7 @@ import uvicorn
 
 import tether
 from tether import __version__
+from tether.api import launch
 from tether.cli import admin, dev
 from tether.infra.datadir import DataDir
 from tether.infra.settings import load_settings
@@ -92,8 +93,13 @@ def serve(
         )
     url = f"http://{DEFAULT_HOST if host in ('0.0.0.0', '::') else host}:{port}/"  # noqa: S104 - display only
     typer.echo(f"Tether.ai {__version__} on {url}" + (" (read-only)" if read_only else ""))
-    if not no_browser:
-        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+    if not no_browser and settings.server.open_browser and not in_container:
+        if reload:
+            # Every reload restarts the server, so it cannot be the one to open the browser; open the home page once,
+            # here. The setup link is printed on the console either way.
+            threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+        else:
+            launch.request_browser()  # the server opens the setup link, or the home page once an admin exists
     uvicorn.run(
         "tether.api:create_app",
         factory=True,

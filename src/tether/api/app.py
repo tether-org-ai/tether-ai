@@ -9,7 +9,7 @@ from fastapi import FastAPI
 
 from tether import __version__
 from tether.api import auth as auth_routes
-from tether.api import errors, security, system
+from tether.api import errors, launch, security, system
 from tether.api.request_id import RequestIdMiddleware
 from tether.api.web import PACKAGED_WEB_DIST, mount_web_app
 from tether.infra import history_db
@@ -63,9 +63,11 @@ def create_app(
         history_db.migrate(given.data.history_db, __version__)
         auth = AuthService(given)
         app.state.auth = auth
-        setup_url = auth.prepare(display_url(given.settings.server.host, given.settings.server.port))
+        home_url = display_url(given.settings.server.host, given.settings.server.port)
+        setup_url = auth.prepare(home_url)
         if setup_url:
             announce_setup(setup_url)
+        launch.open_browser(setup_url or f"{home_url}/")
         auth.purge_expired()
         background = Background(given, chores=[(SESSION_CLEANUP_S, auth.purge_expired)])
         app.state.background = background

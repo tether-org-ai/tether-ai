@@ -234,7 +234,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 | 6.3.6 | [x] Sign-in guard in front of every `/api` route except health, status, setup, login and logout (default deny, before routing); `/api/openapi.json` behind it, no CDN docs page | 🤖 | a route table test: every other route answers 401 signed out |
 | 6.3.7 | [x] Account routes: change username or password, list and end sessions, sign out everywhere | 🤖 | a password change ends all other sessions |
 | 6.3.8 | [x] `tether admin show` and `reset-password [--generate]` | 🤖 | after a reset the old password and every session fail (AC-15) |
-| 6.3.9 | [ ] Open the browser on the setup link when the server starts on this machine and `open_browser` is on | 🤖 | `/setup#code=…` opens; a configured admin opens `/` |
+| 6.3.9 | [x] Open the browser on the setup link when the server starts on this machine and `open_browser` is on | 🤖 | `/setup#code=…` opens; a configured admin opens `/` |
 
 ### Phase 6.4 · Read endpoints and live events
 

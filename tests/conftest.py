@@ -26,6 +26,17 @@ def collect_garbage_after_each_test() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
+def browser(monkeypatch: pytest.MonkeyPatch) -> list[str]:
+    """No test opens a real browser. The URLs that would have been opened are collected in the returned list, and the
+    request `tether serve` leaves for the server is cleared (and restored) around every test."""
+    opened: list[str] = []
+    monkeypatch.setattr("webbrowser.open", lambda url, *args, **kwargs: opened.append(url) or True)
+    monkeypatch.setenv("TETHER_OPEN_BROWSER", "0")
+    monkeypatch.setattr("tether.api.launch.DELAY_S", 0.0)
+    return opened
+
+
+@pytest.fixture(autouse=True)
 def isolated_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """A fresh empty home for every test, with Tether.ai's and the agents' variables pointed into it."""
     home = tmp_path_factory.mktemp("home")
