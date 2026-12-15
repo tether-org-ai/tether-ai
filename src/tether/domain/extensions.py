@@ -76,5 +76,7 @@ class McpEntry(Model):
     profile_id: str
     scope: Literal["user", "project", "local"]
     source: Path
+    project: Path | None = None
+    """The project folder for project and local scope entries."""
     server: McpServer
     spec_hash: str

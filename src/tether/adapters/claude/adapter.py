@@ -5,11 +5,13 @@ import shlex
 from collections.abc import Iterator, Mapping
 from pathlib import Path
 
+from tether.adapters.claude import extensions
 from tether.adapters.claude.desktop import Pointer, read_pointers
-from tether.adapters.claude.profiles import AGENT, find_profiles
+from tether.adapters.claude.profiles import AGENT, desktop_data_dir, find_profiles
 from tether.adapters.claude.reader import read_transcript
 from tether.adapters.claude.sessions import live_session_ids, meta_for, recently_written, transcripts
 from tether.adapters.versions import run_version_command
+from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession
@@ -26,11 +28,14 @@ class Adapter:
         env: Mapping[str, str] | None = None,
         extra_profiles: list[tuple[Path, str | None]] | None = None,
         platform: str | None = None,
+        mcp_key: bytes = b"",
     ) -> None:
         self.home = home or Path.home()
         self.env = os.environ if env is None else env
         self.extra_profiles = extra_profiles or []
         self.platform = platform
+        self.mcp_key = mcp_key
+        """Key for MCP spec hashes. The MCP service recomputes them with the install key (SDD 10.2)."""
 
     def detect(self) -> list[Profile]:
         return find_profiles(self.home, self.env, self.extra_profiles, self.platform)
@@ -107,3 +112,13 @@ class Adapter:
         if profile.kind == "config-dir" and profile.root != self.home / ".claude":
             return f"CLAUDE_CONFIG_DIR={shlex.quote(str(profile.root))} {base}"
         return base
+
+    def list_skills(self, profile: Profile) -> list[Skill]:
+        return extensions.list_skills(profile, self.home, self.id)
+
+    def read_mcp(self, profile: Profile) -> list[McpEntry]:
+        data_dir = desktop_data_dir(self.home, self.platform)
+        return extensions.read_mcp(profile, self.home, data_dir, self.id, self.mcp_key)
+
+    def config_sources(self, profile: Profile) -> list[Path]:
+        return extensions.config_sources(profile, self.home, desktop_data_dir(self.home, self.platform))
