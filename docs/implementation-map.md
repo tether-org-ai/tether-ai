@@ -210,7 +210,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 |---|---|---|---|
 | 6.1.1 | [x] App state: settings, both databases, registry, scanner, watcher and event bus built once and injected through dependencies (no router touches an adapter or the index directly) | 🤖 | a test app has every service; routers get them only through `Depends` |
 | 6.1.2 | [x] Lifespan: open databases, run migrations, load adapters, first scan in a background thread, start the watcher, stop both cleanly | 🤖 | start and stop leave no thread or open connection; the first scan fills the index |
-| 6.1.3 | [ ] Error model: RFC 9457 `problem+json` with stable codes (SDD 11.5), unknown errors logged and hidden | 🤖 | every error response has `code`, `title`, `status`; a crash shows no traceback |
+| 6.1.3 | [x] Error model: RFC 9457 `problem+json` with stable codes (SDD 11.5), unknown errors logged and hidden | 🤖 | every error response has `code`, `title`, `status`; a crash shows no traceback |
 | 6.1.4 | [ ] Read job runner: a pool of four workers for scans, exports and checks, jobs with progress | 🤖 | a job goes queued, running, done; failures are captured |
 
 ### Phase 6.2 · Request checks
