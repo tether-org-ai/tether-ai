@@ -125,16 +125,48 @@ class Scanner:
         except Exception:
             version = None
         for profile in profiles:
-            self.repo.upsert_profile(
-                profile,
-                agent_version=version,
-                writable=bool(loaded.capabilities & WRITE_CAPABILITIES),
-                now=self.clock(),
-            )
-            report.profiles += 1
-            if profile.kind != "desktop-account":
-                self._scan_sessions(loaded, profile, report)
-            self._scan_extensions(loaded, profile, report)
+            self.scan_profile(loaded, profile, report, version=version)
+
+    def scan_profile(
+        self,
+        loaded: LoadedAdapter,
+        profile: Profile,
+        report: ScanReport | None = None,
+        *,
+        version: str | None = None,
+    ) -> ScanReport:
+        """Scan one profile: its row, its sessions (unless it is a view over another store), skills and MCP."""
+        report = report if report is not None else ScanReport()
+        started = time.perf_counter()
+        self.repo.upsert_profile(
+            profile,
+            agent_version=version,
+            writable=bool(loaded.capabilities & WRITE_CAPABILITIES),
+            now=self.clock(),
+        )
+        report.profiles += 1
+        if profile.kind != "desktop-account":
+            self._scan_sessions(loaded, profile, report)
+        self._scan_extensions(loaded, profile, report)
+        report.seconds += time.perf_counter() - started
+        return report
+
+    def rescan(self, profile_ids: set[str]) -> ScanReport:
+        """Scan only the named profiles, as the watcher does after files change."""
+        report = ScanReport()
+        for loaded in self.registry.adapters.values():
+            try:
+                profiles = [p for p in loaded.adapter.detect() if p.id in profile_ids]
+            except Exception as exc:
+                report.failures.append(Failure(f"{loaded.id}: detect", _describe(exc)))
+                continue
+            try:
+                version = loaded.adapter.installed_version()
+            except Exception:
+                version = None
+            for profile in profiles:
+                self.scan_profile(loaded, profile, report, version=version)
+        return report
 
     def _scan_sessions(self, loaded: LoadedAdapter, profile: Profile, report: ScanReport) -> None:
         adapter = loaded.adapter
