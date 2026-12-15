@@ -121,3 +121,16 @@ def test_different_salts_give_different_output() -> None:
 
 def test_identifier_containing_the_username_is_not_kept() -> None:
     assert "alice" not in scrubber().text("alice-laptop")
+
+
+def test_model_names_are_kept_only_in_model_fields() -> None:
+    s = scrubber()
+    assert s.text("claude-opus-5-5", "model") == "claude-opus-5-5"
+    assert s.text("claude-acme-internal-7", "title") != "claude-acme-internal-7"
+
+
+def test_structural_fields_keep_words_only() -> None:
+    s = scrubber()
+    assert s.text("bypassPermissions", "permissionMode") == "bypassPermissions"
+    assert s.text("a1B2c3D4e5F6g7H8", "type") != "a1B2c3D4e5F6g7H8"
+    assert s.text("acme-customer-42", "type") != "acme-customer-42"

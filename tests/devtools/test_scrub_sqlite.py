@@ -68,3 +68,74 @@ def test_source_is_left_untouched(tmp_path: Path) -> None:
     before = source.read_bytes()
     scrub_sqlite(source, target, TextScrubber(home=HOME, salt=b"test-salt"))
     assert source.read_bytes() == before
+
+
+def test_triggers_cannot_copy_original_values_back(tmp_path: Path) -> None:
+    source, target = tmp_path / "src.db", tmp_path / "out.db"
+    db = sqlite3.connect(source)
+    db.executescript(
+        """
+        CREATE TABLE notes (id INTEGER PRIMARY KEY, body TEXT);
+        CREATE TABLE audit (old_body TEXT);
+        CREATE TRIGGER keep_old AFTER UPDATE ON notes BEGIN INSERT INTO audit VALUES (old.body); END;
+        """
+    )
+    db.execute("INSERT INTO notes VALUES (1, ?)", (PRIVATE,))
+    db.commit()
+    db.close()
+    scrub_sqlite(source, target, TextScrubber(home=HOME, salt=b"s"))
+    assert PRIVATE.encode() not in target.read_bytes()
+    assert sqlite3.connect(target).execute("SELECT COUNT(*) FROM audit").fetchone() == (0,)
+
+
+def test_analyze_statistics_and_lookalike_table_names_are_handled(tmp_path: Path) -> None:
+    source, target = tmp_path / "src.db", tmp_path / "out.db"
+    db = sqlite3.connect(source)
+    db.execute("CREATE TABLE sessions (title TEXT)")  # not a sqlite_ internal table, even though 'sqlite_' LIKE matches
+    db.execute("CREATE TABLE sqliteXnotes (title TEXT)")  # the unescaped LIKE pattern 'sqlite_%' would skip this
+    db.execute("CREATE INDEX by_title ON sessions(title)")
+    for i in range(200):
+        db.execute("INSERT INTO sessions VALUES (?)", (f"{PRIVATE} {i % 5}",))
+    db.execute("INSERT INTO sqliteXnotes VALUES (?)", (PRIVATE,))
+    db.execute("ANALYZE")
+    db.commit()
+    db.close()
+    scrub_sqlite(source, target, TextScrubber(home=HOME, salt=b"s"))
+    raw = target.read_bytes()
+    assert PRIVATE.encode() not in raw
+    assert b"Acme" not in raw
+    names = {r[0] for r in sqlite3.connect(target).execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    assert not names & {"sqlite_stat1", "sqlite_stat4"}
+
+
+def test_a_table_named_like_a_full_text_shadow_is_still_scrubbed(tmp_path: Path) -> None:
+    source, target = tmp_path / "src.db", tmp_path / "out.db"
+    db = sqlite3.connect(source)
+    db.execute("CREATE VIRTUAL TABLE search USING fts5(body)")
+    db.execute("CREATE TABLE search_data_export (body TEXT)")  # looks like a shadow table but is not one
+    db.execute("INSERT INTO search_data_export VALUES (?)", (PRIVATE,))
+    db.commit()
+    db.close()
+    scrub_sqlite(source, target, TextScrubber(home=HOME, salt=b"s"))
+    assert PRIVATE.encode() not in target.read_bytes()
+
+
+def test_key_names_are_scrubbed_and_secret_keys_deleted_in_any_key_column(tmp_path: Path) -> None:
+    source, target = tmp_path / "src.db", tmp_path / "out.db"
+    db = sqlite3.connect(source)
+    db.execute("CREATE TABLE kv (k TEXT, v TEXT)")
+    for key, value in [
+        ("composerData:0d04ac5e-7f04-4c5f-a934-56ec978ecfe4", "{}"),
+        ("workbench.panel.sidebar", "x"),
+        ("secret://mcp/github", "tokenvalue"),
+        ("history/alice-acme-project", "x"),
+    ]:
+        db.execute("INSERT INTO kv VALUES (?, ?)", (key, value))
+    db.commit()
+    db.close()
+    scrub_sqlite(source, target, TextScrubber(home=HOME, salt=b"s"))
+    keys = [r[0] for r in sqlite3.connect(target).execute("SELECT k FROM kv")]
+    assert not any("secret" in k for k in keys)
+    assert "workbench.panel.sidebar" in keys
+    assert any(k.startswith("composerData:") and "0d04ac5e" not in k for k in keys)
+    assert not any("alice" in k for k in keys)

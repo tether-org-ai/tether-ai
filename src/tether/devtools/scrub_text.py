@@ -41,14 +41,15 @@ EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 HEX_HASH = re.compile(r"^[0-9a-f]{32}$|^[0-9a-f]{40}$|^[0-9a-f]{64}$")
 SEMVER = re.compile(r"^v?\d+\.\d+(\.\d+)?([-+][0-9A-Za-z.-]+)?$")
 ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$")
+MODEL_KEYS = {"model", "modelId", "model_id", "requestedModel", "advisorModel"}
+ENUM_VALUE = re.compile(r"[A-Za-z][A-Za-z_-]{0,23}")  # words only: no digits, so no token-like values pass
 MODEL_NAME = re.compile(r"^(claude|gpt|o\d|gemini|grok|codex|opus|sonnet|haiku|composer|auto)[A-Za-z0-9._:/-]{0,40}$")
 ID_VALUE = re.compile(r"^(?P<prefix>[A-Za-z]{2,5}_)(?P<rest>[A-Za-z0-9]{6,40})$")
 # Field names whose short values are structure the parsers depend on. Anything else is treated as prose.
 STRUCTURAL_KEYS = re.compile(
     r"^(type|role|subtype|kind|status|state|mode|event|level|format|source|originator|entrypoint|stop_reason|"
     r"recordKind|permissionMode|userType|surface|transport|scope|effort|speed|service_tier|object|phase|"
-    r"model|modelId|version|cli_version|app_version|agent_version|uir_version|timestamp|ts|created_at|updated_at|"
-    r"createdAt|updatedAt|time|date|lastActivityAt|startedAt)$"
+    r"version|cli_version|app_version|agent_version|uir_version)$"
 )
 KNOWN_TOOLS = {
     "Bash", "Read", "Write", "Edit", "MultiEdit", "Glob", "Grep", "LS", "Task", "TodoWrite", "WebFetch", "WebSearch",
@@ -154,10 +155,10 @@ class TextScrubber:
             or (HEX_HASH.match(stripped) and re.search(r"(hash|sha|digest|checksum)", key, re.IGNORECASE))
         ):
             return True
-        if MODEL_NAME.match(stripped):
-            return True
-        if STRUCTURAL_KEYS.match(key) and re.fullmatch(r"[A-Za-z0-9_.:+/-]{1,40}", stripped):
+        if key in MODEL_KEYS and MODEL_NAME.match(stripped):
             return self.username not in stripped
+        if STRUCTURAL_KEYS.match(key) and ENUM_VALUE.fullmatch(stripped):
+            return self.username.lower() not in stripped.lower()
         if key in {"name", "tool", "tool_name", "toolName", "function"} and stripped in KNOWN_TOOLS:
             return True
         return stripped in KNOWN_TOOLS and not key

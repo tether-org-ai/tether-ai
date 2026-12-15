@@ -22,7 +22,9 @@ from tether.devtools.scrub_json import scrub_value
 from tether.devtools.scrub_text import SECRET_KEY, TextScrubber
 
 SECRET_TABLE = re.compile(r"(credential|secret|token|cookie|password|auth|env_secret|account)", re.IGNORECASE)
-FTS_SHADOW = re.compile(r"_(data|idx|content|docsize|config)$")
+FTS_SHADOW_PARTS = ("data", "idx", "content", "docsize", "config")
+KEY_COLUMNS = ("key", "k")
+WORD = re.compile(r"[A-Za-z][A-Za-z.\-]{0,39}")
 
 
 @dataclass
@@ -36,13 +38,28 @@ def _quote(name: str) -> str:
     return '"' + name.replace('"', '""') + '"'
 
 
-KEY_COLUMNS = {"key", "k"}
+def scrub_key_name(value: str, scrubber: TextScrubber) -> str:
+    """A key such as composerData:<uuid> or workbench.panel.sidebar: the adapters look rows up by these names.
+
+    Each part between ':' and '/' is kept only when it is a plain word without the user's name; ids are replaced
+    consistently and everything else goes through the full scrubber.
+    """
+
+    def part(token: str) -> str:
+        if WORD.fullmatch(token) and scrubber.username.lower() not in token.lower():
+            return token
+        return scrubber.text(token, "")
+
+    return re.sub(r"[^:/]+", lambda m: part(m.group(0)), value)
 
 
-def _scrub_cell(value: object, column: str, scrubber: TextScrubber, report: SqliteReport, where: str) -> object:
+def _scrub_cell(
+    value: object, column: str, scrubber: TextScrubber, report: SqliteReport, where: str, row_key: str = ""
+) -> object:
     if isinstance(value, str) and column in KEY_COLUMNS:
-        # Key names (like workbench.panel) are structure the adapters read. Secret-looking ones were deleted already.
-        return scrubber.text(value, "") if scrubber.username in value else value
+        return scrub_key_name(value, scrubber)
+    if isinstance(value, str) and row_key and column not in KEY_COLUMNS:
+        return scrub_value(value, scrubber, row_key)
     if isinstance(value, str):
         return scrub_value(value, scrubber, column)
     if isinstance(value, bytes):
@@ -51,7 +68,7 @@ def _scrub_cell(value: object, column: str, scrubber: TextScrubber, report: Sqli
         except UnicodeDecodeError:
             report.zeroed_blobs[where] = report.zeroed_blobs.get(where, 0) + 1
             return bytes(len(value))
-        scrubbed = scrub_value(text, scrubber, column)
+        scrubbed = scrub_value(text, scrubber, row_key or column)
         return scrubbed.encode("utf-8") if isinstance(scrubbed, str) else json.dumps(scrubbed).encode()
     return value
 
@@ -66,25 +83,31 @@ def scrub_sqlite(source: Path, target: Path, scrubber: TextScrubber) -> SqliteRe
         src.close()
     try:
         dst.execute("PRAGMA journal_mode=DELETE")
+        # Triggers could copy the original values back while rows are updated: drop them all first.
+        for (trigger,) in dst.execute("SELECT name FROM sqlite_master WHERE type='trigger'").fetchall():
+            dst.execute(f"DROP TRIGGER IF EXISTS {_quote(trigger)}")
+        # ANALYZE statistics hold sampled values (sqlite_stat4): remove them.
+        for stat in ("sqlite_stat1", "sqlite_stat3", "sqlite_stat4"):
+            dst.execute(f"DROP TABLE IF EXISTS {stat}")
         tables = [
             (name, sql or "")
-            for name, sql in dst.execute(
-                "SELECT name, sql FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
-            )
+            for name, sql in dst.execute("SELECT name, sql FROM sqlite_master WHERE type='table'")
+            if not name.startswith("sqlite_")  # exact, case-sensitive: LIKE would treat _ as a wildcard
         ]
         fts = {name for name, sql in tables if "VIRTUAL TABLE" in sql.upper()}
+        fts_shadow = {f"{f}_{part}" for f in fts for part in FTS_SHADOW_PARTS}
         for name, _sql in tables:
-            if name in fts or any(name.startswith(f) and FTS_SHADOW.search(name) for f in fts):
+            if name in fts or name in fts_shadow:
                 continue
             columns = [row[1] for row in dst.execute(f"PRAGMA table_info({_quote(name)})")]
             if SECRET_TABLE.search(name):
                 dst.execute(f"DELETE FROM {_quote(name)}")  # noqa: S608 - table names come from sqlite_master
                 report.emptied_tables.append(name)
                 continue
-            if "key" in columns:
-                for (key,) in dst.execute(f"SELECT key FROM {_quote(name)}").fetchall():  # noqa: S608
+            for key_column in (c for c in columns if c in KEY_COLUMNS):
+                for (key,) in dst.execute(f"SELECT {_quote(key_column)} FROM {_quote(name)}").fetchall():  # noqa: S608
                     if isinstance(key, str) and SECRET_KEY.search(key):
-                        dst.execute(f"DELETE FROM {_quote(name)} WHERE key = ?", (key,))  # noqa: S608
+                        dst.execute(f"DELETE FROM {_quote(name)} WHERE {_quote(key_column)} = ?", (key,))  # noqa: S608
                         report.deleted_secret_keys += 1
             _scrub_rows(dst, name, columns, scrubber, report)
         for name in fts:  # full-text indexes keep copies of the words: drop them and recreate them empty
@@ -96,6 +119,14 @@ def scrub_sqlite(source: Path, target: Path, scrubber: TextScrubber) -> SqliteRe
     finally:
         dst.close()
     return report
+
+
+def _row_key(columns: list[str], values: list[object]) -> str:
+    """The row's key (key-value tables), used as the field name for its other columns."""
+    for column, value in zip(columns, values, strict=True):
+        if column in KEY_COLUMNS and isinstance(value, str):
+            return value
+    return ""
 
 
 def _scrub_rows(
@@ -120,5 +151,8 @@ def _scrub_rows(
     db.execute(f"DELETE FROM {_quote(table)}")  # noqa: S608
     placeholders = ", ".join("?" for _ in columns)
     for values in rows:
-        cleaned = [_scrub_cell(v, c, scrubber, report, f"{table}.{c}") for c, v in zip(columns, values, strict=True)]
+        row_key = _row_key(columns, list(values))
+        cleaned = [
+            _scrub_cell(v, c, scrubber, report, f"{table}.{c}", row_key) for c, v in zip(columns, values, strict=True)
+        ]
         db.execute(f"INSERT INTO {_quote(table)} ({column_list}) VALUES ({placeholders})", cleaned)  # noqa: S608
