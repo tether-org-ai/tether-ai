@@ -545,6 +545,8 @@ cursor-cli     = "tether.adapters.cursor_cli:Adapter"
 opencode       = "tether.adapters.opencode:Adapter"
 antigravity    = "tether.adapters.antigravity:Adapter"
 antigravity-cli = "tether.adapters.antigravity_cli:Adapter"
+copilot-cli    = "tether.adapters.copilot_cli:Adapter"
+copilot        = "tether.adapters.copilot:Adapter"
 
 [build-system]
 requires = ["hatchling"]

@@ -164,6 +164,7 @@ Claude needs real files from each agent to learn their formats (the "format spik
   - [ ] OpenCode
   - [ ] Cursor
   - [ ] Antigravity
+  - [ ] GitHub Copilot CLI (`copilot`, not installed yet) and the Copilot Chat extension in VS Code (installed)
 - [ ] In each agent, inside `~/tether-sandbox`:
   - [ ] Create **2–3 sessions**: one short chat, one where the agent edits a file and runs a command, and one that you resume once.
   - [ ] Add **one MCP server** (any harmless one, e.g. a filesystem server limited to the sandbox).

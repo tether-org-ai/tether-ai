@@ -34,4 +34,4 @@ def test_plugin_agents_are_allowed() -> None:
 
 def test_every_built_in_agent_has_a_display_name() -> None:
     assert AGENT_NAMES["antigravity-cli"] == "Antigravity CLI"
-    assert len(AGENT_NAMES) == 8
+    assert len(AGENT_NAMES) == 10

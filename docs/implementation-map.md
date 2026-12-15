@@ -153,7 +153,7 @@ Goal: every agent's sessions, skills, MCP servers and accounts readable through 
 
 ### Phases 4.3 to 4.7
 
-4.3 Codex · 4.4 OpenCode · 4.5 Cursor and Cursor CLI · 4.6 Antigravity and Antigravity CLI · 4.7 skills and MCP readers per config file shared between agents. Each follows the shape of 4.2 and is broken down when it starts (after the fixtures for that agent exist).
+4.3 Codex · 4.4 OpenCode · 4.5 Cursor and Cursor CLI · 4.6 Antigravity and Antigravity CLI · 4.7 skills and MCP readers per config file shared between agents · 4.8 Copilot CLI (`~/.copilot`, includes the VS Code agent host sessions; the format is known from `docs/formats/copilot.md`) · 4.9 Copilot Chat in VS Code (lists sessions from the patch log; reads messages once a real chat has been inspected). Each follows the shape of 4.2 and is broken down when it starts (after the fixtures for that agent exist).
 
 ## Tier 5 · Index and search
 

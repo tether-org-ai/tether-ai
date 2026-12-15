@@ -53,6 +53,14 @@ Tick each box as you go.
 - [ ] **`agy` CLI** in `~/tether-sandbox`: run **B**.
 - [ ] If you have a second Google account: try `AGY_ACCOUNT` as described by `agy --help`, and note what changes.
 
+### GitHub Copilot (CLI and VS Code)
+- [ ] **Copilot CLI** (`cd ~/tether-sandbox && copilot`): run **B**, quit, then run `copilot --resume` and send **C**. Note whether it lists the sessions VS Code started.
+- [ ] **VS Code, Copilot Chat, Ask mode**, folder `~/tether-sandbox`: run **A**.
+- [ ] **VS Code, Copilot Chat, Agent mode**, same folder: run **B**. Afterwards check whether a new folder appeared in `~/.copilot/session-state/` (yes or no).
+- [ ] **VS Code with no folder open:** send **A** once in the chat panel.
+- [ ] If the CLI offers it, **fork** one session (`/fork` or similar) and note the command.
+- [ ] If you have two GitHub accounts: sign out and in with the second one in the CLI or VS Code and note what happens to the session list.
+
 ### Claude (already well covered; two small additions)
 - [ ] Make a second profile: `CLAUDE_CONFIG_DIR=~/.claude-test claude`, sign in with any account (or skip if you have only one), run **A** in `~/tether-sandbox`.
 - [ ] In **Claude Desktop**'s Code tab, run **B**, then use **rewind** (edit an earlier prompt) once.
