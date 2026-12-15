@@ -172,10 +172,10 @@ repository and the search, and imports only the domain. The scanner that joins a
 
 | # | Task | Owner | Done when |
 |---|---|---|---|
-| 5.2.1 | [ ] Fingerprint diff: which sessions are new, changed or gone | 🤖 | table-driven tests |
-| 5.2.2 | [ ] Text extraction for full-text search with the size caps | 🤖 | caps hold, tool output trimmed |
-| 5.2.3 | [ ] Scan runner: batches of 500 in one transaction, skills and MCP every time | 🤖 | a scan of the Claude fixture fills every table |
-| 5.2.4 | [ ] A failing adapter or session is reported and skipped, never fatal | 🤖 | scan completes with a failure report |
+| 5.2.1 | [x] Fingerprint diff: which sessions are new, changed or gone | 🤖 | table-driven tests |
+| 5.2.2 | [x] Text extraction for full-text search with the size caps | 🤖 | caps hold, tool output trimmed |
+| 5.2.3 | [x] Scan runner: batches of 500 in one transaction, skills and MCP every time | 🤖 | a scan of the Claude fixture fills every table |
+| 5.2.4 | [x] A failing adapter or session is reported and skipped, never fatal | 🤖 | scan completes with a failure report |
 
 ### Phase 5.3 · Watcher
 

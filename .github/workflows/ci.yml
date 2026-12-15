@@ -43,13 +43,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Every supported Python on Linux; macOS on one version, because the
-        # Free plan runs only five macOS jobs at a time across the organization.
         os: [ubuntu-latest]
         python: ["3.11", "3.12", "3.13"]
-        include:
-          - os: macos-latest
-            python: "3.12"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,8 +64,34 @@ jobs:
       - name: Tests
         run: uv run --frozen pytest
 
+  python-macos:
+    # Informational: it runs and reports on every pull request, but it is not part of the required "Python" check
+    # below. The Free plan runs only five macOS jobs at a time across the organization, so a job can wait a quarter of
+    # an hour for a machine; that must not hold a merge. A failure here still shows as a red check to look at.
+    name: Python 3.12 on macos-latest
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install (exact versions from uv.lock)
+        run: uv sync --locked
+      - name: Lint and format
+        run: uv run --frozen ruff check --output-format github && uv run --frozen ruff format --check
+      - name: Type check
+        run: uv run --frozen mypy
+      - name: Import layers
+        run: uv run --frozen lint-imports
+      - name: Tests
+        run: uv run --frozen pytest
+
   python-ok:
-    # One stable check name for the branch ruleset, whatever the matrix contains.
+    # One stable check name for the branch ruleset, whatever the Linux matrix contains. macOS is not in it.
     name: Python
     if: always()
     needs: python

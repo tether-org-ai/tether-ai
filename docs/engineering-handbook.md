@@ -685,7 +685,7 @@ curl -fsSL https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docker
 
 | File | Trigger | Jobs | Must pass to merge? |
 |---|---|---|---|
-| `ci.yml` | Pull request, push to `dev` or `main` | lint · type check · Python tests (Linux, macOS × 3.11–3.13) · web tests · Playwright · build wheel + smoke test · Docker build (no push) · `make docs-check` | ✅ Yes |
+| `ci.yml` | Pull request, push to `dev` or `main` | lint · type check · Python tests (Linux × 3.11–3.13, required; macOS × 3.12, informational) · web tests · Playwright · build wheel + smoke test · Docker build (no push) · `make docs-check` | ✅ Yes |
 | `commits.yml` | Pull request | **Every commit** in the PR is a Conventional Commit (commitlint). The PR title is free text | ✅ Yes |
 | `release.yml` | Push to `main` | release-please; on release: PyPI, GHCR, attestations, release assets, **website to GitHub Pages** | — |
 | `docs.yml` | Pull request touching `docs/**` or `site/**`; manual | PR: build the site and check links, no deploy. Manual run: rebuild and deploy from a chosen ref (default: the latest release tag) | ✅ Yes, on PRs that touch docs |
@@ -730,7 +730,7 @@ jobs:
   python:
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]              # required; macOS is a separate, informational job (see below)
         python: ["3.11", "3.12", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
@@ -741,6 +741,15 @@ jobs:
       - run: uv run ruff check && uv run ruff format --check
       - run: uv run mypy src && uv run lint-imports
       - run: uv run pytest --cov=tether --cov-fail-under=80
+
+  python-macos:                                      # runs on every PR, but is not a required check: the Free plan
+    runs-on: macos-latest                            # has few macOS machines, and waiting for one must not hold a merge
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with: { enable-cache: true, python-version: "3.12" }
+      - run: uv sync --locked && uv run pytest
 
   web:
     runs-on: ubuntu-latest
