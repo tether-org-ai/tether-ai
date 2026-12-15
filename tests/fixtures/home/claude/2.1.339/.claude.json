@@ -1,0 +1,68 @@
+{
+  "numStartups": 8,
+  "installMethod": "etrtse",
+  "oauthAccount": {
+    "accountUuid": "53f595f2-8127-47cf-a389-39ea08b16f41",
+    "emailAddress": "user4@example.com",
+    "organizationUuid": "b62eb885-1d41-44db-a197-6b2d77d9ebfe",
+    "hasExtraUsageEnabled": false,
+    "billingType": "eamcdo_tnumetauoaar",
+    "accountCreatedAt": "2026-11-15T10:39:07.136254Z",
+    "subscriptionCreatedAt": "2026-11-15T08:01:39.487971Z",
+    "ccOnboardingFlags": {},
+    "claudeCodeTrialEndsAt": null,
+    "claudeCodeTrialDurationDays": null,
+    "seatTier": "idee_ionmlato",
+    "displayName": "SinaSe+47_52",
+    "fullName": "iiseid_75_94",
+    "profileFetchedAt": 1797258303472,
+    "organizationRole": "iqnpr",
+    "workspaceRole": null,
+    "organizationType": "inoali_durs",
+    "organizationRateLimitTier": "ltiemnl_rrucn",
+    "userRateLimitTier": "ltiemnl_rrucn",
+    "organizationName": "Peoe ied ssol"
+  },
+  "projects": {
+    "/home/user/Documents/dir9/dir10": {
+      "hasTrustDialogAccepted": true,
+      "mcpServers": {},
+      "lastSessionId": "2d7ad177-2d5e-47af-ad46-dcfa3050d954"
+    },
+    "/home/user": {
+      "hasTrustDialogAccepted": false,
+      "mcpServers": {},
+      "lastSessionId": "586d295f-a38d-454b-ae90-cf669e6f86fa"
+    },
+    "/home/user/Documents/dir9/dir14": {
+      "hasTrustDialogAccepted": true,
+      "mcpServers": {},
+      "lastSessionId": "7b83c0e1-1b2a-4386-a824-04cfc0eaac7d"
+    },
+    "/home/user/Downloads": {
+      "hasTrustDialogAccepted": true,
+      "mcpServers": {},
+      "lastSessionId": "84e54730-1489-4f67-ad58-1259082f91a2"
+    },
+    "/home/user/.config/Claude/scratch-workspaces/eeed1d24-f438-4496-a2ad-56f690957354/aa5ba8b0-3f46-480f-a4b9-da85afdc657e/dir1": {
+      "hasTrustDialogAccepted": true,
+      "mcpServers": {},
+      "lastSessionId": null
+    },
+    "/home/user/Documents/dir9/dir29": {
+      "hasTrustDialogAccepted": true,
+      "mcpServers": {},
+      "lastSessionId": null
+    },
+    "uec:stcm+68.827.39.60:/mueu/isdq/utto_unm_iluerma": {
+      "hasTrustDialogAccepted": true,
+      "mcpServers": {},
+      "lastSessionId": null
+    },
+    "/home/user/.config/Claude/scratch-workspaces/53f595f2-8127-47cf-a389-39ea08b16f41/b62eb885-1d41-44db-a197-6b2d77d9ebfe/dir6": {
+      "hasTrustDialogAccepted": true,
+      "mcpServers": {},
+      "lastSessionId": null
+    }
+  }
+}

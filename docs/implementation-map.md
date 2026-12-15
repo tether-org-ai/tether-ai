@@ -101,11 +101,59 @@ Goal: the types every other part is built on, the settings and data folder, safe
 
 ## Tier 3 · Agent formats and fixtures (🧑 creates the test sessions first)
 
-Phases: 3.1 `tether dev scrub` · 3.2 fixture kit per agent with expected outputs · 3.3 close the TBV items in `docs/formats/`.
+Goal: real, anonymised agent files in `tests/fixtures/`, so every adapter is built and tested against what the agents really write, with nothing private committed.
+
+### Phase 3.1 · `tether dev scrub`
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 3.1.1 | [x] String scrubber: text to same-shape filler, ids hashed consistently, emails and home paths swapped, secrets dropped; identifiers kept | 🤖 | the same input always gives the same output |
+| 3.1.2 | [x] JSON and JSONL files: values scrubbed, keys and structure kept | 🤖 | a scrubbed transcript still parses |
+| 3.1.3 | [x] SQLite databases: text and JSON columns scrubbed, credential tables emptied, binary columns flagged | 🤖 | a scrubbed copy opens and keeps its schema |
+| 3.1.4 | [x] `tether dev scrub <source> <target>`: whole folders, file and folder names too, then a leftover check that refuses to finish if the user name, home path or an email remains | 🤖 | the check passes on a scrubbed copy |
+
+### Phase 3.2 · Fixture kit (🧑 test sessions from `docs/formats/test-sessions.md` first)
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 3.2.1 | [ ] 🧑 Create the test sessions in every agent | 🧑 | "sessions are ready" |
+| 3.2.2 | [ ] Fixture homes per agent and version under `tests/fixtures/home/`, scrubbed | 🤖 | the leftover check passes |
+| 3.2.3 | [x] Test helpers: a temporary home built from the fixtures for every test (`HOME`, `CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `TETHER_HOME`) | 🤖 | tests never see the real home |
+
+### Phase 3.3 · Close the open format questions
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 3.3.1 | [ ] Re-inspect the new sessions and update `docs/formats/` (tool calls, forks, archive, CLI vs desktop) | 🤖 | no TBV left that blocks v0.1 |
 
 ## Tier 4 · Read adapters
 
-Phases: 4.1 adapter SDK, registry, version gating, contract test kit · 4.2 Claude (Code transcripts and Desktop pointers) · 4.3 Codex · 4.4 OpenCode · 4.5 Cursor and Cursor CLI · 4.6 Antigravity and Antigravity CLI · 4.7 skills and MCP readers per config file.
+Goal: every agent's sessions, skills, MCP servers and accounts readable through one interface. Read-only. Each adapter is built from its report in `docs/formats/` and tested against scrubbed fixtures.
+
+### Phase 4.1 · Adapter framework
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 4.1.1 | [x] Adapter protocol, capabilities, profile discovery and read interfaces (SDD 5.1) | 🤖 | a fake adapter satisfies the protocol |
+| 4.1.2 | [x] Registry: entry-point loading, a broken adapter disabled and reported, never fatal | 🤖 | tests with a good and a failing adapter |
+| 4.1.3 | [x] Version gating: installed version lookup, untested versions lose `*.write` and warn | 🤖 | tests for older, tested and newer versions |
+| 4.1.4 | [x] SDK helpers: streaming JSONL reader with offsets, read-only SQLite opener with table allow-list, front matter | 🤖 | tests incl. a half-written last line |
+| 4.1.5 | [x] Credential deny-list: a guard every file read goes through | 🤖 | reading `auth.json` or `.credentials.json` raises |
+| 4.1.6 | [x] Contract test kit: the shared read tests every adapter must pass | 🤖 | the fake adapter passes it |
+
+### Phase 4.2 · Claude (Code transcripts and Desktop pointers)
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 4.2.1 | [ ] Profiles: `~/.claude`, `~/.claude-*`, `CLAUDE_CONFIG_DIR`, Desktop account folders | 🤖 | fixture profiles found |
+| 4.2.2 | [ ] List sessions: title, folder, times, counts, models, surfaces, account hint | 🤖 | expected metadata matches |
+| 4.2.3 | [ ] Read a session into the UIR: tree, tool pairs, thinking, images, native records kept | 🤖 | expected UIR matches, round-trips |
+| 4.2.4 | [ ] Desktop pointers: merge into the transcript's session, archived and deleted | 🤖 | pointer fixtures merge |
+| 4.2.5 | [ ] Skills, MCP servers (both config files) and accounts | 🤖 | contract tests pass |
+
+### Phases 4.3 to 4.7
+
+4.3 Codex · 4.4 OpenCode · 4.5 Cursor and Cursor CLI · 4.6 Antigravity and Antigravity CLI · 4.7 skills and MCP readers per config file shared between agents. Each follows the shape of 4.2 and is broken down when it starts (after the fixtures for that agent exist).
 
 ## Tier 5 · Index and search
 

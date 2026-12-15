@@ -24,6 +24,7 @@ dependencies = [
     "fastapi>=0.168.0",
     "pydantic>=2.13",
     "pydantic-settings>=2.16.4",
+    "pyyaml>=6.0.4",
     "structlog>=26.1.0",
     "typer>=0.29",
     "uvicorn[standard]>=0.57.0",
@@ -48,6 +49,7 @@ dev = [
     "pytest-cov",
     "import-linter",
     "httpx2>=2.18.1",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 [build-system]
@@ -87,6 +89,7 @@ select = [
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101"]   # assert is how pytest works
+"src/tether/adapters/sdk/contract.py" = ["S101"]   # the shared adapter tests: test code that ships with the package
 
 [tool.mypy]
 strict = true
