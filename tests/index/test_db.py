@@ -1,0 +1,81 @@
+import sqlite3
+from pathlib import Path
+
+from tests.sqlite_helpers import query
+from tether.index.db import open_index
+from tether.index.schema import SCHEMA_VERSION
+
+
+def tables(conn: sqlite3.Connection) -> set[str]:
+    return {row["name"] for row in conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table', 'view')")}
+
+
+def test_a_new_index_has_every_table_and_the_schema_version(tmp_path: Path) -> None:
+    conn = open_index(tmp_path / "data" / "index.db")
+    try:
+        assert {"meta", "profiles", "sessions", "messages_fts", "skills", "mcp_entries"} <= tables(conn)
+        assert conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0] == str(SCHEMA_VERSION)
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+        assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+    finally:
+        conn.close()
+
+
+def test_reopening_keeps_the_data(tmp_path: Path) -> None:
+    path = tmp_path / "index.db"
+    first = open_index(path)
+    first.execute("INSERT INTO meta (key, value) VALUES ('last_full_scan', 'now')")
+    first.close()
+    second = open_index(path)
+    try:
+        assert second.execute("SELECT value FROM meta WHERE key = 'last_full_scan'").fetchone()[0] == "now"
+    finally:
+        second.close()
+
+
+def test_another_schema_version_is_deleted_and_rebuilt(tmp_path: Path) -> None:
+    path = tmp_path / "index.db"
+    conn = open_index(path)
+    conn.execute("UPDATE meta SET value = '0' WHERE key = 'schema_version'")
+    conn.execute("INSERT INTO meta (key, value) VALUES ('stale', 'yes')")
+    conn.close()
+    fresh = open_index(path)
+    try:
+        assert fresh.execute("SELECT value FROM meta WHERE key = 'stale'").fetchone() is None
+        assert fresh.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()[0] == str(SCHEMA_VERSION)
+    finally:
+        fresh.close()
+
+
+def test_a_damaged_or_foreign_file_is_replaced(tmp_path: Path) -> None:
+    path = tmp_path / "index.db"
+    path.write_bytes(b"this is not a database" * 100)
+    conn = open_index(path)
+    try:
+        assert "sessions" in tables(conn)
+    finally:
+        conn.close()
+    other = tmp_path / "other.db"
+    plain = sqlite3.connect(other)
+    plain.execute("CREATE TABLE unrelated (x)")
+    plain.commit()
+    plain.close()
+    conn = open_index(other)
+    try:
+        assert "unrelated" not in tables(conn)
+        assert "sessions" in tables(conn)
+    finally:
+        conn.close()
+
+
+def test_the_full_text_table_matches_words_without_regard_to_accents(tmp_path: Path) -> None:
+    conn = open_index(tmp_path / "index.db")
+    try:
+        conn.execute(
+            "INSERT INTO messages_fts (text, session_key, message_id, role, ts) VALUES (?, 's', 'm', 'user', 't')",
+            ("Déployer le service café",),
+        )
+        assert conn.execute("SELECT count(*) FROM messages_fts WHERE messages_fts MATCH 'cafe'").fetchone()[0] == 1
+        assert query(tmp_path / "index.db", "SELECT count(*) FROM messages_fts")[0][0] == 1
+    finally:
+        conn.close()
