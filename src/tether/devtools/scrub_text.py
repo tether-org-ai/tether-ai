@@ -74,6 +74,9 @@ class TextScrubber:
     salt: bytes = field(default_factory=lambda: secrets.token_bytes(32))
     """Random per run and never stored: output is consistent inside one run, and the originals can't be
     recovered by guessing and hashing. Tests pass a fixed salt."""
+    avoid: tuple[str, ...] = ()
+    """Words that must never appear in scrambled text (the user name, project names): filler that happens to
+    spell one is altered."""
     _emails: dict[str, str] = field(default_factory=dict)
     _segments: dict[str, str] = field(default_factory=dict)
 
@@ -133,9 +136,23 @@ class TextScrubber:
                 out.append(letter.upper() if ch.isupper() else letter)
             elif ch.isdigit():
                 out.append(str((seed[i % len(seed)] + i) % 10))
+            elif ch == "@":
+                out.append("+")  # scrambled text must not look like an email address
             else:
                 out.append(ch)
-        return "".join(out)
+        return self._avoiding("".join(out))
+
+    def _avoiding(self, text: str) -> str:
+        for term in (*self.avoid, self.username):
+            if len(term) < 3:
+                continue
+            needle = term.lower()
+            at = text.lower().find(needle)
+            while at != -1:
+                middle = at + len(needle) // 2
+                text = text[:middle] + ("x" if text[middle].lower() != "x" else "z") + text[middle + 1 :]
+                at = text.lower().find(needle)
+        return text
 
     # --- dispatcher -----------------------------------------------------------------------------
 

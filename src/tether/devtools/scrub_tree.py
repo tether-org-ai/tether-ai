@@ -122,6 +122,7 @@ def scrub_tree(
     keep_failed: bool = False,
 ) -> TreeReport:
     report = TreeReport()
+    scrubber.avoid = tuple({*scrubber.avoid, *(extra_terms or [])})
     if target.exists() and any(target.iterdir()):
         raise FileExistsError(f"{target} is not empty")
     target.mkdir(parents=True, exist_ok=True)

@@ -134,3 +134,12 @@ def test_structural_fields_keep_words_only() -> None:
     assert s.text("bypassPermissions", "permissionMode") == "bypassPermissions"
     assert s.text("a1B2c3D4e5F6g7H8", "type") != "a1B2c3D4e5F6g7H8"
     assert s.text("acme-customer-42", "type") != "acme-customer-42"
+
+
+def test_scrambled_text_never_spells_a_forbidden_word_or_looks_like_an_email() -> None:
+    s = TextScrubber(home=HOME, salt=b"test-salt", avoid=("iris", "acme"))
+    sample = " ".join(f"word{i} contact: person{i}@corp.dz and acme or IRIS notes" for i in range(60))
+    out = s.text(sample)
+    assert "@" not in out
+    for word in ("iris", "acme", "alice"):
+        assert word not in out.lower()
