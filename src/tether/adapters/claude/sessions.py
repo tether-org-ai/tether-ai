@@ -1,0 +1,191 @@
+"""List Claude Code sessions from transcripts (SDD 5.4, SRS FR-SES-01 and FR-SES-18).
+
+One streaming pass per file tolerates a half-written last line and reads only what a listing needs. The index
+caches the result by fingerprint, so a transcript is scanned again only when its file changes.
+"""
+
+import json
+import os
+import re
+import sys
+import time
+from collections.abc import Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from tether.adapters.sdk.jsonl import read_jsonl
+from tether.domain.identity import SessionRef, Surface
+from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
+
+SURFACES: dict[str, Surface] = {"cli": "cli", "claude-desktop": "desktop", "claude-vscode": "vscode"}
+TITLE_LENGTH = 80
+PSEUDO_MODEL = re.compile(r"^<.*>$")  # "<synthetic>": messages Claude Code writes itself, not a model
+RECENT_SECONDS = 10.0
+"""A transcript written this recently counts as a live session even without a process record (SDD 5.4)."""
+
+
+@dataclass
+class TranscriptScan:
+    created: datetime | None = None
+    updated: datetime | None = None
+    cwd: str | None = None
+    relocated_cwd: str | None = None
+    messages: int = 0
+    models: list[str] = field(default_factory=list)
+    surfaces: list[Surface] = field(default_factory=list)
+    custom_title: str | None = None
+    ai_title: str | None = None
+    first_prompt: str | None = None
+    conversation_records: int = 0
+
+
+def parse_time(value: object) -> datetime | None:
+    if not isinstance(value, str):
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def prompt_text(record: dict[str, Any]) -> str | None:
+    """The text of a human prompt, or None for tool results and system-injected messages."""
+    if record.get("isMeta"):
+        return None
+    content = (record.get("message") or {}).get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        texts = [b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text"]
+        return "\n".join(texts) if texts else None
+    return None
+
+
+def clean_title(text: str) -> str:
+    one_line = re.sub(r"\s+", " ", text).strip()
+    return one_line if len(one_line) <= TITLE_LENGTH else one_line[: TITLE_LENGTH - 1].rstrip() + "…"
+
+
+def scan_transcript(path: Path) -> TranscriptScan:
+    scan = TranscriptScan()
+    last_assistant: object = None  # the message.id of the assistant record just before, to merge split replies
+    for record in read_jsonl(path):
+        data = record.data
+        if data is None:
+            continue
+        kind = data.get("type")
+        if kind == "custom-title" and isinstance(data.get("customTitle"), str):
+            scan.custom_title = data["customTitle"]
+        elif kind == "ai-title" and isinstance(data.get("aiTitle"), str):
+            scan.ai_title = data["aiTitle"]
+        elif kind == "relocated" and isinstance(data.get("relocatedCwd"), str):
+            scan.relocated_cwd = data["relocatedCwd"]
+        if kind not in {"user", "assistant", "attachment", "system"}:
+            continue
+        scan.conversation_records += 1
+        when = parse_time(data.get("timestamp"))
+        if when:
+            scan.created = min(scan.created, when) if scan.created else when
+            scan.updated = max(scan.updated, when) if scan.updated else when
+        if scan.cwd is None and isinstance(data.get("cwd"), str):
+            scan.cwd = data["cwd"]
+        surface = (
+            SURFACES.get(data["entrypoint"], data["entrypoint"]) if isinstance(data.get("entrypoint"), str) else None
+        )
+        if surface and surface not in scan.surfaces:
+            scan.surfaces.append(surface)
+        if kind == "user":
+            last_assistant = None
+            text = prompt_text(data)
+            if text is not None and not data.get("isSidechain"):
+                scan.messages += 1
+                if scan.first_prompt is None and text.strip():
+                    scan.first_prompt = text
+        elif kind == "assistant" and not data.get("isSidechain"):
+            message = data.get("message") or {}
+            message_id = message.get("id")
+            if message_id is None or message_id != last_assistant:
+                scan.messages += 1
+            last_assistant = message_id
+            model = message.get("model")
+            if isinstance(model, str) and model and not PSEUDO_MODEL.match(model) and model not in scan.models:
+                scan.models.append(model)
+    return scan
+
+
+def transcripts(root: Path) -> Iterator[Path]:
+    """Every session transcript of a config folder: projects/<encoded-cwd>/<id>.jsonl (sub-agent files sit deeper)."""
+    projects = root / "projects"
+    if projects.is_dir():
+        for folder in sorted(projects.iterdir()):
+            if folder.is_dir():
+                yield from sorted(folder.glob("*.jsonl"))
+
+
+def meta_for(path: Path, profile_id: str, agent: str, *, live: bool = False) -> SessionMeta | None:
+    """The listing entry for one transcript, or None when it holds no conversation."""
+    scan = scan_transcript(path)
+    if scan.conversation_records == 0:
+        return None
+    stat = path.stat()
+    stamp = datetime.fromtimestamp(stat.st_mtime, tz=UTC)
+    created = scan.created or stamp
+    updated = max(scan.updated or stamp, created)
+    title = scan.custom_title or scan.ai_title or (clean_title(scan.first_prompt) if scan.first_prompt else None)
+    return SessionMeta(
+        ref=SessionRef(agent=agent, profile_id=profile_id, native_id=path.stem),
+        title=clean_title(title) if title else None,
+        cwd=Path(folder) if (folder := scan.relocated_cwd or scan.cwd) else None,
+        created_at=created,
+        updated_at=updated,
+        message_count=scan.messages,
+        size_bytes=stat.st_size,
+        models=scan.models,
+        surfaces=scan.surfaces,
+        sources=[SessionSource(role="transcript", path=path)],
+        fingerprint=fingerprint([FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns)]),
+        live=live,
+    )
+
+
+def _process_alive(pid: int) -> bool:
+    if sys.platform == "win32":  # signal 0 is Ctrl+C there; Windows is not supported before R4
+        return False
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True  # the process exists and belongs to someone else
+    except OSError:
+        return False
+    return True
+
+
+def live_session_ids(root: Path) -> set[str]:
+    """Sessions with a running Claude Code process: sessions/<pid>.json with a live pid (.key files are never read)."""
+    found: set[str] = set()
+    folder = root / "sessions"
+    if not folder.is_dir():
+        return found
+    for path in folder.glob("*.json"):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        pid, session = (
+            data.get("pid") if isinstance(data, dict) else None,
+            data.get("sessionId") if isinstance(data, dict) else None,
+        )
+        if isinstance(pid, int) and isinstance(session, str) and _process_alive(pid):
+            found.add(session)
+    return found
+
+
+def recently_written(root: Path, now: float | None = None) -> bool:
+    """Any transcript changed within the last few seconds: something is probably writing to it."""
+    moment = time.time() if now is None else now
+    return any(moment - path.stat().st_mtime < RECENT_SECONDS for path in transcripts(root))

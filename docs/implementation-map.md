@@ -146,7 +146,7 @@ Goal: every agent's sessions, skills, MCP servers and accounts readable through 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 4.2.1 | [x] Profiles: `~/.claude`, `~/.claude-*`, `CLAUDE_CONFIG_DIR`, Desktop account folders | 🤖 | fixture profiles found |
-| 4.2.2 | [ ] List sessions: title, folder, times, counts, models, surfaces, account hint | 🤖 | expected metadata matches |
+| 4.2.2 | [x] List sessions: title, folder, times, counts, models, surfaces, account hint | 🤖 | expected metadata matches |
 | 4.2.3 | [ ] Read a session into the UIR: tree, tool pairs, thinking, images, native records kept | 🤖 | expected UIR matches, round-trips |
 | 4.2.4 | [ ] Desktop pointers: merge into the transcript's session, archived and deleted | 🤖 | pointer fixtures merge |
 | 4.2.5 | [ ] Skills, MCP servers (both config files) and accounts | 🤖 | contract tests pass |
