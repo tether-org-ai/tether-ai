@@ -47,6 +47,9 @@ ISO_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+
 MODEL_KEYS = {"model", "modelId", "model_id", "requestedModel", "advisorModel"}
 ENUM_VALUE = re.compile(r"[A-Za-z][A-Za-z_-]{0,23}")  # words only: no digits, so no token-like values pass
 MODEL_NAME = re.compile(r"^(claude|gpt|o\d|gemini|grok|codex|opus|sonnet|haiku|composer|auto)[A-Za-z0-9._:/-]{0,40}$")
+PREFIXED_UUID = re.compile(
+    r"^(?P<prefix>[A-Za-z]{1,12}[_-])(?P<uuid>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
+)
 ID_VALUE = re.compile(r"^(?P<prefix>[A-Za-z]{2,5}_)(?P<rest>[A-Za-z0-9]{6,40})$")
 # Field names whose short values are structure the parsers depend on. Anything else is treated as prose.
 STRUCTURAL_KEYS = re.compile(
@@ -201,6 +204,9 @@ class TextScrubber:
             return self.encoded_folder(stripped)
         if " " not in stripped and (stripped.startswith(("/", "~/")) or self.home in stripped):
             return self.path(stripped)
+        prefixed = PREFIXED_UUID.match(stripped)
+        if prefixed:  # local_<uuid>, agent-<uuid>: the prefix stays and the id is replaced the way a bare id is
+            return prefixed.group("prefix") + self.uuid(prefixed.group("uuid"))
         if TOKENISH.match(stripped) and not HEX_HASH.match(stripped) and not UUID.match(stripped):
             classes = sum(bool(re.search(p, stripped)) for p in ("[a-z]", "[A-Z]", "[0-9]", "[+/=_-]"))
             if len(stripped) >= 40 or (classes >= 3 and not self._safe_to_keep(stripped, key)):

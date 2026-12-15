@@ -150,3 +150,13 @@ def test_fields_named_like_a_key_are_redacted_whole() -> None:
     for name in ("turnAttributionKey", "apiKey", "sort_key", "cacheKey"):
         assert s.text("a1B2c3D4e5F6g7H8i9J0", name) == REDACTED
     assert s.text("workbench.panel", "key") != REDACTED  # a plain "key" is a key name, not a secret
+
+
+def test_prefixed_ids_keep_their_prefix_and_stay_linkable() -> None:
+    s = scrubber()
+    uid = "0d04ac5e-7f04-4c5f-a934-56ec978ecfe4"
+    out = s.text(f"local_{uid}", "sessionId")
+    assert out.startswith("local_")
+    assert out == f"local_{s.uuid(uid)}"  # the same replacement as the bare id inside a file name
+    assert out != REDACTED
+    assert s.text(f"agent-{uid}") == f"agent-{s.uuid(uid)}"
