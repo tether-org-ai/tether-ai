@@ -162,3 +162,35 @@ def test_hostile_input_returns_nothing_instead_of_failing(repo: Repo) -> None:
     for raw in ['"', "AND OR", "NEAR(x y)", "a:b:c", "'; DROP TABLE sessions; --", "*"]:
         Search(repo.conn).run(parse(raw))
     assert repo.conn.execute("SELECT count(*) FROM sessions").fetchone()[0] == 1
+
+
+def test_title_and_path_matches_go_above_stronger_text_hits(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "text", "Unrelated", "/w/x", 9), "billing billing billing billing")
+    add(repo, session("claude", "claude:a", "titled", "Fix billing bug", "/w/y", 1), "nothing about it in the messages")
+    add(repo, session("claude", "claude:a", "pathy", "Other", "/work/billing-api", 2), "also nothing here")
+    page = Search(repo.conn).run(parse("billing"))
+    assert keys(page) == ["pathy", "titled", "text"], "title and path matches first, newest first, then text hits"
+    assert [r.title_match for r in page.results] == [True, True, False]
+    assert page.results[0].hits == [], "a title-only match has no text hits"
+    assert page.total == 3
+
+
+def test_a_session_found_by_title_and_by_text_appears_once_with_its_hits(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "both", "Billing cleanup", "/w", 1), "we fixed billing today")
+    add(repo, session("claude", "claude:a", "other", "Misc", "/w", 2), "billing too")
+    page = Search(repo.conn).run(parse("billing"))
+    assert keys(page) == ["both", "other"]
+    assert page.results[0].title_match is True
+    assert len(page.results[0].hits) == 1
+    assert page.results[1].title_match is False
+
+
+def test_title_matching_needs_every_term_and_respects_filters_and_literal_wildcards(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "Fix billing bug", "/w", 1), "zzz")
+    add(repo, session("codex", "codex:a", "s2", "Fix billing bug", "/w", 2), "zzz")
+    assert keys(Search(repo.conn).run(parse("billing bug"))) == ["s2", "s1"]
+    assert keys(Search(repo.conn).run(parse("billing deploy"))) == []
+    assert keys(Search(repo.conn).run(parse("billing agent:claude"))) == ["s1"]
+    assert keys(Search(repo.conn).run(parse("b%g"))) == [], "a percent sign is not a wildcard"
+    assert keys(Search(repo.conn).run(parse("b_g"))) == [], "an underscore is not a wildcard"
+    assert keys(Search(repo.conn).run(parse('"billing bug"'))) == ["s2", "s1"]

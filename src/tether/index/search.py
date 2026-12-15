@@ -113,7 +113,10 @@ class Search:
 
     def run(self, query: Query, *, limit: int = 50, offset: int = 0) -> SearchPage:
         where, params = _filters(query)
-        ordered = self._text_results(query, where, params) if query.has_text else self._filtered_sessions(where, params)
+        if query.has_text:
+            ordered = self._with_title_matches(query, where, params, self._text_results(query, where, params))
+        else:
+            ordered = self._filtered_sessions(where, params)
         page = ordered[offset : offset + limit]
         return SearchPage(total=len(ordered), results=page, problems=query.problems)
 
@@ -147,6 +150,35 @@ class Search:
         # bm25 is lower for better matches; ties go to the more recently active session.
         results.sort(key=lambda r: (r.score, _neg(r.session.updated_at)))
         return results
+
+    # --- title and path --------------------------------------------------------------------------
+
+    def _with_title_matches(
+        self, query: Query, where: str, params: list[object], text: list[SessionResult]
+    ) -> list[SessionResult]:
+        """Sessions whose title or folder contains every term go first, newest first, then the text hits by rank.
+        A session found both ways appears once, at the top, with its text hits attached."""
+        conditions = " AND ".join(
+            "(lower(coalesce(s.title, '')) LIKE ? ESCAPE '\\' OR lower(coalesce(s.cwd, '')) LIKE ? ESCAPE '\\')"
+            for _ in query.terms
+        )
+        like = [_like(term.text) for term in query.terms for _ in range(2)]
+        rows = self.conn.execute(
+            f"SELECT s.key FROM sessions s WHERE {where} AND {conditions} ORDER BY s.updated_at DESC",  # noqa: S608 - fixed fragments
+            [*params, *like],
+        )
+        title_keys = [row["key"] for row in rows]
+        if not title_keys:
+            return text
+        found = {r.session.key: r for r in text}
+        missing = self._sessions([k for k in title_keys if k not in found])
+        first: list[SessionResult] = []
+        for key in title_keys:
+            result = found.get(key) or SessionResult(session=missing[key])
+            result.title_match = True
+            first.append(result)
+        taken = set(title_keys)
+        return first + [r for r in text if r.session.key not in taken]
 
     # --- helpers --------------------------------------------------------------------------------
 
