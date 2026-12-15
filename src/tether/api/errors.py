@@ -60,11 +60,18 @@ class Problem(BaseModel):
 class ApiError(Exception):
     """Raise this from a route or service to answer with a problem document."""
 
-    def __init__(self, code: str, detail: str | None = None, *, headers: dict[str, str] | None = None) -> None:
+    def __init__(
+        self,
+        code: str,
+        detail: str | None = None,
+        *,
+        headers: dict[str, str] | None = None,
+        errors: list[dict[str, Any]] | None = None,
+    ) -> None:
         if code not in CODES:
             raise KeyError(f"unknown error code {code!r}: add it to tether.api.errors.CODES")
         super().__init__(f"{code}: {detail or CODES[code][1]}")
-        self.code, self.detail, self.headers = code, detail, headers or {}
+        self.code, self.detail, self.headers, self.errors = code, detail, headers or {}, errors
 
     @property
     def status(self) -> int:
@@ -102,7 +109,7 @@ def problem_response(
 
 async def _api_error(request: Request, exc: Exception) -> JSONResponse:
     error = cast(ApiError, exc)
-    return problem_response(request, error.code, error.detail, headers=error.headers)
+    return problem_response(request, error.code, error.detail, headers=error.headers, errors=error.errors)
 
 
 async def _validation_error(request: Request, exc: Exception) -> JSONResponse:

@@ -63,8 +63,8 @@ def _is_loopback(host: str) -> bool:
 
 @app.command()
 def serve(
-    host: Annotated[str, typer.Option(help="Address to listen on.")] = DEFAULT_HOST,
-    port: Annotated[int, typer.Option(help="Port to listen on.")] = DEFAULT_PORT,
+    host: Annotated[str | None, typer.Option(help="Address to listen on. Default: [server] host, 127.0.0.1.")] = None,
+    port: Annotated[int | None, typer.Option(help="Port to listen on. Default: [server] port, 8765.")] = None,
     reload: Annotated[bool, typer.Option("--reload", help="Restart when the code changes (development).")] = False,
     no_browser: Annotated[bool, typer.Option("--no-browser", help="Don't open the browser.")] = False,
     read_only: Annotated[
@@ -72,8 +72,15 @@ def serve(
     ] = False,
 ) -> None:
     """Start the Tether.ai server (and open it in the browser)."""
+    settings = load_settings()
+    host = host or settings.server.host
+    port = port or settings.server.port
+    # The server process builds its own settings from the environment, so flags travel that way. The setup link
+    # it prints needs the real address, not the default.
+    os.environ["TETHER_SERVER__HOST"] = host
+    os.environ["TETHER_SERVER__PORT"] = str(port)
     if read_only:
-        os.environ["TETHER_READ_ONLY"] = "1"  # the server process builds its settings from the environment
+        os.environ["TETHER_READ_ONLY"] = "1"
     in_container = os.environ.get("TETHER_CONTAINER") == "1"
     if not _is_loopback(host) and not in_container:
         typer.secho(

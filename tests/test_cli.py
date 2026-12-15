@@ -109,3 +109,16 @@ def test_read_only_reaches_the_server_through_the_environment(
     assert "(read-only)" in on.output
     assert os.environ["TETHER_READ_ONLY"] == "1"
     assert load_settings().read_only is True
+
+
+def test_serve_takes_the_address_from_flags_then_settings_and_tells_the_server(
+    uvicorn_calls: list[dict[str, Any]], isolated_home: Path
+) -> None:
+    (isolated_home / ".tether").mkdir()
+    (isolated_home / ".tether" / "config.toml").write_text('[server]\nhost = "127.0.0.2"\nport = 9001\n')
+    runner.invoke(app, ["serve", "--no-browser"])
+    assert (uvicorn_calls[0]["host"], uvicorn_calls[0]["port"]) == ("127.0.0.2", 9001)
+    assert (os.environ["TETHER_SERVER__HOST"], os.environ["TETHER_SERVER__PORT"]) == ("127.0.0.2", "9001")
+    runner.invoke(app, ["serve", "--no-browser", "--port", "9100"])
+    assert (uvicorn_calls[1]["host"], uvicorn_calls[1]["port"]) == ("127.0.0.2", 9100)
+    assert os.environ["TETHER_SERVER__PORT"] == "9100"

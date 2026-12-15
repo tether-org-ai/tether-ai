@@ -88,6 +88,10 @@ class Settings(BaseSettings):
     dev_home: Path | None = None
     """Read agent folders under this home instead of the real one (TETHER_DEV_HOME, used by the dev stack)."""
     log_level: LogLevel = "INFO"
+    admin_username: str | None = None
+    admin_password_file: Path | None = None
+    """With admin_username, creates the admin at start-up from a file holding the password (TETHER_ADMIN_USERNAME and
+    TETHER_ADMIN_PASSWORD_FILE). The password itself is never taken from a variable or a flag."""
     read_only: bool = False
     """Refuse every plan and apply route (`tether serve --read-only`, TETHER_READ_ONLY)."""
     server: ServerSettings = Field(default_factory=ServerSettings)

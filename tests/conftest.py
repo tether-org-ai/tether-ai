@@ -1,6 +1,7 @@
 """Shared test setup: every test runs in a throwaway home, never the real one (SDD 17.2)."""
 
 import gc
+import os
 import shutil
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -9,6 +10,9 @@ import pytest
 
 FIXTURES = Path(__file__).parent / "fixtures" / "home"
 AGENT_ENV = ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "OPENCODE_DB")
+
+
+SET_BY_SERVE = ("TETHER_SERVER__HOST", "TETHER_SERVER__PORT", "TETHER_READ_ONLY")  # `tether serve` exports these
 
 
 @pytest.fixture(autouse=True)
@@ -21,7 +25,7 @@ def collect_garbage_after_each_test() -> Iterator[None]:
 
 
 @pytest.fixture(autouse=True)
-def isolated_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Path:
+def isolated_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch) -> Iterator[Path]:
     """A fresh empty home for every test, with Tether.ai's and the agents' variables pointed into it."""
     home = tmp_path_factory.mktemp("home")
     monkeypatch.setenv("HOME", str(home))
@@ -32,7 +36,9 @@ def isolated_home(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.
     for name in ("TETHER_DEV_HOME", "TETHER_CONTAINER", "TETHER_API_URL"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
-    return home
+    yield home
+    for name in SET_BY_SERVE:  # a test that ran `serve` must not change the next one
+        os.environ.pop(name, None)
 
 
 @pytest.fixture

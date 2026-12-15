@@ -1,5 +1,6 @@
 """Application factory (SDD section 11.1)."""
 
+import sys
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -7,16 +8,31 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from tether import __version__
+from tether.api import auth as auth_routes
 from tether.api import errors, security, system
 from tether.api.request_id import RequestIdMiddleware
 from tether.api.web import PACKAGED_WEB_DIST, mount_web_app
 from tether.infra import history_db
 from tether.infra.logs import configure_logging, get_logger
 from tether.infra.settings import load_settings
+from tether.services.auth.service import AuthService
 from tether.services.background import Background
 from tether.services.container import Services, build_services
 
 log = get_logger(__name__)
+
+
+def display_url(host: str, port: int) -> str:
+    """Where a person on this machine can reach the server: a wildcard bind is shown as 127.0.0.1."""
+    shown = "127.0.0.1" if host in ("0.0.0.0", "::", "") else host  # noqa: S104 - display only
+    return f"http://[{shown}]:{port}" if ":" in shown else f"http://{shown}:{port}"
+
+
+def announce_setup(url: str) -> None:
+    """Say, on the console and in the log, where the admin account is created. The log is private to the user."""
+    sys.stderr.write(f"\nTether.ai has no admin account yet. Create it here:\n  {url}\n\n")
+    sys.stderr.flush()
+    log.warning("setup_required", setup_url=url)
 
 
 def create_app(
@@ -44,6 +60,11 @@ def create_app(
             given = build_services(settings)
             app.state.services = given
         history_db.migrate(given.data.history_db, __version__)
+        auth = AuthService(given)
+        app.state.auth = auth
+        setup_url = auth.prepare(display_url(given.settings.server.host, given.settings.server.port))
+        if setup_url:
+            announce_setup(setup_url)
         background = Background(given)
         app.state.background = background
         if start_background:
@@ -67,6 +88,7 @@ def create_app(
     if services is not None:
         app.state.services = services
     app.include_router(system.router, prefix="/api")
+    app.include_router(auth_routes.router, prefix="/api")
     if web_dist is not None and (web_dist / "index.html").is_file():
         mount_web_app(app, web_dist)
     return app

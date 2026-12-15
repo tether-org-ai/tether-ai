@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 
+from tether.services.auth.service import AuthService
 from tether.services.container import Services
 
 
@@ -15,6 +16,14 @@ def get_services(request: Request) -> Services:
 
 
 ServicesDep = Annotated[Services, Depends(get_services)]
+
+
+def get_auth(request: Request) -> AuthService:
+    auth: AuthService = request.app.state.auth
+    return auth
+
+
+AuthDep = Annotated[AuthService, Depends(get_auth)]
 
 
 def get_index(services: ServicesDep) -> Iterator[sqlite3.Connection]:
