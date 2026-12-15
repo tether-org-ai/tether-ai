@@ -1,0 +1,58 @@
+"""Open index.db, creating it or rebuilding it when it is missing, unreadable or from another schema version."""
+
+import sqlite3
+from pathlib import Path
+
+from tether.index.schema import PRAGMAS, SCHEMA_VERSION, TABLES
+
+
+def connect(path: Path) -> sqlite3.Connection:
+    """A connection with the cache's settings. Statements run in autocommit unless the caller opens a transaction."""
+    conn = sqlite3.connect(path, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    for pragma in PRAGMAS:
+        conn.execute(pragma)
+    return conn
+
+
+def _version(conn: sqlite3.Connection) -> int | None:
+    try:
+        row = conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
+        return int(row["value"]) if row else None
+    except (sqlite3.DatabaseError, ValueError):
+        return None
+
+
+def _delete(path: Path) -> None:
+    for candidate in (path, Path(f"{path}-wal"), Path(f"{path}-shm")):
+        candidate.unlink(missing_ok=True)
+
+
+def _create(conn: sqlite3.Connection) -> None:
+    conn.execute("BEGIN")
+    try:
+        for statement in TABLES:
+            conn.execute(statement)
+        conn.execute("INSERT INTO meta (key, value) VALUES ('schema_version', ?)", (str(SCHEMA_VERSION),))
+        conn.execute("COMMIT")
+    except BaseException:
+        conn.execute("ROLLBACK")
+        raise
+
+
+def open_index(path: Path) -> sqlite3.Connection:
+    """Open the index. A missing file is created; one from another schema version, or one that is damaged, is
+    deleted and created again (SDD 7.1): the index is a cache, and a scan fills it back."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if path.exists():
+        try:
+            conn = connect(path)
+            if _version(conn) == SCHEMA_VERSION:
+                return conn
+            conn.close()
+        except sqlite3.DatabaseError:
+            pass
+        _delete(path)
+    conn = connect(path)
+    _create(conn)
+    return conn

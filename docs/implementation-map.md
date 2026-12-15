@@ -165,7 +165,7 @@ repository and the search, and imports only the domain. The scanner that joins a
 
 | # | Task | Owner | Done when |
 |---|---|---|---|
-| 5.1.1 | [ ] Schema, WAL, and a rebuild when `schema_version` differs | 🤖 | opens, creates, rebuilds a stale file |
+| 5.1.1 | [x] Schema, WAL, and a rebuild when `schema_version` differs | 🤖 | opens, creates, rebuilds a stale file |
 | 5.1.2 | [ ] Repository: profiles, sessions, skills, MCP entries (secrets masked) | 🤖 | upsert, read and delete round-trip |
 
 ### Phase 5.2 · Scanner

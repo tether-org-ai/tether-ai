@@ -1,0 +1,44 @@
+"""index.db schema (SDD 7.1). It is a cache: a version mismatch deletes the file and rebuilds it, so there are
+no migrations."""
+
+SCHEMA_VERSION = 1
+
+PRAGMAS = (
+    "PRAGMA journal_mode = WAL",
+    "PRAGMA synchronous = NORMAL",  # a cache: speed over durability
+    "PRAGMA foreign_keys = ON",
+)
+
+TABLES = (
+    "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+    """CREATE TABLE profiles (
+      id TEXT PRIMARY KEY, agent TEXT NOT NULL, kind TEXT NOT NULL, root TEXT NOT NULL, label TEXT,
+      account_uuid TEXT, org_uuid TEXT, email TEXT, display_name TEXT,
+      agent_version TEXT, writable INTEGER NOT NULL DEFAULT 0, detected_at TEXT NOT NULL)""",
+    """CREATE TABLE sessions (
+      key TEXT PRIMARY KEY, agent TEXT NOT NULL, profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
+      native_id TEXT NOT NULL, title TEXT, cwd TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      message_count INTEGER NOT NULL, size_bytes INTEGER NOT NULL, est_tokens INTEGER,
+      models TEXT NOT NULL,       -- JSON array
+      surfaces TEXT NOT NULL,     -- JSON array, in order of first use
+      account_uuid TEXT, archived INTEGER NOT NULL DEFAULT 0,
+      listed_in TEXT NOT NULL,    -- JSON array of profile ids (Desktop accounts that list the session)
+      sources TEXT NOT NULL,      -- JSON array of SessionSource
+      fingerprint TEXT NOT NULL, live INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0,
+      shared_by TEXT, shared_at TEXT,
+      indexed_at TEXT NOT NULL)""",
+    "CREATE INDEX sessions_by_updated ON sessions(updated_at DESC)",
+    "CREATE INDEX sessions_by_profile ON sessions(profile_id, updated_at DESC)",
+    "CREATE INDEX sessions_by_cwd ON sessions(cwd)",
+    """CREATE VIRTUAL TABLE messages_fts USING fts5(
+      text, session_key UNINDEXED, message_id UNINDEXED, role UNINDEXED, ts UNINDEXED,
+      tokenize = 'unicode61 remove_diacritics 2')""",
+    """CREATE TABLE skills (
+      key TEXT PRIMARY KEY, agent TEXT NOT NULL, profile_id TEXT NOT NULL, scope TEXT NOT NULL, project TEXT,
+      name TEXT NOT NULL, description TEXT, path TEXT NOT NULL, content_hash TEXT NOT NULL,
+      indexed_at TEXT NOT NULL)""",
+    """CREATE TABLE mcp_entries (
+      key TEXT PRIMARY KEY, agent TEXT NOT NULL, profile_id TEXT NOT NULL, scope TEXT NOT NULL, project TEXT,
+      source TEXT NOT NULL, name TEXT NOT NULL, transport TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
+      spec_masked TEXT NOT NULL, spec_hash TEXT NOT NULL, indexed_at TEXT NOT NULL)""",
+)
