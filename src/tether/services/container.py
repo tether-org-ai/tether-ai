@@ -1,0 +1,57 @@
+"""The services the API and the CLI share, built once (SDD 11.1).
+
+Nothing outside this module and the lifespan decides how services are made: routers receive them through
+dependencies and never open a database, load an adapter or scan a folder themselves.
+
+SQLite connections belong to one thread, and the server answers requests on a pool of threads, so the container holds
+no connection. `index()` opens a short-lived one for the caller; `new_scanner()` opens one for a background thread.
+"""
+
+import sqlite3
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
+
+from tether.adapters import registry as adapter_registry
+from tether.adapters.registry import Registry
+from tether.index import db as index_db
+from tether.infra.datadir import DataDir
+from tether.infra.settings import Settings
+from tether.services.events import EventBus
+from tether.services.scanner import Scanner
+
+
+@dataclass
+class Services:
+    settings: Settings
+    data: DataDir
+    registry: Registry
+    bus: EventBus = field(default_factory=EventBus)
+
+    @contextmanager
+    def index(self) -> Iterator[sqlite3.Connection]:
+        """A connection to index.db for the calling thread, closed when the block ends."""
+        conn = index_db.connect(self.data.index_db)
+        try:
+            yield conn
+        finally:
+            conn.close()
+
+    def new_scanner(self) -> Scanner:
+        """A scanner with its own index connection. The caller closes `scanner.conn`."""
+        return Scanner(
+            index_db.open_index(self.data.index_db),
+            self.registry,
+            tool_output_max_chars=self.settings.index.tool_output_max_chars,
+        )
+
+
+def build_services(settings: Settings, registry: Registry | None = None) -> Services:
+    """Make the data folder, make sure index.db exists with the current schema, and load the adapters."""
+    data = DataDir(settings.home).ensure()
+    index_db.open_index(data.index_db).close()
+    if registry is None:
+        disabled = [name for name, entry in settings.adapters.items() if not entry.enabled]
+        home = settings.agents_home if settings.dev_home else None
+        registry = adapter_registry.load(disabled=disabled, home=home)
+    return Services(settings=settings, data=data, registry=registry)

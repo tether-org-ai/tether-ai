@@ -1,0 +1,26 @@
+"""Dependencies for routers: the one way a route reaches a service (SDD 11.1)."""
+
+import sqlite3
+from collections.abc import Iterator
+from typing import Annotated
+
+from fastapi import Depends, Request
+
+from tether.services.container import Services
+
+
+def get_services(request: Request) -> Services:
+    services: Services = request.app.state.services
+    return services
+
+
+ServicesDep = Annotated[Services, Depends(get_services)]
+
+
+def get_index(services: ServicesDep) -> Iterator[sqlite3.Connection]:
+    """An index connection for this request, closed afterwards."""
+    with services.index() as conn:
+        yield conn
+
+
+IndexDep = Annotated[sqlite3.Connection, Depends(get_index)]
