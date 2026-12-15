@@ -23,6 +23,9 @@ SECRET_KEY = re.compile(
     r"|credential|bearer|signature|salt|webhook)",
     re.IGNORECASE,
 )
+# A field whose name ends in Key (turnAttributionKey, sortKey, apiKey): redacted whole, so no random-looking filler
+# is left under a name that secret scanners rightly distrust. A plain "key" column is a key *name*, handled apart.
+KEY_SUFFIX = re.compile(r"([a-z0-9]Key|_key)$")
 SECRET_VALUE = re.compile(
     r"^(sk-[A-Za-z0-9_-]{16,}|sk_(live|test)_[A-Za-z0-9]{10,}|rk_(live|test)_[A-Za-z0-9]{10,}"
     r"|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,}"
@@ -187,7 +190,7 @@ class TextScrubber:
         if not value:
             return value
         stripped = value.strip()
-        if SECRET_KEY.search(key) or SECRET_VALUE.match(stripped):
+        if SECRET_KEY.search(key) or KEY_SUFFIX.search(key) or SECRET_VALUE.match(stripped):
             return REDACTED
         if UUID.match(stripped):
             return self.uuid(stripped)

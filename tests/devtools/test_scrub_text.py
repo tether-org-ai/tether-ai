@@ -143,3 +143,10 @@ def test_scrambled_text_never_spells_a_forbidden_word_or_looks_like_an_email() -
     assert "@" not in out
     for word in ("iris", "acme", "alice"):
         assert word not in out.lower()
+
+
+def test_fields_named_like_a_key_are_redacted_whole() -> None:
+    s = scrubber()
+    for name in ("turnAttributionKey", "apiKey", "sort_key", "cacheKey"):
+        assert s.text("a1B2c3D4e5F6g7H8i9J0", name) == REDACTED
+    assert s.text("workbench.panel", "key") != REDACTED  # a plain "key" is a key name, not a secret
