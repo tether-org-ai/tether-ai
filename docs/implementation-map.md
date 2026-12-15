@@ -226,7 +226,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 6.3.1 | [ ] Password rules and hashing: Argon2id, 12 to 256 characters, common-password list, rehash on login | 🤖 | policy and rehash tests |
+| 6.3.1 | [x] Password rules and hashing: Argon2id, 12 to 256 characters, common-password list, rehash on login | 🤖 | policy and rehash tests |
 | 6.3.2 | [ ] Admin store in `history.db`: one row at most, password change time | 🤖 | a second admin cannot be inserted |
 | 6.3.3 | [ ] Setup: one-time code printed and logged at start, `POST /api/auth/setup`, `409` afterwards, unattended setup from a password file | 🤖 | no code, no admin; the code dies with the admin |
 | 6.3.4 | [ ] Sessions: login, logout, cookie flags, idle and absolute expiry, only a hash stored, hourly clean-up | 🤖 | expiry and cookie tests; a copied database cannot sign in |

@@ -21,6 +21,7 @@ classifiers = [
     "Topic :: Software Development",
 ]
 dependencies = [
+    "argon2-cffi>=25.1.0",
     "fastapi>=0.168.0",
     "pydantic>=2.13",
     "pydantic-settings>=2.16.4",
