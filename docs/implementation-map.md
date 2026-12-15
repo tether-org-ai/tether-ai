@@ -184,7 +184,7 @@ repository and the search, and imports only the domain. The scanner that joins a
 | 5.3.1 | [ ] Targeted rescans from file changes, debounced | 🤖 | an edited transcript is re-indexed alone |
 | 5.3.2 | [ ] The live flag, cleared by a timer | 🤖 | flag set then cleared |
 | 5.3.3 | [ ] Fallback: a full fingerprint scan every 60 s when watching is impossible | 🤖 | fallback runs when the watcher fails |
-| 5.3.4 | [ ] An `index.changed` event on an in-process event bus | 🤖 | subscribers receive the event |
+| 5.3.4 | [x] An `index.changed` event on an in-process event bus | 🤖 | subscribers receive the event |
 
 ### Phase 5.4 · Search
 
