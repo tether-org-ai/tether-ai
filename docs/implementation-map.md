@@ -157,7 +157,48 @@ Goal: every agent's sessions, skills, MCP servers and accounts readable through 
 
 ## Tier 5 · Index and search
 
-Phases: 5.1 `index.db` schema · 5.2 scanner · 5.3 watcher · 5.4 full-text search and filters · 5.5 benchmarks.
+The index is a disposable SQLite cache (`~/.tether/index.db`, SDD 7). `tether.index` holds the schema, the
+repository and the search, and imports only the domain. The scanner that joins adapters to the index lives in
+`tether.services`.
+
+### Phase 5.1 · `index.db`
+
+| # | Task | Owner | Done when |
+|---|---|---|---|
+| 5.1.1 | [ ] Schema, WAL, and a rebuild when `schema_version` differs | 🤖 | opens, creates, rebuilds a stale file |
+| 5.1.2 | [ ] Repository: profiles, sessions, skills, MCP entries (secrets masked) | 🤖 | upsert, read and delete round-trip |
+
+### Phase 5.2 · Scanner
+
+| # | Task | Owner | Done when |
+|---|---|---|---|
+| 5.2.1 | [ ] Fingerprint diff: which sessions are new, changed or gone | 🤖 | table-driven tests |
+| 5.2.2 | [ ] Text extraction for full-text search with the size caps | 🤖 | caps hold, tool output trimmed |
+| 5.2.3 | [ ] Scan runner: batches of 500 in one transaction, skills and MCP every time | 🤖 | a scan of the Claude fixture fills every table |
+| 5.2.4 | [ ] A failing adapter or session is reported and skipped, never fatal | 🤖 | scan completes with a failure report |
+
+### Phase 5.3 · Watcher
+
+| # | Task | Owner | Done when |
+|---|---|---|---|
+| 5.3.1 | [ ] Targeted rescans from file changes, debounced | 🤖 | an edited transcript is re-indexed alone |
+| 5.3.2 | [ ] The live flag, cleared by a timer | 🤖 | flag set then cleared |
+| 5.3.3 | [ ] Fallback: a full fingerprint scan every 60 s when watching is impossible | 🤖 | fallback runs when the watcher fails |
+| 5.3.4 | [ ] An `index.changed` event on an in-process event bus | 🤖 | subscribers receive the event |
+
+### Phase 5.4 · Search
+
+| # | Task | Owner | Done when |
+|---|---|---|---|
+| 5.4.1 | [ ] Query parser: words, "phrases", filters (`agent:`, `account:`, `project:`, `after:`) | 🤖 | parser tests |
+| 5.4.2 | [ ] Run a query: filters as SQL, words as an escaped FTS5 match, best 3 hits per session, snippets | 🤖 | ranking and snippet tests |
+| 5.4.3 | [ ] Title and path matches merged above the text hits | 🤖 | merge tests |
+
+### Phase 5.5 · Benchmarks
+
+| # | Task | Owner | Done when |
+|---|---|---|---|
+| 5.5.1 | [ ] Synthetic corpus and a search under 500 ms (NFR-PERF) | 🤖 | benchmark passes |
 
 ## Tier 6 · API, access control and CLI
 
