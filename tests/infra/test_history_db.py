@@ -1,8 +1,8 @@
-import sqlite3
 import stat
 from pathlib import Path
 
 import pytest
+from tests.sqlite_helpers import query
 
 from tether.infra.history_db import MigrationError, discover, migrate, statements
 
@@ -13,8 +13,7 @@ def write(folder: Path, name: str, sql: str) -> None:
 
 
 def tables(db: Path) -> set[str]:
-    with sqlite3.connect(db) as conn:
-        return {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    return {r[0] for r in query(db, "SELECT name FROM sqlite_master WHERE type='table'")}
 
 
 @pytest.fixture

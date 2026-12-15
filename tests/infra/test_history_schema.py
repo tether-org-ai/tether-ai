@@ -1,4 +1,5 @@
 import sqlite3
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -7,11 +8,13 @@ from tether.infra.history_db import migrate
 
 
 @pytest.fixture
-def db(tmp_path: Path) -> sqlite3.Connection:
+def db(tmp_path: Path) -> Iterator[sqlite3.Connection]:
     path = tmp_path / "history.db"
     applied = migrate(path, "0.1.0")
     assert [m.name for m in applied] == ["operations", "auth"]
-    return sqlite3.connect(path)
+    conn = sqlite3.connect(path)
+    yield conn
+    conn.close()
 
 
 def test_operations_journal_accepts_only_known_statuses(db: sqlite3.Connection) -> None:
