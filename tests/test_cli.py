@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from typing import Any
 
@@ -6,6 +7,7 @@ from typer.testing import CliRunner
 
 from tether import __version__
 from tether.cli import app
+from tether.infra.settings import load_settings
 
 runner = CliRunner()
 
@@ -94,3 +96,16 @@ def test_no_command_starts_the_server(uvicorn_calls: list[dict[str, Any]]) -> No
     result = runner.invoke(app, [])
     assert result.exit_code == 0
     assert len(uvicorn_calls) == 1
+
+
+def test_read_only_reaches_the_server_through_the_environment(
+    uvicorn_calls: list[dict[str, Any]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TETHER_READ_ONLY", "0")  # makes pytest restore the variable afterwards
+    off = runner.invoke(app, ["serve", "--no-browser"])
+    assert "read-only" not in off.output
+    assert os.environ["TETHER_READ_ONLY"] == "0"
+    on = runner.invoke(app, ["serve", "--read-only", "--no-browser"])
+    assert "(read-only)" in on.output
+    assert os.environ["TETHER_READ_ONLY"] == "1"
+    assert load_settings().read_only is True

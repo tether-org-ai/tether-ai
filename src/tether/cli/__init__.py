@@ -67,8 +67,13 @@ def serve(
     port: Annotated[int, typer.Option(help="Port to listen on.")] = DEFAULT_PORT,
     reload: Annotated[bool, typer.Option("--reload", help="Restart when the code changes (development).")] = False,
     no_browser: Annotated[bool, typer.Option("--no-browser", help="Don't open the browser.")] = False,
+    read_only: Annotated[
+        bool, typer.Option("--read-only", help="Refuse every change: plans and applies answer 403 READ_ONLY_MODE.")
+    ] = False,
 ) -> None:
     """Start the Tether.ai server (and open it in the browser)."""
+    if read_only:
+        os.environ["TETHER_READ_ONLY"] = "1"  # the server process builds its settings from the environment
     in_container = os.environ.get("TETHER_CONTAINER") == "1"
     if not _is_loopback(host) and not in_container:
         typer.secho(
@@ -78,7 +83,7 @@ def serve(
             err=True,
         )
     url = f"http://{DEFAULT_HOST if host in ('0.0.0.0', '::') else host}:{port}/"  # noqa: S104 - display only
-    typer.echo(f"Tether.ai {__version__} on {url}")
+    typer.echo(f"Tether.ai {__version__} on {url}" + (" (read-only)" if read_only else ""))
     if not no_browser:
         threading.Timer(1.0, webbrowser.open, args=(url,)).start()
     uvicorn.run(

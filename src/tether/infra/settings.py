@@ -88,6 +88,8 @@ class Settings(BaseSettings):
     dev_home: Path | None = None
     """Read agent folders under this home instead of the real one (TETHER_DEV_HOME, used by the dev stack)."""
     log_level: LogLevel = "INFO"
+    read_only: bool = False
+    """Refuse every plan and apply route (`tether serve --read-only`, TETHER_READ_ONLY)."""
     server: ServerSettings = Field(default_factory=ServerSettings)
     auth: AuthSettings = Field(default_factory=AuthSettings)
     profiles: list[ProfileSetting] = Field(default_factory=list)
