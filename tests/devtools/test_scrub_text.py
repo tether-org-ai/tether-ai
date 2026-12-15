@@ -4,7 +4,7 @@ HOME = "/home/alice"
 
 
 def scrubber() -> TextScrubber:
-    return TextScrubber(home=HOME)
+    return TextScrubber(home=HOME, salt=b"test-salt")
 
 
 def test_same_input_same_output_across_scrubbers() -> None:
@@ -45,7 +45,7 @@ def test_home_paths_are_anonymised_but_dot_folders_kept() -> None:
     assert out.startswith("/home/user/Documents/")
     assert "alice" not in out
     assert "IRIS" not in out
-    assert out.endswith("/src/dir2.py") or out.endswith(".py")
+    assert out.endswith(".py")
     assert s.text("/home/alice/.claude/projects") == "/home/user/.claude/projects"
 
 
@@ -64,12 +64,59 @@ def test_secrets_by_field_name_or_by_shape() -> None:
     assert s.text("Bearer abc.def.ghi") == REDACTED
 
 
-def test_identifiers_that_parsers_need_are_kept() -> None:
+def test_structural_values_are_kept_by_field_name() -> None:
     s = scrubber()
-    for value in ["assistant", "tool_use", "claude-opus-5-5", "2.1.339", "2026-12-14T10:00:00.123Z", "Bash", "cli"]:
-        assert s.text(value) == value
+    for key, value in [
+        ("type", "tool_use"), ("role", "assistant"), ("entrypoint", "cli"), ("model", "claude-opus-5-5"),
+        ("version", "2.1.339"), ("timestamp", "2026-12-14T10:00:00.123Z"), ("name", "Bash"), ("status", "applied"),
+    ]:  # fmt: skip
+        assert s.text(value, key) == value
+
+
+def test_unknown_identifier_like_values_are_not_kept() -> None:
+    s = scrubber()
+    for value in ["acme-billing-api", "db.internal.acme.dz:5432", "https://git.acme.dz/team/repo", "customer_4711"]:
+        assert s.text(value, "title") != value
+        assert s.text(value) != value
+
+
+def test_hashes_stay_only_in_hash_fields() -> None:
+    s = scrubber()
     sha = "a" * 64
-    assert s.text(sha) == sha
+    assert s.text(sha, "contentHash") == sha
+    assert s.text(sha, "note") != sha
+
+
+def test_ids_keep_their_prefix_and_length_but_not_their_value() -> None:
+    s = scrubber()
+    out = s.text("ses_AbC123xyz987", "sessionId")
+    assert out.startswith("ses_")
+    assert len(out) == len("ses_AbC123xyz987")
+    assert out != "ses_AbC123xyz987"
+    assert out == s.text("ses_AbC123xyz987", "sessionId")
+
+
+def test_more_secret_shapes_and_url_credentials() -> None:
+    s = scrubber()
+    for secret in [
+        "sk_live_" + "a1b2c3d4e5f6a7b8c9d0",
+        "AIza" + "x" * 35,
+        "npm_" + "y" * 36,
+        "xoxe-1234-abcdef",
+    ]:
+        assert s.text(secret) == REDACTED
+    out = s.text("clone https://alice:hunter2@git.acme.dz/team/repo.git now")
+    assert "hunter2" not in out
+    assert "alice" not in out
+    assert "sk-" + "z" * 24 not in s.text("my key is sk-" + "z" * 24 + " ok")
+    assert s.text("Zm9vYmFyYmF6cXV4MTIzNDU2Nzg5MGFiY2RlZmdoaWprbG1ub3A=") == REDACTED
+
+
+def test_different_salts_give_different_output() -> None:
+    assert TextScrubber(home=HOME, salt=b"one").text("private words") != TextScrubber(home=HOME, salt=b"two").text(
+        "private words"
+    )
+    assert TextScrubber(home=HOME).salt != TextScrubber(home=HOME).salt  # random by default
 
 
 def test_identifier_containing_the_username_is_not_kept() -> None:
