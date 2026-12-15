@@ -62,7 +62,7 @@ def registry_of(adapter: Any) -> Registry:
 @pytest.fixture
 def setup(fixture_home: Callable[..., Path], tmp_path: Path) -> Iterator[tuple[Scanner, Spy, Path]]:
     home = fixture_home(FIXTURE)
-    spy = Spy(ClaudeAdapter(home=home, env={}))
+    spy = Spy(ClaudeAdapter(home=home, env={}, platform="linux"))
     conn = open_index(tmp_path / "index.db")
     yield Scanner(conn, registry_of(spy)), spy, home
     conn.close()
@@ -199,7 +199,7 @@ def test_the_live_flag_follows_the_agent_without_a_rescan(isolated_home: Path, t
     os.utime(path, (old, old))
     conn = open_index(tmp_path / "index.db")
     try:
-        scanner = Scanner(conn, registry_of(ClaudeAdapter(home=isolated_home, env={})))
+        scanner = Scanner(conn, registry_of(ClaudeAdapter(home=isolated_home, env={}, platform="linux")))
         scanner.scan_all()
         assert Repo(conn).live_keys("claude:~/.claude") == set()
         sessions = isolated_home / ".claude" / "sessions"
@@ -224,7 +224,7 @@ def test_sessions_are_written_in_batches(isolated_home: Path, tmp_path: Path) ->
         path.write_text(json.dumps(record) + "\n")
     conn = open_index(tmp_path / "index.db")
     try:
-        scanner = Scanner(conn, registry_of(ClaudeAdapter(home=isolated_home, env={})), batch_size=3)
+        scanner = Scanner(conn, registry_of(ClaudeAdapter(home=isolated_home, env={}, platform="linux")), batch_size=3)
         report: ScanReport = scanner.scan_all()
         assert report.new == 7
         assert count(scanner, "sessions") == 7

@@ -58,7 +58,7 @@ def test_a_desktop_pointer_change_also_rescans_the_transcript_store_profile(tmp_
 @pytest.fixture
 def world(fixture_home: Callable[..., Path], tmp_path: Path) -> Iterator[tuple[Watcher, EventBus, Path, Scanner]]:
     home = fixture_home(FIXTURE)
-    adapter = ClaudeAdapter(home=home, env={})
+    adapter = ClaudeAdapter(home=home, env={}, platform="linux")
     registry = Registry(adapters={"claude": LoadedAdapter("claude", adapter, set(adapter.capabilities))})
     conn = open_index(tmp_path / "index.db")
     scanner = Scanner(conn, registry)
@@ -134,7 +134,7 @@ def test_a_real_file_change_reaches_the_index_through_the_watcher(isolated_home:
     transcript.parent.mkdir(parents=True)
     first = {"type": "user", "message": {"role": "user", "content": "first"}, "timestamp": "2026-12-01T10:00:00Z"}
     transcript.write_text(json.dumps(first) + "\n")
-    adapter = ClaudeAdapter(home=isolated_home, env={})
+    adapter = ClaudeAdapter(home=isolated_home, env={}, platform="linux")
     registry = Registry(adapters={"claude": LoadedAdapter("claude", adapter, set(adapter.capabilities))})
     conn = open_index(tmp_path / "index.db")
     try:
