@@ -1,0 +1,87 @@
+"""Work the server does on its own threads: the first scan and the file watcher (SDD 11.1).
+
+Each thread opens its own SQLite connection. `state` tells the status route and the web app whether a scan is running.
+"""
+
+import threading
+from dataclasses import dataclass
+from datetime import UTC, datetime
+
+from tether.infra.logs import get_logger
+from tether.services.container import Services
+from tether.services.events import INDEX_CHANGED, Event
+from tether.services.watcher import Watcher
+
+log = get_logger(__name__)
+STOP_TIMEOUT_S = 5.0
+
+
+@dataclass
+class ScanState:
+    running: bool = False
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+    sessions_read: int = 0
+    failures: int = 0
+    error: str | None = None
+    """Set when the whole scan failed. Failures of single sessions or adapters only raise `failures`."""
+
+
+class Background:
+    def __init__(self, services: Services, *, watch: bool = True) -> None:
+        self.services = services
+        self.state = ScanState()
+        self.first_scan_done = threading.Event()
+        self._watch = watch
+        self._scan_thread: threading.Thread | None = None
+        self._watcher: Watcher | None = None
+        self._stop = threading.Event()
+
+    def start(self) -> None:
+        if self._watch:
+            self._watcher = Watcher(
+                None,
+                self.services.bus,
+                scanner_factory=self.services.new_scanner,
+                debounce_ms=1000,
+            )
+            self._watcher.start()
+        self._scan_thread = threading.Thread(target=self._scan, name="tether-scan", daemon=True)
+        self._scan_thread.start()
+
+    def _scan(self) -> None:
+        self.state.running = True
+        self.state.started_at = datetime.now(UTC)
+        scanner = self.services.new_scanner()
+        try:
+            report = scanner.scan_all()
+            self.state.sessions_read = report.read
+            self.state.failures = len(report.failures)
+            for failure in report.failures:
+                log.warning("scan_failure", where=failure.where, error=failure.error)
+            log.info(
+                "scan_done",
+                profiles=report.profiles,
+                new=report.new,
+                changed=report.changed,
+                removed=report.removed,
+                seconds=round(report.seconds, 2),
+            )
+            self.services.bus.publish(
+                Event(INDEX_CHANGED, {"scan": "done", "new": report.new, "changed": report.changed})
+            )
+        except Exception as exc:
+            self.state.error = f"{type(exc).__name__}: {exc}"
+            log.error("scan_crashed", error=self.state.error)
+        finally:
+            scanner.conn.close()
+            self.state.running = False
+            self.state.finished_at = datetime.now(UTC)
+            self.first_scan_done.set()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._watcher is not None:
+            self._watcher.stop(STOP_TIMEOUT_S)
+        if self._scan_thread is not None:
+            self._scan_thread.join(STOP_TIMEOUT_S)

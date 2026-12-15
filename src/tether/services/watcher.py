@@ -82,7 +82,7 @@ def route(changes: Changes, targets: list[Target]) -> set[str]:
 class Watcher:
     def __init__(
         self,
-        scanner: Scanner,
+        scanner: Scanner | None,
         bus: EventBus,
         *,
         scanner_factory: Callable[[], Scanner] | None = None,
@@ -91,6 +91,8 @@ class Watcher:
         watch_fn: WatchFn = watchfiles.watch,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
+        if scanner is None and scanner_factory is None:
+            raise ValueError("a watcher needs a scanner or a way to make one")
         self.scanner = scanner
         self.scanner_factory = scanner_factory
         """SQLite connections belong to the thread that made them. When the watcher runs on its own thread it opens its
@@ -104,6 +106,14 @@ class Watcher:
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
 
+    def _scanner(self, given: Scanner | None) -> Scanner:
+        scanner = given or self.scanner
+        if (
+            scanner is None
+        ):  # pragma: no cover - the constructor rules this out for a watcher that is only given a factory
+            raise RuntimeError("no scanner: call run(), or pass one")
+        return scanner
+
     # --- the work done on a batch of changes ----------------------------------------------------
 
     def handle(self, changes: Changes, targets: list[Target], scanner: Scanner | None = None) -> ScanReport | None:
@@ -111,7 +121,7 @@ class Watcher:
         affected = route(changes, targets)
         if not affected:
             return None
-        scanner = scanner or self.scanner
+        scanner = self._scanner(scanner)
         report = scanner.rescan(affected)
         now = self.clock()
         for profile_id in affected:
@@ -134,7 +144,7 @@ class Watcher:
         """A session stops being live without any file changing, so nothing wakes the watcher for it. On each quiet
         tick, rescan the profiles that still have live sessions, once the live window has passed since their last
         scan."""
-        scanner = scanner or self.scanner
+        scanner = self._scanner(scanner)
         now = self.clock()
         due = {
             profile_id
@@ -164,7 +174,7 @@ class Watcher:
 
     def run(self, stop: threading.Event | None = None) -> None:
         stop = stop or self._stop
-        scanner = self.scanner_factory() if self.scanner_factory else self.scanner
+        scanner = self.scanner_factory() if self.scanner_factory else self._scanner(None)
         try:
             self._loop(scanner, stop)
         finally:

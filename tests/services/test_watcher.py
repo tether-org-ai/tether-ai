@@ -69,8 +69,8 @@ def world(fixture_home: Callable[..., Path], tmp_path: Path) -> Iterator[tuple[W
 
 
 def test_targets_cover_the_profile_folders_and_the_account_file(world: tuple[Watcher, EventBus, Path, Scanner]) -> None:
-    watcher, _, home, _ = world
-    found = targets_of(watcher.scanner.registry.adapters.values())
+    _, _, home, scanner = world
+    found = targets_of(scanner.registry.adapters.values())
     assert {t.profile.kind for t in found} == {"config-dir", "desktop-account"}
     cli = next(t for t in found if t.profile.kind == "config-dir")
     assert home / ".claude" in cli.paths
@@ -79,7 +79,7 @@ def test_targets_cover_the_profile_folders_and_the_account_file(world: tuple[Wat
 
 def test_a_changed_transcript_is_rescanned_alone_and_announced(world: tuple[Watcher, EventBus, Path, Scanner]) -> None:
     watcher, bus, home, scanner = world
-    targets = targets_of(watcher.scanner.registry.adapters.values())
+    targets = targets_of(scanner.registry.adapters.values())
     transcript = next((home / ".claude" / "projects").glob("*/*.jsonl"))
     with transcript.open("a") as handle:
         record = {"type": "user", "uuid": "late", "message": {"role": "user", "content": "watched text"}}
@@ -98,8 +98,8 @@ def test_a_changed_transcript_is_rescanned_alone_and_announced(world: tuple[Watc
 
 
 def test_a_change_that_alters_nothing_publishes_nothing(world: tuple[Watcher, EventBus, Path, Scanner]) -> None:
-    watcher, bus, home, _ = world
-    targets = targets_of(watcher.scanner.registry.adapters.values())
+    watcher, bus, home, scanner = world
+    targets = targets_of(scanner.registry.adapters.values())
     with bus.subscribe() as events:
         assert watcher.handle(changed(home / ".claude" / "projects"), targets) is not None
         assert events.get(0.05) is None

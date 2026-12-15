@@ -7,6 +7,7 @@ PRAGMAS = (
     "PRAGMA journal_mode = WAL",
     "PRAGMA synchronous = NORMAL",  # a cache: speed over durability
     "PRAGMA foreign_keys = ON",
+    "PRAGMA busy_timeout = 30000",  # the scan, the watcher and requests share the file; wait for each other
 )
 
 TABLES = (

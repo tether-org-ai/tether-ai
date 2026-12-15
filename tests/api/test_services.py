@@ -51,7 +51,7 @@ def test_a_dev_home_reaches_the_adapters_and_disabled_adapters_are_skipped(tmp_p
 
 def test_routes_get_services_and_an_index_connection_through_dependencies(tmp_path: Path) -> None:
     services = make_services(tmp_path)
-    app = create_app(web_dist=None, services=services)
+    app = create_app(web_dist=None, services=services, start_background=False)
     router = APIRouter()
     seen: dict[str, Any] = {}
 
@@ -78,7 +78,7 @@ def test_routes_get_services_and_an_index_connection_through_dependencies(tmp_pa
 
 def test_each_request_gets_its_own_connection(tmp_path: Path) -> None:
     services = make_services(tmp_path)
-    app = create_app(web_dist=None, services=services)
+    app = create_app(web_dist=None, services=services, start_background=False)
     router = APIRouter()
     ids: list[int] = []
 
