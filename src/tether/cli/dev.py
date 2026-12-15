@@ -40,3 +40,40 @@ def export_schema(
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text, encoding="utf-8")
     typer.echo(f"wrote {path}")
+
+
+@app.command("scrub")
+def scrub(
+    source: Annotated[
+        Path, typer.Argument(exists=True, file_okay=False, help="A real agent folder to read (never changed).")
+    ],
+    target: Annotated[Path, typer.Argument(help="Where to write the scrubbed copy (must be empty or missing).")],
+    home: Annotated[
+        Path | None, typer.Option(help="The real home folder whose name must not survive (default: yours).")
+    ] = None,
+    also: Annotated[
+        list[str] | None, typer.Option(help="Extra words that must not survive (project or company names).")
+    ] = None,
+) -> None:
+    """Anonymise an agent folder into a fixture folder, then fail if anything private is left."""
+    from tether.devtools.scrub_text import TextScrubber
+    from tether.devtools.scrub_tree import scrub_tree
+
+    scrubber = TextScrubber(home=str(home or Path.home()))
+    try:
+        result = scrub_tree(source, target, scrubber, also)
+    except FileExistsError as exc:
+        typer.secho(str(exc), fg=typer.colors.RED, err=True)
+        raise typer.Exit(2) from exc
+    typer.echo(f"copied {len(result.copied)} files, skipped {len(result.skipped)}")
+    for line in result.skipped:
+        typer.echo(f"  skipped {line}")
+    for name, sql in result.sqlite.items():
+        if sql.zeroed_blobs:
+            typer.secho(f"  {name}: binary columns were zeroed: {sql.zeroed_blobs}", fg=typer.colors.YELLOW)
+    if result.leftovers:
+        typer.secho("The scrubbed copy still holds private data and was removed:", fg=typer.colors.RED, err=True)
+        for line in result.leftovers[:40]:
+            typer.secho(f"  {line}", err=True)
+        raise typer.Exit(1)
+    typer.secho(f"clean: {target}", fg=typer.colors.GREEN)

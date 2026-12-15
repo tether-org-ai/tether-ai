@@ -1,0 +1,88 @@
+import json
+import sqlite3
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from tether.cli import app
+from tether.devtools.scrub_text import TextScrubber
+from tether.devtools.scrub_tree import find_leftovers, scrub_tree
+
+HOME = "/home/alice"
+PRIVATE = "Refactor the billing service for Acme"
+runner = CliRunner()
+
+
+def make_agent_folder(root: Path) -> Path:
+    src = root / "agent"
+    (src / "projects" / "-home-alice-code-acme").mkdir(parents=True)
+    record = {"type": "user", "cwd": "/home/alice/code/acme", "message": {"role": "user", "content": PRIVATE}}
+    (src / "projects" / "-home-alice-code-acme" / "0d04ac5e-7f04-4c5f-a934-56ec978ecfe4.jsonl").write_text(
+        json.dumps(record) + "\n"
+    )
+    (src / "settings.json").write_text(json.dumps({"theme": "dark", "email": "alice@acme.dz"}))
+    (src / "auth.json").write_text('{"token": "must-never-be-copied"}')
+    (src / "notes.bin").write_bytes(b"\x00\x01\x02")
+    db = sqlite3.connect(src / "opencode.db")
+    db.execute("CREATE TABLE s (id TEXT, title TEXT)")
+    db.execute("INSERT INTO s VALUES (?, ?)", ("ses_ABC123", PRIVATE))
+    db.commit()
+    db.close()
+    return src
+
+
+def test_a_folder_is_scrubbed_renamed_and_checked(tmp_path: Path) -> None:
+    src = make_agent_folder(tmp_path)
+    out = tmp_path / "fixture"
+    report = scrub_tree(src, out, TextScrubber(home=HOME, salt=b"s"), ["acme"])
+    assert report.leftovers == []
+    assert not (out / "auth.json").exists()
+    assert any("auth.json" in line for line in report.skipped)
+    assert any("notes.bin" in line for line in report.skipped)
+    assert (out / "settings.json").is_file()
+    assert (out / "opencode.db").is_file()
+    names = [p.relative_to(out).as_posix() for p in out.rglob("*")]
+    assert not any("alice" in n.lower() or "acme" in n.lower() for n in names)
+    assert find_leftovers(out, TextScrubber(home=HOME), ["acme"]) == []
+
+
+def test_the_source_is_never_changed(tmp_path: Path) -> None:
+    src = make_agent_folder(tmp_path)
+    before = {p: p.read_bytes() for p in src.rglob("*") if p.is_file()}
+    scrub_tree(src, tmp_path / "fixture", TextScrubber(home=HOME, salt=b"s"))
+    assert {p: p.read_bytes() for p in src.rglob("*") if p.is_file()} == before
+
+
+def test_leftovers_remove_the_output_and_are_reported(tmp_path: Path) -> None:
+    src = tmp_path / "agent"
+    src.mkdir()
+    (src / "log.txt").write_text("x")
+    out = tmp_path / "fixture"
+    # A word the scrubber has no way of knowing is private, supplied through --also, but that survives in a
+    # structural field: a model name.
+    (src / "meta.json").write_text(json.dumps({"model": "claude-acmecorp-1"}))
+    report = scrub_tree(src, out, TextScrubber(home=HOME, salt=b"s"), ["acmecorp"])
+    assert report.leftovers
+    assert not out.exists()
+
+
+def test_refuses_a_non_empty_target(tmp_path: Path) -> None:
+    src = make_agent_folder(tmp_path)
+    out = tmp_path / "fixture"
+    out.mkdir()
+    (out / "x").write_text("x")
+    with pytest.raises(FileExistsError):
+        scrub_tree(src, out, TextScrubber(home=HOME))
+
+
+def test_cli_command_reports_clean_and_failure(tmp_path: Path) -> None:
+    src = make_agent_folder(tmp_path)
+    ok = runner.invoke(app, ["dev", "scrub", str(src), str(tmp_path / "ok"), "--home", HOME, "--also", "acme"])
+    assert ok.exit_code == 0, ok.output
+    assert "clean:" in ok.output
+    (src / "meta.json").write_text(json.dumps({"model": "claude-acmecorp-1"}))
+    bad = runner.invoke(app, ["dev", "scrub", str(src), str(tmp_path / "bad"), "--home", HOME, "--also", "acmecorp"])
+    assert bad.exit_code == 1
+    assert "still holds private data" in bad.output
+    assert not (tmp_path / "bad").exists()

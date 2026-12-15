@@ -1,0 +1,151 @@
+"""Scrub a whole folder of agent files into a fixture folder, then check nothing private is left."""
+
+import json
+import re
+import shutil
+import sqlite3
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from tether.devtools.scrub_json import scrub_json_text, scrub_jsonl_text
+from tether.devtools.scrub_sqlite import SqliteReport, scrub_sqlite
+from tether.devtools.scrub_text import TextScrubber
+
+# Files that are credentials or private web data are never copied, whatever their content.
+NEVER_COPY = re.compile(
+    r"(^|/)(auth\.json|\.credentials\.json|credentials?\.json|Cookies(-journal)?|Local Storage|Session Storage|"
+    r"IndexedDB|Network Persistent State|Trust Tokens|TransportSecurity|\.key|mcp-auth\.json|"
+    r"ca-bundle\.pem|installation_id|machine_?id|device[-_]registry\.json|ant-did)(/|$)|\.key$|\.pem$|\.lock$",
+    re.IGNORECASE,
+)
+SQLITE_MAGIC = b"SQLite format 3\x00"
+MAX_BYTES = 20 * 1024 * 1024
+TEXT_SUFFIXES = {".md", ".txt", ".toml", ".yaml", ".yml", ".log", ".pbtxt"}
+
+
+@dataclass
+class TreeReport:
+    copied: list[str] = field(default_factory=list)
+    skipped: list[str] = field(default_factory=list)  # "path: reason"
+    sqlite: dict[str, SqliteReport] = field(default_factory=dict)
+    leftovers: list[str] = field(default_factory=list)
+
+
+KEEP_NAMES = {
+    "settings.json", "settings.local.json", "config.toml", "config.json", "history.jsonl", "session_index.jsonl",
+    "state.vscdb", "storage.json", "workspace.json", "opencode.db", "opencode.json", "opencode.jsonc", "service.json",
+    "conversation_summaries.db", "transcript.jsonl", "meta.json", "session.sqlite", "SKILL.md", "mcp.json",
+    "mcp_config.json", "mcp_servers.json", "claude_desktop_config.json", "archived-sessions.idx",
+    "scheduled-tasks.json",
+    "installed_plugins.json", "known_marketplaces.json", "AGENTS.md", "CLAUDE.md", "GEMINI.md", "workflows.json",
+    "hooks.json", "rules.json", "plugin.json", "version.json", "agent-host-version.json", "active_sessions.json",
+    "external_agent_session_imports.json", "app_storage.json", "window_state.json", "frecency.jsonl", "model.json",
+    "prompt-history.jsonl", "codex.db", "conversation-search.db", "data.sqlite",
+}  # fmt: skip
+UUID_IN_NAME = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+STRUCTURAL_NAME = re.compile(r"^[a-z_-]{0,24}$")
+
+
+def _target_name(scrubber: TextScrubber, name: str) -> str:
+    """Keep the file and folder names adapters look for; replace ids, project folders and private names."""
+    if name in {".", ".."} or name in KEEP_NAMES:
+        return name
+    encoded_home = scrubber.home.rstrip("/").replace("/", "-").replace(".", "-")
+    if name.startswith(encoded_home):
+        return scrubber.encoded_folder(name)
+    if UUID_IN_NAME.search(name):
+        replaced = UUID_IN_NAME.sub(lambda m: scrubber.uuid(m.group(0)), name)
+        outside = UUID_IN_NAME.sub("", name)
+        return replaced if STRUCTURAL_NAME.match(re.sub(r"[0-9T:.-]+", "", outside)) else scrubber.segment(replaced)
+    return scrubber.segment(name)
+
+
+def scrub_tree(source: Path, target: Path, scrubber: TextScrubber, extra_terms: list[str] | None = None) -> TreeReport:
+    report = TreeReport()
+    if target.exists() and any(target.iterdir()):
+        raise FileExistsError(f"{target} is not empty")
+    target.mkdir(parents=True, exist_ok=True)
+    for path in sorted(source.rglob("*")):
+        rel = path.relative_to(source)
+        rel_text = rel.as_posix()
+        if path.is_symlink():
+            report.skipped.append(f"{rel_text}: symbolic link")
+            continue
+        if path.is_dir():
+            continue
+        if NEVER_COPY.search(rel_text):
+            report.skipped.append(f"{rel_text}: credential or private web data")
+            continue
+        if path.stat().st_size > MAX_BYTES:
+            report.skipped.append(f"{rel_text}: larger than {MAX_BYTES // (1024 * 1024)} MB")
+            continue
+        out = target.joinpath(*(_target_name(scrubber, part) for part in rel.parts))
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("rb") as handle:
+            head = handle.read(16)
+        suffix = path.suffix.lower()
+        try:
+            if head == SQLITE_MAGIC:
+                report.sqlite[rel_text] = scrub_sqlite(path, out, scrubber)
+            elif suffix == ".jsonl":
+                out.write_text(scrub_jsonl_text(path.read_text(encoding="utf-8"), scrubber), encoding="utf-8")
+            elif suffix == ".json":
+                out.write_text(scrub_json_text(path.read_text(encoding="utf-8"), scrubber), encoding="utf-8")
+            elif suffix in TEXT_SUFFIXES:
+                out.write_text(scrubber.prose(path.read_text(encoding="utf-8")), encoding="utf-8")
+            else:
+                report.skipped.append(f"{rel_text}: unknown file type {suffix or '(none)'}")
+                continue
+        except (UnicodeDecodeError, ValueError, sqlite3.DatabaseError) as exc:
+            report.skipped.append(f"{rel_text}: could not be scrubbed ({type(exc).__name__})")
+            if out.exists():
+                out.unlink()
+            continue
+        report.copied.append(rel_text)
+    report.leftovers = find_leftovers(target, scrubber, extra_terms)
+    if report.leftovers:
+        shutil.rmtree(target)
+    return report
+
+
+def leftover_terms(scrubber: TextScrubber, extra: list[str]) -> list[str]:
+    terms = [scrubber.home, scrubber.username, scrubber.home.replace("/", "-").replace(".", "-"), *extra]
+    return sorted({t for t in terms if t and len(t) >= 3})
+
+
+def find_leftovers(folder: Path, scrubber: TextScrubber, extra: list[str] | None = None) -> list[str]:
+    """Search every file (and file name) for the user name, the home folder, emails that aren't example.com
+    and anything in `extra`. Returns "path: term" lines; empty means clean."""
+    terms = leftover_terms(scrubber, extra or [])
+    email = re.compile(rb"[A-Za-z0-9._%+-]+@(?!example\.com)[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+    found: list[str] = []
+    for path in sorted(folder.rglob("*")):
+        rel = path.relative_to(folder).as_posix()
+        for term in terms:
+            if term.lower() in rel.lower():
+                found.append(f"{rel}: name contains {term!r}")
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        lowered = data.lower()
+        for term in terms:
+            if term.lower().encode() in lowered:
+                found.append(f"{rel}: contains {term!r}")
+        if email.search(data):
+            found.append(f"{rel}: contains an email address")
+    return found
+
+
+def report_json(report: TreeReport) -> str:
+    return json.dumps(
+        {
+            "copied": len(report.copied),
+            "skipped": report.skipped,
+            "sqlite": {
+                name: {"emptied_tables": r.emptied_tables, "zeroed_blobs": r.zeroed_blobs}
+                for name, r in report.sqlite.items()
+            },
+            "leftovers": report.leftovers,
+        },
+        indent=2,
+    )
