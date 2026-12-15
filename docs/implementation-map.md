@@ -198,7 +198,7 @@ repository and the search, and imports only the domain. The scanner that joins a
 
 | # | Task | Owner | Done when |
 |---|---|---|---|
-| 5.5.1 | [ ] Synthetic corpus and a search under 500 ms (NFR-PERF) | 🤖 | benchmark passes |
+| 5.5.1 | [x] Synthetic corpus and a search under 500 ms (NFR-PERF) | 🤖 | benchmark passes |
 
 ## Tier 6 · API, access control and CLI
 
