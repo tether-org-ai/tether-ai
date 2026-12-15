@@ -117,3 +117,19 @@ def test_leftover_check_sees_utf16_json_escaped_and_lookalike_emails(tmp_path: P
     assert "escaped.json" in found
     assert "mail.txt" in found
     assert "fine.txt" not in found
+
+
+def test_skill_front_matter_keys_survive_and_values_do_not(tmp_path: Path) -> None:
+    src = tmp_path / "agent" / "skills" / "acme-review"
+    src.mkdir(parents=True)
+    (src / "SKILL.md").write_text(
+        "---\nname: acme-review\ndescription: Review Acme billing diffs\n---\n# Acme review\nSteps\n"
+    )
+    out = tmp_path / "fixture"
+    report = scrub_tree(src.parent.parent, out, TextScrubber(home=HOME, salt=b"s"), ["acme"])
+    assert report.leftovers == []
+    scrubbed = next(out.rglob("SKILL.md")).read_text()
+    assert scrubbed.startswith("---\nname: ")
+    assert "\ndescription: " in scrubbed
+    assert "acme" not in scrubbed.lower()
+    assert scrubbed.count("---") == 2

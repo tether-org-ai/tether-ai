@@ -72,6 +72,28 @@ def _target_name(scrubber: TextScrubber, name: str) -> str:
     return scrubber.segment(name)
 
 
+FRONT_LINE = re.compile(r"^(?P<key>[A-Za-z_][A-Za-z0-9_-]*):(?P<space>\s*)(?P<value>.*)$")
+
+
+def _scrub_markdown(text: str, scrubber: TextScrubber) -> str:
+    """Markdown: the keys of a YAML front matter stay (skills are read through them), every value and the body don't."""
+    lines = text.splitlines(keepends=True)
+    if lines and lines[0].strip() == "---":
+        for end in range(1, len(lines)):
+            if lines[end].strip() == "---":
+                head = []
+                for line in lines[1:end]:
+                    match = FRONT_LINE.match(line.rstrip("\r\n"))
+                    ending = line[len(line.rstrip("\r\n")) :]
+                    if match and match.group("value"):
+                        value = scrubber.text(match.group("value"), match.group("key"))
+                        head.append(f"{match.group('key')}:{match.group('space')}{value}{ending}")
+                    else:
+                        head.append(scrubber.prose(line) if not match else line)
+                return "---\n" + "".join(head) + "---\n" + scrubber.prose("".join(lines[end + 1 :]))
+    return scrubber.prose(text)
+
+
 def scrub_tree(
     source: Path,
     target: Path,
@@ -109,6 +131,8 @@ def scrub_tree(
                 out.write_text(scrub_jsonl_text(path.read_text(encoding="utf-8"), scrubber), encoding="utf-8")
             elif suffix == ".json":
                 out.write_text(scrub_json_text(path.read_text(encoding="utf-8"), scrubber), encoding="utf-8")
+            elif suffix == ".md":
+                out.write_text(_scrub_markdown(path.read_text(encoding="utf-8"), scrubber), encoding="utf-8")
             elif suffix in TEXT_SUFFIXES:
                 out.write_text(scrubber.prose(path.read_text(encoding="utf-8")), encoding="utf-8")
             else:
