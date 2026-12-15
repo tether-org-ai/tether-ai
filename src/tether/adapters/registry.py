@@ -1,0 +1,74 @@
+"""Find, load and gate adapters (SDD 5.2).
+
+Adapters are plug-ins in the `tether.adapters` entry-point group. One that fails to import or to construct is
+disabled and reported; it never stops the app (NFR-MAINT-01).
+"""
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from importlib.metadata import EntryPoint, entry_points
+from typing import Any
+
+from tether.adapters.base import WRITE_CAPABILITIES, AgentAdapter
+
+ENTRY_POINT_GROUP = "tether.adapters"
+
+
+@dataclass
+class LoadedAdapter:
+    id: str
+    adapter: AgentAdapter
+    capabilities: set[str]
+    warnings: list[str] = field(default_factory=list)
+
+
+@dataclass
+class Registry:
+    adapters: dict[str, LoadedAdapter] = field(default_factory=dict)
+    failures: dict[str, str] = field(default_factory=dict)  # entry point name -> why it was disabled
+
+    def get(self, adapter_id: str) -> LoadedAdapter | None:
+        return self.adapters.get(adapter_id)
+
+    def can(self, adapter_id: str, capability: str) -> bool:
+        loaded = self.adapters.get(adapter_id)
+        return loaded is not None and capability in loaded.capabilities
+
+
+def _factory(entry: EntryPoint) -> Callable[[], Any]:
+    return entry.load()  # type: ignore[no-any-return]
+
+
+def load(
+    entries: Iterable[EntryPoint] | None = None,
+    *,
+    disabled: Iterable[str] = (),
+    factory: Callable[[EntryPoint], Callable[[], Any]] = _factory,
+) -> Registry:
+    """Load every adapter entry point. `disabled` holds adapter ids switched off in the settings."""
+    registry = Registry()
+    off = set(disabled)
+    for entry in entries if entries is not None else entry_points(group=ENTRY_POINT_GROUP):
+        try:
+            instance = factory(entry)()
+            if not isinstance(instance, AgentAdapter):
+                raise TypeError(f"{entry.value} does not implement the adapter contract")
+            adapter_id = instance.id
+            if adapter_id in off or entry.name in off:
+                continue
+            if adapter_id in registry.adapters:
+                raise ValueError(f"two adapters claim the id {adapter_id!r}")
+            registry.adapters[adapter_id] = LoadedAdapter(
+                id=adapter_id, adapter=instance, capabilities=set(instance.capabilities)
+            )
+        except Exception as exc:
+            registry.failures[entry.name] = f"{type(exc).__name__}: {exc}"
+    return registry
+
+
+def strip_write_capabilities(loaded: LoadedAdapter, reason: str) -> None:
+    """Make an adapter read-only and say why."""
+    removed = loaded.capabilities & WRITE_CAPABILITIES
+    if removed:
+        loaded.capabilities -= WRITE_CAPABILITIES
+        loaded.warnings.append(reason)
