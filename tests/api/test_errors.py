@@ -37,7 +37,7 @@ def client() -> TestClient:
     def login(body: Login) -> None: ...
 
     app.include_router(router, prefix="/api")
-    return TestClient(app, raise_server_exceptions=False)
+    return TestClient(app, raise_server_exceptions=False, base_url="http://localhost")
 
 
 def test_a_planned_error_is_a_problem_document_with_a_stable_code(client: TestClient) -> None:
@@ -125,5 +125,5 @@ def test_the_web_app_route_still_serves_pages_and_its_404s_stay_html(tmp_path: P
     dist = tmp_path / "dist"
     dist.mkdir()
     (dist / "index.html").write_text("<html>app</html>")
-    client = TestClient(create_app(web_dist=dist, start_background=False))
+    client = TestClient(create_app(web_dist=dist, start_background=False), base_url="http://localhost")
     assert client.get("/sessions/abc").text == "<html>app</html>"

@@ -65,7 +65,7 @@ def test_routes_get_services_and_an_index_connection_through_dependencies(tmp_pa
         }
 
     app.include_router(router, prefix="/api")
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         assert client.get("/api/probe").json() == {"adapters": ["fake"], "sessions": 0}
     assert seen["services"] is services
     try:
@@ -88,7 +88,7 @@ def test_each_request_gets_its_own_connection(tmp_path: Path) -> None:
         return {}
 
     app.include_router(router, prefix="/api")
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         client.get("/api/probe")
         client.get("/api/probe")
     assert len(ids) == 2

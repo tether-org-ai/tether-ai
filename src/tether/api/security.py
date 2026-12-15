@@ -1,0 +1,81 @@
+"""Request checks that run before any route (SDD 19.2): Host allow-list, Origin check, trusted proxies.
+
+They are plain ASGI middleware so they see every request, including those for the web app's files and for routes that
+do not exist. They read `[server]` settings from the app's services on each request, because the app is built before
+the settings are.
+"""
+
+from collections.abc import Iterable
+
+from fastapi import FastAPI
+from starlette.requests import Request
+from starlette.types import ASGIApp, Receive, Scope, Send
+
+from tether.api.errors import problem_response
+from tether.infra.settings import ServerSettings
+
+LOOPBACK_NAMES = frozenset({"localhost", "127.0.0.1", "[::1]"})
+
+
+def server_settings(scope: Scope) -> ServerSettings:
+    """The `[server]` settings of the app handling this request (defaults before start-up built them)."""
+    app = scope.get("app")
+    services = getattr(getattr(app, "state", None), "services", None)
+    if services is None:
+        return ServerSettings()
+    server: ServerSettings = services.settings.server
+    return server
+
+
+def split_host(value: str) -> tuple[str, str | None]:
+    """'Localhost:8765' -> ('localhost', '8765'); '[::1]:80' -> ('[::1]', '80'); a bare name has no port."""
+    value = value.strip().lower()
+    if value.startswith("["):
+        name, _, rest = value.partition("]")
+        return f"{name}]", (rest[1:] or None) if rest.startswith(":") else None
+    name, sep, port = value.partition(":")
+    return name, (port or None) if sep else None
+
+
+def host_allowed(host_header: str | None, allowed: Iterable[str]) -> bool:
+    """Loopback names on any port, plus the `allowed_hosts` entries (an entry without a port allows any port).
+
+    Any port is allowed for loopback names because the dev stack reaches the API through Vite on another port. The
+    defence against DNS rebinding is the host name: a hostile page resolving to 127.0.0.1 still sends its own name.
+    """
+    if not host_header:
+        return False
+    name, port = split_host(host_header)
+    if port is not None and not (port.isdigit() and 0 < int(port) < 65536):
+        return False
+    if name in LOOPBACK_NAMES:
+        return True
+    for entry in allowed:
+        entry_name, entry_port = split_host(entry)
+        if entry_name == name and entry_port in (None, port):
+            return True
+    return False
+
+
+class HostGuard:
+    """Answer 400 BAD_HOST unless the Host header names this machine or an allowed host."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] not in ("http", "websocket"):
+            await self.app(scope, receive, send)
+            return
+        host = Request(scope).headers.get("host")
+        if host_allowed(host, server_settings(scope).allowed_hosts):
+            await self.app(scope, receive, send)
+            return
+        if scope["type"] == "http":
+            shown = (host or "")[:100]
+            response = problem_response(Request(scope), "BAD_HOST", f"The host {shown!r} is not allowed.")
+            await response(scope, receive, send)
+
+
+def install(app: FastAPI) -> None:
+    app.add_middleware(HostGuard)

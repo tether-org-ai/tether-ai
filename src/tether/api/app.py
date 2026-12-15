@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from tether import __version__
-from tether.api import errors, system
+from tether.api import errors, security, system
 from tether.api.request_id import RequestIdMiddleware
 from tether.api.web import PACKAGED_WEB_DIST, mount_web_app
 from tether.infra import history_db
@@ -62,6 +62,7 @@ def create_app(
         lifespan=lifespan,
     )
     errors.install(app)
+    security.install(app)
     app.add_middleware(RequestIdMiddleware)
     if services is not None:
         app.state.services = services

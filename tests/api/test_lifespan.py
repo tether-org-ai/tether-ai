@@ -30,7 +30,7 @@ def test_start_up_migrates_history_scans_in_the_background_and_stop_leaves_no_th
 ) -> None:
     services = claude_services(fixture_home("claude/2.1.339"), tmp_path)
     app = create_app(web_dist=None, services=services)
-    with services.bus.subscribe() as events, TestClient(app) as client:
+    with services.bus.subscribe() as events, TestClient(app, base_url="http://localhost") as client:
         assert client.get("/api/health").status_code == 200
         background: Background = app.state.background
         assert background.first_scan_done.wait(30), "the first scan did not finish"
@@ -62,7 +62,7 @@ def test_a_scan_that_crashes_is_reported_and_does_not_stop_the_app(
 
     monkeypatch.setattr("tether.services.scanner.Scanner.scan_all", boom)
     app = create_app(web_dist=None, services=services)
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         background: Background = app.state.background
         assert background.first_scan_done.wait(10)
         assert background.state.error == "RuntimeError: disk on fire"
@@ -76,7 +76,7 @@ def test_without_given_services_start_up_builds_them_from_the_settings(
     monkeypatch.setenv("TETHER_DEV_HOME", str(home))
     monkeypatch.setattr("tether.adapters.claude.profiles.sys", type("S", (), {"platform": "linux"}))
     app = create_app(web_dist=None)
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         assert client.get("/api/health").status_code == 200
         services: Services = app.state.services
         assert services.settings.home == isolated_home / ".tether"
@@ -90,6 +90,6 @@ def test_without_given_services_start_up_builds_them_from_the_settings(
 def test_background_work_can_be_left_off(tmp_path: Path) -> None:
     services = claude_services(tmp_path, tmp_path)
     app = create_app(web_dist=None, services=services, start_background=False)
-    with TestClient(app):
+    with TestClient(app, base_url="http://localhost"):
         assert worker_threads() == []
         assert not app.state.background.first_scan_done.is_set()
