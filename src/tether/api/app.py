@@ -1,13 +1,21 @@
 """Application factory (SDD section 11.1)."""
 
+from pathlib import Path
+
 from fastapi import FastAPI
 
 from tether import __version__
 from tether.api import system
+from tether.api.web import PACKAGED_WEB_DIST, mount_web_app
 
 
-def create_app() -> FastAPI:
-    """Build the FastAPI app. Every route lives under /api; the web app is served elsewhere."""
+def create_app(web_dist: Path | None = PACKAGED_WEB_DIST) -> FastAPI:
+    """Build the FastAPI app.
+
+    Every API route lives under /api. When the built web app is present (it is
+    in the wheel), it is served for every other path; in development Vite
+    serves it instead and this folder does not exist.
+    """
     app = FastAPI(
         title="Tether.ai",
         version=__version__,
@@ -16,4 +24,6 @@ def create_app() -> FastAPI:
         openapi_url="/api/openapi.json",
     )
     app.include_router(system.router, prefix="/api")
+    if web_dist is not None and (web_dist / "index.html").is_file():
+        mount_web_app(app, web_dist)
     return app
