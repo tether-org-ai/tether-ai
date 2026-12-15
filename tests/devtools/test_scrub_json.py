@@ -60,3 +60,16 @@ def test_pretty_json_files_stay_pretty() -> None:
     assert out.startswith("{\n  ")
     assert out.endswith("\n")
     assert json.loads(out)["count"] == 3
+
+
+def test_keys_that_are_data_are_scrubbed_but_structure_keys_are_kept() -> None:
+    s = TextScrubber(home=HOME, salt=b"test-salt")
+    doc = {
+        "projects": {"/home/alice/code/acme": {"trust": True}, SID: {"x": 1}, "alice@acme.dz": 1},
+        "sessionId": "x",
+    }
+    out = scrub_value(doc, s)
+    assert set(out) == {"projects", "sessionId"}
+    keys = list(out["projects"])
+    assert not any("alice" in k or "acme" in k or SID in k for k in keys)
+    assert any(k.startswith("/home/user/") for k in keys)

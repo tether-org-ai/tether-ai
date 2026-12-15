@@ -151,3 +151,16 @@ def test_small_files_without_a_known_type_are_scrubbed_not_dropped(tmp_path: Pat
     assert not any("0d04ac5e" in n for n in names)
     assert "blob.dat" not in names
     assert any("blob.dat" in line for line in report.skipped)
+
+
+def test_agent_folder_names_and_bare_uuid_files_are_kept_or_replaced_correctly(tmp_path: Path) -> None:
+    from tether.devtools.scrub_tree import _target_name
+
+    s = TextScrubber(home=HOME, salt=b"s")
+    uid = "0d04ac5e-7f04-4c5f-a934-56ec978ecfe4"
+    for name in ("Claude", "claude-code-sessions", "scratch-workspaces", ".claude", "projects"):
+        assert _target_name(s, name) == name
+    out = _target_name(s, f"{uid}.jsonl")
+    assert out.endswith(".jsonl")
+    assert uid not in out
+    assert len(out) == len(f"{uid}.jsonl")

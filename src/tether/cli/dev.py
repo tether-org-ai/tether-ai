@@ -54,6 +54,9 @@ def scrub(
     keep_word: Annotated[
         list[str] | None, typer.Option("--keep-word", help="Extra words that may stay in database key names.")
     ] = None,
+    keep_failed: Annotated[
+        bool, typer.Option("--keep-failed", help="Debugging: leave the output in place even if it is not clean.")
+    ] = False,
     also: Annotated[
         list[str] | None, typer.Option(help="Extra words that must not survive (project or company names).")
     ] = None,
@@ -64,7 +67,7 @@ def scrub(
 
     scrubber = TextScrubber(home=str(home or Path.home()))
     try:
-        result = scrub_tree(source, target, scrubber, also, frozenset(keep_word or []))
+        result = scrub_tree(source, target, scrubber, also, frozenset(keep_word or []), keep_failed)
     except FileExistsError as exc:
         typer.secho(str(exc), fg=typer.colors.RED, err=True)
         raise typer.Exit(2) from exc
@@ -75,7 +78,11 @@ def scrub(
         if sql.zeroed_blobs:
             typer.secho(f"  {name}: binary columns were zeroed: {sql.zeroed_blobs}", fg=typer.colors.YELLOW)
     if result.leftovers:
-        typer.secho("The scrubbed copy still holds private data and was removed:", fg=typer.colors.RED, err=True)
+        typer.secho(
+            "The scrubbed copy still holds private data" + ("" if keep_failed else " and was removed") + ":",
+            fg=typer.colors.RED,
+            err=True,
+        )
         for line in result.leftovers[:40]:
             typer.secho(f"  {line}", err=True)
         raise typer.Exit(1)

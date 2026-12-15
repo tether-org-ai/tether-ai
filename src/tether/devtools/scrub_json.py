@@ -1,15 +1,27 @@
 """Scrub JSON and JSONL documents value by value. Keys and structure never change."""
 
 import json
+import re
 from typing import Any
 
 from tether.devtools.scrub_text import TextScrubber
+
+_UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+
+
+def scrub_key(key: str, scrubber: TextScrubber) -> str:
+    """Object keys are structure, except when the object is a map keyed by data: project paths, ids, emails."""
+    if key.startswith(("/", "~")) or scrubber.home in key or _UUID.match(key) or "@" in key:
+        return scrubber.text(key, "")
+    if scrubber.username.lower() in key.lower():
+        return scrubber.text(key, "")
+    return key
 
 
 def scrub_value(value: Any, scrubber: TextScrubber, key: str = "") -> Any:
     """Scrub any JSON value. Strings that hold JSON themselves are parsed, scrubbed and re-encoded."""
     if isinstance(value, dict):
-        return {k: scrub_value(v, scrubber, str(k)) for k, v in value.items()}
+        return {scrub_key(str(k), scrubber): scrub_value(v, scrubber, str(k)) for k, v in value.items()}
     if isinstance(value, list):
         return [scrub_value(v, scrubber, key) for v in value]
     if isinstance(value, str):

@@ -61,6 +61,8 @@ KEEP_SEGMENTS = {
     "home", "Users", "user", "Documents", "Downloads", "Desktop", "Library", "Application Support",
     "code", "src", "tests", "docs", "projects", "sessions", "conversations", "brain", "logs",
     "share", "local", "state", "cache", "config", "User", "globalStorage", "workspaceStorage", "tmp",
+    "Claude", "Cursor", "Antigravity", "OpenCode", "opencode", "Codex", "claude-code-sessions", "claude-code",
+    "scratch-workspaces", "local-agent-mode-sessions", "agent-host", "antigravity", "antigravity-cli",
 }  # fmt: skip
 LOREM = "loremipsumdolorsitametconsecteturadipiscingelitseddoeiusmodtemporincididuntutlaboreetdoloremagnaaliqua"
 REDACTED = "REDACTED"

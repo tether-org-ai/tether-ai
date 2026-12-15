@@ -44,7 +44,7 @@ KEEP_NAMES = {
 }  # fmt: skip
 UUID_IN_NAME = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 UUID_NAME = re.compile(
-    r"^(?P<prefix>(rollout|agent|local|deleted|session|conversation)[_-])(?P<stamp>[0-9T:.-]*)"
+    r"^(?P<prefix>((rollout|agent|local|deleted|session|conversation)[_-])?)(?P<stamp>[0-9T:.-]*)"
     r"(?P<uuid>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})"
     r"(?P<ext>\.(jsonl|json|db|sqlite|md|pb))?$"
 )
@@ -119,6 +119,7 @@ def scrub_tree(
     scrubber: TextScrubber,
     extra_terms: list[str] | None = None,
     key_words: frozenset[str] = frozenset(),
+    keep_failed: bool = False,
 ) -> TreeReport:
     report = TreeReport()
     if target.exists() and any(target.iterdir()):
@@ -166,7 +167,7 @@ def scrub_tree(
             continue
         report.copied.append(rel_text)
     report.leftovers = find_leftovers(target, scrubber, extra_terms)
-    if report.leftovers:
+    if report.leftovers and not keep_failed:
         shutil.rmtree(target)
     return report
 
