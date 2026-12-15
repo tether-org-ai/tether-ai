@@ -78,8 +78,12 @@ class Repo:
             ),
         )
 
-    def profile_ids(self) -> set[str]:
-        return {row["id"] for row in self.conn.execute("SELECT id FROM profiles")}
+    def profile_ids(self, agent: str | None = None) -> set[str]:
+        if agent is None:
+            rows = self.conn.execute("SELECT id FROM profiles")
+        else:
+            rows = self.conn.execute("SELECT id FROM profiles WHERE agent = ?", (agent,))
+        return {row["id"] for row in rows}
 
     def delete_profile(self, profile_id: str) -> None:
         """Remove a profile and, through the cascade, its sessions. Their message text and the profile's skills and
@@ -132,6 +136,10 @@ class Repo:
     def session_fingerprints(self, profile_id: str) -> dict[str, str]:
         rows = self.conn.execute("SELECT key, fingerprint FROM sessions WHERE profile_id = ?", (profile_id,))
         return {row["key"]: row["fingerprint"] for row in rows}
+
+    def live_keys(self, profile_id: str) -> set[str]:
+        rows = self.conn.execute("SELECT key FROM sessions WHERE profile_id = ? AND live = 1", (profile_id,))
+        return {row["key"] for row in rows}
 
     def delete_sessions(self, keys: Iterable[str]) -> None:
         for key in keys:
