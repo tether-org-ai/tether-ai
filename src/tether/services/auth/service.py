@@ -9,14 +9,23 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from tether.infra.logs import get_logger
-from tether.services.auth.errors import AlreadySetUp, InvalidCredentials, SetupCodeInvalid, UnattendedSetupError
+from tether.services.auth.errors import (
+    AlreadySetUp,
+    InvalidCredentials,
+    SetupCodeInvalid,
+    TooManyAttempts,
+    UnattendedSetupError,
+)
 from tether.services.auth.passwords import PasswordPolicyError, Passwords, check_policy
 from tether.services.auth.sessions import Session, SessionStore, utcnow
 from tether.services.auth.store import Admin, AdminExists, AdminStore, UsernameError, normalise_username
+from tether.services.auth.throttle import LoginThrottle
 from tether.services.container import Services
 
 log = get_logger(__name__)
 SETUP_CODE_BYTES = 32
+MAX_CONCURRENT_HASHES = 4  # Argon2id takes tens of MiB each; a flood of sign-ins must queue, not exhaust memory
+UNKNOWN_ADDRESS = "unknown"
 
 
 @dataclass(frozen=True)
@@ -44,6 +53,8 @@ class AuthService:
         self.services = services
         self.passwords = passwords or Passwords()
         self.clock = clock
+        self.throttle = LoginThrottle()
+        self._hashing = threading.BoundedSemaphore(MAX_CONCURRENT_HASHES)
         self._setup_code: str | None = None
         self._lock = threading.Lock()
 
@@ -137,9 +148,36 @@ class AuthService:
             return self._sessions(conn).create(user_agent, client_addr)
 
     def login(self, username: str, password: str, user_agent: str | None, client_addr: str | None) -> Login:
-        """Check the credentials and start a session. A wrong username and a wrong password raise the same error
-        after the same amount of work, and an outdated password hash is replaced while the password is at hand."""
-        with self.services.history() as conn:
+        """Check the credentials and start a session.
+
+        A blocked address or a blocked server is refused first, before any hashing. A wrong username and a wrong
+        password then raise the same error after the same amount of work, and an outdated password hash is replaced
+        while the password is at hand."""
+        address = client_addr or UNKNOWN_ADDRESS
+        wait = self.throttle.wait_for(address)
+        if wait > 0:
+            log.warning("login_blocked", client=address, retry_after_s=round(wait))
+            raise TooManyAttempts(wait)
+        try:
+            login = self._check_credentials(username, password, user_agent, client_addr)
+        except InvalidCredentials:
+            failure = self.throttle.record_failure(address)
+            log.warning(
+                "login_failed",
+                client=address,
+                failures=failure.failures,
+                wait_s=round(failure.wait_s),
+                global_block=failure.global_block,
+            )
+            raise
+        self.throttle.record_success(address)
+        log.info("login_ok", username=login.username, client=address)
+        return login
+
+    def _check_credentials(
+        self, username: str, password: str, user_agent: str | None, client_addr: str | None
+    ) -> Login:
+        with self._hashing, self.services.history() as conn:
             store = AdminStore(conn)
             admin = store.get()
             if admin is None or admin.username != username.strip().lower():

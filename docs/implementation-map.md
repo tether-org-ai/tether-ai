@@ -230,7 +230,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 | 6.3.2 | [x] Admin store in `history.db`: one row at most, password change time | 🤖 | a second admin cannot be inserted |
 | 6.3.3 | [x] Setup: one-time code printed and logged at start, `POST /api/auth/setup`, `409` afterwards, unattended setup from a password file | 🤖 | no code, no admin; the code dies with the admin |
 | 6.3.4 | [x] Sessions: login, logout, cookie flags, idle and absolute expiry, only a hash stored, hourly clean-up | 🤖 | expiry and cookie tests; a copied database cannot sign in |
-| 6.3.5 | [ ] Back-off: per address and global limits, `429` with `Retry-After`, identical answer and timing for wrong user and wrong password, audit log lines | 🤖 | sixth failure waits; the log never holds a password |
+| 6.3.5 | [x] Back-off: per address and global limits, `429` with `Retry-After`, identical answer and timing for wrong user and wrong password, audit log lines | 🤖 | sixth failure waits; the log never holds a password |
 | 6.3.6 | [ ] Auth dependency on every route except health, status, setup and login; SSE ends with its session | 🤖 | a route table test: every other route answers 401 signed out |
 | 6.3.7 | [ ] Account routes: change username or password, list and end sessions, sign out everywhere | 🤖 | a password change ends all other sessions |
 | 6.3.8 | [ ] `tether admin show` and `reset-password [--generate]` | 🤖 | after a reset the old password and every session fail (AC-15) |

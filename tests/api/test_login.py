@@ -1,3 +1,4 @@
+import contextlib
 import sqlite3
 import threading
 from collections.abc import Iterator
@@ -12,6 +13,7 @@ from tether.adapters.registry import Registry
 from tether.api.app import create_app
 from tether.infra import history_db
 from tether.infra.settings import ServerSettings, Settings
+from tether.services.auth.errors import InvalidCredentials
 from tether.services.auth.passwords import Passwords
 from tether.services.auth.sessions import COOKIE_NAME
 from tether.services.auth.store import AdminStore
@@ -274,3 +276,141 @@ def test_the_service_resolves_a_cookie_value_to_its_session(world: World) -> Non
     assert session.client_addr == "testclient"
     assert auth.resolve("garbage") is None
     assert auth.resolve(None) is None
+
+
+def fail_login(world: World, times: int = 1, username: str = "yasser") -> object:
+    response = None
+    for _ in range(times):
+        response = world.login(username, "wrong password here")
+    return response
+
+
+def test_the_sixth_attempt_waits_and_says_for_how_long(world: World) -> None:
+    from tether.services.auth.throttle import LoginThrottle
+
+    now = [100.0]
+    world.client.app.state.auth.throttle = LoginThrottle(lambda: now[0])  # type: ignore[attr-defined]
+    for _ in range(5):
+        assert fail_login(world).status_code == 401  # type: ignore[attr-defined]
+    blocked = world.login()
+    assert blocked.status_code == 429  # type: ignore[attr-defined]
+    assert blocked.headers["retry-after"] == "30"  # type: ignore[attr-defined]
+    body = blocked.json()  # type: ignore[attr-defined]
+    assert body["code"] == "TOO_MANY_ATTEMPTS"
+    assert "30 seconds" in body["detail"]
+    assert "set-cookie" not in blocked.headers, "even the right password is refused while waiting"  # type: ignore[attr-defined]
+    now[0] += 12
+    assert world.login().headers["retry-after"] == "18"  # type: ignore[attr-defined]
+    now[0] += 18
+    assert world.login().status_code == 200  # type: ignore[attr-defined]
+    assert world.status()["authenticated"] is True
+
+
+def test_a_blocked_attempt_is_refused_before_any_password_is_hashed(world: World) -> None:
+    calls: list[str] = []
+    auth = world.client.app.state.auth  # type: ignore[attr-defined]
+    for _ in range(5):
+        fail_login(world)
+    original = auth.passwords.verify
+
+    def counting_verify(*args: object, **kwargs: object) -> object:
+        calls.append("verify")
+        return original(*args, **kwargs)
+
+    def counting_nothing(*args: object, **kwargs: object) -> None:
+        calls.append("nothing")
+
+    auth.passwords.verify = counting_verify
+    auth.passwords.verify_nothing = counting_nothing
+    fail_login(world, 3)
+    fail_login(world, 3, username="nobody")
+    assert calls == []
+
+
+def test_a_blocked_attempt_does_not_make_the_wait_longer(world: World) -> None:
+    from tether.services.auth.throttle import LoginThrottle
+
+    now = [100.0]
+    world.client.app.state.auth.throttle = LoginThrottle(lambda: now[0])  # type: ignore[attr-defined]
+    fail_login(world, 5)
+    for _ in range(10):
+        assert world.login().status_code == 429  # type: ignore[attr-defined]
+    now[0] += 30
+    assert world.login().status_code == 200  # type: ignore[attr-defined]
+
+
+def test_a_wrong_username_counts_like_a_wrong_password(world: World) -> None:
+    fail_login(world, 5, username="nobody")
+    assert world.login().status_code == 429  # type: ignore[attr-defined]
+
+
+def test_fifty_failures_block_every_address(world: World) -> None:
+    from tether.services.auth.throttle import GLOBAL_LIMIT
+
+    auth = world.client.app.state.auth  # type: ignore[attr-defined]
+    for i in range(GLOBAL_LIMIT):
+        auth.throttle.record_failure(f"10.1.{i // 200}.{i % 200}")
+    blocked = world.login()
+    assert blocked.status_code == 429  # type: ignore[attr-defined]
+    assert blocked.headers["retry-after"] == "900"  # type: ignore[attr-defined]
+
+
+def test_every_attempt_is_logged_and_no_password_ever_is(world: World) -> None:
+    import structlog.testing
+
+    secret = "the-password-that-must-not-leak"  # gitleaks:allow  # noqa: S105
+    with structlog.testing.capture_logs() as logs:
+        world.login("yasser", secret)
+        fail_login(world, 4)
+        world.login("yasser", secret)
+        world.login()
+    events = [entry["event"] for entry in logs]
+    assert events.count("login_failed") == 5
+    assert "login_blocked" in events
+    assert "login_ok" not in events
+    assert secret not in repr(logs)
+    assert "wrong password here" not in repr(logs)
+    failed = [e for e in logs if e["event"] == "login_failed"]
+    assert [e["failures"] for e in failed] == [1, 2, 3, 4, 5]
+    assert failed[-1]["wait_s"] == 30
+    assert all(e["client"] == "testclient" for e in failed)
+
+
+def test_a_successful_login_is_logged_with_the_username(world: World) -> None:
+    import structlog.testing
+
+    with structlog.testing.capture_logs() as logs:
+        world.login()
+    assert [(e["event"], e["username"]) for e in logs if e["event"] == "login_ok"] == [("login_ok", "yasser")]
+
+
+def test_password_hashing_never_runs_more_than_four_at_once(world: World) -> None:
+    import time
+
+    from tether.services.auth.service import MAX_CONCURRENT_HASHES
+
+    auth = world.client.app.state.auth  # type: ignore[attr-defined]
+    lock = threading.Lock()
+    running = [0]
+    peak = [0]
+
+    def slow(_password: str) -> None:
+        with lock:
+            running[0] += 1
+            peak[0] = max(peak[0], running[0])
+        time.sleep(0.05)
+        with lock:
+            running[0] -= 1
+
+    auth.passwords.verify_nothing = slow
+
+    def attempt(address: str) -> None:
+        with contextlib.suppress(InvalidCredentials):  # the wrong username is the point of the test
+            auth.login("nobody", "x", None, address)
+
+    threads = [threading.Thread(target=attempt, args=(f"10.2.0.{i}",)) for i in range(16)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert 1 < peak[0] <= MAX_CONCURRENT_HASHES

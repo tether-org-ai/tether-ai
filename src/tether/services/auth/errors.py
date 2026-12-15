@@ -19,3 +19,11 @@ class UnattendedSetupError(AuthError):
 
 class InvalidCredentials(AuthError):
     """Wrong username or wrong password. One error for both, so the answer cannot tell them apart."""
+
+
+class TooManyAttempts(AuthError):
+    """Too many failed sign-ins: try again after `retry_after` seconds."""
+
+    def __init__(self, retry_after: float) -> None:
+        super().__init__(f"try again in {retry_after:.0f} seconds")
+        self.retry_after = retry_after

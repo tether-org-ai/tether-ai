@@ -1,5 +1,7 @@
 """Authentication routes (SDD 11.2, 11.3). Setup is here; sign-in, sessions and the account arrive task by task."""
 
+import math
+
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field
 
@@ -7,7 +9,7 @@ from tether.api.deps import AuthDep
 from tether.api.errors import ApiError
 from tether.api.security import client_ip, is_secure
 from tether.infra.logs import get_logger
-from tether.services.auth.errors import AlreadySetUp, InvalidCredentials, SetupCodeInvalid
+from tether.services.auth.errors import AlreadySetUp, InvalidCredentials, SetupCodeInvalid, TooManyAttempts
 from tether.services.auth.passwords import PasswordPolicyError
 from tether.services.auth.sessions import COOKIE_NAME
 from tether.services.auth.store import UsernameError
@@ -89,11 +91,16 @@ def login(body: LoginBody, request: Request, response: Response, auth: AuthDep) 
     client = client_ip(request)
     try:
         result = auth.login(body.username, body.password, request.headers.get("user-agent"), client)
+    except TooManyAttempts as exc:
+        seconds = math.ceil(exc.retry_after)
+        raise ApiError(
+            "TOO_MANY_ATTEMPTS",
+            f"Too many failed sign-in attempts. Try again in {seconds} seconds.",
+            headers={"Retry-After": str(seconds)},
+        ) from None
     except InvalidCredentials:
-        log.warning("login_failed", client=client)
         raise ApiError("INVALID_CREDENTIALS", "Wrong username or password.") from None
     set_session_cookie(response, request, result.token, auth.cookie_max_age)
-    log.info("login_ok", username=result.username, client=client)
     return SetupResult(username=result.username)
 
 
