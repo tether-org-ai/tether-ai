@@ -87,6 +87,7 @@ def serve(
         host=host,
         port=port,
         reload=reload,
+        proxy_headers=False,  # our own middleware trusts X-Forwarded-* only from [server] trusted_proxies
         reload_dirs=[str(Path(tether.__file__).parent)] if reload else None,
     )
 

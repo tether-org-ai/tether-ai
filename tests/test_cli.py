@@ -62,6 +62,7 @@ def test_serve_defaults_to_localhost(uvicorn_calls: list[dict[str, Any]]) -> Non
             "host": "127.0.0.1",
             "port": 8765,
             "reload": False,
+            "proxy_headers": False,
             "reload_dirs": None,
         }
     ]
