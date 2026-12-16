@@ -60,12 +60,11 @@ describe("a text block", () => {
 });
 
 describe("a thinking block", () => {
-  it("is collapsed, marked read-only, and opens to its text", async () => {
+  it("is a quiet collapsed row that says it is read-only, and opens to its text", async () => {
     show([{ type: "thinking", text: "Let me think about **this**.", signed: false }]);
-    expect(screen.getByText("Thinking")).toBeInTheDocument();
-    expect(screen.getByText("read-only")).toBeInTheDocument();
+    const summary = screen.getByText("Thinking. Read-only, and it can't move to other agents.");
     expect(screen.queryByText(/Let me think/)).not.toBeInTheDocument();
-    await userEvent.click(screen.getByText("Thinking"));
+    await userEvent.click(summary);
     expect(await screen.findByText(/Let me think about/)).toBeInTheDocument();
   });
 });
@@ -138,6 +137,14 @@ describe("the message around its blocks", () => {
     expect(article.getAttribute("aria-label")).toMatch(/^claude-opus-5-5, /);
     expect(within(article).getByText("claude-opus-5-5")).toBeInTheDocument();
     expect(article.querySelector("time")).toHaveAttribute("datetime", "2026-12-16T10:00:00Z");
+  });
+
+  it("says which agent said it when the screen knows, as the design does: Claude, 09:12", () => {
+    render(<MessageView message={message([{ type: "text", text: "hi" }])} speaker="Claude" />);
+    const article = screen.getByRole("article");
+    expect(article.getAttribute("aria-label")).toMatch(/^Claude, /);
+    expect(within(article).getByText("Claude")).toBeInTheDocument();
+    expect(within(article).queryByText("claude-opus-5-5")).not.toBeInTheDocument();
   });
 
   it("calls a user message 'You'", () => {

@@ -2,12 +2,14 @@ import { ChevronRight, GitBranch, Link2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
-import { formatCount, formatMoment } from "../../lib/format";
+import { formatClock, formatCount, formatMoment } from "../../lib/format";
 import { outputText, roleLabel, summariseToolInput, type Block, type Message } from "../../lib/messages";
-import { Badge } from "../ui/badge";
 import { Markdown } from "./markdown";
 
-/** A collapsed line that opens to its content. The content is only made once opened, so long outputs cost nothing. */
+/**
+ * A grey row that opens to its content, as the design draws a tool call or a thinking line. The content is only made
+ * once opened, so long outputs cost nothing.
+ */
 function Collapsible({
   summary,
   tone = "normal",
@@ -20,22 +22,25 @@ function Collapsible({
   const [open, setOpen] = useState(false);
   return (
     <details
-      className={cn("rounded-md border bg-surface-2 text-sm", tone === "error" ? "border-danger" : "border-border")}
+      className={cn("rounded-button bg-page text-[13px]", tone === "error" && "border border-danger")}
       onToggle={(event) => {
         setOpen(event.currentTarget.open);
       }}
     >
-      <summary className="flex cursor-pointer items-center gap-2 px-3 py-1.5 select-none">
-        <ChevronRight aria-hidden="true" className={cn("size-4 shrink-0 transition-transform", open && "rotate-90")} />
+      <summary className="flex cursor-pointer flex-wrap items-center gap-[10px] px-3 py-2 select-none">
+        <ChevronRight
+          aria-hidden="true"
+          className={cn("size-3.5 shrink-0 transition-transform", open && "rotate-90")}
+        />
         {summary}
       </summary>
-      {open && <div className="border-t border-border px-3 py-2">{children()}</div>}
+      {open && <div className="border-t border-line px-3 py-2">{children()}</div>}
     </details>
   );
 }
 
 function Pre({ children }: { children: string }) {
-  return <pre className="max-h-96 overflow-auto font-mono text-xs break-words whitespace-pre-wrap">{children}</pre>;
+  return <pre className="max-h-96 overflow-auto font-mono text-label break-words whitespace-pre-wrap">{children}</pre>;
 }
 
 export function BlockView({ block }: { block: Block }) {
@@ -45,12 +50,7 @@ export function BlockView({ block }: { block: Block }) {
     case "thinking":
       return (
         <Collapsible
-          summary={
-            <>
-              <span>Thinking</span>
-              <Badge tone="neutral">read-only</Badge>
-            </>
-          }
+          summary={<span className="text-quiet">Thinking. Read-only, and it can&apos;t move to other agents.</span>}
         >
           {() => <Markdown>{block.text}</Markdown>}
         </Collapsible>
@@ -60,8 +60,10 @@ export function BlockView({ block }: { block: Block }) {
         <Collapsible
           summary={
             <>
-              <span className="font-mono font-semibold">{block.name}</span>
-              <span className="min-w-0 flex-1 truncate font-mono text-muted">{summariseToolInput(block.input)}</span>
+              <span className="font-medium">{block.name}</span>
+              <code className="min-w-0 flex-1 basis-[200px] truncate font-mono text-code text-body-2">
+                {summariseToolInput(block.input)}
+              </code>
             </>
           }
         >
@@ -76,8 +78,10 @@ export function BlockView({ block }: { block: Block }) {
           tone={block.is_error ? "error" : "normal"}
           summary={
             <>
-              <span>{block.is_error ? "Error" : "Result"}</span>
-              <span className="text-muted">
+              <span className={cn("font-medium", block.is_error && "text-danger-fg")}>
+                {block.is_error ? "Error" : "Result"}
+              </span>
+              <span className="text-label text-quiet">
                 {lines === 0 ? "empty" : `${formatCount(lines)} ${lines === 1 ? "line" : "lines"}`}
               </span>
             </>
@@ -89,7 +93,7 @@ export function BlockView({ block }: { block: Block }) {
     }
     case "image":
       return (
-        <p className="text-sm text-muted">
+        <p className="text-meta text-quiet">
           [Image, {block.media_type}
           {block.path ? `: ${block.path}` : ""}]
         </p>
@@ -97,31 +101,43 @@ export function BlockView({ block }: { block: Block }) {
   }
 }
 
-/** One message of the active path: who said it, when, its blocks, and a marker where the conversation branched. */
+/**
+ * One message of the active path as a panel: who said it and when ("You, 09:12", "Claude, 09:12"), its blocks, and a
+ * marker where the conversation branched. `speaker` names the agent for an assistant message; without it the model is
+ * the name.
+ */
 export function MessageView({
   message,
+  speaker,
   highlighted = false,
   onCopyLink,
 }: {
   message: Message;
+  speaker?: string | undefined;
   highlighted?: boolean;
   onCopyLink?: ((messageId: string) => void) | undefined;
 }) {
-  const label = roleLabel(message);
+  const label = message.role === "assistant" && speaker !== undefined ? speaker : roleLabel(message);
+  const clock = message.timestamp === null ? "" : formatClock(message.timestamp);
   return (
     <article
       aria-label={`${label}${message.timestamp ? `, ${formatMoment(message.timestamp)}` : ""}`}
       data-message-id={message.id}
       data-highlighted={highlighted || undefined}
       className={cn(
-        "flex flex-col gap-2 rounded-lg border p-4",
-        message.role === "user" ? "border-border bg-surface" : "border-transparent",
-        highlighted && "ring-2 ring-accent",
+        "flex flex-col gap-2.5 rounded-panel border border-line bg-surface p-4",
+        highlighted && "ring-2 ring-focus",
       )}
     >
-      <header className="flex items-center gap-2 text-xs text-muted">
-        <span className="font-semibold text-text">{label}</span>
-        {message.timestamp && <time dateTime={message.timestamp}>{formatMoment(message.timestamp)}</time>}
+      <header className="-mb-1.5 flex items-center gap-2 text-label text-quiet">
+        <span>
+          <span>{label}</span>
+          {message.timestamp && clock !== "" && (
+            <>
+              , <time dateTime={message.timestamp}>{clock}</time>
+            </>
+          )}
+        </span>
         {message.surface && <span>{message.surface}</span>}
         {onCopyLink !== undefined && (
           <button
@@ -131,7 +147,7 @@ export function MessageView({
             onClick={() => {
               onCopyLink(message.id);
             }}
-            className="rounded p-0.5 hover:bg-surface-2 hover:text-text"
+            className="rounded-control p-0.5 hover:bg-hover hover:text-ink"
           >
             <Link2 aria-hidden="true" className="size-3.5" />
           </button>
@@ -147,7 +163,7 @@ export function MessageView({
         <BlockView key={index} block={block} />
       ))}
       {message.other_branches > 0 && (
-        <p className="flex items-center gap-1 text-xs text-muted">
+        <p className="flex items-center gap-1 text-label text-quiet">
           <GitBranch aria-hidden="true" className="size-3.5" />
           {message.other_branches} other {message.other_branches === 1 ? "branch" : "branches"} from here
         </p>

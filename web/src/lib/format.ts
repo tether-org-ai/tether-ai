@@ -1,6 +1,14 @@
 const NUMBER = new Intl.NumberFormat("en");
 const DAY = new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric" });
 const MOMENT = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+const CLOCK = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const STARTED = new Intl.DateTimeFormat("en", {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
 
 export function formatCount(n: number): string {
   return NUMBER.format(n);
@@ -81,6 +89,18 @@ export function shortPath(cwd: string | null): string {
 export function formatMoment(iso: string): string {
   const then = new Date(iso);
   return Number.isNaN(then.getTime()) ? "" : MOMENT.format(then);
+}
+
+/** The time of day as the design writes it in a message's label: `09:12`. */
+export function formatClock(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? "" : CLOCK.format(at);
+}
+
+/** When something began, as the viewer's facts line writes it: `Dec 8, 09:12`. */
+export function formatStarted(iso: string): string {
+  const at = new Date(iso);
+  return Number.isNaN(at.getTime()) ? "" : STARTED.format(at);
 }
 
 /** The last folder of a path, either kind of separator: `/home/me/tether` is `tether`. */

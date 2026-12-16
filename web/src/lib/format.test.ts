@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatBytes,
+  formatClock,
   formatCount,
   formatMoment,
+  formatStarted,
   formatTokens,
   projectName,
   relativeShort,
@@ -97,5 +99,14 @@ describe("shortPath", () => {
     expect(shortPath("/work/tether")).toBe("/work/tether");
     expect(shortPath("/home/yasser")).toBe("~");
     expect(shortPath(null)).toBe("");
+  });
+});
+
+describe("formatClock and formatStarted", () => {
+  it("write the time of day as 09:12, and a start as Dec 8, 09:12 (24 hours, the reader's time zone)", () => {
+    expect(formatClock("2026-12-08T09:12:00Z")).toMatch(/^\d{2}:\d{2}$/);
+    expect(formatStarted("2026-12-08T09:12:00Z")).toMatch(/^Dec (7|8|9), \d{2}:\d{2}$/);
+    expect(formatClock("nonsense")).toBe("");
+    expect(formatStarted("nonsense")).toBe("");
   });
 });

@@ -592,7 +592,8 @@ export function respond(method: string, path: string): unknown {
   if (path === "/api/sessions/facets") return FACETS;
   if (path === "/api/sessions") return SESSION_PAGE;
   if (path === `/api/sessions/${encodeURIComponent(VIEWED_KEY)}`) return SESSION_DETAIL;
-  if (path === `/api/sessions/${encodeURIComponent(VIEWED_KEY)}/messages`) return MESSAGES;
+  if (path === `/api/sessions/${encodeURIComponent(VIEWED_KEY)}/messages`)
+    return { ...MESSAGES, total: MESSAGES.items.length, next_offset: null };
   if (path === "/api/search") return SEARCH;
   if (path === "/api/skills") return SKILLS;
   if (path.startsWith("/api/skills/")) return SKILL_DETAIL;

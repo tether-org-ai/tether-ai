@@ -18,10 +18,28 @@ const boards = JSON.parse(readFileSync(join(root, ".design/boards.json"), "utf8"
 export type Screen = "sessions" | "viewer" | "search" | "skills" | "mcp" | "accounts" | "history" | "welcome";
 
 /** Which board and route each screen is, in the board's own size. */
-const SCREENS: Record<Screen, { board: string; route: string }> = {
+interface ScreenSpec {
+  board: string;
+  route: string;
+  /** The board shows no warning, so the run has none either: a warning would only move everything down. */
+  quiet?: boolean;
+  /**
+   * Rectangles (x, y, width, height, in board pixels) that are not compared, painted the same in both images and left
+   * out of the share: what the board shows that this release does not build (prune mode, the copy preview, history rows).
+   */
+  masks?: [number, number, number, number][];
+}
+
+const SCREENS: Record<Screen, ScreenSpec> = {
   // The board shows the period chip as "Last 30 days": 30 days before the fixed clock of the run.
   sessions: { board: "00-sessions.html", route: "/?after=2026-11-16" },
-  viewer: { board: "01-session-viewer-prune-mode.html", route: `/sessions/${encodeURIComponent(VIEWED_KEY)}` },
+  // The conversation column of the board is prune mode (the bar, the checkboxes, the dimmed items), which is release 2.
+  viewer: {
+    board: "01-session-viewer-prune-mode.html",
+    route: `/sessions/${encodeURIComponent(VIEWED_KEY)}`,
+    quiet: true,
+    masks: [[253, 161, 851, 919]],
+  },
   search: { board: "05-search.html", route: `/search?q=${encodeURIComponent(SEARCH_QUERY)}` },
   skills: { board: "06-skills.html", route: "/skills/frontend-design" },
   mcp: { board: "07-mcp-servers-copy-preview.html", route: "/mcp" },
@@ -37,7 +55,7 @@ const SCREENS: Record<Screen, { board: string; route: string }> = {
  */
 export const PARITY_BUDGET: Record<Screen, number> = {
   sessions: 0.017,
-  viewer: 1,
+  viewer: 0.028,
   search: 1,
   skills: 1,
   mcp: 1,
@@ -48,7 +66,7 @@ export const PARITY_BUDGET: Record<Screen, number> = {
 
 const only = process.env.PARITY_ONLY?.split(",");
 
-for (const [name, { board, route }] of Object.entries(SCREENS) as [Screen, (typeof SCREENS)[Screen]][]) {
+for (const [name, { board, route, quiet, masks }] of Object.entries(SCREENS) as [Screen, ScreenSpec][]) {
   const size = boards.find((b) => b.file === board);
   if (size === undefined) throw new Error(`run "pnpm design:boards" first: no board ${board}`);
   test.describe(name, () => {
@@ -79,7 +97,10 @@ for (const [name, { board, route }] of Object.entries(SCREENS) as [Screen, (type
             });
             return;
           }
-          await route.fulfill({ json: respond(route.request().method(), url.pathname) });
+          const body = respond(route.request().method(), url.pathname) as Record<string, unknown>;
+          await route.fulfill({
+            json: quiet === true && url.pathname === "/api/system/status" ? { ...body, warnings: [] } : body,
+          });
         },
       );
       await page.goto(route);
@@ -91,10 +112,21 @@ for (const [name, { board, route }] of Object.entries(SCREENS) as [Screen, (type
       const a = PNG.sync.read(design);
       const b = PNG.sync.read(app);
       expect([b.width, b.height]).toEqual([a.width, a.height]);
+      let masked = 0;
+      for (const [mx, my, mw, mh] of masks ?? []) {
+        for (let y = my; y < Math.min(my + mh, a.height); y++) {
+          for (let x = mx; x < Math.min(mx + mw, a.width); x++) {
+            const i = (y * a.width + x) * 4;
+            a.data.fill(255, i, i + 4);
+            b.data.fill(255, i, i + 4);
+            masked += 1;
+          }
+        }
+      }
       const diff = new PNG({ width: a.width, height: a.height });
       const different = pixelmatch(a.data, b.data, diff.data, a.width, a.height, { threshold: 0.1 });
       writeFileSync(join(dir, "diff.png"), PNG.sync.write(diff));
-      const ratio = different / (a.width * a.height);
+      const ratio = different / (a.width * a.height - masked);
       console.log(
         `parity ${name.padEnd(9)} ${(ratio * 100).toFixed(2).padStart(6)}%  (budget ${String(PARITY_BUDGET[name] * 100)}%)`,
       );

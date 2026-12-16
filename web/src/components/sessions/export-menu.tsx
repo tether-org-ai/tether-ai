@@ -1,5 +1,4 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ChevronDown, Download } from "lucide-react";
 import { useState } from "react";
 
 import { EXPORT_FORMATS, fetchExport, saveFile, type ExportFormat } from "../../lib/export";
@@ -28,28 +27,22 @@ export function ExportMenu({ sessionKey }: { sessionKey: string }) {
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <Button variant="secondary" busy={busy}>
-          <Download aria-hidden="true" className="size-4" />
+        <Button variant="secondary" size="viewer" busy={busy}>
           Export
-          <ChevronDown aria-hidden="true" className="size-4" />
         </Button>
       </Menu.Trigger>
       <Menu.Portal>
-        <Menu.Content
-          align="end"
-          sideOffset={4}
-          className="w-72 rounded-md border border-border bg-surface p-1 shadow-lg"
-        >
+        <Menu.Content align="end" sideOffset={4} className="z-10 w-72 rounded-panel border border-line bg-surface p-1">
           {EXPORT_FORMATS.map(({ format, label, hint }) => (
             <Menu.Item
               key={format}
               onSelect={() => {
                 void save(format);
               }}
-              className="flex cursor-pointer flex-col rounded px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-surface-2"
+              className="flex cursor-pointer flex-col rounded-control px-2 py-1.5 text-body outline-none data-[highlighted]:bg-hover"
             >
               <span className="font-medium">{label}</span>
-              <span className="text-xs text-muted">{hint}</span>
+              <span className="text-label text-quiet">{hint}</span>
             </Menu.Item>
           ))}
         </Menu.Content>

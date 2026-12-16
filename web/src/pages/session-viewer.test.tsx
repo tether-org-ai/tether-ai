@@ -26,7 +26,7 @@ const DETAIL = {
   listed_in: [],
   live: false,
   resume_command: "claude --resume abc123",
-  sources: [],
+  sources: [{ path: "/home/me/.claude/projects/-work-tether/abc123.jsonl", role: "transcript" }],
 };
 
 function msg(index: number, extra: Record<string, unknown> = {}) {
@@ -84,20 +84,59 @@ afterEach(() => {
 });
 
 describe("the session viewer", () => {
-  it("shows the session's facts and its messages", async () => {
+  it("shows the title, the line of facts under it and the messages", async () => {
     server();
     const { router } = renderApp("/sessions/abc123");
-    expect(await screen.findByRole("heading", { name: "Fix the login bug" })).toBeInTheDocument();
+    const title = await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
     expect(router.state.location.pathname).toBe("/sessions/abc123");
-    const facts = screen.getByText("Agent").closest("dl");
-    expect(facts).not.toBeNull();
-    for (const text of ["Claude", "me@example.com", "tether", "3", "4.0 KB", "about 1,500", "cli"]) {
-      expect(within(facts as HTMLElement).getAllByText(text).length).toBeGreaterThan(0);
+    const header = title.closest("header") as HTMLElement;
+    for (const text of ["Claude", "me@example.com", "/work/tether", "3 messages"]) {
+      expect(within(header).getByText(text)).toBeInTheDocument();
     }
+    expect(within(header).getByText(/^Started Dec \d, \d{2}:\d{2}$/)).toBeInTheDocument();
     expect(await screen.findByText("Message number 0")).toBeInTheDocument();
     expect(screen.getAllByRole("article")).toHaveLength(3);
-    const back = within(screen.getByRole("main")).getByRole("link", { name: "Sessions" });
+  });
+
+  it("has a breadcrumb back to the list", async () => {
+    server();
+    renderApp("/sessions/abc123");
+    const title = await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    const back = within(title.closest("header") as HTMLElement).getByRole("link", { name: "Sessions" });
     expect(back).toHaveAttribute("href", "/");
+  });
+
+  it("has Export, which works, and the buttons of release 2, shown disabled", async () => {
+    server();
+    renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    expect(screen.getByRole("button", { name: "Export" })).toBeEnabled();
+    for (const name of ["Share", "Fork", "Delete", "Send to another agent"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+      expect(screen.getByRole("button", { name })).toHaveAttribute("title", "Comes in release 2");
+    }
+  });
+
+  it("lists the details beside the messages: account with its email, the model and where it is stored", async () => {
+    server();
+    renderApp("/sessions/abc123");
+    const details = await screen.findByRole("complementary", { name: "Session details" });
+    const list = within(details).getByRole("heading", { name: "Details" }).parentElement as HTMLElement;
+    expect(within(list).getByText("Account").nextElementSibling).toHaveTextContent("me@example.com");
+    expect(within(list).getByText("Model").nextElementSibling).toHaveTextContent("claude-opus-5-5");
+    expect(within(list).getByText("Stored at").nextElementSibling).toHaveTextContent(
+      "~/.claude/projects/-work-tether/abc123.jsonl",
+    );
+  });
+
+  it("leaves out a detail it has nothing for", async () => {
+    server({ "/api/sessions/abc123": () => json({ ...DETAIL, sources: [], models: [], listed_in: [] }) });
+    renderApp("/sessions/abc123");
+    const details = await screen.findByRole("complementary", { name: "Session details" });
+    expect(within(details).queryByText("Stored at")).not.toBeInTheDocument();
+    expect(within(details).queryByText("Model")).not.toBeInTheDocument();
+    expect(within(details).queryByText("Also in")).not.toBeInTheDocument();
+    expect(within(details).getByText("Account")).toBeInTheDocument();
   });
 
   it("shows the resume command and copies it", async () => {
@@ -105,6 +144,7 @@ describe("the session viewer", () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
     renderApp("/sessions/abc123");
+    expect(await screen.findByRole("heading", { name: "Resume in Claude" })).toBeInTheDocument();
     expect(await screen.findByText("claude --resume abc123")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Copy the resume command" }));
     expect(writeText).toHaveBeenCalledWith("claude --resume abc123");
@@ -126,9 +166,9 @@ describe("the session viewer", () => {
     server({ "/api/sessions/abc123": () => json({ ...DETAIL, resume_command: null, archived: true, live: true }) });
     renderApp("/sessions/abc123");
     await screen.findByRole("heading", { name: "Fix the login bug" });
-    expect(screen.queryByText("Resume")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Resume in/ })).not.toBeInTheDocument();
     expect(screen.getByText("Archived")).toBeInTheDocument();
-    expect(screen.getByText("Live")).toBeInTheDocument();
+    expect(screen.getByText("In use now")).toBeInTheDocument();
   });
 
   it("renders a window of a long session, and loads the page of the messages scrolled to", async () => {
@@ -238,7 +278,7 @@ describe("exporting", () => {
     const downloads = captureDownloads();
     renderApp("/sessions/abc123");
     await userEvent.click(await screen.findByRole("button", { name: /Export/ }));
-    expect(screen.getByRole("menuitem", { name: /UIR JSON/ })).toBeInTheDocument();
+    expect(await screen.findByRole("menuitem", { name: /UIR JSON/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("menuitem", { name: /Markdown/ }));
     expect(await screen.findByText("Exported session.md")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /Export/ }));

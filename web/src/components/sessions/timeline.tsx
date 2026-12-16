@@ -14,6 +14,8 @@ interface TimelineProps {
   at: (index: number) => Slot;
   /** Called with each index that comes into view, so its page is loaded. */
   want: (index: number) => void;
+  /** What to call an agent's messages ("Claude"), as the design labels them. */
+  speaker?: string | undefined;
   /** The message to mark, by id (a deep link). */
   highlightId?: string | undefined;
   /** An index to scroll to once, when the timeline opens (a deep link). */
@@ -26,7 +28,7 @@ interface TimelineProps {
  * The messages of the active path as a virtual list: only the ones in view are rendered, and each is measured, since
  * messages differ in height. A message whose page has not arrived yet shows as a placeholder of the same flow.
  */
-export function Timeline({ total, at, want, highlightId, scrollTo, onCopyLink }: TimelineProps) {
+export function Timeline({ total, at, want, speaker, highlightId, scrollTo, onCopyLink }: TimelineProps) {
   const scroller = useRef<HTMLDivElement>(null);
   // The React Compiler cannot memoize this hook's functions, so it skips this component: that is the safe outcome.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -61,9 +63,9 @@ export function Timeline({ total, at, want, highlightId, scrollTo, onCopyLink }:
       aria-label="Messages"
       role="feed"
       aria-busy={items.length === 0}
-      className="min-h-0 flex-1 overflow-auto"
+      className="min-h-0 flex-1 overflow-auto pb-10"
     >
-      <div style={{ height: virtualizer.getTotalSize() }} className="relative mx-auto w-full max-w-4xl">
+      <div style={{ height: virtualizer.getTotalSize() }} className="relative w-full">
         {items.map((item) => {
           const slot = at(item.index);
           return (
@@ -77,11 +79,15 @@ export function Timeline({ total, at, want, highlightId, scrollTo, onCopyLink }:
               {slot.state === "loaded" ? (
                 <MessageView
                   message={slot.message}
+                  speaker={speaker}
                   highlighted={slot.message.id === highlightId}
                   onCopyLink={onCopyLink}
                 />
               ) : slot.state === "failed" ? (
-                <div role="alert" className="flex items-center gap-3 rounded-lg border border-danger p-4 text-danger">
+                <div
+                  role="alert"
+                  className="flex items-center gap-3 rounded-panel border border-danger p-4 text-danger"
+                >
                   <span>{describeError(slot.error)}</span>
                   <Button onClick={slot.retry}>Try again</Button>
                 </div>

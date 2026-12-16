@@ -222,3 +222,8 @@ body {
   border: 1px solid var(--color-line);
   padding: 0.3em 0.6em;
 }
+
+/* Paragraphs of a message are 21 px high in the design. */
+.markdown {
+  line-height: 21px;
+}

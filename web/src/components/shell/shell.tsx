@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Outlet, useRouter } from "@tanstack/react-router";
+import { Outlet, useRouter, useRouterState } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 
 import { signOut, systemStatusQuery } from "../../lib/auth";
@@ -22,6 +22,8 @@ export function Shell({ username }: { username: string }) {
   const status = useQuery(systemStatusQuery);
   const events = useEventStream(queryClient);
   const [palette, setPalette] = useState(false);
+  // The design draws a session with its own header band at the very top, without the search bar above it.
+  const inSession = useRouterState({ select: (state) => state.location.pathname.startsWith("/sessions/") });
 
   // Ctrl K (⌘ K on a Mac) opens the palette from anywhere, also while typing in a box.
   useEffect(() => {
@@ -53,20 +55,22 @@ export function Shell({ username }: { username: string }) {
     <div className="flex h-full">
       <Rail />
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line bg-surface px-8 py-[14px]">
-          <GlobalSearch
-            onOpenPalette={() => {
-              setPalette(true);
-            }}
-          />
-          {status.data?.read_only === true && <Badge tone="caution">Read-only</Badge>}
-          <AccountMenu
-            username={username}
-            onSignOut={() => {
-              void leave();
-            }}
-          />
-        </header>
+        {!inSession && (
+          <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line bg-surface px-8 py-[14px]">
+            <GlobalSearch
+              onOpenPalette={() => {
+                setPalette(true);
+              }}
+            />
+            {status.data?.read_only === true && <Badge tone="caution">Read-only</Badge>}
+            <AccountMenu
+              username={username}
+              onSignOut={() => {
+                void leave();
+              }}
+            />
+          </header>
+        )}
         <CommandPalette open={palette} onOpenChange={setPalette} />
         <main className="min-h-0 flex-1 overflow-auto">
           <AlertsSlot.Provider
