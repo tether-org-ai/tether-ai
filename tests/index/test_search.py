@@ -172,6 +172,32 @@ def test_a_project_choice_counts_what_choosing_it_returns(repo: Repo) -> None:
     assert counts["api"] == 4
 
 
+def _count_scans(repo: Repo, queries: list[str]) -> list[int]:
+    """How many full counting scans each query ran (the grouped count over every matching message)."""
+    seen: list[str] = []
+    repo.conn.set_trace_callback(seen.append)
+    scans = []
+    try:
+        for raw in queries:
+            before = len([sql for sql in seen if "GROUP BY f.session_key" in sql])
+            Search(repo.conn).run(parse(raw))
+            scans.append(len([sql for sql in seen if "GROUP BY f.session_key" in sql]) - before)
+    finally:
+        repo.conn.set_trace_callback(None)
+    return scans
+
+
+def test_the_counting_scan_is_reused_while_the_words_and_the_index_stay_the_same(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/code/api", 1), "needle a")
+    add(repo, session("codex", "codex:a", "s2", "Two", "/code/web", 2), "needle b", "needle c")
+    # Narrowing, paging and the facets all search the same words: only the first needs the scan.
+    assert _count_scans(repo, ["needle", "needle agent:codex", "needle project:web", "needle"]) == [1, 0, 0, 0]
+    assert _count_scans(repo, ["other"]) == [1], "other words are scanned"
+    add(repo, session("claude", "claude:a", "s3", "Three", "/code/api", 3), "needle d")
+    after = Search(repo.conn).run(parse("needle"))
+    assert after.matches == 4, "a change to the index is never answered from before it"
+
+
 def test_filters_narrow_the_sessions(repo: Repo) -> None:
     add(repo, session("claude", "claude:a", "c1", "C", "/work/Billing-API", 10, "u1"), "deploy the service")
     add(repo, session("codex", "codex:a", "x1", "X", "/work/etl", 40, "u2"), "deploy the service")

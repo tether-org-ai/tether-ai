@@ -8,7 +8,8 @@ contain anything, so the screen decides how to draw a match.
 
 import re
 import sqlite3
-from collections import Counter
+import threading
+from collections import Counter, OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -77,6 +78,10 @@ class FacetCount:
     value: str
     count: int
 
+
+_WIDE_KEEP = 16
+_wide_cache: OrderedDict[tuple[object, ...], list["_Found"]] = OrderedDict()
+_wide_lock = threading.Lock()
 
 FACET_LIMIT = 10
 """Most choices offered for one facet, the biggest first."""
@@ -203,7 +208,7 @@ class Search:
         ordered = self._ordered(query)
         # One scan finds every session with its message count; the agent and project filters are then applied to it
         # here, so the facets (each counted without its own filter) cost no second scan.
-        wide = self._found(replace(query, agents=(), projects=()))
+        wide = self._wide(replace(query, agents=(), projects=()))
         in_agents = [i for i in wide if _in_agents(i, query.agents)] if query.agents else wide
         in_projects = [i for i in wide if _in_projects(i, query.projects)] if query.projects else wide
         found = [i for i in in_agents if _in_projects(i, query.projects)] if query.projects else in_agents
@@ -222,6 +227,26 @@ class Search:
             agents=_facet(by_agent, lambda item: item.agent),
             projects=_project_facet(by_project),
         )
+
+    def _wide(self, query: Query) -> list[_Found]:
+        """`_found` for a query without its agent and project filters. Choosing an agent or a project, paging and
+        searching the same words again all ask for the same scan, so the last few are kept, for as long as the index
+        stays as it was (the newest `indexed_at` and the number of sessions say that)."""
+        if not query.has_text:
+            return self._found(query)
+        file = self.conn.execute("PRAGMA database_list").fetchone()["file"]
+        stamp = tuple(self.conn.execute("SELECT max(indexed_at), count(*) FROM sessions").fetchone())
+        key = (file, stamp, query.terms, query.roles, query.accounts, query.after)
+        with _wide_lock:
+            if key in _wide_cache:
+                _wide_cache.move_to_end(key)
+                return _wide_cache[key]
+        found = self._found(query)
+        with _wide_lock:
+            _wide_cache[key] = found
+            while len(_wide_cache) > _WIDE_KEEP:
+                _wide_cache.popitem(last=False)
+        return found
 
     @staticmethod
     def _with_sessions_past_the_cap(ordered: list[SessionResult], found: list[_Found]) -> list[SessionResult]:
