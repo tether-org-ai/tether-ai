@@ -18,7 +18,8 @@ import uvicorn
 
 import tether
 from tether import __version__
-from tether.cli import dev
+from tether.api import launch
+from tether.cli import admin, dev
 from tether.infra.datadir import DataDir
 from tether.infra.settings import load_settings
 
@@ -30,6 +31,7 @@ app = typer.Typer(
     help="Tether.ai: see, search and manage your coding agents' sessions, MCP servers and skills.",
     add_completion=False,
 )
+app.add_typer(admin.app, name="admin")
 app.add_typer(dev.app, name="dev")
 
 
@@ -63,12 +65,24 @@ def _is_loopback(host: str) -> bool:
 
 @app.command()
 def serve(
-    host: Annotated[str, typer.Option(help="Address to listen on.")] = DEFAULT_HOST,
-    port: Annotated[int, typer.Option(help="Port to listen on.")] = DEFAULT_PORT,
+    host: Annotated[str | None, typer.Option(help="Address to listen on. Default: [server] host, 127.0.0.1.")] = None,
+    port: Annotated[int | None, typer.Option(help="Port to listen on. Default: [server] port, 8765.")] = None,
     reload: Annotated[bool, typer.Option("--reload", help="Restart when the code changes (development).")] = False,
     no_browser: Annotated[bool, typer.Option("--no-browser", help="Don't open the browser.")] = False,
+    read_only: Annotated[
+        bool, typer.Option("--read-only", help="Refuse every change: plans and applies answer 403 READ_ONLY_MODE.")
+    ] = False,
 ) -> None:
     """Start the Tether.ai server (and open it in the browser)."""
+    settings = load_settings()
+    host = host or settings.server.host
+    port = port or settings.server.port
+    # The server process builds its own settings from the environment, so flags travel that way. The setup link
+    # it prints needs the real address, not the default.
+    os.environ["TETHER_SERVER__HOST"] = host
+    os.environ["TETHER_SERVER__PORT"] = str(port)
+    if read_only:
+        os.environ["TETHER_READ_ONLY"] = "1"
     in_container = os.environ.get("TETHER_CONTAINER") == "1"
     if not _is_loopback(host) and not in_container:
         typer.secho(
@@ -78,15 +92,21 @@ def serve(
             err=True,
         )
     url = f"http://{DEFAULT_HOST if host in ('0.0.0.0', '::') else host}:{port}/"  # noqa: S104 - display only
-    typer.echo(f"Tether.ai {__version__} on {url}")
-    if not no_browser:
-        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+    typer.echo(f"Tether.ai {__version__} on {url}" + (" (read-only)" if read_only else ""))
+    if not no_browser and settings.server.open_browser and not in_container:
+        if reload:
+            # Every reload restarts the server, so it cannot be the one to open the browser; open the home page once,
+            # here. The setup link is printed on the console either way.
+            threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+        else:
+            launch.request_browser()  # the server opens the setup page, or the home page once an admin exists
     uvicorn.run(
         "tether.api:create_app",
         factory=True,
         host=host,
         port=port,
         reload=reload,
+        proxy_headers=False,  # our own middleware trusts X-Forwarded-* only from [server] trusted_proxies
         reload_dirs=[str(Path(tether.__file__).parent)] if reload else None,
     )
 

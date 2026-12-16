@@ -7,10 +7,19 @@ from typing import Literal
 from tether.domain.base import Model
 
 KnownAgent = Literal[
-    "claude", "codex", "opencode", "cursor", "cursor-cli", "antigravity", "antigravity-cli", "gemini-cli"
+    "claude",
+    "codex",
+    "opencode",
+    "cursor",
+    "cursor-cli",
+    "antigravity",
+    "antigravity-cli",
+    "copilot-cli",
+    "copilot",
+    "gemini-cli",
 ]
 AgentId = KnownAgent | str
-"""An agent's id. The seven built-in agents are listed; plug-in adapters may add their own."""
+"""An agent's id. The nine built-in agents are listed; plug-in adapters may add their own."""
 
 KnownSurface = Literal["desktop", "cli", "vscode", "unknown"]
 Surface = KnownSurface | str
@@ -24,6 +33,8 @@ AGENT_NAMES: dict[str, str] = {
     "cursor-cli": "Cursor CLI",
     "antigravity": "Antigravity",
     "antigravity-cli": "Antigravity CLI",
+    "copilot-cli": "Copilot CLI",
+    "copilot": "Copilot",
     "gemini-cli": "Gemini CLI",
 }
 

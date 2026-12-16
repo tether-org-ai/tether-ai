@@ -5,11 +5,12 @@ environment variables (nested with "__", e.g. TETHER_SERVER__PORT), the
 config.toml in the data folder, then defaults.
 """
 
+import ipaddress
 import os
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import (
     BaseSettings,
     PydanticBaseSettingsSource,
@@ -35,6 +36,16 @@ class ServerSettings(Section):
     open_browser: bool = True
     allowed_hosts: list[str] = Field(default_factory=list)
     trusted_proxies: list[str] = Field(default_factory=list)
+
+    @field_validator("trusted_proxies")
+    @classmethod
+    def _addresses_or_networks(cls, value: list[str]) -> list[str]:
+        for entry in value:
+            try:
+                ipaddress.ip_network(entry, strict=False)
+            except ValueError as exc:
+                raise ValueError(f"{entry!r} is not an IP address or network (e.g. 10.0.0.5 or 172.18.0.0/16)") from exc
+        return value
 
 
 class AuthSettings(Section):
@@ -77,6 +88,12 @@ class Settings(BaseSettings):
     dev_home: Path | None = None
     """Read agent folders under this home instead of the real one (TETHER_DEV_HOME, used by the dev stack)."""
     log_level: LogLevel = "INFO"
+    admin_username: str | None = None
+    admin_password_file: Path | None = None
+    """With admin_username, creates the admin at start-up from a file holding the password (TETHER_ADMIN_USERNAME and
+    TETHER_ADMIN_PASSWORD_FILE). The password itself is never taken from a variable or a flag."""
+    read_only: bool = False
+    """Refuse every plan and apply route (`tether serve --read-only`, TETHER_READ_ONLY)."""
     server: ServerSettings = Field(default_factory=ServerSettings)
     auth: AuthSettings = Field(default_factory=AuthSettings)
     profiles: list[ProfileSetting] = Field(default_factory=list)

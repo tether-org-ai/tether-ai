@@ -61,6 +61,7 @@ def connect(path: Path) -> sqlite3.Connection:
     try:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA foreign_keys=ON")
+        conn.execute("PRAGMA busy_timeout=30000")  # the server, the CLI and a migration may touch the file together
     except BaseException:
         conn.close()
         raise

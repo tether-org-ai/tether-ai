@@ -94,7 +94,7 @@ TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d
 
 | Release | Scope |
 |---|---|
-| **v0.1** | Read-only hub for all seven agents: sessions, search, viewer, export, MCP and skills matrices, accounts, admin sign-in, Docker image |
+| **v0.1** | Read-only hub for all nine agents: sessions, search, viewer, export, MCP and skills matrices, accounts, admin sign-in, Docker image |
 | **v0.2** | Safe writes for Claude and Codex: delete, prune, fork, transfer between agents, copy between accounts, session sharing |
 | **v0.3** | Writes for the other agents, handoff summaries, sync groups for MCP servers and skills |
 | **v1.0** | Windows support and complete documentation |

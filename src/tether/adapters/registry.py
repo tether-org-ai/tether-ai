@@ -7,6 +7,7 @@ disabled and reported; it never stops the app (NFR-MAINT-01).
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from importlib.metadata import EntryPoint, entry_points
+from pathlib import Path
 from typing import Any
 
 from tether.adapters.base import WRITE_CAPABILITIES, AgentAdapter
@@ -43,14 +44,17 @@ def load(
     entries: Iterable[EntryPoint] | None = None,
     *,
     disabled: Iterable[str] = (),
-    factory: Callable[[EntryPoint], Callable[[], Any]] = _factory,
+    factory: Callable[[EntryPoint], Callable[..., Any]] = _factory,
+    home: Path | None = None,
 ) -> Registry:
-    """Load every adapter entry point. `disabled` holds adapter ids switched off in the settings."""
+    """Load every adapter entry point. `disabled` holds adapter ids switched off in the settings. `home` makes the
+    adapters look for the agents' folders under that folder instead of the user's home (TETHER_DEV_HOME)."""
     registry = Registry()
     off = set(disabled)
     for entry in entries if entries is not None else entry_points(group=ENTRY_POINT_GROUP):
         try:
-            instance = factory(entry)()
+            make = factory(entry)
+            instance = make(home=home) if home is not None else make()
             if not isinstance(instance, AgentAdapter):
                 raise TypeError(f"{entry.value} does not implement the adapter contract")
             adapter_id = instance.id

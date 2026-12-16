@@ -5,6 +5,8 @@ from fastapi.testclient import TestClient
 
 from tether.api import create_app
 
+pytestmark = pytest.mark.usefixtures("gate_open")
+
 
 @pytest.fixture
 def client(tmp_path: Path) -> TestClient:
@@ -14,7 +16,7 @@ def client(tmp_path: Path) -> TestClient:
     (dist / "assets" / "app.js").write_text("console.log('app')")
     (dist / "favicon.svg").write_text("<svg/>")
     (tmp_path / "secret.txt").write_text("outside the build")
-    return TestClient(create_app(web_dist=dist))
+    return TestClient(create_app(web_dist=dist), base_url="http://localhost")
 
 
 def test_root_serves_index(client: TestClient) -> None:
@@ -45,6 +47,6 @@ def test_files_outside_the_build_are_never_served(client: TestClient) -> None:
 
 
 def test_no_build_means_api_only(tmp_path: Path) -> None:
-    client = TestClient(create_app(web_dist=tmp_path / "missing"))
+    client = TestClient(create_app(web_dist=tmp_path / "missing"), base_url="http://localhost")
     assert client.get("/").status_code == 404
     assert client.get("/api/health").status_code == 200

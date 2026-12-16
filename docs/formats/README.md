@@ -9,6 +9,7 @@ This folder is the **source of truth for how each agent stores sessions and acco
 | [cursor.md](cursor.md) | Cursor desktop, the `cursor-agent` / `agent` CLI | Cursor 3.34.14, CLI "grok 2.0.21" |
 | [opencode.md](opencode.md) | OpenCode CLI, OpenCode desktop | 2.5.1 (both) |
 | [antigravity.md](antigravity.md) | Antigravity desktop, `agy` CLI | Desktop 2.39.0, CLI 1.5.30 |
+| [copilot.md](copilot.md) | Copilot CLI and VS Code agent host, Copilot Chat in VS Code | Copilot agent 1.0.103 |
 
 > [!IMPORTANT]
 > **How much to trust each report.** Claude Code has 23 real transcripts and is well covered. The others were inspected on very small data (Codex: 1 session, OpenCode: 4, Antigravity: 2, Cursor: 3 desktop chats and 1 CLI session). Anything the data did not show is marked **TBV** (to be verified). The "Data still needed" list at the end says which sessions to create so the gaps can be closed before each adapter is finished.
@@ -27,6 +28,8 @@ This folder is the **source of truth for how each agent stores sessions and acco
 | OpenCode | `opencode` | CLI, desktop | One database through one service |
 | Antigravity | `antigravity` | Desktop | Own session folder `~/.gemini/antigravity/` |
 | Antigravity CLI | `antigravity-cli` | CLI | Own session folder `~/.gemini/antigravity-cli/`; shares the Google login and `~/.gemini/config` (projects, MCP, skills, workflows) with Antigravity (decided 14 December) |
+| Copilot CLI | `copilot-cli` | CLI, VS Code | One store `~/.copilot/session-state/`, shared by the `copilot` command and the VS Code agent host (`client_name` tells them apart) |
+| Copilot | `copilot` | VS Code | Own store in VS Code's `chatSessions/` folders |
 | Cursor | `cursor` | Desktop | Own store and login |
 | Cursor CLI | `cursor-cli` | CLI | Own store and login in `~/.grok`; shares only `~/.cursor` rules, skills and `mcp.json` |
 
@@ -44,6 +47,8 @@ MCP servers and skills are shown **per config file**, not per agent: Claude has 
 | OpenCode (CLI and desktop) | One SQLite database (WAL) | `~/.local/share/opencode/opencode.db` | Rows: `session_v2`, `session_message` (ordered by `seq`) | JSON in `session_message.data`; tool calls and reasoning inside `content[]` |
 | Antigravity desktop | One SQLite file per conversation, plus a JSONL transcript | `~/.gemini/antigravity/conversations/<id>.db`, `~/.gemini/antigravity/brain/<id>/.system_generated/logs/transcript.jsonl` | One `.db` per conversation (protobuf blobs, not encrypted) | Read `transcript.jsonl` (plain JSON lines); the protobuf steps are optional |
 | Antigravity CLI (`agy`) | Same layout, separate folder | `~/.gemini/antigravity-cli/...` | Same | Same |
+| Copilot CLI (and VS Code agent host) | JSONL event log plus a YAML metadata file | `~/.copilot/session-state/<id>/events.jsonl` and `workspace.yaml` | One folder per session; a tree of events linked by `parentId` | Stream the lines; map `user.message`, `assistant.message` and `tool.execution_*`; skip `model.*` and `hook.*` ([report](copilot.md)) |
+| Copilot Chat (VS Code) | JSONL patch log | `<VS Code user dir>/workspaceStorage/<hash>/chatSessions/<id>.jsonl` | One file per chat; line 1 is a snapshot, later lines patch it | Apply the patches in order. Message shapes not yet seen ([report](copilot.md)) |
 
 Session lists come from: the folder walk (Claude, Codex), the `threads` table (Codex, faster), `composerHeaders` (Cursor), `session_v2` (OpenCode), `conversation_summaries.db` (Antigravity: title, preview, step count, timestamps, workspace).
 

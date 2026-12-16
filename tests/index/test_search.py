@@ -1,0 +1,196 @@
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from tether.domain.identity import AccountInfo, Profile, SessionRef
+from tether.domain.session import SessionMeta, SessionSource
+from tether.index.db import open_index
+from tether.index.query import parse
+from tether.index.repo import Repo
+from tether.index.search import MARK_OFF, MARK_ON, Search, segments
+
+T0 = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+
+
+def profile(agent: str, pid: str, email: str | None = None, uuid: str | None = None) -> Profile:
+    account = AccountInfo(account_uuid=uuid, email=email) if uuid or email else None
+    return Profile(id=pid, agent=agent, kind="config-dir", root=Path("/r") / pid, account=account)
+
+
+def session(agent: str, pid: str, native: str, title: str, cwd: str, days: int, uuid: str | None = None) -> SessionMeta:
+    return SessionMeta(
+        ref=SessionRef(agent=agent, profile_id=pid, native_id=native),
+        title=title,
+        cwd=Path(cwd),
+        created_at=T0 + timedelta(days=days),
+        updated_at=T0 + timedelta(days=days),
+        message_count=2,
+        size_bytes=10,
+        account_uuid=uuid,
+        sources=[SessionSource(role="transcript", path=Path("/x"))],
+        fingerprint="f",
+    )
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Iterator[Repo]:
+    conn = open_index(tmp_path / "index.db")
+    r = Repo(conn)
+    r.upsert_profile(profile("claude", "claude:a", "me@x.com", "u1"))
+    r.upsert_profile(profile("codex", "codex:a", "other@y.org", "u2"))
+    yield r
+    conn.close()
+
+
+def add(repo: Repo, meta: SessionMeta, *texts: str) -> SessionMeta:
+    repo.upsert_session(meta)
+    repo.replace_messages(
+        meta.key, [(f"m{i}", "user" if i % 2 == 0 else "assistant", "t", t) for i, t in enumerate(texts)]
+    )
+    return meta
+
+
+def keys(page: object) -> list[str]:
+    return [r.session.ref.native_id for r in page.results]  # type: ignore[attr-defined]
+
+
+def test_a_word_finds_the_sessions_that_contain_it(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/w/a", 1), "the refresh token expires too early")
+    add(repo, session("claude", "claude:a", "s2", "Two", "/w/b", 2), "nothing relevant here")
+    page = Search(repo.conn).run(parse("refresh"))
+    assert keys(page) == ["s1"]
+    assert page.total == 1
+    hit = page.results[0].hits[0]
+    assert (hit.message_id, hit.role) == ("m0", "user")
+    assert any(seg.match and seg.text.lower() == "refresh" for seg in hit.snippet)
+
+
+def test_words_must_all_match_and_phrases_must_be_adjacent(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/w", 1), "rate limit exceeded for token bucket")
+    add(repo, session("claude", "claude:a", "s2", "Two", "/w", 2), "limit the rate of the token refresh")
+    assert set(keys(Search(repo.conn).run(parse("rate limit")))) == {"s1", "s2"}
+    assert keys(Search(repo.conn).run(parse('"rate limit"'))) == ["s1"]
+    assert keys(Search(repo.conn).run(parse("bucket refresh"))) == []
+
+
+def test_ranking_puts_the_stronger_match_first(repo: Repo) -> None:
+    add(
+        repo,
+        session("claude", "claude:a", "weak", "W", "/w", 1),
+        "a long message about many unrelated things " * 20 + "oauth",
+    )
+    add(repo, session("claude", "claude:a", "strong", "S", "/w", 2), "oauth oauth oauth")
+    assert keys(Search(repo.conn).run(parse("oauth"))) == ["strong", "weak"]
+
+
+def test_only_the_best_three_hits_of_a_session_are_kept(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/w", 1), *[f"needle number {i}" for i in range(8)])
+    page = Search(repo.conn).run(parse("needle"))
+    assert len(page.results) == 1
+    assert len(page.results[0].hits) == 3
+
+
+def test_filters_narrow_the_sessions(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "c1", "C", "/work/Billing-API", 10, "u1"), "deploy the service")
+    add(repo, session("codex", "codex:a", "x1", "X", "/work/etl", 40, "u2"), "deploy the service")
+    search = Search(repo.conn)
+    assert set(keys(search.run(parse("deploy")))) == {"c1", "x1"}
+    assert keys(search.run(parse("deploy agent:codex"))) == ["x1"]
+    assert set(keys(search.run(parse("deploy agent:codex agent:claude")))) == {"c1", "x1"}
+    assert keys(search.run(parse("deploy project:billing"))) == ["c1"], "project matches anywhere in the path, any case"
+    assert keys(search.run(parse("deploy account:me@x.com"))) == ["c1"]
+    assert keys(search.run(parse("deploy account:OTHER"))) == ["x1"]
+    assert keys(search.run(parse("deploy after:2026-12-20"))) == ["x1"]
+    assert keys(search.run(parse("deploy after:2027-02-01"))) == []
+
+
+def test_a_percent_or_underscore_in_a_filter_is_literal(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/work/my_repo", 1), "hello world")
+    add(repo, session("claude", "claude:a", "s2", "Two", "/work/myXrepo", 1), "hello world")
+    assert keys(Search(repo.conn).run(parse("hello project:my_repo"))) == ["s1"]
+    assert keys(Search(repo.conn).run(parse("hello project:%"))) == []
+
+
+def test_an_account_filter_also_matches_a_desktop_account_that_lists_the_session(repo: Repo) -> None:
+    repo.upsert_profile(profile("claude", "claude:desktop/u9/o", "desk@z.com", "u9"))
+    meta = session("claude", "claude:a", "s1", "One", "/w", 1).model_copy(update={"listed_in": ["claude:desktop/u9/o"]})
+    add(repo, meta, "hello shared")
+    assert keys(Search(repo.conn).run(parse("hello account:desk@z.com"))) == ["s1"]
+
+
+def test_filters_alone_list_sessions_newest_first_and_hidden_ones_never_show(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "old", "Old", "/w", 1), "x")
+    add(repo, session("claude", "claude:a", "new", "New", "/w", 9), "x")
+    gone = add(repo, session("claude", "claude:a", "gone", "Gone", "/w", 5), "x")
+    repo.conn.execute("UPDATE sessions SET hidden = 1 WHERE key = ?", (gone.key,))
+    page = Search(repo.conn).run(parse("agent:claude"))
+    assert keys(page) == ["new", "old"]
+    assert page.results[0].hits == []
+    assert keys(Search(repo.conn).run(parse("x"))) == ["new", "old"]
+
+
+def test_paging_and_the_total(repo: Repo) -> None:
+    for i in range(7):
+        add(repo, session("claude", "claude:a", f"s{i}", "T", "/w", i), "common word")
+    search = Search(repo.conn)
+    first = search.run(parse("common"), limit=3)
+    rest = search.run(parse("common"), limit=3, offset=3)
+    assert first.total == rest.total == 7
+    assert len(first.results) == 3
+    assert len(rest.results) == 3
+    assert not set(keys(first)) & set(keys(rest))
+
+
+def test_markup_in_messages_is_returned_as_data_not_html(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/w", 1), "<script>alert(1)</script> needle here")
+    hit = Search(repo.conn).run(parse("needle")).results[0].hits[0]
+    assert "".join(seg.text for seg in hit.snippet).count("<script>") == 1
+    assert [seg.text for seg in hit.snippet if seg.match] == ["needle"]
+    assert MARK_ON not in "".join(seg.text for seg in hit.snippet)
+
+
+def test_segments_split_on_the_markers() -> None:
+    out = segments(f"a {MARK_ON}b{MARK_OFF} c")
+    assert [(s.text, s.match) for s in out] == [("a ", False), ("b", True), (" c", False)]
+    assert segments("") == []
+
+
+def test_hostile_input_returns_nothing_instead_of_failing(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/w", 1), "plain text")
+    for raw in ['"', "AND OR", "NEAR(x y)", "a:b:c", "'; DROP TABLE sessions; --", "*"]:
+        Search(repo.conn).run(parse(raw))
+    assert repo.conn.execute("SELECT count(*) FROM sessions").fetchone()[0] == 1
+
+
+def test_title_and_path_matches_go_above_stronger_text_hits(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "text", "Unrelated", "/w/x", 9), "billing billing billing billing")
+    add(repo, session("claude", "claude:a", "titled", "Fix billing bug", "/w/y", 1), "nothing about it in the messages")
+    add(repo, session("claude", "claude:a", "pathy", "Other", "/work/billing-api", 2), "also nothing here")
+    page = Search(repo.conn).run(parse("billing"))
+    assert keys(page) == ["pathy", "titled", "text"], "title and path matches first, newest first, then text hits"
+    assert [r.title_match for r in page.results] == [True, True, False]
+    assert page.results[0].hits == [], "a title-only match has no text hits"
+    assert page.total == 3
+
+
+def test_a_session_found_by_title_and_by_text_appears_once_with_its_hits(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "both", "Billing cleanup", "/w", 1), "we fixed billing today")
+    add(repo, session("claude", "claude:a", "other", "Misc", "/w", 2), "billing too")
+    page = Search(repo.conn).run(parse("billing"))
+    assert keys(page) == ["both", "other"]
+    assert page.results[0].title_match is True
+    assert len(page.results[0].hits) == 1
+    assert page.results[1].title_match is False
+
+
+def test_title_matching_needs_every_term_and_respects_filters_and_literal_wildcards(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "Fix billing bug", "/w", 1), "zzz")
+    add(repo, session("codex", "codex:a", "s2", "Fix billing bug", "/w", 2), "zzz")
+    assert keys(Search(repo.conn).run(parse("billing bug"))) == ["s2", "s1"]
+    assert keys(Search(repo.conn).run(parse("billing deploy"))) == []
+    assert keys(Search(repo.conn).run(parse("billing agent:claude"))) == ["s1"]
+    assert keys(Search(repo.conn).run(parse("b%g"))) == [], "a percent sign is not a wildcard"
+    assert keys(Search(repo.conn).run(parse("b_g"))) == [], "an underscore is not a wildcard"
+    assert keys(Search(repo.conn).run(parse('"billing bug"'))) == ["s2", "s1"]

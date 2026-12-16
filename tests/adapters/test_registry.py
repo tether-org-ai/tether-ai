@@ -19,7 +19,7 @@ def factory(tmp_path: Path) -> Any:
 
     def make(ep: EntryPoint) -> Any:
         if ep.name == "good":
-            return lambda: FakeAdapter(tmp_path)
+            return lambda **_: FakeAdapter(tmp_path)
         if ep.name == "partial":
             return lambda: Broken()
         if ep.name == "twin":
@@ -67,3 +67,18 @@ def test_capability_checks_and_read_only_downgrade(factory: Any) -> None:
 def test_the_real_entry_point_group_loads_without_error() -> None:
     registry = load()
     assert registry.failures == {}
+
+
+def test_a_home_is_handed_to_every_adapter_and_only_when_one_is_given(tmp_path: Path) -> None:
+    seen: list[dict[str, Any]] = []
+
+    def make(ep: EntryPoint) -> Any:
+        def build(**kwargs: Any) -> FakeAdapter:
+            seen.append(kwargs)
+            return FakeAdapter(tmp_path)
+
+        return build
+
+    load([entry("good")], factory=make)
+    load([entry("good")], factory=make, home=tmp_path / "dev-home")
+    assert seen == [{}, {"home": tmp_path / "dev-home"}]

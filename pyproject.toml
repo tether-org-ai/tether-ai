@@ -21,6 +21,7 @@ classifiers = [
     "Topic :: Software Development",
 ]
 dependencies = [
+    "argon2-cffi>=25.1.0",
     "fastapi>=0.168.0",
     "pydantic>=2.13",
     "pydantic-settings>=2.16.4",
@@ -28,6 +29,7 @@ dependencies = [
     "structlog>=26.1.0",
     "typer>=0.29",
     "uvicorn[standard]>=0.57.0",
+    "watchfiles>=1.3.0",
 ]
 
 [project.urls]
@@ -102,7 +104,8 @@ python_version = "3.11"
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]   # tests import shared helpers as tests.<module>
-addopts = ["--strict-markers", "--cov=tether", "--cov-report=term-missing:skip-covered"]
+addopts = ["--strict-markers", "-m", "not benchmark", "--cov=tether", "--cov-report=term-missing:skip-covered"]
+markers = ["benchmark: slow performance checks against a large synthetic corpus; run with `make bench`"]
 filterwarnings = ["error"]
 
 [tool.coverage.run]
