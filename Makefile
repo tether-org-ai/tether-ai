@@ -11,7 +11,7 @@ COMPOSE := docker compose -f docker/compose.dev.yaml
 RUN     := $(COMPOSE) run --rm --no-deps tools
 
 .DEFAULT_GOAL := help
-.PHONY: help setup hooks dev dev-real stop logs shell lint test bench check build docs clean
+.PHONY: help setup hooks dev dev-real stop logs shell lint test bench openapi check build docs clean
 
 help: ## Show this list
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -51,6 +51,9 @@ test: ## Run the test suites
 
 bench: ## Run the performance benchmarks (search over 10,000 synthetic sessions)
 	$(RUN) uv run --frozen pytest -m benchmark --no-cov -s -q
+
+openapi: ## Export the API's OpenAPI document (web/openapi.json) and regenerate the web app's typed client
+	$(RUN) bash -c 'uv run --frozen tether dev export-openapi && pnpm --dir web api'
 
 check: lint test ## Lint and test: what runs before every commit
 
