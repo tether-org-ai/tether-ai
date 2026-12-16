@@ -1,9 +1,13 @@
 """Opening the browser on this machine when `tether serve` starts (SDD 11.2.1).
 
-Only the server knows the page worth opening: with no admin yet that is the setup link, whose one-time code is made at
-start-up and lives nowhere else; with an admin it is the home page. So `tether serve` does not open the browser itself.
-It asks, through one environment variable, and the server opens the right page once it has made its choice. Tests, the
-container and `--no-browser` never ask.
+Only the server knows which page is worth opening: the setup page while there is no admin, the home page once there is
+one. So `tether serve` does not open the browser itself. It asks, through one environment variable, and the server opens
+the right page once it has made its choice. Tests, the container and `--no-browser` never ask.
+
+The address handed to the browser never carries a secret. `webbrowser.open` runs the user's browser or `xdg-open` with
+the address as a program argument, and any other user of the machine can read a program's arguments (`ps`,
+`/proc/<pid>/cmdline`). The one-time setup code exists to keep those users out, so it is printed on the console for its
+owner to type, and is not part of what is opened.
 """
 
 import os

@@ -5,6 +5,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from tests.api.test_login import CHEAP, GOOD
 from tether.adapters.registry import Registry
 from tether.api import launch
 from tether.api.app import create_app
@@ -12,7 +13,6 @@ from tether.infra import history_db
 from tether.infra.settings import Settings
 from tether.services.auth.store import AdminStore
 from tether.services.container import Services, build_services
-from tests.api.test_login import CHEAP, GOOD
 
 
 def services_for(home: Path, *, admin: bool) -> Services:
@@ -35,15 +35,19 @@ def wait_for(opened: list[str], count: int = 1) -> None:
         time.sleep(0.01)
 
 
-def test_with_no_admin_the_browser_opens_on_the_setup_link_with_its_code(
+def test_with_no_admin_the_browser_opens_the_setup_page_and_never_receives_the_code(
     tmp_path: Path, browser: list[str], capsys: pytest.CaptureFixture[str]
 ) -> None:
+    """The address goes to the browser launcher as a program argument, which other users of the machine can read."""
     launch.request_browser()
     start(services_for(tmp_path / "home", admin=False))
     wait_for(browser)
-    assert len(browser) == 1
-    assert browser[0].startswith("http://127.0.0.1:8765/setup#code=")
-    assert browser[0] in capsys.readouterr().err, "the console shows the same link the browser opens"
+    assert browser == ["http://127.0.0.1:8765/setup"]
+    console = capsys.readouterr().err
+    code = console.split("enter this setup code: ")[1].splitlines()[0]
+    assert len(code) >= 40
+    assert code not in browser[0], "the secret is on the console only"
+    assert f"http://127.0.0.1:8765/setup#code={code}" in console, "the printed link still works for the person"
 
 
 def test_with_an_admin_the_browser_opens_the_home_page(tmp_path: Path, browser: list[str]) -> None:

@@ -518,7 +518,7 @@ sequenceDiagram
   X->>X: create a cached, isolated environment
   X->>T: run the `tether-hub` command
   T->>T: detect agents, open ~/.tether, start server on 127.0.0.1:8765
-  T-->>U: opens /setup#code=… on first run (create the admin), /login after that
+  T-->>U: opens /setup on first run (the code is printed on the console; create the admin), /login after that
 ```
 
 The user needs no Node.js and no clone: the wheel already contains the built React app.

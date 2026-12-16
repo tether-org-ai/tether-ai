@@ -99,7 +99,7 @@ def serve(
             # here. The setup link is printed on the console either way.
             threading.Timer(1.0, webbrowser.open, args=(url,)).start()
         else:
-            launch.request_browser()  # the server opens the setup link, or the home page once an admin exists
+            launch.request_browser()  # the server opens the setup page, or the home page once an admin exists
     uvicorn.run(
         "tether.api:create_app",
         factory=True,

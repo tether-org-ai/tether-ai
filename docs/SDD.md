@@ -690,14 +690,15 @@ sequenceDiagram
   participant S as tether serve
   participant B as Browser
   S->>S: No admin in history.db → make a one-time setup code (32 random bytes)
-  S-->>U: Console and log: "Set up Tether.ai at http://127.0.0.1:8765/setup#code=…"
-  S->>B: Opens that URL (local runs only)
+  S-->>U: Console and log: the setup code, and the link http://127.0.0.1:8765/setup#code=…
+  S->>B: Opens http://127.0.0.1:8765/setup, without the code (local runs only)
+  U->>B: Types the code from the console, or opens the printed link instead
   B->>S: POST /api/auth/setup {code, username, password}
   S->>S: Check the code, hash the password (Argon2id), store the admin, discard the code
   S-->>B: Session cookie → /welcome
 ```
 
-1. At start-up, if `history.db` has no admin, the server makes a **setup code**, keeps it in memory, prints the setup URL to the console and the log, and (when it opens a browser) opens `/setup#code=<code>`. The fragment never reaches server logs. A new code is made at every start until the admin exists.
+1. At start-up, if `history.db` has no admin, the server makes a **setup code**, keeps it in memory, prints the setup code and the setup URL (`/setup#code=<code>`) to the console and the log, and, when it opens a browser, opens plain `/setup`. **The code is never put in what the browser launcher receives**: on Linux and macOS that is a program argument, which any other user of the machine can read with `ps`, and the code exists to keep exactly those users out. The setup screen has a code field, and it fills it from a `#code=` fragment when the person opens the printed link instead (the fragment never reaches server logs). A new code is made at every start until the admin exists.
 2. `POST /api/auth/setup` needs the code. Without it, nobody who merely reaches the port (a neighbour on the LAN, a container exposed by mistake) can claim the instance: this replaces Portainer's "create the admin within 5 minutes" timeout with a secret only the person who started the server can read.
 3. The username is 3–32 characters (`[a-z0-9._-]`). The password is 12–256 characters and is checked against a small built-in list of common passwords. The web form shows a strength meter but enforces only these rules.
 4. After setup, `/api/auth/setup` returns `409 ALREADY_SET_UP` forever.
