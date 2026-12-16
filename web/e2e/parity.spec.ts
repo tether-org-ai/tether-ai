@@ -1,0 +1,103 @@
+import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { expect, test } from "@playwright/test";
+import pixelmatch from "pixelmatch";
+import { PNG } from "pngjs";
+
+import { NOW, respond, SEARCH_QUERY, VIEWED_KEY } from "./design-data";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const boards = JSON.parse(readFileSync(join(root, ".design/boards.json"), "utf8")) as {
+  file: string;
+  width: number;
+  height: number;
+}[];
+
+export type Screen = "sessions" | "viewer" | "search" | "skills" | "mcp" | "accounts" | "history" | "welcome";
+
+/** Which board and route each screen is, in the board's own size. */
+const SCREENS: Record<Screen, { board: string; route: string }> = {
+  sessions: { board: "00-sessions.html", route: "/" },
+  viewer: { board: "01-session-viewer-prune-mode.html", route: `/sessions/${encodeURIComponent(VIEWED_KEY)}` },
+  search: { board: "05-search.html", route: `/search?q=${encodeURIComponent(SEARCH_QUERY)}` },
+  skills: { board: "06-skills.html", route: "/skills/frontend-design" },
+  mcp: { board: "07-mcp-servers-copy-preview.html", route: "/mcp" },
+  accounts: { board: "08-accounts.html", route: "/accounts" },
+  history: { board: "09-history-and-trash.html", route: "/history" },
+  welcome: { board: "10-first-run.html", route: "/welcome" },
+};
+
+/**
+ * The share of pixels that may differ from the board (pixelmatch, threshold 0.1) before a screen fails. A budget
+ * only goes down: each screen's task sets it to what the finished screen measures, and the remaining difference is
+ * what the app cannot show in release 1 (prune mode, the copy preview and the history rows are release 2).
+ */
+export const PARITY_BUDGET: Record<Screen, number> = {
+  sessions: 1,
+  viewer: 1,
+  search: 1,
+  skills: 1,
+  mcp: 1,
+  accounts: 1,
+  history: 1,
+  welcome: 1,
+};
+
+const only = process.env.PARITY_ONLY?.split(",");
+
+for (const [name, { board, route }] of Object.entries(SCREENS) as [Screen, (typeof SCREENS)[Screen]][]) {
+  const size = boards.find((b) => b.file === board);
+  if (size === undefined) throw new Error(`run "pnpm design:boards" first: no board ${board}`);
+  test.describe(name, () => {
+    test.skip(only !== undefined && !only.includes(name), "not selected by PARITY_ONLY");
+    test.use({ viewport: { width: size.width, height: size.height } });
+
+    test(`matches its board`, async ({ page }) => {
+      const dir = join(root, "test-results/parity", name);
+      mkdirSync(dir, { recursive: true });
+
+      // The board, from the unpacked design.
+      await page.goto(`file://${join(root, ".design", board)}`);
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(800);
+      const design = await page.screenshot({ path: join(dir, "design.png"), animations: "disabled" });
+
+      // The app, with the demo data and a fixed clock.
+      await page.clock.setFixedTime(NOW);
+      await page.route(
+        (url) => url.pathname.startsWith("/api/"),
+        async (route) => {
+          const url = new URL(route.request().url());
+          if (url.pathname === "/api/events") {
+            await route.fulfill({
+              status: 200,
+              headers: { "content-type": "text/event-stream" },
+              body: "event: ready\ndata: {}\n\n",
+            });
+            return;
+          }
+          await route.fulfill({ json: respond(route.request().method(), url.pathname) });
+        },
+      );
+      await page.goto(route);
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(500);
+      const app = await page.screenshot({ path: join(dir, "app.png"), animations: "disabled" });
+
+      const a = PNG.sync.read(design);
+      const b = PNG.sync.read(app);
+      expect([b.width, b.height]).toEqual([a.width, a.height]);
+      const diff = new PNG({ width: a.width, height: a.height });
+      const different = pixelmatch(a.data, b.data, diff.data, a.width, a.height, { threshold: 0.1 });
+      writeFileSync(join(dir, "diff.png"), PNG.sync.write(diff));
+      const ratio = different / (a.width * a.height);
+      console.log(
+        `parity ${name.padEnd(9)} ${(ratio * 100).toFixed(2).padStart(6)}%  (budget ${String(PARITY_BUDGET[name] * 100)}%)`,
+      );
+      expect(ratio).toBeLessThanOrEqual(PARITY_BUDGET[name]);
+    });
+  });
+}
