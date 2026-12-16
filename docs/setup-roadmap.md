@@ -118,15 +118,15 @@ Repo → **Settings → Advanced Security** (called "Code security" on some acco
 
 ## Phase 6 · PyPI
 
-- [ ] Create an account at `https://pypi.org/account/register/` and turn on two-factor authentication (PyPI requires it to publish).
-- [ ] Create a **pending trusted publisher**: Account → **Publishing** → GitHub tab:
+- [x] Create an account at `https://pypi.org/account/register/` and turn on two-factor authentication (PyPI requires it to publish).
+- [x] Create a **pending trusted publisher**: Account → **Publishing** → GitHub tab:
 
   | Field | Value |
   |---|---|
   | PyPI project name | `tether-hub` |
   | Owner | `tether-org-ai` |
   | Repository name | `tether-ai` |
-  | Workflow name | `release.yml` |
+  | Workflow name | `publish.yml` |
   | Environment name | `pypi` |
 
 - [ ] Optional: repeat the same steps on `https://test.pypi.org` to rehearse a release without touching the real index.
@@ -134,7 +134,7 @@ Repo → **Settings → Advanced Security** (called "Code security" on some acco
 > [!WARNING]
 > A pending publisher **does not reserve the name**. If someone registers it before our first publish, the publisher is invalidated and you redo this step with a new name. That's one reason to reach v0.1.0 quickly.
 
-No API token is needed: PyPI trusts our `release.yml` through OIDC.
+No API token is needed: PyPI trusts our `publish.yml` through OIDC. It is `publish.yml`, not `release.yml`: PyPI refuses a reusable workflow as a trusted publisher, so the publish steps live in their own top-level workflow, which `release.yml` starts once release-please has made the release.
 
 ## Phase 7 · Release environment
 
@@ -143,6 +143,8 @@ Repo → **Settings → Environments → New environment** → `pypi`:
 - [x] **Required reviewers:** add yourself. Every PyPI publish then waits for your click.
 - [x] Leave **Prevent self-review** unticked (you're the only reviewer).
 - [x] **Deployment branches and tags:** Selected branches → add `main`.
+
+That is why `publish.yml` always runs on `main` and checks the release tag out inside its jobs, after checking that the tag's commit is on `main`.
 
 ## Phase 8 · After the first CI run
 
@@ -180,7 +182,8 @@ When the last tier is merged, release-please opens a PR named `chore(main): rele
 
 - [ ] On that PR, click **Approve workflows to run**. GitHub holds CI for PRs opened by the bot token.
 - [ ] Read the version and changelog, then merge with **Create a merge commit**.
-- [ ] Watch **Actions → release**. When the `pypi` job waits, click **Review deployments → Approve**.
+- [ ] Watch **Actions → release**: its `publish` job starts **Actions → publish** for the new tag. When that run's `pypi` job waits, click **Review deployments → Approve**. The image and the website are published only after PyPI took the wheel.
+- [ ] If a publish fails halfway (say PyPI took the wheel and the image failed), re-run the failed jobs of that **publish** run, or start **publish** again from `main` with the same tag. PyPI skips the files it already has.
 - [ ] After the first image push: org → **Packages** → the image → **Package settings**:
   - [ ] Change visibility to **Public**.
   - [ ] Check it is linked to the `tether-ai` repo.

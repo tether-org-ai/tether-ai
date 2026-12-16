@@ -65,7 +65,7 @@ flowchart LR
     subgraph ACT["⚙️ GitHub Actions"]
       ci["ci.yml<br/>lint · test · build · docs check"]
       rel["release.yml<br/>release-please"]
-      pub["release jobs<br/>wheel · image · website"]
+      pub["publish.yml<br/>wheel · image · website"]
       night["nightly.yml<br/>perf · e2e macOS · audit"]
     end
     pages["GitHub Pages<br/>docs website"]
@@ -100,9 +100,9 @@ flowchart LR
 
 | Channel | Command | For whom | Built by |
 |---|---|---|---|
-| PyPI wheel | `uvx tether-hub` | Developers on their own laptop (the main path) | `release.yml` → `uv build` → trusted publishing |
-| Docker image | `docker compose up -d` | Homelab and dev servers, people who don't want Python | `release.yml` → `docker buildx` → GHCR |
-| Docs website | open the URL | Everyone, before and after installing | `release.yml` → Astro Starlight → GitHub Pages |
+| PyPI wheel | `uvx tether-hub` | Developers on their own laptop (the main path) | `publish.yml` → `uv build` → trusted publishing |
+| Docker image | `docker compose up -d` | Homelab and dev servers, people who don't want Python | `publish.yml` → `docker buildx` → GHCR |
+| Docs website | open the URL | Everyone, before and after installing | `publish.yml` → Astro Starlight → GitHub Pages |
 
 > [!TIP]
 > **🎓 Lesson: one source, many outputs.** Everything users receive is *built* from the repository by automation. Nobody uploads a wheel or an image from a laptop. If a release is wrong, you fix the source and release again; you never patch the artifact by hand. This is what "reproducible" means in practice.
@@ -689,8 +689,9 @@ mkdir -p ~/.tether \
 |---|---|---|---|
 | `ci.yml` | Pull request, push to `dev` or `main` | lint · type check · Python tests (Linux × 3.11–3.13, required; macOS × 3.12, informational) · web tests · Playwright · build wheel + smoke test · Docker build (no push) · `make docs-check` | ✅ Yes |
 | `commits.yml` | Pull request | **Every commit** in the PR is a Conventional Commit (commitlint). The PR title is free text | ✅ Yes |
-| `release.yml` | Push to `main` | release-please; on release: PyPI, GHCR, attestations, release assets, **website to GitHub Pages** | — |
-| `docs.yml` | Pull request touching `docs/**` or `site/**`; manual | PR: build the site and check links, no deploy. Manual run: rebuild and deploy from a chosen ref (default: the latest release tag) | ✅ Yes, on PRs that touch docs |
+| `release.yml` | Push to `main` | release-please; on release: dispatch `publish.yml` for the new tag | — |
+| `publish.yml` | Dispatched by `release.yml`; manual dry run | tag check → wheel → PyPI (approval) → GHCR image + attestation, **website to GitHub Pages** | — |
+| `docs.yml` | Pull request touching `docs/**` or `site/**`; manual | PR: build the site and check links, no deploy. Manual run: rebuild and deploy a release tag that is on `main` (default: the latest) | ✅ Yes, on PRs that touch docs |
 | `nightly.yml` | Daily 02:00 UTC | benchmarks · Playwright on macOS · real-agent job · `pip-audit` · `pnpm audit` · `edge` image | — |
 | `codeql.yml` | PR + weekly | CodeQL for Python, JS/TS and Actions | ✅ Yes |
 | `scorecard.yml` | Weekly | OpenSSF Scorecard (supply-chain health score) | — |
@@ -706,11 +707,10 @@ flowchart TD
   C --> D["Create a merge commit<br/>every task commit kept"]
   D --> E["release.yml runs release-please"]
   E --> F["Release PR opened/updated<br/>'chore(main): release 0.2.0'<br/>bumps version + CHANGELOG"]
-  F -->|maintainer merges when ready| G["Tag v0.2.0 + GitHub Release"]
-  G --> H["build wheel → PyPI<br/>(trusted publishing)"]
-  G --> I["buildx → GHCR<br/>0.2.0 · 0.2 · latest"]
-  G --> J["attach wheel, SBOM,<br/>attestations to release"]
-  G --> K["build site/ from the tag<br/>→ GitHub Pages"]
+  F -->|maintainer merges when ready| G["Tag v0.2.0 + GitHub Release<br/>release.yml dispatches publish.yml"]
+  G --> H["check tag · build wheel → PyPI<br/>(trusted publishing, approval)"]
+  H --> I["buildx → GHCR<br/>0.2.0 · 0.2 · latest + attestation"]
+  H --> K["build site/ from the tag<br/>→ GitHub Pages"]
 ```
 
 ### 9.3 A CI workflow, annotated
@@ -785,7 +785,7 @@ jobs:
 
 | Need | How | Why not a token |
 |---|---|---|
-| Publish to PyPI | **Trusted publishing**: PyPI trusts our `release.yml` through OIDC (`id-token: write`) | No long-lived PyPI token to leak |
+| Publish to PyPI | **Trusted publishing**: PyPI trusts our `publish.yml` through OIDC (`id-token: write`) | No long-lived PyPI token to leak |
 | Push to GHCR | The built-in `GITHUB_TOKEN` with `packages: write` | Expires when the job ends |
 | Deploy Pages | `pages: write` + `id-token: write` on the `site` job only | Same |
 | Manual approval for releases | GitHub **environment** `pypi` with a required reviewer | A human confirms each publish |
@@ -870,7 +870,9 @@ gitGraph
         { "type": "perf", "section": "Performance" },
         { "type": "docs", "section": "Documentation", "hidden": true }
       ],
-      "extra-files": ["web/package.json"]   // keep the UI's version in step
+      "extra-files": [                       // keep the tether-hub entry in uv.lock in step (CI runs uv sync --locked)
+        { "type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name=='tether-hub')].version" }
+      ]
     }
   }
 }
@@ -879,55 +881,62 @@ gitGraph
 ```yaml
 # .github/workflows/release.yml (core)
 on: { push: { branches: [main] } }
-permissions: { contents: write, pull-requests: write }
+permissions: { contents: read }
 jobs:
   release-please:
     runs-on: ubuntu-latest
+    permissions: { contents: write, issues: write, pull-requests: write }
     outputs:
       created: ${{ steps.rp.outputs.release_created }}
       tag: ${{ steps.rp.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@v4
-        id: rp
+      - id: rp
+        uses: googleapis/release-please-action@<sha> # v5
         with:
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
 
+  publish:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    permissions: { actions: write }       # may start a workflow, nothing else
+    runs-on: ubuntu-latest
+    steps:
+      - env: { GH_TOKEN: "${{ github.token }}", TAG: "${{ needs.release-please.outputs.tag }}" }
+        run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"
+```
+
+```yaml
+# .github/workflows/publish.yml (core)
+on:
+  workflow_dispatch:
+    inputs:
+      tag: { required: true, type: string }
+      dry_run: { type: boolean, default: false }   # build and test everything, publish nothing
+permissions: {}
+concurrency: { group: publish, cancel-in-progress: false }
+jobs:
+  guard:      # checkout main; run main's scripts/check_release_tag.py on the tag's files:
+              # vX.Y.Z, pyproject.toml and uv.lock agree, the commit is on main. Outputs version, minor, sha.
+  build:      # needs guard; checkout that sha; web app + uv build; smoke-test the wheel; upload "dist"
   pypi:
-    needs: release-please
-    if: needs.release-please.outputs.created == 'true'
-    environment: pypi                     # requires a maintainer's approval
-    permissions: { id-token: write }      # trusted publishing
-    runs-on: ubuntu-latest
+    needs: [guard, build]
+    if: ${{ !inputs.dry_run }}
+    environment: pypi                     # requires the maintainer's approval
+    permissions: { id-token: write }      # trusted publishing, nothing else
     steps:
-      - uses: actions/checkout@v4
-      - run: make build
-      - uses: pypa/gh-action-pypi-publish@release/v1
-
-  image:
-    needs: release-please
-    if: needs.release-please.outputs.created == 'true'
-    # docker/setup-qemu-action, setup-buildx-action, login-action (ghcr.io),
-    # metadata-action (semver tags), build-push-action (amd64 + arm64),
-    # actions/attest-build-provenance
-
-  site:                                   # the website ships with the release
-    needs: release-please
-    if: needs.release-please.outputs.created == 'true'
-    permissions: { contents: read, pages: write, id-token: write }
-    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ needs.release-please.outputs.tag }}" }   # docs exactly as released
-      - uses: withastro/action@v3         # sync docs, build site/, upload the Pages artifact
-        with: { path: site }
-      - id: d
-        uses: actions/deploy-pages@v4
+      - uses: actions/download-artifact@<sha> # v8
+        with: { name: dist, path: dist }
+      - uses: pypa/gh-action-pypi-publish@<sha> # v1
+        with: { skip-existing: true }     # a re-run after a partial failure does not fail
+  image:      # needs pypi (or a dry run): smoke-test amd64, then push amd64 + arm64 as X.Y.Z, X.Y, latest
+              # to ghcr.io/tether-org-ai/tether-ai with actions/attest-build-provenance
+  site:       # same condition: checkout the sha, ./.github/actions/build-site
+  pages:      # needs site, not on a dry run: environment github-pages, actions/deploy-pages
 ```
 
 > [!IMPORTANT]
-> **Why the site is a job inside `release.yml`, not a separate workflow listening for `release: published`.** release-please creates the release with the built-in `GITHUB_TOKEN`, and GitHub does not start new workflow runs from events made with that token (only `workflow_dispatch` and `repository_dispatch` are exceptions). A `docs.yml` waiting for `release: published` would never run. Putting every publish step in the same workflow avoids the problem and keeps one release = one run.
+> **Why `release.yml` dispatches a separate `publish.yml`.** Two GitHub and PyPI rules decide it. release-please creates the release with the built-in `GITHUB_TOKEN`, and GitHub starts no workflow from events made with that token, except `workflow_dispatch` and `repository_dispatch`: a workflow waiting for `release: published` would never run. And PyPI refuses a reusable workflow (`workflow_call`) as a trusted publisher. So the publish steps live in a top-level workflow that `release.yml` starts with `gh workflow run`, on `main` because the `pypi` and `github-pages` environments deploy only from `main`. It builds the tag's commit, which its first job checks is on `main`. One release is still one publish run, and the image and the site wait for PyPI, so nothing else goes out for a version PyPI did not take.
 
 > [!TIP]
 > **🎓 Lesson: releases are boring on purpose.** A release is "merge a PR". The version number, changelog, tag, GitHub release, PyPI upload, Docker push and website all follow from it. When releasing is boring, you release often, and small releases are easy to debug.
@@ -967,8 +976,8 @@ flowchart LR
 |---|---|
 | A pull request touches `docs/` or `site/` | `docs.yml` builds it and checks links. Nothing is published |
 | A phase PR is merged into `main` | Nothing yet. The change waits for the next release |
-| A release is cut (release PR merged) | `release.yml` builds the site from the new tag and publishes it, next to PyPI and GHCR |
-| Urgent doc fix between releases | Run `docs.yml` by hand with ref `main`. Only safe when `main` documents nothing unreleased yet; otherwise wait for the next release |
+| A release is cut (release PR merged) | `publish.yml` (started by `release.yml`) builds the site from the new tag and publishes it, after PyPI and next to GHCR |
+| Urgent doc fix between releases | Cut a patch release. `docs.yml` publishes release tags only, so the site never shows docs for code nobody can install |
 | Re-publish the current release (e.g. after a theme fix) | Run `docs.yml` by hand with an empty ref: it rebuilds from the latest release tag |
 
 So the website always matches what `uvx tether-hub` installs today. A user never reads about a feature that isn't released yet.
@@ -1025,7 +1034,7 @@ export default defineConfig({
 });
 ```
 
-The release deploy is the `site` job in `release.yml` (section 10.2). `docs.yml` covers the other two cases, PR checks and manual runs:
+The release deploy is the `site` and `pages` jobs in `publish.yml` (section 10.2). `docs.yml` covers the other two cases, PR checks and manual runs:
 
 ```yaml
 # .github/workflows/docs.yml (core)
@@ -1316,7 +1325,7 @@ Build in this order. Each milestone ends with something that runs, and teaches a
 - [ ] Settings → General → Features: Issues on, Wiki, Projects and Discussions off
 - [ ] Repo public (Pages and branch rules need it on the Free plan)
 - [ ] Settings → Pages → Source: GitHub Actions
-- [ ] PyPI: pick a free project name, add a pending trusted publisher for `release.yml` + environment `pypi` (it does not reserve the name until the first publish)
+- [ ] PyPI: pick a free project name, add a pending trusted publisher for `publish.yml` + environment `pypi` (it does not reserve the name until the first publish)
 - [ ] Environment `pypi` with a required reviewer
 - [ ] Private vulnerability reporting enabled
 - [ ] Dependabot alerts and security updates enabled
@@ -1332,7 +1341,7 @@ Build in this order. Each milestone ends with something that runs, and teaches a
 - [ ] Acceptance criteria for this release pass (SRS section 13)
 - [ ] For risky releases: RC published and tested by at least one other person
 - [ ] Release PR: click **Approve workflows to run**, then check the version and changelog read well
-- [ ] Merge → watch `release.yml` → approve the `pypi` environment
+- [ ] Merge → `release.yml` starts `publish.yml` → approve its `pypi` environment
 - [ ] Verify: `uvx tether-hub@X.Y.Z doctor`, `docker run ghcr.io/tether-org-ai/tether-ai:X.Y.Z`, website shows the new version
 - [ ] Merge `main` back into `dev`
 - [ ] Announce (README badge, social)

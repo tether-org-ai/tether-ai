@@ -8,6 +8,13 @@
       "bump-minor-pre-major": true,
       "bump-patch-for-minor-pre-major": false,
       "include-component-in-tag": false,
+      "extra-files": [
+        {
+          "type": "toml",
+          "path": "uv.lock",
+          "jsonpath": "$.package[?(@.name=='tether-hub')].version"
+        }
+      ],
       "changelog-sections": [
         {
           "type": "feat",

@@ -1,10 +1,12 @@
 """Structural contract tests for the GitHub workflows and actions (Tier 8). actionlint checks the syntax; these check
 the rules the release depends on."""
 
+import json
 import os
 import re
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -139,3 +141,194 @@ def test_the_latest_release_is_not_published_unless_main_has_its_commit(tmp_path
     status, chosen = run_ref_step(tmp_path, "workflow_dispatch", "", latest="v0.0.9")
     assert status != 0
     assert chosen == ""
+
+
+# publish.yml (Task 8.3.2): build -> PyPI (approved by the maintainer) -> image and site, dispatched by release.yml.
+
+
+def publish_jobs() -> dict[str, Any]:
+    jobs: dict[str, Any] = load("publish.yml")["jobs"]
+    return jobs
+
+
+def jobs_using(action: str) -> list[str]:
+    return [name for name, job in publish_jobs().items() if any(action in s.get("uses", "") for s in steps_of(job))]
+
+
+def test_publish_runs_only_when_dispatched() -> None:
+    publish = load("publish.yml")
+    assert set(publish["on"]) == {"workflow_dispatch"}
+    inputs = publish["on"]["workflow_dispatch"]["inputs"]
+    assert inputs["tag"]["required"] is True
+    assert inputs["dry_run"] == {**inputs["dry_run"], "type": "boolean", "default": False}
+    assert publish["permissions"] == {}
+    assert publish["concurrency"]["group"] == "publish"
+    assert publish["concurrency"]["cancel-in-progress"] is False
+
+
+def test_publish_checks_the_tag_before_building() -> None:
+    jobs = publish_jobs()
+    guard = " ".join(s.get("run", "") for s in steps_of(jobs["guard"]))
+    assert "scripts/check_release_tag.py" in guard
+    assert jobs["build"]["needs"] in ("guard", ["guard"])
+
+
+def test_only_the_pypi_job_uses_the_pypi_action_and_it_has_two_steps_and_the_pypi_environment() -> None:
+    assert jobs_using("pypa/gh-action-pypi-publish") == ["pypi"]
+    pypi = publish_jobs()["pypi"]
+    assert len(steps_of(pypi)) == 2
+    assert "actions/download-artifact" in steps_of(pypi)[0]["uses"]
+    assert pypi["environment"]["name"] == "pypi"
+    assert "password" not in steps_of(pypi)[1].get("with", {})
+
+
+def test_the_pypi_job_is_the_only_one_holding_nothing_but_id_token_write() -> None:
+    holders = [name for name, job in publish_jobs().items() if job.get("permissions") == {"id-token": "write"}]
+    assert holders == ["pypi"]
+
+
+def test_pypi_uploads_skip_files_that_already_exist() -> None:
+    (step,) = [s for s in steps_of(publish_jobs()["pypi"]) if "pypi-publish" in s.get("uses", "")]
+    assert step["with"]["skip-existing"] is True
+
+
+def test_no_workflow_mentions_a_pypi_token_or_a_secret_other_than_github_token() -> None:
+    for path in WORKFLOWS.glob("*.yml"):
+        text = path.read_text()
+        assert not re.search(r"pypi[_-]?(api[_-]?)?token", text, re.IGNORECASE), path.name
+        assert set(re.findall(r"secrets\.(\w+)", text)) <= {"GITHUB_TOKEN"}, path.name
+
+
+def test_image_and_site_wait_for_pypi() -> None:
+    jobs = publish_jobs()
+    for name in ("image", "site"):
+        assert "pypi" in jobs[name]["needs"], name
+        assert "needs.pypi.result == 'success'" in jobs[name]["if"], name
+
+
+def test_a_dry_run_never_pushes_or_deploys() -> None:
+    risky = ("pypi-publish", "deploy-pages", "attest-build-provenance", "docker/login-action")
+    for name, job in publish_jobs().items():
+        for step in steps_of(job):
+            uses = step.get("uses", "")
+            pushes = "build-push-action" in uses and step.get("with", {}).get("push") not in (None, False)
+            if not pushes and not any(action in uses for action in risky):
+                continue
+            conditions = (job.get("if", ""), step.get("if", ""), step.get("with", {}).get("push"))
+            guarded = " ".join(str(x) for x in conditions)
+            assert "inputs.dry_run" in guarded, f"{name}: {uses} must not run on a dry run"
+
+
+def git(repo: Path, *args: str) -> str:
+    exe = shutil.which("git")
+    if exe is None:
+        pytest.skip("git is not installed")
+    done = subprocess.run([exe, "-C", str(repo), *args], check=True, capture_output=True, text=True)  # noqa: S603
+    return done.stdout.strip()
+
+
+@pytest.fixture
+def released_repo(tmp_path: Path) -> Path:
+    """A clone-like repository: main at 0.1.0 tagged v0.1.0, origin/main pointing at it, and v0.0.9 tagged on a commit
+    main never had."""
+    repo = tmp_path / "repo"
+    (repo / "scripts").mkdir(parents=True)
+    (repo / "scripts" / "check_release_tag.py").write_text((ROOT / "scripts" / "check_release_tag.py").read_text())
+    git(repo, "init", "-q", "-b", "main")
+    git(repo, "config", "user.email", "t@example.com")
+    git(repo, "config", "user.name", "t")
+    git(repo, "add", ".")
+    git(repo, "commit", "-q", "-m", "start")
+    for version, branch in (("0.0.9", "side"), ("0.1.0", "main")):
+        if branch == "side":
+            git(repo, "checkout", "-q", "-b", "side")
+        else:
+            git(repo, "checkout", "-q", "main")
+        (repo / "pyproject.toml").write_text(f'[project]\nname = "tether-hub"\nversion = "{version}"\n')
+        (repo / "uv.lock").write_text(f'version = 1\n\n[[package]]\nname = "tether-hub"\nversion = "{version}"\n')
+        git(repo, "add", ".")
+        git(repo, "commit", "-q", "-m", version)
+        git(repo, "tag", f"v{version}")
+    git(repo, "update-ref", "refs/remotes/origin/main", "main")
+    return repo
+
+
+def run_guard(repo: Path, tag: str, *, dry_run: bool = False) -> tuple[int, dict[str, str]]:
+    (step,) = [s for s in steps_of(publish_jobs()["guard"]) if s.get("id") == "check"]
+    output = repo.parent / "output"
+    output.write_text("")
+    runner_temp = repo.parent / "runner-temp"
+    runner_temp.mkdir(exist_ok=True)
+    env = {
+        "PATH": os.environ["PATH"],
+        "HOME": str(repo.parent),
+        "GITHUB_OUTPUT": str(output),
+        "RUNNER_TEMP": str(runner_temp),
+        "TAG": tag,
+        "DRY_RUN": "true" if dry_run else "false",
+    }
+    bash = shutil.which("bash")
+    assert bash
+    done = subprocess.run(  # noqa: S603 - the workflow's own step, the thing under test
+        [bash, "-e", "-c", step["run"]], cwd=repo, env=env, capture_output=True, text=True, check=False
+    )
+    return done.returncode, dict(line.split("=", 1) for line in output.read_text().splitlines() if "=" in line)
+
+
+def test_the_publish_guard_accepts_a_release_tag_on_main(released_repo: Path) -> None:
+    status, out = run_guard(released_repo, "v0.1.0")
+    assert status == 0
+    assert out == {"version": "0.1.0", "minor": "0.1", "sha": git(released_repo, "rev-parse", "v0.1.0^{commit}")}
+
+
+@pytest.mark.parametrize("tag", ["v0.0.9", "v0.2.0", "main", "side", "--help"])
+def test_the_publish_guard_refuses_anything_else(released_repo: Path, tag: str) -> None:
+    status, out = run_guard(released_repo, tag)
+    assert status != 0
+    assert out == {}
+
+
+def test_a_dry_run_publishes_main_at_its_version(released_repo: Path) -> None:
+    status, out = run_guard(released_repo, "anything", dry_run=True)
+    assert status == 0
+    assert out == {"version": "0.1.0", "minor": "0.1", "sha": git(released_repo, "rev-parse", "main")}
+
+
+# release.yml and the release-please config (Task 8.3.3).
+
+LOCK_VERSION = "$.package[?(@.name=='tether-hub')].version"
+
+
+def test_release_dispatches_publish_from_main_with_the_tag() -> None:
+    jobs = load("release.yml")["jobs"]
+    publish = jobs["publish"]
+    assert publish["needs"] in ("release-please", ["release-please"])
+    assert publish["if"].replace(" ", "") == "needs.release-please.outputs.created=='true'"
+    assert publish["permissions"] == {"actions": "write"}
+    (step,) = steps_of(publish)
+    assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert step["env"]["TAG"] == "${{ needs.release-please.outputs.tag }}"
+    # No checkout in this job, so gh is told the repository.
+    expected = 'gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"'
+    assert step["run"].split() == expected.split()
+    for name, job in jobs.items():
+        if name != "publish":
+            assert "actions" not in job.get("permissions", {}), f"{name} must not be able to start workflows"
+
+
+def release_package() -> dict[str, Any]:
+    config = json.loads((ROOT / ".github" / "release-please-config.json").read_text())
+    package: dict[str, Any] = config["packages"]["."]
+    return package
+
+
+def test_the_release_config_updates_the_lock_file_entry() -> None:
+    assert {"type": "toml", "path": "uv.lock", "jsonpath": LOCK_VERSION} in release_package()["extra-files"]
+
+
+def test_the_release_config_points_at_the_one_tether_hub_entry_in_uv_lock() -> None:
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    entries = [p for p in lock["package"] if p["name"] == release_package()["package-name"]]
+    assert len(entries) == 1
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    assert entries[0]["version"] == version
