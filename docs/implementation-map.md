@@ -268,7 +268,47 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 
 ## Tier 7 · Web app
 
-Phases: 7.1 shell, setup and sign-in · 7.2 sessions list and viewer · 7.3 search · 7.4 skills and MCP matrices · 7.5 accounts, history, settings, welcome.
+Phases: 7.1 shell, setup and sign-in · 7.2 sessions list and viewer · 7.3 search · 7.4 skills and MCP matrices · 7.5 accounts, history, settings, welcome. Screens and routes are in SDD 13.2; the stack is in SDD 13.1. The web app reads the API through the typed client (`web/src/api`) and shows only what release 1 can do: read screens, and the account and label changes the API already has. Write screens (prune, fork, transfer, share, delete, history actions) are release 2 and appear only as the empty or disabled states the design shows.
+
+### Phase 7.1 · Shell, setup and sign-in
+
+| # | Task | Owner | Done when |
+|---|---|---|---|
+| 7.1.1 | [x] Foundations: TanStack Router and Query, Tailwind with the design tokens (light and dark from CSS variables), small accessible components (button, input, dialog, table, tabs, toast), one error type for the API's problem documents | 🤖 | component tests, and the build uses them |
+| 7.1.2 | [x] App shell: navigation rail, top bar with the read-only badge and account menu, alert area fed by `/api/system/status`, agent marks from `docs/design/brand/` | 🤖 | shell test with each state of the status |
+| 7.1.3 | [x] Sign-in gate and the `/setup` and `/login` screens: the setup code is pre-filled from the `#code=` fragment and removed from the address, a strength meter, the wait time after too many failures, sign out | 🤖 | tests for every state of AC-15's browser steps |
+| 7.1.4 | [x] One `EventSource` per tab on `/api/events` that invalidates the affected queries, and shows the "events are not arriving" state | 🤖 | test with a fake event source |
+
+### Phase 7.2 · Sessions list and viewer
+
+| # | Task | Owner | Done when |
+|---|---|---|---|
+| 7.2.1 | [ ] `/` sessions: facet panel (agent, account, project, date, model), sort, filters kept in the URL, virtualised table with cursor paging | 🤖 | test with 10,000 rows renders a window of them |
+| 7.2.2 | [ ] `/sessions/$key` viewer: header, resume command with a copy button, virtualised timeline of the active path, Markdown text, collapsed tool calls and thinking, "N other branches" marker | 🤖 | tests for each block type |
+| 7.2.3 | [ ] Export (Markdown, UIR) from the viewer, deep links `?m=<message id>` that scroll to and highlight a message | 🤖 | test opens a deep link at the message |
+
+### Phase 7.3 · Search
+
+| # | Task | Owner | Done when |
+|---|---|---|---|
+| 7.3.1 | [ ] `/search?q=` results grouped by session with highlighted snippets, filter chips for the query's filters, the query's ignored parts shown | 🤖 | test with a phrase result |
+| 7.3.2 | [ ] Global search box in the top bar and the `Ctrl/⌘ K` command palette (screens, then sessions) | 🤖 | keyboard test |
+
+### Phase 7.4 · Skills and MCP
+
+| # | Task | Owner | Done when |
+|---|---|---|---|
+| 7.4.1 | [ ] `/skills` matrix with same, differs and absent cells (icons as well as colour) and `/skills/$name` with the rendered `SKILL.md` and file tree | 🤖 | test of the three states |
+| 7.4.2 | [ ] `/mcp` matrix and `/mcp/$name` detail (Form and JSON views, read-only), secrets masked, one reveal at a time that hides again | 🤖 | test: no clear value in the page until asked |
+
+### Phase 7.5 · Accounts, settings, welcome
+
+| # | Task | Owner | Done when |
+|---|---|---|---|
+| 7.5.1 | [ ] `/accounts` one card per profile with its label editable in place | 🤖 | test saves a label |
+| 7.5.2 | [ ] `/settings` with the Account tab (username, password change, active sessions, end one, sign out everywhere) and the paths and profiles shown read-only | 🤖 | tests of each account action |
+| 7.5.3 | [ ] `/welcome` first run (agents found, profiles, labels, warnings) and `/history` with its release 1 empty state | 🤖 | tests of both |
+| 7.5.4 | [ ] Accessibility: every screen reachable by keyboard, focus kept in dialogs, an `axe` check on each screen | 🤖 | `axe` finds no violation |
 
 ## Tier 8 · Release v0.1
 

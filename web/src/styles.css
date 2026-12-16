@@ -1,0 +1,102 @@
+@import "tailwindcss";
+
+/* Dark follows the system unless the person picked a theme (data-theme on <html>, kept in localStorage). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #eef0f4;
+  --border: #d9dde5;
+  --text: #141c27;
+  --muted: #566074;
+  --accent: #3a63d8;
+  --accent-text: #ffffff;
+  --accent-soft: #e4ebfd;
+  --ok: #17794a;
+  --warn: #8a5a00;
+  --danger: #b4232c;
+  --focus: #3a63d8;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e131b;
+  --surface: #151c27;
+  --surface-2: #1d2634;
+  --border: #2c3647;
+  --text: #e8ecf3;
+  --muted: #9aa5b8;
+  --accent: #7b9cf7;
+  --accent-text: #0e131b;
+  --accent-soft: #1f2c4d;
+  --ok: #4cc58a;
+  --warn: #e0a93b;
+  --danger: #ff7a80;
+  --focus: #9db6fa;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0e131b;
+    --surface: #151c27;
+    --surface-2: #1d2634;
+    --border: #2c3647;
+    --text: #e8ecf3;
+    --muted: #9aa5b8;
+    --accent: #7b9cf7;
+    --accent-text: #0e131b;
+    --accent-soft: #1f2c4d;
+    --ok: #4cc58a;
+    --warn: #e0a93b;
+    --danger: #ff7a80;
+    --focus: #9db6fa;
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-border: var(--border);
+  --color-text: var(--text);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-soft: var(--accent-soft);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-danger: var(--danger);
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* A visible focus ring for keyboard use, everywhere (NFR-A11Y-01). */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
