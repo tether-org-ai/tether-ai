@@ -1165,6 +1165,8 @@ R1 is built in eight milestones, each ending in something that runs and is teste
 
 ### 20.1 R1 — read-only hub (v0.1)
 
+> **Scope decision (16 December 2026): v0.1 ships with the Claude adapter only** (Claude Code transcripts and Claude Desktop). The other five read adapters (Codex, Cursor and Cursor CLI, OpenCode, Antigravity, Copilot CLI) follow in 0.1.x releases, each as soon as its format report and fixtures exist. The milestones below keep their order; M2 and M3 are done for Claude and continue for the rest after the tag, and the acceptance tests of v0.1 run against the Claude fixture home.
+
 1. **M0 Bootstrap.** Repo, `uv` project with `src/` layout, Vite app, `ruff`, `mypy`, `import-linter`, `pre-commit`, `ci.yml`, license, `CONTRIBUTING.md`, `dev` branch and rulesets.
     - Done when: CI is green on an empty app that serves a "hello" page from the wheel.
 2. **M1 Core foundations.** Domain models, UIR models and schema export, settings and `config.toml`, data folder, logging with redaction, `history.db` migrations runner.

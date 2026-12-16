@@ -101,6 +101,8 @@ Goal: the types every other part is built on, the settings and data folder, safe
 
 ## Tier 3 · Agent formats and fixtures (🧑 creates the test sessions first)
 
+> **Scope decision (16 December 2026):** v0.1 ships with Claude only. Tasks 3.2.1, 3.2.2 and 3.3.1 (the other agents' test sessions, fixtures and format reports) and phases 4.3 to 4.8 move to the 0.1.x releases after the v0.1 tag; Claude's are done. They are not blockers for Tier 8.
+
 Goal: real, anonymised agent files in `tests/fixtures/`, so every adapter is built and tested against what the agents really write, with nothing private committed.
 
 ### Phase 3.1 · `tether dev scrub`
@@ -151,7 +153,7 @@ Goal: every agent's sessions, skills, MCP servers and accounts readable through 
 | 4.2.4 | [x] Desktop pointers: merge into the transcript's session, archived and deleted | 🤖 | pointer fixtures merge |
 | 4.2.5 | [x] Skills, MCP servers (both config files) and accounts | 🤖 | contract tests pass |
 
-### Phases 4.3 to 4.7
+### Phases 4.3 to 4.8 (after v0.1: v0.1 ships with Claude only)
 
 4.3 Codex · 4.4 OpenCode · 4.5 Cursor and Cursor CLI · 4.6 Antigravity and Antigravity CLI · 4.7 skills and MCP readers per config file shared between agents · 4.8 Copilot CLI (`~/.copilot`, includes the VS Code agent host sessions; the format is known from `docs/formats/copilot.md`) · 4.9 Copilot Chat in VS Code (lists sessions from the patch log; reads messages once a real chat has been inspected). Each follows the shape of 4.2 and is broken down when it starts (after the fixtures for that agent exist).
 
@@ -332,5 +334,7 @@ The screens are rebuilt to look exactly like the boards of `docs/design/ui-desig
 | 7.6.12 | [x] Settings, command palette, menus and toasts in the design's style; SDD 13.2 and 13.6 updated | 🤖 | all web checks and the parity suite pass |
 
 ## Tier 8 · Release v0.1
+
+v0.1 ships with the Claude adapter only (scope decision of 16 December 2026, SDD 20.1). Its acceptance tests run against the Claude fixture home.
 
 Phases: 8.1 Docker image and Compose file · 8.2 docs site (Starlight) · 8.3 publish jobs (PyPI, GHCR, Pages) · 8.4 acceptance tests AC-1 to AC-5, AC-12, AC-15, AC-16 · 8.5 release (🧑 approves the PyPI publish).
