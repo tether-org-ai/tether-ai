@@ -227,6 +227,11 @@ class AuthService:
         with self.services.history() as conn:
             return self._sessions(conn).resolve(token)
 
+    def session_alive(self, session_id: str) -> bool:
+        """Whether a signed-in session is still valid, without counting as activity (used by the event stream)."""
+        with self.services.history() as conn:
+            return self._sessions(conn).is_alive(session_id)
+
     def logout(self, token: str | None) -> None:
         with self.services.history() as conn:
             sessions = self._sessions(conn)

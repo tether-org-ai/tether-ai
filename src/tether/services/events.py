@@ -51,6 +51,11 @@ class EventBus:
         self._lock = threading.Lock()
         self._subscriptions: list[Subscription] = []
 
+    @property
+    def subscribers(self) -> int:
+        with self._lock:
+            return len(self._subscriptions)
+
     def subscribe(self, maxsize: int = 100) -> Subscription:
         subscription = Subscription(self, maxsize)
         with self._lock:
