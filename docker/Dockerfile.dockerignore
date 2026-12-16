@@ -1,0 +1,5 @@
+# The build context of docker/Dockerfile: the wheel and the lock it is installed with, nothing else.
+*
+!dist/tether_hub-*.whl
+!pyproject.toml
+!uv.lock

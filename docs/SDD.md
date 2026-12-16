@@ -1135,27 +1135,30 @@ Only one server runs per data folder: `run/server.pid` plus a file lock. A secon
 
 ### 19.3 Docker
 
-```dockerfile
-# docker/Dockerfile
-FROM node:22-slim AS web
-WORKDIR /src
-COPY web/ web/
-RUN corepack enable && pnpm --dir web install --frozen-lockfile && pnpm --dir web build
+The image is built from the released wheel, so it runs exactly what PyPI serves; its dependencies are installed at the versions of `uv.lock`. The build context is only the wheel, `pyproject.toml` and `uv.lock` (`docker/Dockerfile.dockerignore`).
 
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS app
-WORKDIR /app
-COPY . .
-COPY --from=web /src/web/dist src/tether/web/dist
-RUN uv sync --frozen --no-dev
-ENV TETHER_HOME=/data TETHER_CONTAINER=1
+```dockerfile
+# docker/Dockerfile (abridged)
+FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS build
+RUN --mount=type=bind,target=/ctx  # fails with a clear message unless exactly one dist/tether_hub-*.whl is there
+    uv export --frozen --no-dev --no-emit-project -o /tmp/requirements.txt \
+    && uv venv /opt/venv && uv pip install --require-hashes -r /tmp/requirements.txt \
+    && uv pip install --no-deps /ctx/dist/tether_hub-*.whl
+
+FROM python:3.12-slim-bookworm
+COPY --from=build /opt/venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH TETHER_HOME=/data TETHER_CONTAINER=1 HOME=/tmp
+RUN mkdir -p /data && chmod 1777 /data
 EXPOSE 8765
-HEALTHCHECK CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health')"
-ENTRYPOINT ["uv", "run", "--no-sync", "tether", "serve", "--host", "0.0.0.0", "--no-browser"]
+HEALTHCHECK CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=4)"]
+ENTRYPOINT ["tether", "serve", "--host", "0.0.0.0", "--no-browser"]
 ```
 
-- Compose file: SRS section 11.2. The container runs as the host user (`user: "${UID}:${GID}"`), agent folders are mounted under `/host-home`, and the host port is published on `127.0.0.1` only.
+- `make image` builds it as `tether-ai:dev`; `make image-test` runs `scripts/smoke_test_image.sh`: the image started as a user id that is not in its `/etc/passwd`, on the fixture home and then on an empty one.
+
+- Compose file: `docker/compose.yaml` (SRS section 11.2). The container runs as the host user (`user: "${TETHER_UID}:${TETHER_GID}"`), agent folders are mounted read-only under `/host-home`, the data folder `~/.tether` is mounted at `/data`, and the host port is published on `127.0.0.1` only.
 - With `TETHER_CONTAINER=1`, binding to `0.0.0.0` inside the container is allowed without the `--host` warning, because exposure is set by the port mapping. The admin login is still required. On first start the setup URL with its one-time code is printed to the container log (`docker compose logs tether`), or the admin is created unattended from `TETHER_ADMIN_USERNAME` and `TETHER_ADMIN_PASSWORD_FILE` (a Docker secret).
-- `TETHER_HOME_MAP=/home/me=/host-home` translates paths both ways, so sessions show host paths and resume commands work on the host.
+- `TETHER_HOME_MAP=/home/me=/host-home` makes the adapters read the agents' folders on the container side and shows every folder (profiles, session files, skills, MCP config files, the `CLAUDE_CONFIG_DIR` of a resume command) on the host side, so resume commands work on the host. Paths the agents recorded themselves, such as a session's working folder, are host paths already.
 - The live guard cannot see host processes from inside a container. It relies on file age and lock files, and the UI shows "process check unavailable".
 - `/api/health` needs no sign-in and returns only `ok` and the version.
 

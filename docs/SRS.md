@@ -398,19 +398,18 @@ The main way to install is one command, `uvx tether-hub`. Docker is a second opt
 services:
   tether:
     image: ghcr.io/tether-org-ai/tether-ai:latest
-    user: "${UID}:${GID}"
+    user: "${TETHER_UID:-1000}:${TETHER_GID:-1000}"
     ports: ["127.0.0.1:8765:8765"]
     environment:
-      TETHER_HOME_MAP: "/home/me=/host-home"
+      TETHER_HOME_MAP: "${HOME}=/host-home"
     volumes:
-      - ~/.claude:/host-home/.claude
-      - ~/.claude.json:/host-home/.claude.json
-      - ~/.codex:/host-home/.codex
-      - ~/.config/Claude:/host-home/.config/Claude
-      - ~/.tether:/host-home/.tether
+      - ${HOME}/.tether:/data
+      - ${HOME}/.claude:/host-home/.claude:ro
+      - ${HOME}/.claude.json:/host-home/.claude.json:ro
+      - ${HOME}/.config/Claude:/host-home/.config/Claude:ro
 ```
 
-`TETHER_HOME_MAP` maps host paths to container paths, so working-directory paths inside sessions still match the host.
+`TETHER_HOME_MAP` maps host paths to container paths, so the folders the app shows match the host. The agent folders are mounted read-only while the hub only reads them (R1). The full sample is `docker/compose.yaml`.
 
 ## 12. Release plan and MVP scope
 
@@ -487,6 +486,7 @@ The biggest risk is that agents change their internal formats without notice. Ve
 ### 14.3 Change control
 
 - This SRS is version **0.3 (draft)**, dated 10 December 2026.
+- 0.3 (also, 16 December): the Docker sample in 11.2 runs as `TETHER_UID`/`TETHER_GID`, keeps the data folder at `/data` and mounts the agent folders read-only (section 11.2; no requirement ID changes).
 - 0.3 (also, 14 December): the PyPI package is `tether-hub`; license MIT.
 - 0.3 (also, 15 December): added GitHub Copilot CLI and Copilot Chat in VS Code as two more read-only R1 agents (`copilot-cli`, `copilot`); R1 now covers nine agents. Copilot CLI sessions started from VS Code carry a VS Code label. The VS Code chat format is only partly known: its adapter lists sessions in v0.1 and reads messages once a real chat has been inspected (see formats/copilot.md).
 - 0.3 (also, 14 December): agents are grouped by session store: Claude, Codex and OpenCode are one agent each (CLI and desktop together, told apart by a surface label); Cursor and Cursor CLI, and Antigravity and Antigravity CLI, are separate agents that share some configuration files. MCP servers and skills are shown per configuration file.

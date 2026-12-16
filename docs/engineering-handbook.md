@@ -642,20 +642,20 @@ services:
       TETHER_HOME_MAP: "${HOME}=/host-home"           # translate paths both ways
       # first start: the setup URL (one-time code) is printed in `docker compose logs tether`
     volumes:
-      - ${HOME}/.claude:/host-home/.claude
-      - ${HOME}/.claude.json:/host-home/.claude.json
-      - ${HOME}/.codex:/host-home/.codex
-      - ${HOME}/.config/Claude:/host-home/.config/Claude
-      - ${HOME}/.tether:/data
+      - ${HOME}/.tether:/data                         # mkdir -p ~/.tether first, or Docker makes it root's
+      - ${HOME}/.claude:/host-home/.claude:ro         # read-only: v0.1 only reads
+      - ${HOME}/.claude.json:/host-home/.claude.json:ro
+      - ${HOME}/.config/Claude:/host-home/.config/Claude:ro
     restart: unless-stopped
 ```
 
 ### 8.3 One command to run it
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docker/compose.yaml -o compose.yaml \
+mkdir -p ~/.tether \
+  && curl -fsSL https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docker/compose.yaml -o compose.yaml \
   && TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d \
-  && docker compose logs tether | grep "Set up"
+  && docker compose logs tether | grep -A4 "no admin account"
 ```
 
 > [!WARNING]
