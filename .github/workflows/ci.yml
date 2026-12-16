@@ -119,6 +119,8 @@ jobs:
         run: corepack enable
       - name: Install (exact versions from pnpm-lock.yaml)
         run: pnpm install --frozen-lockfile
+      - name: API types are generated from the committed OpenAPI document
+        run: pnpm api && git diff --exit-code -- src/api/schema.d.ts
       - name: Lint and format
         run: pnpm lint
       - name: Type check

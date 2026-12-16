@@ -495,7 +495,7 @@ You run `make` on the host; each target calls Docker Compose for you.
 | `make docker` | Build the production image (`docker/Dockerfile`) |
 | `make docs` | Start the `docs` service at `localhost:4321/tether-ai/` |
 | `make docs-check` | Check `docs/` rules (one title, allowed front matter, links, images) and that generated references are fresh |
-| `make openapi` | Export the OpenAPI document to `docs/reference/`, regenerate the TS client and the CLI reference |
+| `make openapi` | Export the OpenAPI document to `web/openapi.json` and regenerate the web app's typed client from it (the docs site copies it into `docs/reference/` with the CLI reference) |
 | `make clean` | Remove the stack and its volumes (a fresh install next time) |
 
 > [!TIP]

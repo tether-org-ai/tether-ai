@@ -9,3 +9,7 @@
 docs/design/ui-design.html linguist-generated -diff
 uv.lock linguist-generated
 pnpm-lock.yaml linguist-generated
+
+# Generated from the Python code (tether dev export-openapi, pnpm api): keep out of diffs and language stats
+web/openapi.json linguist-generated -diff
+web/src/api/schema.d.ts linguist-generated -diff

@@ -7,7 +7,7 @@
 
 <p align="center">
   <b>One place to see, search and manage your coding agents' sessions, MCP servers and skills.</b><br>
-  Claude, Codex, Cursor, OpenCode and Antigravity, side by side, on your own machine.
+  Claude, Codex, Cursor, OpenCode, Antigravity and GitHub Copilot, side by side, on your own machine.
 </p>
 
 <p align="center">
@@ -47,6 +47,8 @@ Every change is planned, previewed, snapshotted and undoable. Nothing leaves you
 | <img src="docs/design/brand/Cursor_Symbol_dark.svg" width="20" alt=""> | **Cursor CLI** | `agent` command | Planned | Later |
 | <img src="docs/design/brand/Google_Antigravity_Symbol_0.svg" width="20" alt=""> | **Antigravity** | Desktop app | Planned | Later |
 | <img src="docs/design/brand/Google_Antigravity_Symbol_0.svg" width="20" alt=""> | **Antigravity CLI** | `agy` command | Planned | Later |
+| <img src="docs/design/brand/GitHub_Copilot_Symbol_dark.svg" width="20" alt=""> | **Copilot CLI** | `copilot` command, the VS Code Copilot agent host | Planned | Later |
+| <img src="docs/design/brand/GitHub_Copilot_Symbol_dark.svg" width="20" alt=""> | **Copilot** | Copilot Chat in VS Code | Planned | Later |
 
 How each agent stores its sessions and accounts is documented in [`docs/formats/`](docs/formats/README.md).
 
@@ -109,4 +111,4 @@ Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) for th
 
 [MIT](LICENSE).
 
-Tether.ai is an independent project. It is not affiliated with or endorsed by Anthropic, OpenAI, Anysphere (Cursor), xAI, Google or the OpenCode project. Their names and logos are trademarks of their owners and are used only to identify the agents that Tether.ai works with.
+Tether.ai is an independent project. It is not affiliated with or endorsed by Anthropic, OpenAI, Anysphere (Cursor), xAI, Google, GitHub or Microsoft (Copilot) or the OpenCode project. Their names and logos are trademarks of their owners and are used only to identify the agents that Tether.ai works with.
