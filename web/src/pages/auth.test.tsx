@@ -115,7 +115,7 @@ describe("the setup screen", () => {
     expect(fetchMock.mock.calls.some(([request]) => (request as Request).method === "POST")).toBe(false);
   });
 
-  it("creates the admin, signs in and opens the app", async () => {
+  it("creates the admin, signs in and opens the welcome screen", async () => {
     let created = false;
     const bodies: unknown[] = [];
     stubApi({
@@ -126,6 +126,7 @@ describe("the setup screen", () => {
         return json({ username: "yasser" });
       },
       "/api/system/status": () => json(STATUS),
+      "/api/accounts": () => json({ accounts: [] }),
       ...EMPTY_SESSIONS,
     });
     const { router } = renderApp("/setup#code=thecode");
@@ -133,8 +134,8 @@ describe("the setup screen", () => {
     await userEvent.type(screen.getByLabelText("Password"), "correct horse battery staple");
     await userEvent.type(screen.getByLabelText("Password again"), "correct horse battery staple");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
-    await screen.findByRole("heading", { name: "Sessions" });
-    expect(path(router)).toBe("/");
+    await screen.findByRole("heading", { name: "Welcome to Tether.ai" });
+    expect(path(router)).toBe("/welcome");
     expect(bodies).toEqual([{ code: "thecode", username: "yasser", password: "correct horse battery staple" }]);
   });
 

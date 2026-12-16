@@ -39,7 +39,7 @@ export function Setup() {
     try {
       await createAdmin(code.trim(), username.trim(), password);
       queryClient.clear();
-      await router.navigate({ to: "/" });
+      await router.navigate({ to: "/welcome" });
     } catch (error) {
       if (error instanceof ApiError && error.code === "SETUP_CODE_INVALID") {
         setErrors({ code: error.message });

@@ -9,7 +9,16 @@ const found = [
 
 describe("buildItems", () => {
   it("lists the screens alone when nothing is typed", () => {
-    const all = ["screen:/", "screen:/search", "screen:/skills", "screen:/mcp", "screen:/accounts", "screen:/settings"];
+    const all = [
+      "screen:/",
+      "screen:/search",
+      "screen:/skills",
+      "screen:/mcp",
+      "screen:/accounts",
+      "screen:/history",
+      "screen:/settings",
+      "screen:/welcome",
+    ];
     expect(buildItems("", found).map((item) => item.id)).toEqual(all);
     expect(buildItems("   ", found).map((item) => item.id)).toEqual(all);
   });
@@ -19,6 +28,8 @@ describe("buildItems", () => {
     expect(buildItems("sess", []).map((item) => item.id)).toEqual(["screen:/", "search"]);
     expect(buildItems("mcp", []).map((item) => item.id)).toEqual(["screen:/mcp", "search"]);
     expect(buildItems("acc", []).map((item) => item.id)).toEqual(["screen:/accounts", "search"]);
+    expect(buildItems("hist", []).map((item) => item.id)).toEqual(["screen:/history", "search"]);
+    expect(buildItems("welc", []).map((item) => item.id)).toEqual(["screen:/welcome", "search"]);
   });
 
   it("puts the sessions found after the screens, and the search of everything last", () => {

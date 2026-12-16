@@ -76,7 +76,9 @@ describe("the command palette", () => {
       "SkillsScreen",
       "MCP serversScreen",
       "AccountsScreen",
+      "HistoryScreen",
       "SettingsScreen",
+      "WelcomeScreen",
     ]);
     expect(options[0]).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{Escape}");
@@ -115,9 +117,9 @@ describe("the command palette", () => {
     expect(input).toHaveAttribute("aria-activedescendant", nth(screen.getAllByRole("option"), 1).id);
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
     expect(nth(screen.getAllByRole("option"), 3)).toHaveAttribute("aria-selected", "true");
-    await userEvent.keyboard("{ArrowDown}{ArrowDown}{ArrowDown}");
+    await userEvent.keyboard("{ArrowDown>5/}"); // 3 + 5 is past the last of eight: round to the first
     expect(nth(screen.getAllByRole("option"), 0)).toHaveAttribute("aria-selected", "true");
-    await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}{Enter}");
+    await userEvent.keyboard("{ArrowUp>7/}{Enter}");
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/search");
     });
