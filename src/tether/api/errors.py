@@ -38,6 +38,7 @@ CODES: dict[str, tuple[int, str]] = {
     "BAD_ORIGIN": (403, "This request came from another origin"),
     "NOT_FOUND": (404, "Not found"),
     "METHOD_NOT_ALLOWED": (405, "Method not allowed"),
+    "CONFIG_UNWRITABLE": (500, "config.toml could not be changed"),
     "SESSION_UNREADABLE": (422, "The session could not be read"),
     "INVALID_REQUEST": (422, "The request is not valid"),
     "HTTP_ERROR": (400, "The request failed"),

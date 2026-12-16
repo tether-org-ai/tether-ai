@@ -956,6 +956,10 @@ agent = "claude"
 path = "~/.claude-work"
 label = "Work (Max)"
 
+[labels]                          # names you gave to profiles, by profile id (set in the web app or `tether accounts label`)
+"claude:~/.claude" = "Work (Max)"
+"claude:desktop/<account>/<org>" = "Personal"
+
 [adapters.cursor]
 enabled = false
 

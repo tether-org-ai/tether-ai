@@ -97,6 +97,8 @@ class Settings(BaseSettings):
     server: ServerSettings = Field(default_factory=ServerSettings)
     auth: AuthSettings = Field(default_factory=AuthSettings)
     profiles: list[ProfileSetting] = Field(default_factory=list)
+    labels: dict[str, str] = Field(default_factory=dict)
+    """Names the user gave to profiles, by profile id (`[labels]`). They win over a label found anywhere else."""
     adapters: dict[str, AdapterSetting] = Field(default_factory=dict)
     index: IndexSettings = Field(default_factory=IndexSettings)
     safety: SafetySettings = Field(default_factory=SafetySettings)
