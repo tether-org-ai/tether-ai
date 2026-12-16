@@ -1,76 +1,117 @@
 @import "tailwindcss";
 
-/* Dark follows the system unless the person picked a theme (data-theme on <html>, kept in localStorage). */
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+/*
+ * The design system of docs/design/ui-design.html, as tokens: one light theme with a dark side rail, IBM Plex type,
+ * and sizes in pixels. The boards are drawn at 1440 px wide, and the app has to match them at 100% zoom, so type and
+ * space are px, not rem. Colours are named by what the design calls them.
+ */
+@theme {
+  /* Interface colours (the colour table of the design system). */
+  --color-ink: #18202b;
+  --color-rail-active: #2a3442;
+  --color-quiet: #566070;
+  --color-page: #f4f5f7;
+  --color-surface: #ffffff;
+  --color-line: #e1e4e9;
+  --color-control-edge: #d5dae1;
+  --color-focus: #3d63dd;
+  --color-brand-blue: #4f7df3;
+  --color-brand-mint: #35d0c0;
+  --color-match: #ffe08a;
+  --color-success-bg: #e3f1ea;
+  --color-success-fg: #17603f;
+  --color-caution-bg: #fff4d6;
+  --color-caution-fg: #6b4800;
+  --color-caution-line: #f2db9a;
+  --color-danger-bg: #fce8e6;
+  --color-danger-fg: #9a1c13;
+  --color-danger: #b42318;
+
+  /* Seen on the boards, not in the colour table. */
+  --color-rule: #eef0f3;
+  --color-hover: #f8f9fb;
+  --color-selected: #f1f4f9;
+  --color-chip: #f1f3f6;
+  --color-body-2: #3b4452;
+  --color-rail-text: #c9d0da;
+  --color-rail-quiet: #98a2b3;
+  --color-rail-bright: #e6eaf0;
+  --color-dashed: #b8c0cc;
+  --color-dot-off: #8a93a0;
+  --color-ring-differs: #c98a00;
+  --color-track: #e7eaee;
+  --color-backdrop: #4a525f;
+  --color-first-run: #0e141c;
+  --color-prune-edge: #4a5566;
+
+  /* The names the screens use until each is rebuilt on the design's own. */
+  --color-bg: var(--color-page);
+  --color-surface-2: var(--color-page);
+  --color-border: var(--color-line);
+  --color-text: var(--color-ink);
+  --color-muted: var(--color-quiet);
+  --color-accent: var(--color-ink);
+  --color-accent-text: #ffffff;
+  --color-accent-soft: var(--color-selected);
+  --color-ok: var(--color-success-fg);
+  --color-warn: var(--color-caution-fg);
+
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type roles of the design system: size and line height. */
+  --text-display: 52px;
+  --text-display--line-height: 58px;
+  --text-page-title: 34px;
+  --text-page-title--line-height: 40px;
+  --text-viewer-title: 30px;
+  --text-viewer-title--line-height: 36px;
+  --text-title: 28px;
+  --text-title--line-height: 34px;
+  --text-section: 16px;
+  --text-section--line-height: 22px;
+  --text-panel: 15px;
+  --text-panel--line-height: 21px;
+  --text-body: 14px;
+  --text-body--line-height: 21px;
+  --text-meta: 13px;
+  --text-meta--line-height: 19px;
+  --text-label: 12px;
+  --text-label--line-height: 18px;
+  --text-code: 12.5px;
+  --text-code--line-height: 18px;
+
+  /* The size scale in pixels, for the classes the screens already use. */
+  --text-xs: 12px;
+  --text-xs--line-height: 18px;
+  --text-sm: 14px;
+  --text-sm--line-height: 21px;
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-lg: 18px;
+  --text-lg--line-height: 26px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+
+  /* Corners: 6 px inside panels, 8 px buttons and inputs, 10 px panels, 12 px callouts, 14 px dialogs. No shadows. */
+  --radius-control: 6px;
+  --radius-button: 8px;
+  --radius-panel: 10px;
+  --radius-callout: 12px;
+  --radius-dialog: 14px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --spacing: 4px;
+}
 
 :root {
   color-scheme: light;
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --surface-2: #eef0f4;
-  --border: #d9dde5;
-  --text: #141c27;
-  --muted: #566074;
-  --accent: #3a63d8;
-  --accent-text: #ffffff;
-  --accent-soft: #e4ebfd;
-  --ok: #17794a;
-  --warn: #8a5a00;
-  --danger: #b4232c;
-  --focus: #3a63d8;
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0e131b;
-  --surface: #151c27;
-  --surface-2: #1d2634;
-  --border: #2c3647;
-  --text: #e8ecf3;
-  --muted: #9aa5b8;
-  --accent: #7b9cf7;
-  --accent-text: #0e131b;
-  --accent-soft: #1f2c4d;
-  --ok: #4cc58a;
-  --warn: #e0a93b;
-  --danger: #ff7a80;
-  --focus: #9db6fa;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --bg: #0e131b;
-    --surface: #151c27;
-    --surface-2: #1d2634;
-    --border: #2c3647;
-    --text: #e8ecf3;
-    --muted: #9aa5b8;
-    --accent: #7b9cf7;
-    --accent-text: #0e131b;
-    --accent-soft: #1f2c4d;
-    --ok: #4cc58a;
-    --warn: #e0a93b;
-    --danger: #ff7a80;
-    --focus: #9db6fa;
-  }
-}
-
-@theme inline {
-  --color-bg: var(--bg);
-  --color-surface: var(--surface);
-  --color-surface-2: var(--surface-2);
-  --color-border: var(--border);
-  --color-text: var(--text);
-  --color-muted: var(--muted);
-  --color-accent: var(--accent);
-  --color-accent-text: var(--accent-text);
-  --color-accent-soft: var(--accent-soft);
-  --color-ok: var(--ok);
-  --color-warn: var(--warn);
-  --color-danger: var(--danger);
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 
 html,
@@ -81,16 +122,16 @@ body,
 
 body {
   margin: 0;
-  background: var(--bg);
-  color: var(--text);
+  background: var(--color-page);
+  color: var(--color-ink);
   font-family: var(--font-sans);
   font-size: 14px;
-  line-height: 1.5;
+  line-height: 21px;
 }
 
 /* A visible focus ring for keyboard use, everywhere (NFR-A11Y-01). */
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -144,20 +185,20 @@ body {
   list-style: decimal;
 }
 .markdown a {
-  color: var(--accent);
+  color: var(--color-ink);
   text-decoration: underline;
 }
 .markdown code {
   font-family: var(--font-mono);
   font-size: 0.9em;
-  background: var(--surface-2);
+  background: var(--color-chip);
   border-radius: 4px;
   padding: 0.1em 0.3em;
 }
 .markdown pre {
   overflow-x: auto;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
+  background: var(--color-chip);
+  border: 1px solid var(--color-line);
   border-radius: 6px;
   padding: 0.75em 1em;
 }
@@ -166,9 +207,9 @@ body {
   padding: 0;
 }
 .markdown blockquote {
-  border-left: 3px solid var(--border);
+  border-left: 3px solid var(--color-line);
   padding-left: 1em;
-  color: var(--muted);
+  color: var(--color-quiet);
 }
 .markdown table {
   border-collapse: collapse;
@@ -177,6 +218,6 @@ body {
 }
 .markdown th,
 .markdown td {
-  border: 1px solid var(--border);
+  border: 1px solid var(--color-line);
   padding: 0.3em 0.6em;
 }
