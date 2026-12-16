@@ -21,12 +21,14 @@ export default defineConfig({
       social: [{ icon: "github", label: "GitHub", href: repo }],
       plugins: [starlightLinksValidator()],
       sidebar: [
+        { label: "Start here", items: [{ slug: "quick-start" }, { slug: "faq" }] },
         { label: "Reference", items: [{ slug: "srs" }, { slug: "sdd" }] },
         { label: "Agent formats", items: [{ autogenerate: { directory: "formats" } }] },
         {
           label: "Contributing",
           items: [
             { slug: "contributing" },
+            { slug: "adapter-guide" },
             { slug: "engineering-handbook" },
             { slug: "implementation-map" },
             { slug: "setup-roadmap" },

@@ -1,0 +1,83 @@
+# FAQ
+
+## Does anything leave my machine?
+
+No. Tether.ai runs on your machine and reads files that are already there. It has no telemetry, its web app loads nothing from the internet (fonts and icons are bundled), and its logs never hold message text or secrets.
+
+## Can it change or break my agents' files?
+
+Not in version 0.1. Version 0.1 only reads: it opens transcripts and config files read-only and never writes to an agent's folders. With Docker, the sample Compose file even mounts those folders read-only. Changes (delete with undo, fork, move between accounts, copy MCP servers) come in version 0.2, behind a preview of every change and a snapshot that can undo it.
+
+## Which agents does it read?
+
+Version 0.1 reads Claude Code and Claude Desktop. Codex, Cursor and Cursor CLI, OpenCode, Antigravity and Antigravity CLI, and GitHub Copilot follow in 0.1.x releases, each as soon as its format is documented and tested. How each agent stores its data is in [the agent formats](formats/README.md).
+
+## Which systems does it run on?
+
+Linux and macOS, with Python 3.11 or newer (`uvx` brings its own Python). Windows support is planned for version 1.0. The Docker image runs on `linux/amd64` and `linux/arm64`.
+
+## Where does Tether.ai keep its own data?
+
+In `~/.tether`, or the folder named by `TETHER_HOME`. It holds `config.toml` (your settings and profile names), `index.db` (a search index that can be deleted at any time: it is rebuilt from your agents' files), `history.db` (the admin account and, from 0.2, the journal of changes) and `logs/`. The folder is private to your user.
+
+```bash
+tether doctor
+tether index rebuild
+```
+
+The first shows where the data folder is; the second rebuilds the index from scratch.
+
+## I forgot the admin password
+
+Reset it on the machine Tether.ai runs on. Every browser is signed out.
+
+```bash
+tether admin reset-password
+tether admin reset-password --generate
+```
+
+The first asks for the new password; the second makes one and prints it. With Docker, run it in the container: `docker compose exec tether tether admin reset-password`.
+
+## Why do I need a password on my own machine?
+
+Because any web page you visit can send requests to `127.0.0.1`. The sign-in, together with the checks on the `Host` and `Origin` headers, keeps other sites and other users of the machine out of your sessions. After five wrong passwords, each new attempt has to wait.
+
+## A session shows the wrong account
+
+Claude Code keeps the transcripts of every account in one folder. Tether.ai shows, in this order, the Claude Desktop account whose folder lists the session, then the account named inside the transcript, then the folder's own account. An account whose email Tether.ai cannot read shows as "Desktop account" with an id: give it a name on the **Accounts** page, or with `tether accounts label`.
+
+```bash
+tether accounts list
+tether accounts label claude:~/.claude "Work"
+```
+
+## My sessions don't appear
+
+Check what Tether.ai found:
+
+```bash
+tether doctor
+tether list --agent claude
+```
+
+`tether doctor` lists the profiles it found and where it looked. Claude Code folders are found at `~/.claude`, any `~/.claude-*` folder with Claude content, and the folder in `CLAUDE_CONFIG_DIR`. Claude Desktop is read from `~/.config/Claude` on Linux and `~/Library/Application Support/Claude` on macOS. New and changed sessions appear by themselves within a few seconds while the server runs.
+
+## Docker: who owns the files, and why `TETHER_UID`?
+
+The container runs as the user id and group id you give it, so the files it writes in `~/.tether` belong to you. Create `~/.tether` before the first start: a folder Docker creates for a mount belongs to root. The variables are `TETHER_UID` and `TETHER_GID` because `UID` is a read-only variable in Bash.
+
+## Docker: the paths look like `/host-home/...`
+
+They should not: the sample Compose file sets `TETHER_HOME_MAP` to `${HOME}=/host-home`, which shows every folder as it is on your machine, so resume commands work when you paste them in a terminal. If you wrote your own Compose file, add that variable.
+
+## Can I open it from another machine?
+
+Yes, but put a TLS reverse proxy (Caddy, nginx, Traefik) in front of it, and keep it bound to `127.0.0.1` behind the proxy. Then add the name you use to `[server] allowed_hosts` and the proxy's address to `[server] trusted_proxies` in `~/.tether/config.toml`. Listening on `0.0.0.0` directly works, with a warning, and every page still needs the admin sign-in, but the password would cross the network in clear text.
+
+```bash
+tether serve --host 127.0.0.1 --port 8765 --no-browser
+```
+
+## How do I report a bug or ask for a feature?
+
+Open an issue at [github.com/tether-org-ai/tether-ai/issues](https://github.com/tether-org-ai/tether-ai/issues), with the output of `tether doctor` (it holds no secrets, but check it before you paste it). Report a security problem privately, as [the security policy](../SECURITY.md) explains.
