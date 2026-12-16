@@ -1,11 +1,10 @@
 name: release
 
-# release-please (Python strategy: the version lives in pyproject.toml) keeps a
-# release pull request open on main. Merging it creates
-# the tag vX.Y.Z and the GitHub release. The publish jobs (PyPI, GHCR image,
-# website) are added when the package, the Dockerfile and the site exist; they
-# run in this same workflow because releases created with GITHUB_TOKEN do not
-# trigger other workflows.
+# release-please (Python strategy: the version lives in pyproject.toml; extra-files keeps the tether-hub entry in
+# uv.lock in step) keeps a release pull request open on main. Merging it creates the tag vX.Y.Z and the GitHub
+# release, and the publish job then dispatches publish.yml (wheel to PyPI, image to GHCR, docs site to Pages) for that
+# tag. publish.yml is a separate top-level workflow because PyPI refuses a reusable workflow as a trusted publisher,
+# and it is dispatched because a release made with GITHUB_TOKEN starts no other workflow, workflow_dispatch excepted.
 
 on:
   push:
@@ -35,3 +34,17 @@ jobs:
         with:
           config-file: .github/release-please-config.json
           manifest-file: .github/.release-please-manifest.json
+
+  publish:
+    name: Dispatch the publish workflow
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Start publish.yml for the new tag, on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.release-please.outputs.tag }}
+        run: gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"

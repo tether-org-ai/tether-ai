@@ -1,10 +1,12 @@
 """Structural contract tests for the GitHub workflows and actions (Tier 8). actionlint checks the syntax; these check
 the rules the release depends on."""
 
+import json
 import os
 import re
 import shutil
 import subprocess
+import tomllib
 from pathlib import Path
 from typing import Any
 
@@ -289,3 +291,43 @@ def test_a_dry_run_publishes_main_at_its_version(released_repo: Path) -> None:
     status, out = run_guard(released_repo, "anything", dry_run=True)
     assert status == 0
     assert out == {"version": "0.1.0", "minor": "0.1", "sha": git(released_repo, "rev-parse", "main")}
+
+
+# release.yml and the release-please config (Task 8.3.3).
+
+LOCK_VERSION = "$.package[?(@.name=='tether-hub')].version"
+
+
+def test_release_dispatches_publish_from_main_with_the_tag() -> None:
+    jobs = load("release.yml")["jobs"]
+    publish = jobs["publish"]
+    assert publish["needs"] in ("release-please", ["release-please"])
+    assert publish["if"].replace(" ", "") == "needs.release-please.outputs.created=='true'"
+    assert publish["permissions"] == {"actions": "write"}
+    (step,) = steps_of(publish)
+    assert step["env"]["GH_TOKEN"] == "${{ github.token }}"
+    assert step["env"]["TAG"] == "${{ needs.release-please.outputs.tag }}"
+    # No checkout in this job, so gh is told the repository.
+    expected = 'gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$TAG"'
+    assert step["run"].split() == expected.split()
+    for name, job in jobs.items():
+        if name != "publish":
+            assert "actions" not in job.get("permissions", {}), f"{name} must not be able to start workflows"
+
+
+def release_package() -> dict[str, Any]:
+    config = json.loads((ROOT / ".github" / "release-please-config.json").read_text())
+    package: dict[str, Any] = config["packages"]["."]
+    return package
+
+
+def test_the_release_config_updates_the_lock_file_entry() -> None:
+    assert {"type": "toml", "path": "uv.lock", "jsonpath": LOCK_VERSION} in release_package()["extra-files"]
+
+
+def test_the_release_config_points_at_the_one_tether_hub_entry_in_uv_lock() -> None:
+    lock = tomllib.loads((ROOT / "uv.lock").read_text())
+    entries = [p for p in lock["package"] if p["name"] == release_package()["package-name"]]
+    assert len(entries) == 1
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
+    assert entries[0]["version"] == version
