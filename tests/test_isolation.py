@@ -44,9 +44,10 @@ def test_fixture_home_puts_claude_desktop_where_the_platform_keeps_it(
 
     fixture_home("claude/2.1.339", platform="darwin")
     assert (mac / "claude-code-sessions").is_dir()
-    assert not linux.exists()
+    assert (linux / "claude-code-sessions").is_dir()  # for the tests that pin an adapter to Linux
 
     shutil.rmtree(mac)
+    shutil.rmtree(linux)
     fixture_home("claude/2.1.339", platform="linux")
     assert (linux / "claude-code-sessions").is_dir()
     assert not mac.exists()

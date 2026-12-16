@@ -79,7 +79,8 @@ def fixture_home(isolated_home: Path) -> Callable[..., Path]:
     """Copy parts of tests/fixtures/home into the test's home: fixture_home("claude/2.1.339") ...
 
     The fixtures hold the Linux layout. On macOS Claude Desktop keeps its data in Application Support, so the
-    Desktop folder is moved there, where the adapter looks on that platform.
+    Desktop folder is copied there too: an adapter on the running platform finds it, and so does one a test pins to
+    Linux.
     """
 
     def install(*names: str, platform: str | None = None) -> Path:
@@ -93,7 +94,6 @@ def fixture_home(isolated_home: Path) -> Callable[..., Path]:
             mac = isolated_home / "Library" / "Application Support" / "Claude"
             mac.parent.mkdir(parents=True, exist_ok=True)
             shutil.copytree(linux, mac, dirs_exist_ok=True)
-            shutil.rmtree(linux)
         return isolated_home
 
     return install
