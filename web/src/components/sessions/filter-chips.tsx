@@ -172,14 +172,19 @@ export function FilterChips({ search, facets, onChange }: FilterChipsProps) {
         />
       </MenuChip>
       <MenuChip
-        label={summary("Any account", search.account, (value) => value, "accounts")}
+        label={summary(
+          "Any account",
+          search.account,
+          (value) => accounts.find((facet) => facet.value === value)?.name ?? value,
+          "accounts",
+        )}
         filtered={search.account.length > 0}
         host={host}
       >
         <FacetItems
           facets={accounts}
           selected={search.account}
-          label={(facet) => facet.value}
+          label={(facet) => facet.name ?? facet.value}
           onToggle={toggle("account")}
         />
       </MenuChip>

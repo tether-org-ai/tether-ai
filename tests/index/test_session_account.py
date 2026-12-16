@@ -1,0 +1,117 @@
+"""Which account a session shows: the Desktop account that lists it, else the one that ran it, else its profile's."""
+
+import sqlite3
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+from tether.domain.identity import AccountInfo, Profile, SessionRef
+from tether.domain.session import SessionMeta, SessionSource
+from tether.index.db import open_index
+from tether.index.listing import facets, list_sessions
+from tether.index.query import parse
+from tether.index.repo import Repo
+
+T0 = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
+CLI = "claude:~/.claude"
+DESK_IRIS = "claude:desktop/a-iris/o1"
+DESK_OTHER = "claude:desktop/a-other/o2"
+
+
+def profile(id_: str, kind: str, account: str, email: str | None = None, label: str | None = None) -> Profile:
+    return Profile(
+        id=id_,
+        agent="claude",
+        kind=kind,  # type: ignore[arg-type]
+        root=Path("/home/u") / id_.replace(":", "_").replace("/", "_"),
+        label=label,
+        account=AccountInfo(account_uuid=account, org_uuid="o", email=email),
+    )
+
+
+def session(native_id: str, account: str, listed: list[str]) -> SessionMeta:
+    return SessionMeta(
+        ref=SessionRef(agent="claude", profile_id=CLI, native_id=native_id),
+        title=native_id,
+        cwd=Path("/work/app"),
+        created_at=T0,
+        updated_at=T0 + timedelta(hours=1),
+        message_count=2,
+        size_bytes=10,
+        models=[],
+        surfaces=["desktop"],
+        account_uuid=account,
+        archived=False,
+        listed_in=sorted(listed),
+        sources=[SessionSource(role="transcript", path=Path(f"/home/u/.claude/projects/-p/{native_id}.jsonl"))],
+        fingerprint=native_id,
+        live=False,
+    )
+
+
+@pytest.fixture
+def conn(tmp_path: Path) -> Iterator[sqlite3.Connection]:
+    connection = open_index(tmp_path / "index.db")
+    repo = Repo(connection)
+    repo.upsert_profile(profile(CLI, "config-dir", "a-iris", "iris@example.com", label="Work"), now=T0)
+    repo.upsert_profile(profile(DESK_IRIS, "desktop-account", "a-iris", "iris@example.com"), now=T0)
+    repo.upsert_profile(profile(DESK_OTHER, "desktop-account", "a-other", label="School"), now=T0)
+    for native_id, account, listed in [
+        ("s1", "a-iris", [DESK_OTHER]),  # the other Desktop account lists it, whoever the file names
+        ("s2", "a-other", []),  # run by the other account in the CLI: no Desktop folder lists it
+        ("s3", "a-iris", []),  # nothing says otherwise: its own profile's account
+        ("s4", "a-nobody", []),  # an owner no profile knows: its own profile's account
+        ("s5", "a-other", [DESK_IRIS, DESK_OTHER]),  # two folders list it: the one that ran it wins
+        ("s6", "a-iris", [DESK_IRIS, DESK_OTHER]),
+        ("s7", "a-iris", [DESK_IRIS]),
+    ]:
+        repo.upsert_session(session(native_id, account, listed), now=T0)
+    yield connection
+    connection.close()
+
+
+def shown(conn: sqlite3.Connection, query: str = "") -> dict[str, tuple[str | None, str | None]]:
+    page = list_sessions(conn, parse(query))
+    return {i.meta.ref.native_id: (i.account_email, i.profile_label) for i in page.items}
+
+
+IRIS = ("iris@example.com", "Work")
+OTHER = (None, "School")
+
+
+def test_a_session_shows_the_desktop_account_that_lists_it_before_anything_else(conn: sqlite3.Connection) -> None:
+    assert shown(conn)["s1"] == OTHER
+
+
+def test_a_session_in_no_desktop_folder_shows_the_account_that_ran_it(conn: sqlite3.Connection) -> None:
+    assert shown(conn)["s2"] == OTHER
+
+
+def test_a_session_nothing_else_places_shows_its_own_profiles_account(conn: sqlite3.Connection) -> None:
+    result = shown(conn)
+    assert result["s3"] == IRIS
+    assert result["s4"] == IRIS
+
+
+def test_when_two_desktop_accounts_list_a_session_the_one_that_ran_it_wins(conn: sqlite3.Connection) -> None:
+    result = shown(conn)
+    assert result["s5"] == OTHER
+    assert result["s6"] == IRIS
+
+
+def test_a_label_on_one_profile_of_an_account_names_it_on_the_others(conn: sqlite3.Connection) -> None:
+    assert shown(conn)["s7"] == IRIS, (
+        "the Desktop folder has no label of its own; the CLI profile of the same account has"
+    )
+
+
+def test_the_account_filter_matches_the_account_that_is_shown(conn: sqlite3.Connection) -> None:
+    assert set(shown(conn, "account:school")) == {"s1", "s2", "s5"}
+    assert set(shown(conn, "account:work")) == {"s3", "s4", "s6", "s7"}
+    assert set(shown(conn, "account:iris@example.com")) == {"s3", "s4", "s6", "s7"}
+
+
+def test_the_account_facet_counts_the_account_that_is_shown(conn: sqlite3.Connection) -> None:
+    assert {f.value: f.count for f in facets(conn).accounts} == {"iris@example.com": 4, "School": 3}

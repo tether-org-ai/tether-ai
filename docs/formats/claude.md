@@ -165,7 +165,7 @@ Parse all lines, keep `user`, `assistant`, `attachment` and `system` records, bu
 1. List profiles: `~/.claude`, `~/.claude-*`, extra `CLAUDE_CONFIG_DIR` folders from `config.toml`, and every `~/.config/Claude/claude-code-sessions/<acct>/<org>/`.
 2. List sessions from `projects/*/*.jsonl`; take `cwd` from the records.
 3. For Desktop sessions, read the pointer for title, archived flag, model, `cwd` and `cliSessionId`; merge it into the transcript's session (ADR-10).
-4. Assign accounts: the pointer folder decides which Desktop account lists a session. `session-owner` is shown as extra information only (its meaning is unclear). CLI-only sessions belong to the config folder's profile.
+4. Assign accounts (decided 16 December 2026, in this order): the Desktop account whose folder lists the session (when several list it, the one `session-owner` names, then the first by id); else the account `session-owner` names; else the config folder's profile. The folder's profile alone is wrong for most sessions, because it only knows the CLI's *current* login while the transcripts of every account sit in it. A label given to one profile of an account names that account on its other profiles. Code: `src/tether/index/account.py`.
 5. Read messages with the tree walk above; keep unknown records as native passthrough.
 6. Read skills and MCP from the paths above, masking secret values.
 7. Denylist: `.credentials.json`, `.claude.json` fields `oauthAccount` tokens, `config.json`, `Cookies`, `Local Storage`, `*.key` in `sessions/`.
@@ -173,7 +173,7 @@ Parse all lines, keep `user`, `assistant`, `attachment` and `system` records, bu
 ## Unverified (TBV) and open questions
 
 - Whether deleting a Desktop session removes the CLI transcript (tombstones exist; not tested).
-- **What `session-owner` means.** In 5 transcripts the `session-owner` account differs from the account folder whose pointer lists the session, while the CLI and Desktop's active account are both the pointer's account. So `session-owner` is not "the Desktop account that shows this session"; the pointer folder is. Its real meaning is unknown.
+- **What `session-owner` means.** In 5 transcripts the `session-owner` account differs from the account folder whose pointer lists the session, while the CLI and Desktop's active account are both the pointer's account. So `session-owner` is not "the Desktop account that shows this session"; the pointer folder is. Its real meaning is still unproven, so it ranks second: it places a session only when no Desktop folder lists it (on the maintainer's machine, 4 CLI sessions made while the CLI was signed in to the second account). Seen on 16 December: every transcript has at most one distinct owner.
 - Whether Desktop accepts a pointer copied from another account as is, or checks account-specific fields (needed for FR-ACC-04 and FR-ACC-07).
 - How a Desktop session that spans several `cliSessionId`s must be merged into one UIR session.
 - `claude_desktop_config.json` `mcpServers` shape and extension (DXT) config, because none is configured here.

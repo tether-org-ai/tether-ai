@@ -205,3 +205,31 @@ def test_an_unknown_surface_and_missing_timestamps_still_list(isolated_home: Pat
     assert meta.surfaces == []
     assert meta.started_in == "unknown"
     assert meta.created_at == meta.updated_at  # taken from the file's modification time
+
+
+def owner(account: str, session: str = SID) -> dict[str, Any]:
+    return {
+        "type": "session-owner",
+        "accountUuid": account,
+        "organizationUuid": "org-1",
+        "via": "login",
+        "sessionId": session,
+    }
+
+
+def sign_in_the_cli(home: Path, account: str) -> None:
+    (home / ".claude.json").write_text(
+        json.dumps({"oauthAccount": {"accountUuid": account, "emailAddress": "cli@example.com"}})
+    )
+
+
+def test_the_session_owner_record_names_the_account_that_ran_the_session(isolated_home: Path) -> None:
+    write_transcript(isolated_home, [owner("acct-other"), user("hello"), assistant()])
+    sign_in_the_cli(isolated_home, "acct-cli")
+    assert [m.account_uuid for m in listed(isolated_home)] == ["acct-other"]
+
+
+def test_without_an_owner_record_no_account_is_claimed_and_the_profile_decides(isolated_home: Path) -> None:
+    write_transcript(isolated_home, [user("hello"), assistant()])
+    sign_in_the_cli(isolated_home, "acct-cli")
+    assert [m.account_uuid for m in listed(isolated_home)] == [None]

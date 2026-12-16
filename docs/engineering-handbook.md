@@ -483,7 +483,7 @@ You run `make` on the host; each target calls Docker Compose for you.
 | Command | Does |
 |---|---|
 | `make setup` | Build the dev image, install deps into the volumes, enable `.githooks/` |
-| `make dev` | Start `api` + `web` with live reload, on fixtures (`docker compose up`) |
+| `make dev` | Start `api` + `web` with live reload, on fixtures (`docker compose up -d`, in the background: `make logs` follows the output, `make stop` stops it) |
 | `make dev-real` | Same, but `api` reads your real data through the read-only `/host-home` |
 | `make stop` | Stop the stack |
 | `make shell` | Open a shell in a `tools` container |

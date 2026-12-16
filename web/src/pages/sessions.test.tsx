@@ -41,7 +41,10 @@ const FACETS = {
     { value: "claude", count: 8, name: "Claude" },
     { value: "codex", count: 2, name: "Codex" },
   ],
-  accounts: [{ value: "me@example.com", count: 10, name: null }],
+  accounts: [
+    { value: "me@example.com", count: 7, name: null },
+    { value: "claude:desktop/a1b2c3d4-0000/o1", count: 3, name: "Desktop account a1b2c3d4" },
+  ],
   projects: [{ value: "/work/tether", count: 9, name: null }],
   models: [{ value: "claude-opus-5-5", count: 10, name: null }],
 };
@@ -247,6 +250,19 @@ describe("the sessions screen", () => {
     await waitFor(() => {
       expect(calls.lists.at(-1)?.getAll("project")).toEqual(["/work/tether"]);
     });
+  });
+
+  it("names an account that has no name of its own by its facet name, not by its id", async () => {
+    const calls = server(() => page([row(1)]));
+    renderApp("/");
+    await screen.findByRole("table", { name: "Sessions" });
+    await userEvent.click(chip("Any account"));
+    await userEvent.click(await entry("menuitemcheckbox", "Desktop account a1b2c3d4"));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(calls.lists.at(-1)?.getAll("account")).toEqual(["claude:desktop/a1b2c3d4-0000/o1"]);
+    });
+    expect(chip("Desktop account a1b2c3d4")).toBeInTheDocument();
   });
 
   it("opens a shared link with its filters on, even for values the facets do not list", async () => {

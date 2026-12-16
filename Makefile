@@ -26,7 +26,7 @@ hooks: ## Point git at the repository's hooks (.githooks/)
 	@echo "git hooks enabled (.githooks/)"
 
 dev: ## Start the API (:8765) and the web app (:5173) with live reload, on fixtures
-	$(COMPOSE) up
+	$(COMPOSE) up -d
 
 dev-real: ## Same as dev, but read your real agent folders (mounted read-only)
 	TETHER_DEV_HOME=/host-home $(COMPOSE) up

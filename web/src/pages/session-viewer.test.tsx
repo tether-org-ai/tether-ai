@@ -145,6 +145,29 @@ describe("the session viewer", () => {
     expect(within(details).getByText("Account")).toBeInTheDocument();
   });
 
+  it("names the other places a session shows up, such as a CLI session that Desktop lists too", async () => {
+    server({
+      "/api/sessions/abc123": () =>
+        json({ ...DETAIL, started_in: "cli", surfaces: ["cli", "desktop"], listed_in: ["claude:desktop/a/o"] }),
+    });
+    renderApp("/sessions/abc123");
+    const details = await screen.findByRole("complementary", { name: "Session details" });
+    const list = must(within(details).getByRole("heading", { name: "Details" }).parentElement);
+    expect(within(list).getByText("Also in").nextElementSibling).toHaveTextContent("Claude Desktop");
+  });
+
+  it("names a surface the session was continued in, and never prints a profile id as a place", async () => {
+    server({
+      "/api/sessions/abc123": () =>
+        json({ ...DETAIL, started_in: "desktop", surfaces: ["desktop", "cli"], listed_in: ["claude:desktop/a/o"] }),
+    });
+    renderApp("/sessions/abc123");
+    const details = await screen.findByRole("complementary", { name: "Session details" });
+    const list = must(within(details).getByRole("heading", { name: "Details" }).parentElement);
+    expect(within(list).getByText("Also in").nextElementSibling).toHaveTextContent(/^Claude CLI$/);
+    expect(details).not.toHaveTextContent("claude:desktop");
+  });
+
   it("shows the resume command and copies it", async () => {
     server();
     const writeText = vi.fn().mockResolvedValue(undefined);

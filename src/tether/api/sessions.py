@@ -153,7 +153,7 @@ def session_facets(conn: IndexDep) -> FacetsBody:
     found = listing.facets(conn)
 
     def values(items: list[listing.Facet], *, names: dict[str, str] | None = None) -> list[FacetValue]:
-        return [FacetValue(value=i.value, count=i.count, name=(names or {}).get(i.value)) for i in items]
+        return [FacetValue(value=i.value, count=i.count, name=(names or {}).get(i.value) or i.name) for i in items]
 
     return FacetsBody(
         agents=values(found.agents, names=AGENT_NAMES),

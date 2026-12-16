@@ -16,6 +16,13 @@ def accounts(client: TestClient) -> list[dict[str, Any]]:
     return found
 
 
+def listed_sessions(client: TestClient) -> list[dict[str, Any]]:
+    response = client.get("/api/sessions")
+    assert response.status_code == 200
+    items: list[dict[str, Any]] = response.json()["items"]
+    return items
+
+
 def label_path(profile_id: str) -> str:
     return "/api/accounts/" + quote(profile_id, safe="/:")
 
@@ -35,8 +42,20 @@ def test_every_profile_is_listed_with_its_account_and_session_count(api_over_fix
     assert code["email"] == "user4@example.com"
     assert code["sessions"] == 6
     assert code["writable"] is False
-    assert all(a["sessions"] == 0 for a in found[1:]), "Desktop accounts are views over the config folder's sessions"
+    assert code["sessions"] == len(listed_sessions(api_over_fixtures.client)), "the CLI profile owns every transcript"
     assert {"label", "display_name", "account_uuid", "org_uuid", "agent_version", "root"} <= set(code)
+
+
+def test_a_desktop_account_counts_the_sessions_its_folder_lists(api_over_fixtures: Api) -> None:
+    """The transcripts sit in the config folder (ADR-10); a Desktop account owns the ones whose pointers it holds."""
+    client = api_over_fixtures.client
+    found = accounts(client)
+    sessions = listed_sessions(client)
+    desktop = [a for a in found if a["kind"] == "desktop-account"]
+    for account in desktop:
+        expected = sum(1 for s in sessions if account["id"] in s["listed_in"])
+        assert account["sessions"] == expected, account["id"]
+    assert any(a["sessions"] > 0 for a in desktop), "the fixture has Desktop pointers, so some account lists sessions"
 
 
 def test_a_label_is_saved_in_config_toml_and_shows_at_once(api_over_fixtures: Api) -> None:
@@ -47,9 +66,12 @@ def test_a_label_is_saved_in_config_toml_and_shows_at_once(api_over_fixtures: Ap
     config = api_over_fixtures.services.settings.config_file
     assert tomllib.loads(config.read_text())["labels"] == {"claude:~/.claude": "Work (Max)"}
     assert accounts(client)[0]["label"] == "Work (Max)"
+    everyone = client.get("/api/sessions").json()["items"]
+    labelled = {s["key"] for s in everyone if s["profile_label"] == "Work (Max)"}
+    assert 0 < len(labelled) < len(everyone), "only the sessions of that account show its label"
     sessions = client.get("/api/sessions", params={"account": "Work"}).json()
-    assert sessions["total"] == 6, "sessions can be filtered by the label"
-    assert {s["profile_label"] for s in sessions["items"]} == {"Work (Max)"}
+    assert {s["key"] for s in sessions["items"]} == labelled, "sessions can be filtered by the label they show"
+    assert sessions["total"] == len(labelled)
 
 
 def test_a_label_survives_a_rescan_and_a_rebuilt_index(api_over_fixtures: Api) -> None:

@@ -36,6 +36,8 @@ site/.astro/
 .claude/settings.local.json
 *.tsbuildinfo
 server.log
+codeql-agent-results
+codeql-custom-queries-python
 
 # Parity suite (web/e2e): the unpacked design boards and the screenshots of each run
 web/.design/

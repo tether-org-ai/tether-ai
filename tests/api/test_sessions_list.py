@@ -10,6 +10,7 @@ from tether.domain.session import SessionMeta, SessionSource
 from tether.index.repo import Repo
 
 ALL = 6
+ON_THE_CLI_ACCOUNT = 3  # the other three are listed by the second Desktop account (ADR-10, account precedence)
 
 
 def listing(client: TestClient, **params: Any) -> dict[str, Any]:
@@ -107,7 +108,13 @@ def test_filters_narrow_the_list(api_over_fixtures: Api) -> None:
     assert listing(client, project="Downloads")["total"] == 1
     assert listing(client, project="dir9")["total"] == 2
     assert listing(client, model="opus")["total"] == 2
-    assert listing(client, account="user4@example.com")["total"] == ALL
+    assert listing(client, account="user4@example.com")["total"] == ON_THE_CLI_ACCOUNT
+    assert (
+        listing(
+            client, account="claude:desktop/77ab51ba-70a8-410f-a2c8-16c10b538c7d/a8ffa4fc-fb02-4909-a4a7-f924de796c64"
+        )["total"]
+        == ALL - ON_THE_CLI_ACCOUNT
+    )
     assert listing(client, account="nobody")["total"] == 0
     assert listing(client, agent=["codex", "claude"])["total"] == ALL, "the same filter twice means either value"
 
@@ -201,7 +208,14 @@ def _add(api: Api, native_id: str, **fields: Any) -> None:
 def test_the_facets_count_every_visible_session_for_each_filter(api_over_fixtures: Api) -> None:
     body = facets(api_over_fixtures.client)
     assert body["agents"] == [{"value": "claude", "count": ALL, "name": "Claude"}]
-    assert body["accounts"] == [{"value": "user4@example.com", "count": ALL, "name": None}]
+    assert body["accounts"] == [
+        {
+            "value": "claude:desktop/77ab51ba-70a8-410f-a2c8-16c10b538c7d/a8ffa4fc-fb02-4909-a4a7-f924de796c64",
+            "count": ALL - ON_THE_CLI_ACCOUNT,
+            "name": "Desktop account 77ab51ba",
+        },
+        {"value": "user4@example.com", "count": ON_THE_CLI_ACCOUNT, "name": None},
+    ]
     assert {m["value"]: m["count"] for m in body["models"]} == {"claude-sonnet-5-5": 5, "claude-opus-5-5": 2}
     assert len(body["projects"]) == ALL
     assert all(project["count"] == 1 for project in body["projects"])
@@ -259,7 +273,11 @@ def test_facets_of_a_second_agent_and_account(api_over_fixtures: Api) -> None:
     _add(api_over_fixtures, "x1", agent="codex", profile_id="codex:~/.codex")
     body = facets(api_over_fixtures.client)
     assert {a["value"]: a["name"] for a in body["agents"]} == {"claude": "Claude", "codex": "Codex"}
-    assert {a["value"] for a in body["accounts"]} == {"user4@example.com", "Work"}
+    assert {a["value"] for a in body["accounts"]} == {
+        "user4@example.com",
+        "Work",
+        "claude:desktop/77ab51ba-70a8-410f-a2c8-16c10b538c7d/a8ffa4fc-fb02-4909-a4a7-f924de796c64",
+    }
 
 
 def test_every_row_carries_a_preview_of_the_first_user_message(api_over_fixtures: Api) -> None:

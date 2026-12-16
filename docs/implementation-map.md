@@ -101,6 +101,8 @@ Goal: the types every other part is built on, the settings and data folder, safe
 
 ## Tier 3 · Agent formats and fixtures (🧑 creates the test sessions first)
 
+> **Scope decision (16 December 2026):** v0.1 ships with Claude only. Tasks 3.2.1, 3.2.2 and 3.3.1 (the other agents' test sessions, fixtures and format reports) and phases 4.3 to 4.8 move to the 0.1.x releases after the v0.1 tag; Claude's are done. They are not blockers for Tier 8.
+
 Goal: real, anonymised agent files in `tests/fixtures/`, so every adapter is built and tested against what the agents really write, with nothing private committed.
 
 ### Phase 3.1 · `tether dev scrub`
@@ -151,7 +153,7 @@ Goal: every agent's sessions, skills, MCP servers and accounts readable through 
 | 4.2.4 | [x] Desktop pointers: merge into the transcript's session, archived and deleted | 🤖 | pointer fixtures merge |
 | 4.2.5 | [x] Skills, MCP servers (both config files) and accounts | 🤖 | contract tests pass |
 
-### Phases 4.3 to 4.7
+### Phases 4.3 to 4.8 (after v0.1: v0.1 ships with Claude only)
 
 4.3 Codex · 4.4 OpenCode · 4.5 Cursor and Cursor CLI · 4.6 Antigravity and Antigravity CLI · 4.7 skills and MCP readers per config file shared between agents · 4.8 Copilot CLI (`~/.copilot`, includes the VS Code agent host sessions; the format is known from `docs/formats/copilot.md`) · 4.9 Copilot Chat in VS Code (lists sessions from the patch log; reads messages once a real chat has been inspected). Each follows the shape of 4.2 and is broken down when it starts (after the fixtures for that agent exist).
 
@@ -333,4 +335,56 @@ The screens are rebuilt to look exactly like the boards of `docs/design/ui-desig
 
 ## Tier 8 · Release v0.1
 
-Phases: 8.1 Docker image and Compose file · 8.2 docs site (Starlight) · 8.3 publish jobs (PyPI, GHCR, Pages) · 8.4 acceptance tests AC-1 to AC-5, AC-12, AC-15, AC-16 · 8.5 release (🧑 approves the PyPI publish).
+v0.1 ships with the Claude adapter only (scope decision of 16 December 2026, SDD 20.1). Its acceptance tests run against the Claude fixture home.
+
+Plan: [`docs/superpowers/plans/2026-12-16-tier-8-release-v0-1.md`](superpowers/plans/2026-12-16-tier-8-release-v0-1.md). AC-16 (the other agents) moves to 0.1.x with them. `publish.yml` is a top-level workflow dispatched by `release.yml`, because PyPI does not accept a reusable workflow as a trusted publisher and a release made with `GITHUB_TOKEN` starts no other workflow.
+
+### Phase 8.0 · Clear the ground
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 8.0.1 | [ ] Fixtures follow the platform's Claude Desktop layout, so the macOS job is green | 🤖 | `test_fixture_home_puts_claude_desktop_where_the_platform_keeps_it`; the macOS job passes |
+
+### Phase 8.1 · Docker image and Compose file
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 8.1.1 | [ ] `TETHER_HOME_MAP`: folders read inside a container are shown with host paths | 🤖 | settings and API tests |
+| 8.1.2 | [ ] `docker/Dockerfile` (installs the wheel), `docker/compose.yaml` (sample), `scripts/smoke_test_image.sh` | 🤖 | `make image-test` prints "image smoke test passed" |
+
+### Phase 8.2 · Docs site (Starlight)
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 8.2.1 | [ ] `site/` (Astro, Starlight, mermaid, links validator) and `sync-docs.mjs` | 🤖 | `pnpm --dir site test` and `pnpm --dir site build` pass; a broken link fails the build |
+| 8.2.2 | [ ] `docs/quick-start.md`, `docs/faq.md`, `docs/adapter-guide.md` (draft) | 🤖 | every `tether` command in them exists (`tests/test_docs.py`) |
+| 8.2.3 | [ ] `docs.yml` and the shared `build-site` action | 🤖 | workflow contract tests and actionlint pass |
+
+### Phase 8.3 · Publish jobs (PyPI, GHCR, Pages)
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 8.3.1 | [ ] `scripts/check_release_tag.py`: tag, `pyproject.toml`, `uv.lock` and branch must agree | 🤖 | `tests/test_check_release_tag.py` |
+| 8.3.2 | [ ] `publish.yml`: build, then PyPI (your approval), then image and site; `dry_run` input | 🤖 | contract tests and actionlint pass |
+| 8.3.3 | [ ] `release.yml` dispatches `publish.yml`; release-please bumps `uv.lock`; docs name `publish.yml` | 🤖 | contract tests; release PR #4 diff shows `uv.lock` at 0.1.0 |
+
+### Phase 8.4 · Acceptance tests
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 8.4.1 | [ ] Acceptance harness (`scripts/accept.sh`, `web/accept/`) and AC-1 | 🤖 | `make accept` passes AC-1 |
+| 8.4.2 | [ ] AC-2 search, AC-3 export, AC-4 matrices | 🤖 | `make accept` |
+| 8.4.3 | [ ] AC-5 nothing written to agent folders, AC-15 sign-in rules | 🤖 | `make accept`; `hash-tree` tests |
+| 8.4.4 | [ ] AC-12 the same listing through Docker Compose | 🤖 | `make accept-compose` |
+| 8.4.5 | [ ] CI jobs `Acceptance`, `Image` and the macOS wheel smoke | 🤖 | jobs green on the phase PR |
+| 8.4.6 | [ ] Add `Acceptance` and `Image` to the `main` ruleset's required checks | 🧑 | listed in the ruleset |
+
+### Phase 8.5 · Release
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 8.5.1 | [ ] README, SRS (srs-change), classifier and map say v0.1 is Claude only | 🤖 | `test_the_readme_marks_only_claude_as_read_in_v0_1` |
+| 8.5.2 | [ ] README screenshots from the fixture home (optional) | 🤖 | five PNGs under 300 KB, fixture data only |
+| 8.5.3 | [ ] Dry run of `publish.yml` on `main` | 🤖 | every job green, `pypi` skipped, nothing pushed or deployed |
+| 8.5.4 | [ ] Release: merge the release PR, approve the `pypi` deployment, make the GHCR package public | 🧑 | `tether-hub` 0.1.0 on PyPI |
+| 8.5.5 | [ ] Clean-machine checks, sync `dev` with `main`, tick the map and roadmap | 🤖 | `uvx tether-hub --version` prints 0.1.0; compose starts; the site shows 0.1.0 |

@@ -1,7 +1,7 @@
 """index.db schema (SDD 7.1). It is a cache: a version mismatch deletes the file and rebuilds it, so there are
 no migrations."""
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3  # 3: sessions.account_uuid holds the account named inside the transcript
 
 PRAGMAS = (
     "PRAGMA journal_mode = WAL",
