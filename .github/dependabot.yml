@@ -41,3 +41,15 @@ updates:
       # TypeScript 7 has no JavaScript API yet; typescript-eslint needs it.
       - dependency-name: typescript
         versions: [">=7"]
+
+  - package-ecosystem: npm
+    directory: /site
+    target-branch: dev
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      site:
+        patterns: ["*"]
