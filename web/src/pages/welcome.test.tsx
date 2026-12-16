@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { latestStream } from "../test-event-source";
 import { authStatus, EMPTY_SESSIONS, json, renderApp, STATUS, stubApi } from "../test-utils";
 
 afterEach(() => {
@@ -90,6 +91,25 @@ describe("the welcome screen", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Found 2 agents and 1,234 sessions on this computer" }),
     ).toBeInTheDocument();
+  });
+
+  it("keeps up with the first scan: an index.changed event refreshes the counts it shows", async () => {
+    let sessions = 1234;
+    server({}, undefined, {
+      "/api/system/status": () =>
+        json({
+          ...STATUS,
+          adapters: [adapter({})],
+          index: { ...STATUS.index, sessions, profiles: 1 },
+        }),
+    });
+    renderApp("/welcome");
+    expect(await screen.findByRole("heading", { level: 1, name: /1,234 sessions/ })).toBeInTheDocument();
+    sessions = 2000;
+    act(() => {
+      latestStream().emit("index.changed");
+    });
+    expect(await screen.findByRole("heading", { level: 1, name: /2,000 sessions/ })).toBeInTheDocument();
   });
 
   it("lists each agent found with its folders, version and sessions, and names the ones that are not there", async () => {

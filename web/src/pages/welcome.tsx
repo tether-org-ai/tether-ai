@@ -8,6 +8,7 @@ import mark from "../assets/tether-mark-on-dark.svg";
 import { Spinner } from "../components/ui/spinner";
 import { accountsQuery, setLabel, type Account } from "../lib/accounts";
 import { systemStatusQuery } from "../lib/auth";
+import { useEventStream } from "../lib/events";
 import { formatCount } from "../lib/format";
 import { describeError } from "../lib/problem";
 
@@ -138,6 +139,8 @@ function ProfileForm({ accounts }: { accounts: Account[] }) {
  * needs attention, and a form to name the profiles before going on to the sessions.
  */
 export function WelcomePage() {
+  // The shell keeps the page current while a scan runs; this screen is outside the shell, so it listens itself.
+  useEventStream(useQueryClient());
   const status = useQuery(systemStatusQuery);
   const accounts = useQuery(accountsQuery);
   const found = status.data?.adapters.filter((adapter) => adapter.profiles > 0) ?? [];
