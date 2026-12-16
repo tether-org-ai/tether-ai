@@ -79,15 +79,15 @@ def test_search_syntax_characters_in_the_query_are_plain_text_not_an_error(api_o
 
 
 def test_the_response_says_how_the_query_was_read(api_over_fixtures: Api) -> None:
-    body = search(
-        api_over_fixtures.client, 'refresh "rate limit" agent:Claude account:me@x.com project:billing after:2026-11-01'
-    )
+    query = 'refresh "rate limit" agent:Claude account:me@x.com project:billing after:2026-11-01 role:Tool'
+    body = search(api_over_fixtures.client, query)
     assert body["query"] == {
         "terms": [{"text": "refresh", "phrase": False}, {"text": "rate limit", "phrase": True}],
         "agents": ["claude"],
         "accounts": ["me@x.com"],
         "projects": ["billing"],
         "after": "2026-11-01",
+        "roles": ["tool"],
     }
 
 
@@ -99,6 +99,7 @@ def test_a_query_with_no_filters_or_a_bad_one_reads_as_empty_filters(api_over_fi
         "accounts": [],
         "projects": [],
         "after": None,
+        "roles": [],
     }
     bad = search(api_over_fixtures.client, "hello after:yesterday")
     assert bad["query"]["after"] is None

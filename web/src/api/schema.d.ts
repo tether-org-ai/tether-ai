@@ -651,6 +651,8 @@ export interface components {
         };
         /** IndexStatus */
         IndexStatus: {
+            /** Last Change */
+            last_change: string | null;
             /** Last Full Scan */
             last_full_scan: string | null;
             /** Profiles */
@@ -800,6 +802,8 @@ export interface components {
             agents: string[];
             /** Projects */
             projects: string[];
+            /** Roles */
+            roles: string[];
             /** Terms */
             terms: components["schemas"]["QueryTerm"][];
         };
@@ -947,6 +951,8 @@ export interface components {
             message_count: number;
             /** Models */
             models: string[];
+            /** Preview */
+            preview: string | null;
             /** Profile Id */
             profile_id: string;
             /** Profile Label */
@@ -1012,6 +1018,8 @@ export interface components {
             message_count: number;
             /** Models */
             models: string[];
+            /** Preview */
+            preview: string | null;
             /** Profile Id */
             profile_id: string;
             /** Profile Label */

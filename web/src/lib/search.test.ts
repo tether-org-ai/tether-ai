@@ -8,6 +8,7 @@ const parsed = (extra: Partial<ParsedQuery> = {}): ParsedQuery => ({
   accounts: [],
   projects: [],
   after: null,
+  roles: [],
   ...extra,
 });
 
@@ -15,7 +16,13 @@ describe("filtersOf", () => {
   it("lists every filter in the order the box shows them", () => {
     expect(
       filtersOf(
-        parsed({ agents: ["claude", "codex"], accounts: ["me@x.com"], projects: ["billing"], after: "2026-11-01" }),
+        parsed({
+          agents: ["claude", "codex"],
+          accounts: ["me@x.com"],
+          projects: ["billing"],
+          after: "2026-11-01",
+          roles: ["user", "tool"],
+        }),
       ),
     ).toEqual([
       { key: "agent", value: "claude" },
@@ -23,6 +30,8 @@ describe("filtersOf", () => {
       { key: "account", value: "me@x.com" },
       { key: "project", value: "billing" },
       { key: "after", value: "2026-11-01" },
+      { key: "role", value: "user" },
+      { key: "role", value: "tool" },
     ]);
     expect(filtersOf(parsed())).toEqual([]);
   });
@@ -37,18 +46,22 @@ describe("buildQuery", () => {
     agents: ["codex"],
     projects: ["my repo"],
     after: "2026-11-01",
+    roles: ["assistant"],
   });
 
   it("writes words, quoted phrases and filters, as the server reads them", () => {
-    expect(buildQuery(full)).toBe('refresh "rate limit" agent:codex project:"my repo" after:2026-11-01');
+    expect(buildQuery(full)).toBe('refresh "rate limit" agent:codex project:"my repo" after:2026-11-01 role:assistant');
   });
 
   it("leaves out the one filter asked to go, and only that one", () => {
     expect(buildQuery(full, { key: "agent", value: "codex" })).toBe(
-      'refresh "rate limit" project:"my repo" after:2026-11-01',
+      'refresh "rate limit" project:"my repo" after:2026-11-01 role:assistant',
     );
     expect(buildQuery(full, { key: "after", value: "2026-11-01" })).toBe(
-      'refresh "rate limit" agent:codex project:"my repo"',
+      'refresh "rate limit" agent:codex project:"my repo" role:assistant',
+    );
+    expect(buildQuery(full, { key: "role", value: "assistant" })).toBe(
+      'refresh "rate limit" agent:codex project:"my repo" after:2026-11-01',
     );
     expect(buildQuery(full, { key: "agent", value: "other" })).toBe(buildQuery(full));
   });

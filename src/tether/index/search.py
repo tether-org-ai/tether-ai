@@ -129,15 +129,17 @@ class Search:
     # --- words and phrases ----------------------------------------------------------------------
 
     def _text_results(self, query: Query, where: str, params: list[object]) -> list[SessionResult]:
+        # `role:` narrows which messages match; it is a condition on the message, not on the session.
+        role_where = f" AND f.role IN ({','.join('?' * len(query.roles))})" if query.roles else ""
         sql = (
             f"SELECT f.session_key AS key, f.message_id, f.role, f.ts, "  # noqa: S608 - fixed fragments only
             f"snippet(messages_fts, 0, '{MARK_ON}', '{MARK_OFF}', '…', {SNIPPET_TOKENS}) AS snip, "
             "bm25(messages_fts) AS score "
             "FROM messages_fts f JOIN sessions s ON s.key = f.session_key "
-            f"WHERE messages_fts MATCH ? AND {where} ORDER BY score LIMIT {MAX_TEXT_HITS}"
+            f"WHERE messages_fts MATCH ? AND {where}{role_where} ORDER BY score LIMIT {MAX_TEXT_HITS}"
         )
         by_session: dict[str, list[Hit]] = {}
-        for row in self.conn.execute(sql, [match_expression(query.terms), *params]):
+        for row in self.conn.execute(sql, [match_expression(query.terms), *params, *query.roles]):
             hits = by_session.setdefault(row["key"], [])
             if len(hits) < HITS_PER_SESSION:
                 hits.append(Hit(row["message_id"], row["role"], row["ts"], segments(row["snip"]), row["score"]))

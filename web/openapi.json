@@ -593,6 +593,18 @@
       },
       "IndexStatus": {
         "properties": {
+          "last_change": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Change"
+          },
           "last_full_scan": {
             "anyOf": [
               {
@@ -637,6 +649,7 @@
           "sessions",
           "profiles",
           "last_full_scan",
+          "last_change",
           "scan",
           "watcher"
         ],
@@ -1118,6 +1131,13 @@
             "title": "Projects",
             "type": "array"
           },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Roles",
+            "type": "array"
+          },
           "terms": {
             "items": {
               "$ref": "#/components/schemas/QueryTerm"
@@ -1131,7 +1151,8 @@
           "agents",
           "accounts",
           "projects",
-          "after"
+          "after",
+          "roles"
         ],
         "title": "ParsedQuery",
         "type": "object"
@@ -1535,6 +1556,17 @@
             "title": "Models",
             "type": "array"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview"
+          },
           "profile_id": {
             "title": "Profile Id",
             "type": "string"
@@ -1609,6 +1641,7 @@
           "account_email",
           "account_name",
           "title",
+          "preview",
           "cwd",
           "created_at",
           "updated_at",
@@ -1750,6 +1783,17 @@
             "title": "Models",
             "type": "array"
           },
+          "preview": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preview"
+          },
           "profile_id": {
             "title": "Profile Id",
             "type": "string"
@@ -1806,6 +1850,7 @@
           "account_email",
           "account_name",
           "title",
+          "preview",
           "cwd",
           "created_at",
           "updated_at",

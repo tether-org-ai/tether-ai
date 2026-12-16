@@ -194,3 +194,23 @@ def test_title_matching_needs_every_term_and_respects_filters_and_literal_wildca
     assert keys(Search(repo.conn).run(parse("b%g"))) == [], "a percent sign is not a wildcard"
     assert keys(Search(repo.conn).run(parse("b_g"))) == [], "an underscore is not a wildcard"
     assert keys(Search(repo.conn).run(parse('"billing bug"'))) == ["s2", "s1"]
+
+
+def test_the_role_filter_keeps_only_the_messages_said_by_that_role(repo: Repo) -> None:
+    add(
+        repo,
+        session("claude", "claude:a", "s1", "One", "/w/a", 1),
+        "the refresh token is read too early",  # m0, said by the user
+        "the token is read before the clock is frozen",  # m1, said by the agent
+    )
+    add(repo, session("claude", "claude:a", "s2", "Two", "/w/b", 2), "only the user said token here")
+    both = Search(repo.conn).run(parse("token"))
+    assert sorted(keys(both)) == ["s1", "s2"]
+    first = next(r for r in both.results if r.session.ref.native_id == "s1")
+    assert sorted(h.message_id for h in first.hits) == ["m0", "m1"]
+    agent_only = Search(repo.conn).run(parse("token role:assistant"))
+    assert keys(agent_only) == ["s1"]
+    assert [(h.message_id, h.role) for h in agent_only.results[0].hits] == [("m1", "assistant")]
+    user_only = Search(repo.conn).run(parse("token role:user"))
+    assert sorted(keys(user_only)) == ["s1", "s2"]
+    assert all(h.role == "user" for r in user_only.results for h in r.hits)

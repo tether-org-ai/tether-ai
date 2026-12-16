@@ -136,6 +136,7 @@ function world(signedIn = true, setupRequired = false, extra: Record<string, () 
           accounts: [],
           projects: [],
           after: null,
+          roles: [],
         },
         total: 1,
         results: [

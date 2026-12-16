@@ -97,15 +97,23 @@ class Repo:
 
     # --- sessions --------------------------------------------------------------------------------
 
-    def upsert_session(self, meta: SessionMeta, *, est_tokens: int | None = None, now: datetime | None = None) -> None:
+    def upsert_session(
+        self,
+        meta: SessionMeta,
+        *,
+        est_tokens: int | None = None,
+        preview: str | None = None,
+        now: datetime | None = None,
+    ) -> None:
         self.conn.execute(
             """INSERT INTO sessions (key, agent, profile_id, native_id, title, cwd, created_at, updated_at,
-                 message_count, size_bytes, est_tokens, models, surfaces, account_uuid, archived, listed_in, sources,
-                 fingerprint, live, indexed_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 message_count, size_bytes, est_tokens, preview, models, surfaces, account_uuid, archived, listed_in,
+                 sources, fingerprint, live, indexed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(key) DO UPDATE SET title=excluded.title, cwd=excluded.cwd, created_at=excluded.created_at,
                  updated_at=excluded.updated_at, message_count=excluded.message_count,
-                 size_bytes=excluded.size_bytes, est_tokens=excluded.est_tokens, models=excluded.models,
+                 size_bytes=excluded.size_bytes, est_tokens=excluded.est_tokens, preview=excluded.preview,
+                 models=excluded.models,
                  surfaces=excluded.surfaces, account_uuid=excluded.account_uuid, archived=excluded.archived,
                  listed_in=excluded.listed_in, sources=excluded.sources, fingerprint=excluded.fingerprint,
                  live=excluded.live, indexed_at=excluded.indexed_at""",
@@ -121,6 +129,7 @@ class Repo:
                 meta.message_count,
                 meta.size_bytes,
                 est_tokens,
+                preview,
                 json.dumps(meta.models),
                 json.dumps(meta.surfaces),
                 meta.account_uuid,

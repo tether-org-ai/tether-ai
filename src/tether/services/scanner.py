@@ -212,7 +212,7 @@ class Scanner:
             )
             self.repo.replace_messages(meta.key, [])
             return
-        self.repo.upsert_session(meta, est_tokens=extracted.est_tokens, now=self.clock())
+        self.repo.upsert_session(meta, est_tokens=extracted.est_tokens, preview=extracted.preview, now=self.clock())
         self.repo.replace_messages(meta.key, extracted.rows)
 
     def _scan_extensions(self, loaded: LoadedAdapter, profile: Profile, report: ScanReport) -> None:

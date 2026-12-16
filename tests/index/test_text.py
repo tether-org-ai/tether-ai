@@ -95,3 +95,28 @@ def test_the_size_estimate_counts_every_character_but_thinking() -> None:
         )
     )
     assert result.est_tokens == (400 + 8000) // 4, "the estimate is not capped, unlike the searchable text"
+
+
+def test_the_preview_is_the_first_user_message_with_its_whitespace_collapsed() -> None:
+    result = extract(
+        session(
+            message("system", TextBlock(text="injected caveat"), mid="s"),
+            message("assistant", TextBlock(text="hello, I am first to speak"), mid="a"),
+            message("user", TextBlock(text="  Fix   the\nflaky test  "), mid="u1"),
+            message("user", TextBlock(text="a second question"), mid="u2"),
+        )
+    )
+    assert result.preview == "Fix the flaky test"
+
+
+def test_a_long_first_message_is_cut_to_160_characters() -> None:
+    result = extract(session(message("user", TextBlock(text="word " * 200), mid="u")))
+    assert result.preview is not None
+    assert len(result.preview) == 160
+    assert result.preview.startswith("word word")
+
+
+def test_a_session_with_no_user_text_has_no_preview() -> None:
+    assert extract(session(message("assistant", TextBlock(text="hi"), mid="a"))).preview is None
+    assert extract(session(message("user", TextBlock(text="   "), mid="u"))).preview is None
+    assert extract(session()).preview is None

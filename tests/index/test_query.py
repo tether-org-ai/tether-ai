@@ -93,3 +93,19 @@ def test_user_input_never_breaks_an_fts_match(raw: str) -> None:
 def test_the_expression_quotes_every_term_and_doubles_inner_quotes() -> None:
     assert match_expression((Term("a b", True), Term('say "hi"'))) == '"a b" "say ""hi"""'
     assert match_expression(()) == ""
+
+
+def test_the_role_filter_says_whose_messages_are_searched() -> None:
+    q = parse("token role:User role:assistant")
+    assert q.roles == ("user", "assistant")
+    assert [t.text for t in q.terms] == ["token"]
+    assert not parse("role:tool").has_text
+    assert not parse("role:tool").is_empty
+
+
+def test_a_role_that_is_not_one_is_dropped_and_reported() -> None:
+    q = parse("token role:robot role:")
+    assert q.roles == ()
+    assert len(q.problems) == 2
+    assert "role" in q.problems[0]
+    assert "user, assistant or tool" in q.problems[0]

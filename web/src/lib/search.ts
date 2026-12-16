@@ -29,7 +29,7 @@ export function searchQuery(q: string) {
 
 /** One filter of the query: `agent:codex`. Its `key` and `value` rebuild the query without it. */
 export interface Filter {
-  key: "agent" | "account" | "project" | "after";
+  key: "agent" | "account" | "project" | "after" | "role";
   value: string;
 }
 
@@ -39,6 +39,7 @@ export function filtersOf(query: ParsedQuery): Filter[] {
     ...query.accounts.map((value): Filter => ({ key: "account", value })),
     ...query.projects.map((value): Filter => ({ key: "project", value })),
     ...(query.after === null ? [] : [{ key: "after", value: query.after } satisfies Filter]),
+    ...query.roles.map((value): Filter => ({ key: "role", value })),
   ];
 }
 

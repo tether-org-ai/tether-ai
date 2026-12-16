@@ -67,7 +67,7 @@ export const STATUS = {
     watcher: "running",
     last_change: ago(2),
   },
-} as S["SystemStatus"];
+} satisfies S["SystemStatus"];
 
 const account = (
   id: string,
@@ -293,8 +293,7 @@ const ROWS: Row[] = [
   },
 ];
 
-type Summary = S["SessionSummary"] & { preview: string };
-
+type Summary = S["SessionSummary"];
 const summary = (row: Row, index: number): Summary => ({
   key: `${row.agent}:demo:${String(index + 1)}`,
   agent: row.agent,
@@ -320,6 +319,12 @@ const summary = (row: Row, index: number): Summary => ({
 });
 
 export const SESSIONS = ROWS.map(summary);
+const session = (index: number): S["SessionSummary"] => {
+  const found = SESSIONS[index];
+  if (found === undefined) throw new Error(`no demo session ${String(index)}`);
+  return found;
+};
+
 export const SESSION_PAGE = { items: SESSIONS, total: 1284, next_cursor: null } satisfies S["SessionPage"];
 
 /** The session the viewer board shows. */
@@ -418,11 +423,12 @@ export const SEARCH = {
     accounts: [],
     projects: [],
     after: "2026-11-01",
+    roles: [],
   },
   total: 18,
   results: [
     {
-      session: SESSIONS[0] as S["SessionSummary"],
+      session: session(0),
       title_match: false,
       hits: [
         {
@@ -452,7 +458,7 @@ export const SEARCH = {
       ],
     },
     {
-      session: { ...(SESSIONS[1] as S["SessionSummary"]), title: "Rotate API keys for the gateway" },
+      session: { ...session(1), title: "Rotate API keys for the gateway" },
       title_match: false,
       hits: [
         {
@@ -470,7 +476,7 @@ export const SEARCH = {
       ],
     },
   ],
-} as S["SearchResponse"];
+} satisfies S["SearchResponse"];
 
 // --- skills and MCP servers ------------------------------------------------------------------------------------------
 

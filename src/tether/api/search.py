@@ -51,6 +51,8 @@ class ParsedQuery(BaseModel):
     accounts: list[str]
     projects: list[str]
     after: date | None
+    roles: list[str]
+    """Whose messages the words are looked for in: `user`, `assistant` or `tool`. Empty means everyone's."""
 
 
 class SearchResponse(BaseModel):
@@ -89,6 +91,7 @@ def run_search(conn: sqlite3.Connection, q: str, limit: int = 50, offset: int = 
         accounts=list(query.accounts),
         projects=list(query.projects),
         after=query.after,
+        roles=list(query.roles),
     )
     return SearchResponse(query=parsed, total=page.total, results=results, problems=list(page.problems))
 

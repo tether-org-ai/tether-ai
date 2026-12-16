@@ -1,4 +1,5 @@
 import sqlite3
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast
 
@@ -82,3 +83,15 @@ def test_scan_failures_and_a_degraded_watcher_show_in_the_status(api_over_fixtur
 def test_read_only_mode_is_visible(api_over_fixtures: Api) -> None:
     api_over_fixtures.services.settings.read_only = True
     assert get_status(api_over_fixtures.client)["read_only"] is True
+
+
+def test_the_index_says_when_it_last_changed(api_over_fixtures: Api) -> None:
+    conn = sqlite3.connect(api_over_fixtures.services.data.index_db)
+    try:
+        newest = conn.execute("SELECT max(indexed_at) FROM sessions").fetchone()[0]
+    finally:
+        conn.close()
+    last_change = get_status(api_over_fixtures.client)["index"]["last_change"]
+    assert last_change is not None
+    assert newest is not None
+    assert datetime.fromisoformat(last_change) == datetime.fromisoformat(newest).replace(tzinfo=UTC)

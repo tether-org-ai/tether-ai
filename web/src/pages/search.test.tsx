@@ -42,7 +42,7 @@ const hit = (id: string, role = "assistant") => ({
   ],
 });
 
-const QUERY = { terms: [], agents: [], accounts: [], projects: [], after: null };
+const QUERY = { terms: [], agents: [], accounts: [], projects: [], after: null, roles: [] };
 
 function response(extra: Record<string, unknown> = {}) {
   return json({
@@ -123,6 +123,7 @@ describe("the search page", () => {
           accounts: [],
           projects: ["my repo"],
           after: "2026-11-01",
+          roles: [],
         },
       }),
     );
