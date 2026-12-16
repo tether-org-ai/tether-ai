@@ -91,13 +91,15 @@ function ProfileForm({ accounts }: { accounts: Account[] }) {
       </div>
       {accounts.map((account) => {
         const error = errors[account.id];
+        const id = `profile-${account.id}`;
         return (
-          <label key={account.id} className="flex flex-col gap-1.5">
-            <span className="flex items-center gap-2 text-[13px] text-quiet">
+          <div key={account.id} className="flex flex-col gap-1.5">
+            <label htmlFor={id} className="flex items-center gap-2 text-[13px] text-quiet">
               <AgentMark agent={account.agent} className="size-4" />
               {whereOf(account, desktopAgents.has(account.agent) && folderAgents.has(account.agent))}
-            </span>
+            </label>
             <input
+              id={id}
               type="text"
               value={texts[account.id] ?? ""}
               onChange={(event) => {
@@ -105,16 +107,17 @@ function ProfileForm({ accounts }: { accounts: Account[] }) {
               }}
               maxLength={80}
               aria-invalid={error !== undefined || undefined}
+              aria-describedby={error === undefined ? undefined : `${id}-error`}
               className={`box-content h-[42px] rounded-button border bg-surface px-3 text-[15px] text-ink ${
                 error === undefined ? "border-control-edge" : "border-danger"
               }`}
             />
             {error !== undefined && (
-              <span role="alert" className="text-label text-danger">
+              <p id={`${id}-error`} role="alert" className="text-label text-danger">
                 {error}
-              </span>
+              </p>
             )}
-          </label>
+          </div>
         );
       })}
       <button
@@ -143,7 +146,7 @@ export function WelcomePage() {
   const scanning = status.data?.index.scan?.running === true;
 
   return (
-    <div className="min-h-full bg-ink px-8 py-14 text-[14px] leading-[normal] text-rail-bright">
+    <main className="min-h-full bg-ink px-8 py-14 text-[14px] leading-[normal] text-rail-bright">
       <div className="mx-auto flex max-w-[1160px] flex-wrap items-start gap-12">
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-7">
           <div className="flex items-center gap-[10px]">
@@ -232,6 +235,6 @@ export function WelcomePage() {
             <ProfileForm accounts={accounts.data} />
           ))}
       </div>
-    </div>
+    </main>
   );
 }

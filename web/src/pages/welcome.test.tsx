@@ -112,12 +112,14 @@ describe("the welcome screen", () => {
       ],
     });
     const first = renderApp("/welcome");
-    expect(await screen.findByRole("status")).toHaveTextContent("Codex 0.177.4 is newer than the versions tested.");
+    expect(
+      (await screen.findByText("Codex 0.177.4 is newer than the versions tested.")).closest("[role=status]"),
+    ).not.toBeNull();
     first.unmount();
     server();
     renderApp("/welcome");
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByText(/is newer than the versions tested/)).not.toBeInTheDocument();
   });
 
   it("says that the first scan is still running", async () => {

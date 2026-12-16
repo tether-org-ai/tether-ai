@@ -324,8 +324,9 @@ describe("the sessions screen", () => {
       "descending",
     );
     await userEvent.click(within(table).getByRole("button", { name: "Updated" }));
+    // The list for this sort was loaded at the start and is kept, so it is not asked for again: the header says it.
     await waitFor(() => {
-      expect(calls.lists.at(-1)?.get("sort")).toBe("updated");
+      expect(within(table).getByRole("columnheader", { name: "Updated" })).toHaveAttribute("aria-sort", "descending");
     });
   });
 

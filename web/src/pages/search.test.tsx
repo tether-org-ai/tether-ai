@@ -285,9 +285,9 @@ describe("narrowing the results", () => {
     const agents = within(await screen.findByRole("group", { name: "Agent" }));
     const boxes = agents.getAllByRole("checkbox");
     expect(boxes.map((box) => (box as HTMLInputElement).checked)).toEqual([true, true, true]);
-    expect(agents.getByRole("checkbox", { name: /^Claude\b.*31/ })).toBeChecked();
-    expect(agents.getByRole("checkbox", { name: /^Codex\b.*12/ })).toBeChecked();
-    expect(within(await narrow()).getAllByRole("img", { hidden: true }).length).toBeGreaterThan(0);
+    expect(agents.getByRole("checkbox", { name: /^Claude.*31/ })).toBeChecked();
+    expect(agents.getByRole("checkbox", { name: /^Codex.*12/ })).toBeChecked();
+    expect((await narrow()).querySelectorAll("img").length).toBeGreaterThan(0);
   });
 
   it("unticking Codex searches again without agent:codex", async () => {

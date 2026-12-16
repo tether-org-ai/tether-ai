@@ -45,18 +45,6 @@
   --color-first-run-edge: #6b5a2a;
   --color-prune-edge: #4a5566;
 
-  /* The names the screens use until each is rebuilt on the design's own. */
-  --color-bg: var(--color-page);
-  --color-surface-2: var(--color-page);
-  --color-border: var(--color-line);
-  --color-text: var(--color-ink);
-  --color-muted: var(--color-quiet);
-  --color-accent: var(--color-ink);
-  --color-accent-text: #ffffff;
-  --color-accent-soft: var(--color-selected);
-  --color-ok: var(--color-success-fg);
-  --color-warn: var(--color-caution-fg);
-
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;

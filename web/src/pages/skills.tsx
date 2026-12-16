@@ -17,6 +17,10 @@ import { describeError } from "../lib/problem";
 const placeName = (column: Column) =>
   column.agent_names[0] === undefined ? column.label : `${column.agent_names[0]} (${column.label})`;
 
+/** The copy to make the others match, as the design words it: "Claude Code (Work)", or the column's label when the agent is not known. */
+const targetName = (column: Column) =>
+  column.agent_names[0] === undefined ? column.label : `${column.agent_names[0]} (${profileName(column)})`;
+
 /** The profile as the design names it in a sentence: its own name, without the plan in brackets. */
 const profileName = (column: Column) => column.label.replace(/\s*\(.*\)$/, "");
 
@@ -85,7 +89,7 @@ function SkillAside({ matrix, name, place }: { matrix: Matrix; name: string; pla
           )}
           <div className="flex flex-col gap-2">
             <Button variant="primary" releaseTwo className="h-auto min-h-10 py-2 whitespace-normal">
-              Make all copies match {chosen.column.agent_names[0] ?? ""} ({profileName(chosen.column)})
+              Make all copies match {targetName(chosen.column)}
             </Button>
             <div className="flex gap-2">
               <Button releaseTwo className="flex-1">

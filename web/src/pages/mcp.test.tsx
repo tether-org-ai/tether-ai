@@ -95,7 +95,7 @@ describe("the MCP matrix", () => {
     server();
     renderApp("/mcp");
     const table = await screen.findByRole("table");
-    const github = within(within(table).getByRole("row", { name: /^github/ }));
+    const github = within(within(table).getByRole("row", { name: /github/ }));
     expect(github.getByText("Set up")).toBeInTheDocument();
     expect(github.getByText("Different settings")).toBeInTheDocument();
     expect(github.getByText("Runs on this computer")).toBeInTheDocument();
@@ -147,7 +147,7 @@ describe("a server picked in the matrix", () => {
     const aside = await screen.findByRole("complementary", { name: "Selected server" });
     expect(within(aside).getByRole("heading", { level: 2, name: "github" })).toBeInTheDocument();
     expect(await within(aside).findByText("GITHUB_TOKEN")).toBeInTheDocument();
-    expect(within(screen.getByRole("table")).getByRole("row", { name: /^github/ })).toHaveAttribute(
+    expect(within(screen.getByRole("table")).getByRole("row", { name: /github/ })).toHaveAttribute(
       "aria-selected",
       "true",
     );

@@ -2,16 +2,13 @@ import type { ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
 
-/** `ok` and `warn` are the old names of `success` and `caution`. */
-type Tone = "neutral" | "success" | "caution" | "danger" | "ok" | "warn";
+type Tone = "neutral" | "success" | "caution" | "danger";
 
 const tones: Record<Tone, string> = {
   neutral: "bg-rule text-body-2",
   success: "bg-success-bg text-success-fg",
   caution: "bg-caution-bg text-caution-fg",
   danger: "bg-danger-bg text-danger-fg",
-  ok: "bg-success-bg text-success-fg",
-  warn: "bg-caution-bg text-caution-fg",
 };
 
 /**

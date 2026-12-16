@@ -61,6 +61,8 @@ export function Shell({ username }: { username: string }) {
     // What was loaded belongs to the person who just left: none of it stays in memory for the next sign-in.
     queryClient.clear();
     await router.navigate({ to: "/login" });
+    // Screens still on the page while it was being left may have asked again: none of that stays either.
+    queryClient.clear();
   }
 
   return (
@@ -83,7 +85,13 @@ export function Shell({ username }: { username: string }) {
             />
           </header>
         )}
-        <CommandPalette open={palette} onOpenChange={setPalette} />
+        <CommandPalette
+          open={palette}
+          onOpenChange={setPalette}
+          onSignOut={() => {
+            void leave();
+          }}
+        />
         <main className="min-h-0 flex-1 overflow-auto">
           <AlertsSlot.Provider
             value={

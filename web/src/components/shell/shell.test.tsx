@@ -201,7 +201,7 @@ describe("the rail", () => {
     expect(rows.map((row) => row.textContent)).toEqual(["Claude910", "Codex374", "Copilot CLI14"]);
     expect(within(list).getByRole("link", { name: /Claude/ })).toHaveAttribute(
       "href",
-      expect.stringContaining("agent=claude"),
+      expect.stringContaining("agent=%5B%22claude%22%5D"),
     );
   });
 

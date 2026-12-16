@@ -38,7 +38,15 @@ function useFoundSessions(text: string): FoundSession[] {
 }
 
 /** Ctrl/⌘ K: go to a screen or a session by typing (SDD 13.2). Arrow keys move, Enter goes, Escape closes. */
-export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function CommandPalette({
+  open,
+  onOpenChange,
+  onSignOut,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSignOut: () => void;
+}) {
   const navigate = useNavigate();
   const id = useId();
   const [text, setText] = useState("");
@@ -64,6 +72,9 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         break;
       case "search":
         void navigate({ to: "/search", search: { q: item.q } });
+        break;
+      case "action":
+        onSignOut();
         break;
     }
   }
@@ -109,13 +120,13 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
             setActive(0);
           }}
           onKeyDown={onKeyDown}
-          className="mx-4 mb-2 h-10 rounded-md border border-border bg-surface px-3 text-sm"
+          className="mx-4 mb-2 h-10 rounded-button border border-control-edge bg-surface px-3 text-body"
         />
         <ul
           id={`${id}-list`}
           role="listbox"
           aria-label="Results"
-          className="max-h-80 overflow-auto border-t border-border p-1"
+          className="max-h-80 overflow-auto border-t border-line p-1"
         >
           {items.map((item, index) => (
             <li
@@ -130,16 +141,17 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 go(item);
               }}
               className={cn(
-                "flex cursor-pointer items-baseline gap-3 rounded px-3 py-2 text-sm",
-                index === current && "bg-accent-soft",
+                "flex cursor-pointer items-baseline gap-3 rounded-control px-3 py-2 text-body",
+                index === current && "bg-selected",
               )}
             >
               <span className="min-w-0 truncate">{item.label}</span>
-              {item.kind === "session" && <span className="ml-auto shrink-0 text-xs text-muted">{item.detail}</span>}
-              {item.kind === "screen" && <span className="ml-auto shrink-0 text-xs text-muted">Screen</span>}
+              {item.kind === "session" && <span className="ml-auto shrink-0 text-label text-quiet">{item.detail}</span>}
+              {item.kind === "screen" && <span className="ml-auto shrink-0 text-label text-quiet">Screen</span>}
+              {item.kind === "action" && <span className="ml-auto shrink-0 text-label text-quiet">Action</span>}
             </li>
           ))}
-          {items.length === 0 && <li className="px-3 py-2 text-sm text-muted">Nothing matches.</li>}
+          {items.length === 0 && <li className="px-3 py-2 text-body text-quiet">Nothing matches.</li>}
         </ul>
       </div>
     </Dialog>

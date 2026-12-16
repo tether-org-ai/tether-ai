@@ -18,6 +18,7 @@ describe("buildItems", () => {
       "screen:/history",
       "screen:/settings",
       "screen:/welcome",
+      "action:sign-out",
     ];
     expect(buildItems("", found).map((item) => item.id)).toEqual(all);
     expect(buildItems("   ", found).map((item) => item.id)).toEqual(all);
@@ -30,6 +31,11 @@ describe("buildItems", () => {
     expect(buildItems("acc", []).map((item) => item.id)).toEqual(["screen:/accounts", "search"]);
     expect(buildItems("hist", []).map((item) => item.id)).toEqual(["screen:/history", "search"]);
     expect(buildItems("welc", []).map((item) => item.id)).toEqual(["screen:/welcome", "search"]);
+  });
+
+  it("offers Sign out, as the account menu does", () => {
+    expect(buildItems("sign", []).map((item) => item.id)).toEqual(["action:sign-out", "search"]);
+    expect(buildItems("OUT", []).at(0)).toMatchObject({ kind: "action", action: "sign-out", label: "Sign out" });
   });
 
   it("puts the sessions found after the screens, and the search of everything last", () => {

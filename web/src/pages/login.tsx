@@ -82,7 +82,7 @@ export function Login() {
           autoComplete="current-password"
           required
         />
-        <div role="alert" className="min-h-5 text-sm text-danger">
+        <div role="alert" className="min-h-5 text-body text-danger">
           {left > 0
             ? `Too many failed attempts. Try again in ${String(left)} ${left === 1 ? "second" : "seconds"}.`
             : failure}

@@ -42,15 +42,15 @@ function SignInRow({ signIn }: { signIn: SignIn }) {
     <tr>
       <Td>
         <span title={signIn.user_agent ?? undefined}>{browserName(signIn.user_agent)}</span>{" "}
-        {signIn.current && <Badge tone="ok">This browser</Badge>}
-        <div className="text-xs text-muted">{where}</div>
+        {signIn.current && <Badge tone="success">This browser</Badge>}
+        <div className="text-label text-quiet">{where}</div>
       </Td>
       <Td title={formatMoment(signIn.created_at)}>{relativeTime(signIn.created_at)}</Td>
       <Td title={formatMoment(signIn.last_seen_at)}>{relativeTime(signIn.last_seen_at)}</Td>
       <Td>{formatMoment(signIn.expires_at)}</Td>
       <Td>
         <Button
-          variant={signIn.current ? "secondary" : "ghost"}
+          variant={signIn.current ? "secondary" : "quiet"}
           busy={end.isPending}
           aria-label={signIn.current ? "Sign out of this browser" : `End the sign-in from ${where}`}
           onClick={() => {
@@ -87,7 +87,7 @@ export function SignIns() {
       <h2 id="sign-ins-heading" className="text-base font-semibold">
         Active sign-ins
       </h2>
-      <p className="text-sm text-muted">Each browser or tool that is signed in to this Tether.ai right now.</p>
+      <p className="text-meta text-quiet">Each browser or tool that is signed in to this Tether.ai right now.</p>
       {signIns.isPending && <Spinner label="Reading the sign-ins" />}
       {signIns.isError && (
         <p role="alert" className="text-danger">

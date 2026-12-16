@@ -15,6 +15,7 @@ import {
   MAX_QUERY,
   searchQuery,
   withChoice,
+  withFilter,
   type ParsedQuery,
   type SearchResponse,
   type SearchResult,
@@ -176,12 +177,12 @@ function NarrowResults({ response, onSearch }: { response: SearchResponse; onSea
         <Choices
           legend="Project"
           options={projects.map((p) => ({ value: p.value, label: p.value, count: p.count, mono: true }))}
-          chosen={(value) => query.projects.length === 0 || query.projects.includes(value)}
-          onChange={pick(
-            "project",
-            projects.map((p) => p.value),
-            query.projects,
-          )}
+          chosen={(value) => query.projects.includes(value)}
+          onChange={(value, ticked) => {
+            // Projects are opt-in, as the board draws them: tick one to narrow to it, untick the last to widen again.
+            const now = ticked ? [...query.projects, value] : query.projects.filter((v) => v !== value);
+            onSearch(withFilter(query, "project", now));
+          }}
         />
       )}
       <Choices

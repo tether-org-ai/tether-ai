@@ -54,7 +54,7 @@ export function UsernameForm({ username }: { username: string }) {
       <h2 id="username-heading" className="text-base font-semibold">
         Username
       </h2>
-      <p className="text-sm text-muted">
+      <p className="text-meta text-quiet">
         You are signed in as <strong>{username}</strong>.
       </p>
       <Field
@@ -79,7 +79,7 @@ export function UsernameForm({ username }: { username: string }) {
         required
       />
       {problems.general !== undefined && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {problems.general}
         </p>
       )}
@@ -171,7 +171,7 @@ export function PasswordForm({ username }: { username: string }) {
         required
       />
       {problems.general !== undefined && (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className="text-body text-danger">
           {problems.general}
         </p>
       )}

@@ -7,7 +7,11 @@ import { AgentMark } from "../agent-mark";
 import { RELEASE_TWO } from "../ui/button";
 import { AddPill, StateWord, type StateWords } from "./state-cell";
 
-export type Target = { to: "/skills/$name" | "/mcp/$name"; name: string; place: string };
+export interface Target {
+  to: "/skills/$name" | "/mcp/$name";
+  name: string;
+  place: string;
+}
 
 interface MatrixTableProps {
   matrix: Matrix;
@@ -135,7 +139,7 @@ export function MatrixTable({
               </th>
               {matrix.columns.map((column) => {
                 const state = row.cells[column.id]?.state ?? "absent";
-                const chosen = open && selected?.place === column.id;
+                const chosen = open && selected.place === column.id;
                 return (
                   <td key={column.id} className="border-b border-rule px-3 py-[14px] text-[13px] whitespace-nowrap">
                     {state === "absent" ? (

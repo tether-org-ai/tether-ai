@@ -2,8 +2,7 @@ import type { ComponentProps } from "react";
 
 import { cn } from "../../lib/cn";
 
-/** `ghost` is the old name of `quiet`; screens still on it move over as each is rebuilt. */
-type Variant = "primary" | "secondary" | "danger" | "quiet" | "on-dark" | "ghost";
+type Variant = "primary" | "secondary" | "danger" | "quiet" | "on-dark";
 type Size = "md" | "viewer" | "sm" | "xs";
 
 const variants: Record<Variant, string> = {
@@ -11,7 +10,6 @@ const variants: Record<Variant, string> = {
   secondary: "border-control-edge bg-surface text-ink font-medium hover:bg-hover",
   danger: "border-control-edge bg-surface text-danger font-medium hover:bg-hover",
   quiet: "border-transparent bg-transparent text-quiet font-medium hover:bg-hover hover:text-ink",
-  ghost: "border-transparent bg-transparent text-ink font-medium hover:bg-hover",
   "on-dark": "border-transparent bg-surface text-ink font-semibold hover:bg-rail-bright",
 };
 

@@ -2,7 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { authStatus, EMPTY_SESSIONS, json, nth, renderApp, STATUS, stubApi } from "../test-utils";
+import { authStatus, EMPTY_SESSIONS, json, renderApp, STATUS, stubApi } from "../test-utils";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -190,7 +190,7 @@ describe("a skill picked in the matrix", () => {
       within(files)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
-    ).toEqual(["SKILL.md", "scripts/", "check.sh", "ref (link)"]);
+    ).toEqual(["SKILL.md", "scripts/check.sh", "ref (link)"]);
   });
 
   it("warns, in the caution colours, which copy differs from the others", async () => {
@@ -222,7 +222,7 @@ describe("a skill picked in the matrix", () => {
   it("switches to the copy in another place when its cell is chosen", async () => {
     const asked = server();
     const { router } = renderApp("/skills/review?place=c1");
-    await screen.findByText("Reviews a change before it merges.");
+    await screen.findByRole("complementary", { name: "Selected skill" });
     await userEvent.click(screen.getByRole("link", { name: "review, Codex · global: Installed" }));
     expect(await screen.findByRole("heading", { name: "Codex copy", level: 1 })).toBeInTheDocument();
     expect(router.state.location.search).toMatchObject({ place: "c2" });
@@ -232,7 +232,7 @@ describe("a skill picked in the matrix", () => {
   it("opens the first place when none is given, or the one given is not one of them", async () => {
     server();
     const { router } = renderApp("/skills/review?place=nowhere");
-    expect(await screen.findByText("Reviews a change before it merges.")).toBeInTheDocument();
+    await screen.findByRole("complementary", { name: "Selected skill" });
     await waitFor(() => {
       expect(router.state.location.search).toMatchObject({ place: "c1" });
     });

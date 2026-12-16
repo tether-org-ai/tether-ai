@@ -4,6 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authStatus, EMPTY_SESSIONS, json, nth, renderApp, STATUS, stubApi } from "../test-utils";
 
+/** The element a query found, or a failed test when it found none. */
+function must<T>(value: T | null | undefined): T {
+  if (value === null || value === undefined) throw new Error("expected the element to exist");
+  return value;
+}
+
 const DETAIL = {
   key: "abc123",
   agent: "claude",
@@ -89,7 +95,7 @@ describe("the session viewer", () => {
     const { router } = renderApp("/sessions/abc123");
     const title = await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
     expect(router.state.location.pathname).toBe("/sessions/abc123");
-    const header = title.closest("header") as HTMLElement;
+    const header = must(title.closest("header"));
     for (const text of ["Claude", "me@example.com", "/work/tether", "3 messages"]) {
       expect(within(header).getByText(text)).toBeInTheDocument();
     }
@@ -102,7 +108,7 @@ describe("the session viewer", () => {
     server();
     renderApp("/sessions/abc123");
     const title = await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
-    const back = within(title.closest("header") as HTMLElement).getByRole("link", { name: "Sessions" });
+    const back = within(must(title.closest("header"))).getByRole("link", { name: "Sessions" });
     expect(back).toHaveAttribute("href", "/");
   });
 
@@ -121,7 +127,7 @@ describe("the session viewer", () => {
     server();
     renderApp("/sessions/abc123");
     const details = await screen.findByRole("complementary", { name: "Session details" });
-    const list = within(details).getByRole("heading", { name: "Details" }).parentElement as HTMLElement;
+    const list = must(within(details).getByRole("heading", { name: "Details" }).parentElement);
     expect(within(list).getByText("Account").nextElementSibling).toHaveTextContent("me@example.com");
     expect(within(list).getByText("Model").nextElementSibling).toHaveTextContent("claude-opus-5-5");
     expect(within(list).getByText("Stored at").nextElementSibling).toHaveTextContent(
