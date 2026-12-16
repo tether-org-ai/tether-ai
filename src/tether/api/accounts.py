@@ -43,7 +43,8 @@ class AccountList(BaseModel):
 
 def accounts_of(conn: Any, only: str | None = None) -> list[AccountOut]:
     rows = conn.execute(
-        "SELECT p.*, (SELECT count(*) FROM sessions s WHERE s.profile_id = p.id AND s.hidden = 0) AS sessions "
+        "SELECT p.*, (SELECT count(*) FROM sessions s WHERE s.hidden = 0 AND (s.profile_id = p.id "
+        "OR EXISTS (SELECT 1 FROM json_each(s.listed_in) j WHERE j.value = p.id))) AS sessions "
         "FROM profiles p WHERE (? IS NULL OR p.id = ?) ORDER BY p.agent, p.kind, p.id",
         (only, only),
     )
