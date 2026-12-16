@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from collections.abc import Iterator
 
 import pytest
 import typer
@@ -72,7 +73,7 @@ def test_prefixes_are_at_least_six_characters_and_grow_only_when_needed() -> Non
 
 
 @pytest.fixture
-def conn() -> sqlite3.Connection:
+def conn() -> Iterator[sqlite3.Connection]:
     db = sqlite3.connect(":memory:")
     db.row_factory = sqlite3.Row
     db.execute("CREATE TABLE sessions (key TEXT PRIMARY KEY, hidden INTEGER NOT NULL DEFAULT 0)")
@@ -80,7 +81,8 @@ def conn() -> sqlite3.Connection:
         "INSERT INTO sessions (key, hidden) VALUES (?, ?)",
         [("abcdef0123456789", 0), ("abcdef9999999999", 0), ("123456abcdef0000", 0), ("fedcba0000000000", 1)],
     )
-    return db
+    yield db
+    db.close()
 
 
 def test_a_unique_prefix_gives_the_full_key(conn: sqlite3.Connection) -> None:
