@@ -15,6 +15,7 @@ import { Shell } from "./components/shell/shell";
 import { authStatusQuery } from "./lib/auth";
 import { Login } from "./pages/login";
 import { parseSessionSearch } from "./lib/sessions";
+import { SkillDetailPage, SkillsPage } from "./pages/skills";
 import { SearchPage } from "./pages/search";
 import { SessionViewer } from "./pages/session-viewer";
 import { Sessions } from "./pages/sessions";
@@ -123,10 +124,27 @@ const searchRoute = createRoute({
   },
 });
 
+const skillsRoute = createRoute({ getParentRoute: () => shellRoute, path: "/skills", component: SkillsPage });
+
+/** `?place=` is the column (the folder) of the skill to show, when its name is in more than one. */
+const placeOnly = (raw: Record<string, unknown> & SearchSchemaInput): { place?: string } =>
+  typeof raw.place === "string" && raw.place !== "" ? { place: raw.place } : {};
+
+const skillRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/skills/$name",
+  validateSearch: placeOnly,
+  component: function SkillScreen() {
+    const { name } = skillRoute.useParams();
+    const { place } = skillRoute.useSearch();
+    return <SkillDetailPage name={name} place={place} />;
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
-  shellRoute.addChildren([sessionsRoute, sessionRoute, searchRoute]),
+  shellRoute.addChildren([sessionsRoute, sessionRoute, searchRoute, skillsRoute, skillRoute]),
 ]);
 
 /** The router. Tests pass a memory history so they can start at any address. */
