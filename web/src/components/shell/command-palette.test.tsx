@@ -70,7 +70,12 @@ describe("the command palette", () => {
     const dialog = await palette();
     expect(await box()).toHaveFocus();
     const options = within(dialog).getAllByRole("option");
-    expect(options.map((option) => option.textContent)).toEqual(["SessionsScreen", "SearchScreen"]);
+    expect(options.map((option) => option.textContent)).toEqual([
+      "SessionsScreen",
+      "SearchScreen",
+      "SkillsScreen",
+      "MCP serversScreen",
+    ]);
     expect(options[0]).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{Escape}");
     await waitFor(() => {
@@ -106,9 +111,11 @@ describe("the command palette", () => {
     await userEvent.keyboard("{ArrowDown}");
     expect(nth(screen.getAllByRole("option"), 1)).toHaveAttribute("aria-selected", "true");
     expect(input).toHaveAttribute("aria-activedescendant", nth(screen.getAllByRole("option"), 1).id);
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    expect(nth(screen.getAllByRole("option"), 3)).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{ArrowDown}");
     expect(nth(screen.getAllByRole("option"), 0)).toHaveAttribute("aria-selected", "true");
-    await userEvent.keyboard("{ArrowUp}{Enter}");
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}{Enter}");
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/search");
     });
@@ -126,6 +133,7 @@ describe("the command palette", () => {
       expect(screen.getAllByRole("option").map((o) => o.textContent.replace(/ · [^·]*ago$/, ""))).toEqual([
         "SessionsScreen",
         "SearchScreen",
+        "MCP serversScreen",
         "Fix the limiterClaude · tether",
         "Untitled sessionClaude · tether",
         "Search all sessions for “se”",

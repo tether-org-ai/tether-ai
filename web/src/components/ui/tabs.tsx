@@ -10,10 +10,20 @@ export interface TabItem {
 }
 
 /** Tabs with arrow-key navigation and the right roles, from Radix. */
-export function Tabs({ items, defaultValue, label }: { items: TabItem[]; defaultValue?: string; label: string }) {
+export function Tabs({
+  items,
+  defaultValue,
+  label,
+  onValueChange,
+}: {
+  items: TabItem[];
+  defaultValue?: string;
+  label: string;
+  onValueChange?: (value: string) => void;
+}) {
   const first = items[0]?.value;
   return (
-    <Primitive.Root defaultValue={defaultValue ?? first}>
+    <Primitive.Root defaultValue={defaultValue ?? first} onValueChange={onValueChange}>
       <Primitive.List aria-label={label} className="flex gap-1 border-b border-border">
         {items.map((item) => (
           <Primitive.Trigger
