@@ -19,7 +19,7 @@ export function GlobalSearch({ onOpenPalette }: { onOpenPalette: () => void }) {
 
   return (
     <div className="mr-auto flex min-w-0 items-center gap-2">
-      <form role="search" onSubmit={submit} className="relative w-full max-w-sm">
+      <form role="search" aria-label="Quick search" onSubmit={submit} className="relative w-full max-w-sm">
         <label htmlFor="global-search" className="sr-only">
           Search all sessions
         </label>

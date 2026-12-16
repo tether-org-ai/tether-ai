@@ -51,9 +51,9 @@ export function UsernameForm({ username }: { username: string }) {
 
   return (
     <form onSubmit={submit} className="flex max-w-sm flex-col gap-3" noValidate aria-labelledby="username-heading">
-      <h3 id="username-heading" className="text-base font-semibold">
+      <h2 id="username-heading" className="text-base font-semibold">
         Username
-      </h3>
+      </h2>
       <p className="text-sm text-muted">
         You are signed in as <strong>{username}</strong>.
       </p>
@@ -130,9 +130,9 @@ export function PasswordForm({ username }: { username: string }) {
 
   return (
     <form onSubmit={submit} className="flex max-w-sm flex-col gap-3" noValidate aria-labelledby="password-heading">
-      <h3 id="password-heading" className="text-base font-semibold">
+      <h2 id="password-heading" className="text-base font-semibold">
         Password
-      </h3>
+      </h2>
       <Field
         label="Current password"
         type="password"

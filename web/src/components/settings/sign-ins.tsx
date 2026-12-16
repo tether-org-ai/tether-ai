@@ -84,9 +84,9 @@ export function SignIns() {
 
   return (
     <section aria-labelledby="sign-ins-heading" className="flex flex-col gap-3">
-      <h3 id="sign-ins-heading" className="text-base font-semibold">
+      <h2 id="sign-ins-heading" className="text-base font-semibold">
         Active sign-ins
-      </h3>
+      </h2>
       <p className="text-sm text-muted">Each browser or tool that is signed in to this Tether.ai right now.</p>
       {signIns.isPending && <Spinner label="Reading the sign-ins" />}
       {signIns.isError && (
