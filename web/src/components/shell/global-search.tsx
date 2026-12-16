@@ -1,10 +1,16 @@
 import { useNavigate } from "@tanstack/react-router";
-import { Command, Search } from "lucide-react";
 import { useState, type SubmitEvent } from "react";
 
 import { MAX_QUERY } from "../../lib/search";
+import { SearchIcon } from "./icons";
 
-/** The search box of the top bar: Enter searches every session. The button beside it opens the command palette. */
+/** ⌘ on a Mac, Ctrl everywhere else: the key the person will press. */
+const KEY = typeof navigator !== "undefined" && /mac/i.test(navigator.platform) ? "⌘ K" : "Ctrl K";
+
+/**
+ * The search box of the top bar: Enter searches every session. The key hint at its end is a button that opens the
+ * command palette, which is also what Ctrl K does.
+ */
 export function GlobalSearch({ onOpenPalette }: { onOpenPalette: () => void }) {
   const navigate = useNavigate();
   const [text, setText] = useState("");
@@ -18,35 +24,38 @@ export function GlobalSearch({ onOpenPalette }: { onOpenPalette: () => void }) {
   }
 
   return (
-    <div className="mr-auto flex min-w-0 items-center gap-2">
-      <form role="search" aria-label="Quick search" onSubmit={submit} className="relative w-full max-w-sm">
-        <label htmlFor="global-search" className="sr-only">
-          Search all sessions
-        </label>
-        <Search aria-hidden="true" className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted" />
-        <input
-          id="global-search"
-          type="search"
-          value={text}
-          maxLength={MAX_QUERY}
-          placeholder="Search all sessions"
-          autoComplete="off"
-          spellCheck={false}
-          onChange={(event) => {
-            setText(event.target.value);
-          }}
-          className="h-9 w-full rounded-md border border-border bg-surface pr-3 pl-8 text-sm"
-        />
-      </form>
+    <form
+      role="search"
+      aria-label="Quick search"
+      onSubmit={submit}
+      className="flex h-[42px] max-w-[586px] min-w-[320px] flex-1 items-center gap-2 rounded-button border border-control-edge bg-hover px-3 text-quiet focus-within:border-ink"
+    >
+      <label htmlFor="global-search" className="sr-only">
+        Search all sessions
+      </label>
+      <SearchIcon />
+      <input
+        id="global-search"
+        type="search"
+        value={text}
+        maxLength={MAX_QUERY}
+        placeholder="Search every message, title and project"
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(event) => {
+          setText(event.target.value);
+        }}
+        className="min-w-0 flex-1 bg-transparent text-ink outline-none"
+      />
       <button
         type="button"
         onClick={onOpenPalette}
         aria-label="Go to a screen or a session (Ctrl K)"
         title="Go to… (Ctrl K or ⌘ K)"
-        className="inline-flex h-9 items-center gap-1 rounded-md border border-border px-2 text-xs text-muted hover:bg-surface-2"
+        className="rounded-[4px] border border-control-edge bg-surface px-1.5 py-px font-mono text-label text-ink"
       >
-        <Command aria-hidden="true" className="size-3.5" />K
+        {KEY}
       </button>
-    </div>
+    </form>
   );
 }

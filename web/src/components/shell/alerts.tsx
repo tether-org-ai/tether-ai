@@ -1,8 +1,7 @@
-import { AlertTriangle } from "lucide-react";
-
 import type { components } from "../../api/schema";
 import { agentName } from "../../lib/agents";
 import { AgentMark } from "../agent-mark";
+import { Banner } from "../ui/banner";
 
 type Warning = components["schemas"]["StatusWarning"];
 
@@ -21,27 +20,23 @@ export function Alerts({
 }) {
   if (warnings.length === 0 && !unreachable && !eventsLost) return null;
   return (
-    <section aria-label="Alerts" className="border-b border-border bg-surface-2 px-4 py-2 text-sm">
-      <ul className="flex flex-col gap-1">
+    <section aria-label="Alerts">
+      <ul className="flex flex-col gap-2">
         {unreachable && (
-          <li className="flex items-start gap-2 text-danger">
-            <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>The status of Tether.ai could not be read. Is it still running?</span>
+          <li>
+            <Banner tone="danger">The status of Tether.ai could not be read. Is it still running?</Banner>
           </li>
         )}
         {eventsLost && (
-          <li className="flex items-start gap-2 text-warn">
-            <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>Live updates are not arriving. What you see may be out of date until the connection returns.</span>
+          <li>
+            <Banner tone="caution">
+              Live updates are not arriving. What you see may be out of date until the connection returns.
+            </Banner>
           </li>
         )}
         {warnings.map((warning) => (
-          <li
-            key={`${warning.code}:${warning.agent ?? ""}:${warning.message}`}
-            className="flex items-start gap-2 text-warn"
-          >
-            <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>
+          <li key={`${warning.code}:${warning.agent ?? ""}:${warning.message}`}>
+            <Banner tone="caution">
               {warning.agent ? (
                 <>
                   <AgentMark agent={warning.agent} className="mr-1 inline-block align-text-bottom" />
@@ -49,7 +44,7 @@ export function Alerts({
                 </>
               ) : null}
               {warning.message}
-            </span>
+            </Banner>
           </li>
         ))}
       </ul>

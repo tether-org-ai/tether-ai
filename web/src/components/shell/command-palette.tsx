@@ -89,9 +89,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         else close();
       }}
       title="Go to"
-      className="top-[18%] translate-y-0 p-0"
+      flush
+      className="top-[18%] translate-y-0"
     >
-      <div className="-mt-3 flex flex-col">
+      <div className="flex flex-col pt-3">
         <input
           role="combobox"
           aria-label="Go to a screen or a session"

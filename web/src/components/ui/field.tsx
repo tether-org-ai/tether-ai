@@ -17,7 +17,7 @@ export function Field({ label, hint, error, className, ...rest }: FieldProps) {
   const describedBy = [hint === undefined ? "" : hintId, error === undefined ? "" : errorId].filter(Boolean).join(" ");
   return (
     <div className="flex flex-col gap-1">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-meta font-medium">
         {label}
       </label>
       <input
@@ -26,18 +26,18 @@ export function Field({ label, hint, error, className, ...rest }: FieldProps) {
         aria-invalid={error !== undefined || undefined}
         aria-describedby={describedBy === "" ? undefined : describedBy}
         className={cn(
-          "h-9 rounded-md border bg-surface px-3 text-sm placeholder:text-muted",
-          error === undefined ? "border-border" : "border-danger",
+          "h-[42px] rounded-button border bg-surface px-3 text-panel placeholder:text-quiet",
+          error === undefined ? "border-control-edge" : "border-danger",
           className,
         )}
       />
       {hint !== undefined && (
-        <p id={hintId} className="text-xs text-muted">
+        <p id={hintId} className="text-label text-quiet">
           {hint}
         </p>
       )}
       {error !== undefined && (
-        <p id={errorId} role="alert" className="text-xs text-danger">
+        <p id={errorId} role="alert" className="text-label text-danger">
           {error}
         </p>
       )}

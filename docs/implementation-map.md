@@ -321,7 +321,7 @@ The screens are rebuilt to look exactly like the boards of `docs/design/ui-desig
 | 7.6.1 | [x] Parity suite: unpack the design into boards, render each board and its screen at the board's size with the boards' demo data, compare the images | 🤖 | the suite runs and prints the mismatch of all 8 screens |
 | 7.6.2 | [x] API: each session's first message (`preview`), the `role:` search filter, the index's `last_change` | 🤖 | API tests for each |
 | 7.6.3 | [x] Design tokens, IBM Plex fonts bundled (no request to Google), type roles, shapes; the dark theme is removed | 🤖 | token test; the build has no request to a font host |
-| 7.6.4 | [ ] Base components (button, badge, chip, table, tabs, field, dialog, banner, panel) and the shell (dark rail with agents and index state, top bar, page head) | 🤖 | shell tests; `axe` finds no violation |
+| 7.6.4 | [x] Base components (button, badge, chip, table, tabs, field, dialog, banner, panel) and the shell (dark rail with agents and index state, top bar, page head) | 🤖 | shell tests; `axe` finds no violation |
 | 7.6.5 | [ ] `/` sessions to the design | 🤖 | tests; parity within budget |
 | 7.6.6 | [ ] `/sessions/$key` viewer to the design | 🤖 | tests; parity within budget |
 | 7.6.7 | [ ] `/search` to the design, with the "who said it" filter | 🤖 | tests; parity within budget |
