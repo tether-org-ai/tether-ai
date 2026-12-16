@@ -119,3 +119,39 @@ def test_a_hidden_session_cannot_be_reached_by_its_key(conn: sqlite3.Connection)
 
 def test_the_module_exposes_the_json_option() -> None:
     assert output.JsonOption is not None
+
+
+def test_text_from_an_agents_files_cannot_drive_the_terminal() -> None:
+    hostile = "title\x1b]0;pwned\x07\x1b[2J line\nbreak\ttab ‮"
+    shown = output.clean(hostile)
+    assert "\x1b" not in shown
+    assert "\x07" not in shown
+    assert "‮" not in shown, "bidirectional overrides are shown as escapes too"
+    assert "\\x1b" in shown
+    assert "\n" not in shown
+    assert output.clean("naïve café 日本") == "naïve café 日本", "ordinary text is untouched"
+    assert len(output.clean("x" * 5000)) == output.MAX_MESSAGE_CHARS
+    assert output.clean("x" * 5000).endswith("…")
+
+
+def test_table_cells_are_literal_text_never_markup_or_escapes(capsys: pytest.CaptureFixture[str]) -> None:
+    print_table(
+        "[bold red]Title[/]",
+        ["[link=https://evil.example]Name[/link]"],
+        [("[red]x[/red] \x1b[2J [link=https://evil.example]y[/]",)],
+    )
+    out = capsys.readouterr().out
+    assert "\x1b" not in out
+    assert "[red]x[/red]" in out
+    assert "[link=https://evil.example]y[/]" in out
+    assert "[bold red]Title[/]" in out
+
+
+def test_messages_on_stderr_are_cleaned(capsys: pytest.CaptureFixture[str]) -> None:
+    output.warn("bad \x1b[31mred\x1b[0m")
+    with pytest.raises(typer.Exit):
+        fail("worse \x1b]0;x\x07")
+    err = capsys.readouterr().err
+    assert "\x1b[31m" not in err
+    assert "\x07" not in err
+    assert "bad" in err

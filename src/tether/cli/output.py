@@ -9,6 +9,7 @@ import json
 import re
 import shutil
 import sqlite3
+import unicodedata
 from collections.abc import Iterable, Sequence
 from typing import Annotated, Any, NoReturn
 
@@ -16,6 +17,7 @@ import typer
 from pydantic import BaseModel
 from rich.console import Console
 from rich.table import Table
+from rich.text import Text
 
 EXIT_OK = 0
 EXIT_ERROR = 1
@@ -28,14 +30,36 @@ JsonOption = Annotated[bool, typer.Option("--json", help="Print machine-readable
 _HEX = re.compile(r"[0-9a-f]+")
 
 
+MAX_MESSAGE_CHARS = 1000
+
+
+def clean(value: object, limit: int = MAX_MESSAGE_CHARS) -> str:
+    """Text that came from an agent's files, safe to put on a terminal.
+
+    Titles, paths and error messages are written by other programs and sometimes by other people (a shared session, a
+    cloned repository). A raw escape sequence in one can move the cursor, rewrite earlier output or set the window
+    title. Control characters are shown as visible escapes (`\\x1b`), line breaks and tabs become one space, and the
+    text is cut at `limit` characters."""
+    out: list[str] = []
+    for char in str(value):
+        if char in "\n\r\t":
+            out.append(" ")
+        elif unicodedata.category(char)[0] == "C":
+            out.append(f"\\x{ord(char):02x}" if ord(char) < 0x100 else f"\\u{ord(char):04x}")
+        else:
+            out.append(char)
+    text = "".join(out)
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
 def fail(message: str, code: int = EXIT_ERROR) -> NoReturn:
     """Print `message` on stderr and leave with `code`."""
-    typer.secho(message, fg=typer.colors.RED, err=True)
+    typer.secho(clean(message), fg=typer.colors.RED, err=True)
     raise typer.Exit(code)
 
 
 def warn(message: str) -> None:
-    typer.secho(message, fg=typer.colors.YELLOW, err=True)
+    typer.secho(clean(message), fg=typer.colors.YELLOW, err=True)
 
 
 def to_jsonable(value: Any) -> Any:
@@ -59,11 +83,12 @@ def console() -> Console:
 
 
 def print_table(title: str | None, columns: Sequence[str], rows: Iterable[Sequence[object]]) -> None:
-    table = Table(title=title, title_justify="left", header_style="bold")
+    table = Table(title=Text(clean(title)) if title else None, title_justify="left", header_style="bold")
     for name in columns:
-        table.add_column(name, overflow="fold")
+        table.add_column(Text(name), overflow="fold")
     for row in rows:
-        table.add_row(*("" if cell is None else str(cell) for cell in row))
+        # `Text` is literal: a cell such as "[red]x[/]" or "[link=...]" is data, never markup.
+        table.add_row(*(Text("" if cell is None else clean(cell, 4000)) for cell in row))
     console().print(table)
 
 
