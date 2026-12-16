@@ -1,9 +1,9 @@
-import { queryOptions, useQueries } from "@tanstack/react-query";
+import { queryOptions, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 
 import { api } from "../api/client";
 import type { components } from "../api/schema";
-import { unwrap } from "./problem";
+import { ApiError, unwrap } from "./problem";
 
 export type Message = components["schemas"]["MessageOut"];
 export type MessagePage = components["schemas"]["MessagePage"];
@@ -117,4 +117,44 @@ export function roleLabel(message: Message): string {
     case "tool":
       return "Tool";
   }
+}
+
+export type DeepLink =
+  | { state: "none" }
+  | { state: "loading" }
+  | { state: "found"; index: number }
+  | { state: "missing" }
+  | { state: "failed"; error: unknown };
+
+/**
+ * Where the message of a deep link (`?m=<message id>`) is on the active path. The server answers with the page that
+ * holds it; that page is put in the cache under its own page number, so the timeline does not ask for it again.
+ * A message that is not on the active path (it is on a branch) is `missing`, which is not an error.
+ */
+export function useDeepLink(key: string, messageId: string | undefined): DeepLink {
+  const queryClient = useQueryClient();
+  const lookup = useQuery({
+    queryKey: ["sessions", "messages", key, "around", messageId],
+    enabled: messageId !== undefined,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      const page = unwrap(
+        await api.GET("/api/sessions/{key}/messages", {
+          params: { path: { key }, query: { around: messageId, limit: PAGE } },
+          signal,
+        }),
+      );
+      queryClient.setQueryData(messagesPageQuery(key, Math.floor(page.offset / PAGE)).queryKey, page);
+      const inPage = page.items.findIndex((message) => message.id === messageId);
+      return inPage === -1 ? null : page.offset + inPage;
+    },
+  });
+  if (messageId === undefined) return { state: "none" };
+  if (lookup.isPending) return { state: "loading" };
+  if (lookup.isError) {
+    return lookup.error instanceof ApiError && lookup.error.status === 404
+      ? { state: "missing" }
+      : { state: "failed", error: lookup.error };
+  }
+  return lookup.data === null ? { state: "missing" } : { state: "found", index: lookup.data };
 }

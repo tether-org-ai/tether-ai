@@ -92,9 +92,13 @@ const sessionsRoute = createRoute({
 const sessionRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/sessions/$key",
+  // `?m=<message id>` is a deep link to one message. A bare number in an address reads as a number, so both are taken.
+  validateSearch: (raw: Record<string, unknown> & SearchSchemaInput): { m?: string } =>
+    typeof raw.m === "string" && raw.m !== "" ? { m: raw.m } : typeof raw.m === "number" ? { m: String(raw.m) } : {},
   component: function SessionScreen() {
     const { key } = sessionRoute.useParams();
-    return <SessionViewer key={key} sessionKey={key} />;
+    const { m } = sessionRoute.useSearch();
+    return <SessionViewer key={key} sessionKey={key} messageId={m} />;
   },
 });
 

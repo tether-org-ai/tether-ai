@@ -1,4 +1,4 @@
-import { ChevronRight, GitBranch } from "lucide-react";
+import { ChevronRight, GitBranch, Link2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
@@ -98,7 +98,15 @@ export function BlockView({ block }: { block: Block }) {
 }
 
 /** One message of the active path: who said it, when, its blocks, and a marker where the conversation branched. */
-export function MessageView({ message, highlighted = false }: { message: Message; highlighted?: boolean }) {
+export function MessageView({
+  message,
+  highlighted = false,
+  onCopyLink,
+}: {
+  message: Message;
+  highlighted?: boolean;
+  onCopyLink?: ((messageId: string) => void) | undefined;
+}) {
   const label = roleLabel(message);
   return (
     <article
@@ -115,6 +123,19 @@ export function MessageView({ message, highlighted = false }: { message: Message
         <span className="font-semibold text-text">{label}</span>
         {message.timestamp && <time dateTime={message.timestamp}>{formatMoment(message.timestamp)}</time>}
         {message.surface && <span>{message.surface}</span>}
+        {onCopyLink !== undefined && (
+          <button
+            type="button"
+            aria-label="Copy a link to this message"
+            title="Copy a link to this message"
+            onClick={() => {
+              onCopyLink(message.id);
+            }}
+            className="rounded p-0.5 hover:bg-surface-2 hover:text-text"
+          >
+            <Link2 aria-hidden="true" className="size-3.5" />
+          </button>
+        )}
         {message.usage && (message.usage.input_tokens != null || message.usage.output_tokens != null) && (
           <span className="ml-auto tabular-nums">
             {message.usage.estimated ? "about " : ""}

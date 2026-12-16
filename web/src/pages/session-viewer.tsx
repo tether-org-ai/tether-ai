@@ -1,16 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
 
 import { AgentMark } from "../components/agent-mark";
+import { ExportMenu } from "../components/sessions/export-menu";
 import { Timeline } from "../components/sessions/timeline";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { CopyButton } from "../components/ui/copy-button";
+import { useToast } from "../components/ui/use-toast";
 import { Spinner } from "../components/ui/spinner";
 import { agentName } from "../lib/agents";
 import { formatBytes, formatCount, formatMoment, projectName, relativeTime } from "../lib/format";
-import { sessionQuery, useMessages } from "../lib/messages";
+import { sessionQuery, useDeepLink, useMessages } from "../lib/messages";
 import { ApiError, describeError } from "../lib/problem";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
@@ -23,9 +25,24 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 }
 
 /** `/sessions/$key`: one session, with its facts, the command that resumes it and its messages (SDD 13.2). */
-export function SessionViewer({ sessionKey }: { sessionKey: string }) {
+export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; messageId?: string | undefined }) {
+  const router = useRouter();
+  const toast = useToast();
   const session = useQuery(sessionQuery(sessionKey));
   const messages = useMessages(sessionKey);
+  const link = useDeepLink(sessionKey, messageId);
+
+  function copyLink(id: string) {
+    const { href } = router.buildLocation({ to: "/sessions/$key", params: { key: sessionKey }, search: { m: id } });
+    navigator.clipboard.writeText(`${window.location.origin}${href}`).then(
+      () => {
+        toast.show("Link to the message copied");
+      },
+      () => {
+        toast.show("Could not copy. Select the address bar and copy it by hand.", "error");
+      },
+    );
+  }
 
   if (session.isPending) return <Spinner label="Opening the session" />;
   if (session.isError) {
@@ -71,6 +88,7 @@ export function SessionViewer({ sessionKey }: { sessionKey: string }) {
             <h1 className="truncate text-xl font-semibold">{s.title ?? "Untitled session"}</h1>
           </div>
           <div className="flex items-center gap-2">
+            <ExportMenu sessionKey={sessionKey} />
             {s.archived && <Badge tone="neutral">Archived</Badge>}
             {s.live && <Badge tone="ok">Live</Badge>}
           </div>
@@ -103,6 +121,16 @@ export function SessionViewer({ sessionKey }: { sessionKey: string }) {
           </div>
         )}
       </header>
+      {link.state === "missing" && (
+        <p role="status" className="rounded-md border border-border bg-surface-2 px-3 py-2 text-sm">
+          That message is not on this session&apos;s main path. It may be on a branch that is not shown here.
+        </p>
+      )}
+      {link.state === "failed" && (
+        <p role="alert" className="text-sm text-danger">
+          {describeError(link.error)}
+        </p>
+      )}
       {messages.isPending && <Spinner label="Loading messages" />}
       {messages.firstPageError !== null && (
         <div role="alert" className="flex items-center gap-3 text-danger">
@@ -112,7 +140,14 @@ export function SessionViewer({ sessionKey }: { sessionKey: string }) {
       )}
       {messages.total === 0 && <p className="text-muted">This session has no messages.</p>}
       {messages.total !== undefined && messages.total > 0 && (
-        <Timeline total={messages.total} at={messages.at} want={messages.want} />
+        <Timeline
+          total={messages.total}
+          at={messages.at}
+          want={messages.want}
+          highlightId={link.state === "found" ? messageId : undefined}
+          scrollTo={link.state === "found" ? link.index : undefined}
+          onCopyLink={copyLink}
+        />
       )}
     </div>
   );

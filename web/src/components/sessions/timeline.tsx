@@ -18,13 +18,15 @@ interface TimelineProps {
   highlightId?: string | undefined;
   /** An index to scroll to once, when the timeline opens (a deep link). */
   scrollTo?: number | undefined;
+  /** Copy the address of a message (the "link to this message" button). */
+  onCopyLink?: ((messageId: string) => void) | undefined;
 }
 
 /**
  * The messages of the active path as a virtual list: only the ones in view are rendered, and each is measured, since
  * messages differ in height. A message whose page has not arrived yet shows as a placeholder of the same flow.
  */
-export function Timeline({ total, at, want, highlightId, scrollTo }: TimelineProps) {
+export function Timeline({ total, at, want, highlightId, scrollTo, onCopyLink }: TimelineProps) {
   const scroller = useRef<HTMLDivElement>(null);
   // The React Compiler cannot memoize this hook's functions, so it skips this component: that is the safe outcome.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -45,10 +47,11 @@ export function Timeline({ total, at, want, highlightId, scrollTo }: TimelinePro
     want(last);
   }, [first, last, want]);
 
-  const scrolled = useRef(false);
+  // Scroll to a deep link's message once, and again if the link changes to another message.
+  const scrolledTo = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (scrollTo === undefined || scrolled.current) return;
-    scrolled.current = true;
+    if (scrollTo === undefined || scrolledTo.current === scrollTo) return;
+    scrolledTo.current = scrollTo;
     virtualizer.scrollToIndex(scrollTo, { align: "center" });
   }, [scrollTo, virtualizer]);
 
@@ -72,7 +75,11 @@ export function Timeline({ total, at, want, highlightId, scrollTo }: TimelinePro
               className="absolute top-0 left-0 w-full"
             >
               {slot.state === "loaded" ? (
-                <MessageView message={slot.message} highlighted={slot.message.id === highlightId} />
+                <MessageView
+                  message={slot.message}
+                  highlighted={slot.message.id === highlightId}
+                  onCopyLink={onCopyLink}
+                />
               ) : slot.state === "failed" ? (
                 <div role="alert" className="flex items-center gap-3 rounded-lg border border-danger p-4 text-danger">
                   <span>{describeError(slot.error)}</span>
