@@ -79,17 +79,22 @@ def test_the_site_is_built_by_the_shared_action() -> None:
 
 
 FAKE_GH = """#!/bin/sh
-# release view [TAG] --repo R --json tagName --jq .tagName: v0.1.0 is the only release.
-[ "$1 $2" = "release view" ] || exit 2
-case "$3" in
-  --repo) echo v0.1.0 ;;
-  v0.1.0) echo v0.1.0 ;;
-  *) echo "release not found" >&2; exit 1 ;;
+# Releases: v0.1.0 (cut from main) and v0.0.9 (made on a commit main never had). $LATEST is the latest release.
+case "$1 $2" in
+  "release view")
+    case "$3" in
+      --repo) echo "$LATEST" ;;
+      v0.1.0|v0.0.9) echo "$3" ;;
+      *) echo "release not found" >&2; exit 1 ;;
+    esac ;;
+  "api repos/tether-org-ai/tether-ai/compare/main...v0.1.0") echo behind ;;
+  "api repos/tether-org-ai/tether-ai/compare/main...v0.0.9") echo diverged ;;
+  *) echo "unexpected: gh $*" >&2; exit 2 ;;
 esac
 """
 
 
-def run_ref_step(tmp_path: Path, event: str, ref: str) -> tuple[int, str]:
+def run_ref_step(tmp_path: Path, event: str, ref: str, latest: str = "v0.1.0") -> tuple[int, str]:
     """Runs the docs workflow's "pick the ref" step with a fake gh; returns its exit status and the ref it chose."""
     step = next(s for s in steps_of(load("docs.yml")["jobs"]["build"]) if s.get("id") == "ref")
     gh = tmp_path / "bin" / "gh"
@@ -105,6 +110,7 @@ def run_ref_step(tmp_path: Path, event: str, ref: str) -> tuple[int, str]:
         "GITHUB_REPOSITORY": "tether-org-ai/tether-ai",
         "EVENT": event,
         "INPUT_REF": ref,
+        "LATEST": latest,
     }
     bash = shutil.which("bash")
     assert bash
@@ -122,8 +128,14 @@ def test_the_docs_workflow_builds_the_commit_or_a_release(tmp_path: Path, event:
     assert run_ref_step(tmp_path, event, ref) == (0, expected)
 
 
-@pytest.mark.parametrize("ref", ["main", "dev", "v9.9.9", "v0.1.0-rc1", "refs/heads/v0.1.0", "v0.1.0 --x"])
+@pytest.mark.parametrize("ref", ["main", "dev", "v9.9.9", "v0.0.9", "v0.1.0-rc1", "refs/heads/v0.1.0", "v0.1.0 --x"])
 def test_a_manual_docs_run_publishes_only_a_release_tag(tmp_path: Path, ref: str) -> None:
     status, chosen = run_ref_step(tmp_path, "workflow_dispatch", ref)
+    assert status != 0
+    assert chosen == ""
+
+
+def test_the_latest_release_is_not_published_unless_main_has_its_commit(tmp_path: Path) -> None:
+    status, chosen = run_ref_step(tmp_path, "workflow_dispatch", "", latest="v0.0.9")
     assert status != 0
     assert chosen == ""

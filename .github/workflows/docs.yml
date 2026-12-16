@@ -52,6 +52,15 @@ jobs:
           else
             ref="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
           fi
+          if [ "$EVENT" = workflow_dispatch ]; then
+            # This job runs in main's context, so it builds only code main already has: the tag's commit must be on
+            # main (compare main...tag says "behind" or "identical"), never a release made on some other commit.
+            on_main="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$ref" --jq .status)"
+            if [ "$on_main" != behind ] && [ "$on_main" != identical ]; then
+              echo "::error::$ref is not on main ($on_main)"
+              exit 1
+            fi
+          fi
           echo "Building $ref"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -1056,7 +1056,7 @@ jobs:
         uses: actions/deploy-pages@v4
 ```
 
-A manual run accepts only a published release tag (`vX.Y.Z`, checked with `gh release view`), never a branch, so the site can't show docs for code nobody can install. `tests/test_workflows.py` runs that step with a fake `gh`.
+A manual run accepts only a published release tag (`vX.Y.Z`, checked with `gh release view`) whose commit is on `main`, never a branch, so the site can't show docs for code nobody can install. `tests/test_workflows.py` runs that step with a fake `gh`.
 
 **One-time setup:** make the repo public (GitHub Free doesn't publish Pages from private repos), then **Settings → Pages → Source: GitHub Actions**.
 
