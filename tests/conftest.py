@@ -3,6 +3,7 @@
 import gc
 import os
 import shutil
+import sys
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -75,14 +76,24 @@ def gate_open(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture
 def fixture_home(isolated_home: Path) -> Callable[..., Path]:
-    """Copy parts of tests/fixtures/home into the test's home: fixture_home("claude/2.1.339") ..."""
+    """Copy parts of tests/fixtures/home into the test's home: fixture_home("claude/2.1.339") ...
 
-    def install(*names: str) -> Path:
+    The fixtures hold the Linux layout. On macOS Claude Desktop keeps its data in Application Support, so the
+    Desktop folder is moved there, where the adapter looks on that platform.
+    """
+
+    def install(*names: str, platform: str | None = None) -> Path:
         for name in names:
             source = FIXTURES / name
             if not source.is_dir():
                 raise FileNotFoundError(f"no fixture folder {source}")
             shutil.copytree(source, isolated_home, dirs_exist_ok=True)
+        linux = isolated_home / ".config" / "Claude"
+        if (platform or sys.platform) == "darwin" and linux.is_dir():
+            mac = isolated_home / "Library" / "Application Support" / "Claude"
+            mac.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copytree(linux, mac, dirs_exist_ok=True)
+            shutil.rmtree(linux)
         return isolated_home
 
     return install
