@@ -33,16 +33,20 @@ _HEX = re.compile(r"[0-9a-f]+")
 MAX_MESSAGE_CHARS = 1000
 
 
-def clean(value: object, limit: int = MAX_MESSAGE_CHARS) -> str:
+def clean(value: object, limit: int = MAX_MESSAGE_CHARS, *, multiline: bool = False) -> str:
     """Text that came from an agent's files, safe to put on a terminal.
 
     Titles, paths and error messages are written by other programs and sometimes by other people (a shared session, a
     cloned repository). A raw escape sequence in one can move the cursor, rewrite earlier output or set the window
-    title. Control characters are shown as visible escapes (`\\x1b`), line breaks and tabs become one space, and the
-    text is cut at `limit` characters."""
+    title. Control characters are shown as visible escapes (`\\x1b`), line breaks and tabs become one space (with
+    `multiline`, line breaks are kept and a tab is four spaces), and the text is cut at `limit` characters."""
     out: list[str] = []
     for char in str(value):
-        if char in "\n\r\t":
+        if char == "\n" and multiline:
+            out.append(char)
+        elif char == "\t" and multiline:
+            out.append("    ")
+        elif char in "\n\r\t":
             out.append(" ")
         elif unicodedata.category(char)[0] == "C":
             out.append(f"\\x{ord(char):02x}" if ord(char) < 0x100 else f"\\u{ord(char):04x}")

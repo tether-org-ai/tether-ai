@@ -17,7 +17,7 @@ import uvicorn
 import tether
 from tether import __version__
 from tether.api import launch
-from tether.cli import admin, dev, inspect
+from tether.cli import admin, dev, inspect, sessions
 from tether.infra.settings import load_settings
 
 DEFAULT_HOST = "127.0.0.1"
@@ -33,6 +33,10 @@ app.add_typer(dev.app, name="dev")
 app.add_typer(inspect.index_app, name="index")
 app.command()(inspect.doctor)
 app.command()(inspect.init)
+app.command("list")(sessions.list_command)
+app.command("search")(sessions.search_command)
+app.command("show")(sessions.show_command)
+app.command("export")(sessions.export_command)
 
 
 def _print_version(value: bool) -> None:

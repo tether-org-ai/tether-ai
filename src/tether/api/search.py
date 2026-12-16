@@ -1,5 +1,6 @@
 """Full-text search over every session (SDD 7.4, FR-SES-03)."""
 
+import sqlite3
 from typing import Annotated
 
 from fastapi import APIRouter, Query
@@ -42,15 +43,8 @@ class SearchResponse(BaseModel):
     """Parts of the query that were ignored, such as a filter with a bad date."""
 
 
-@router.get("/search")
-def search(
-    conn: IndexDep,
-    q: Annotated[
-        str, Query(max_length=MAX_QUERY_CHARS, description='Words, "phrases" and agent: account: project: after:')
-    ] = "",
-    limit: Annotated[int, Query(ge=1, le=100)] = 50,
-    offset: Annotated[int, Query(ge=0)] = 0,
-) -> SearchResponse:
+def run_search(conn: sqlite3.Connection, q: str, limit: int = 50, offset: int = 0) -> SearchResponse:
+    """The search the route answers with, also used by `tether search`, so both give the same results."""
     query = parse(q)
     page = Search(conn).run(query, limit=limit, offset=offset)
     listed = listing.get_many(conn, [r.session.key for r in page.results])
@@ -72,3 +66,15 @@ def search(
         if r.session.key in listed
     ]
     return SearchResponse(total=page.total, results=results, problems=list(page.problems))
+
+
+@router.get("/search")
+def search(
+    conn: IndexDep,
+    q: Annotated[
+        str, Query(max_length=MAX_QUERY_CHARS, description='Words, "phrases" and agent: account: project: after:')
+    ] = "",
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> SearchResponse:
+    return run_search(conn, q, limit, offset)

@@ -11,12 +11,13 @@ from pydantic import BaseModel
 from tether.api.deps import IndexDep, ServicesDep
 from tether.api.errors import ApiError
 from tether.domain.identity import AGENT_NAMES
-from tether.domain.uir import Block, ImageBlock, UIRMessage, Usage
+from tether.domain.uir import Block, ImageBlock, UIRMessage, UIRSession, Usage
 from tether.domain.uir_rules import active_path
 from tether.index import listing
 from tether.index.listing import PAGE_SIZE, BadCursor, Listed, SortKey
 from tether.index.query import Query as SearchQuery
 from tether.services import export
+from tether.services.container import Services
 from tether.services.reader import SessionUnreadable
 
 router = APIRouter(tags=["sessions"])
@@ -127,11 +128,8 @@ def list_sessions(
     return SessionPage(items=[summary_of(i) for i in page.items], next_cursor=page.next_cursor, total=page.total)
 
 
-@router.get("/sessions/{key}")
-def get_session(key: str, conn: IndexDep, services: ServicesDep) -> SessionDetail:
-    item = listing.get_listed(conn, key)
-    if item is None:
-        raise ApiError("NOT_FOUND", "There is no session with this key.")
+def detail_of(item: Listed, services: Services) -> SessionDetail:
+    """One session with the command that resumes it and the files it lives in, for the API and for `tether show`."""
     meta = item.meta
     resume: str | None = None
     loaded = services.registry.get(meta.ref.agent)
@@ -145,6 +143,14 @@ def get_session(key: str, conn: IndexDep, services: ServicesDep) -> SessionDetai
         resume_command=resume,
         sources=[SourceFile(role=s.role, path=s.path) for s in meta.sources],
     )
+
+
+@router.get("/sessions/{key}")
+def get_session(key: str, conn: IndexDep, services: ServicesDep) -> SessionDetail:
+    item = listing.get_listed(conn, key)
+    if item is None:
+        raise ApiError("NOT_FOUND", "There is no session with this key.")
+    return detail_of(item, services)
 
 
 MESSAGE_PAGE = 200
@@ -176,7 +182,15 @@ class MessagePage(BaseModel):
     """With `around`, the id of the message the page was cut around, so the screen can scroll to it."""
 
 
-def _out(message: UIRMessage, siblings: dict[str | None, int]) -> MessageOut:
+def sibling_counts(session: UIRSession) -> dict[str | None, int]:
+    """How many messages share each parent, over the whole tree (forks included)."""
+    counts: dict[str | None, int] = {}
+    for message in session.messages:
+        counts[message.parent_id] = counts.get(message.parent_id, 0) + 1
+    return counts
+
+
+def message_out(message: UIRMessage, siblings: dict[str | None, int]) -> MessageOut:
     blocks = [b.model_copy(update={"data_b64": None}) if isinstance(b, ImageBlock) else b for b in message.blocks]
     return MessageOut(
         id=message.id,
@@ -214,13 +228,11 @@ def get_messages(
         if index is None:
             raise ApiError("NOT_FOUND", "That message is not on the session's active path.")
         offset, focus = index // limit * limit, around
-    siblings: dict[str | None, int] = {}
-    for message in session.messages:
-        siblings[message.parent_id] = siblings.get(message.parent_id, 0) + 1
+    siblings = sibling_counts(session)
     chunk = path[offset : offset + limit]
     end = offset + len(chunk)
     return MessagePage(
-        items=[_out(m, siblings) for m in chunk],
+        items=[message_out(m, siblings) for m in chunk],
         total=len(path),
         offset=offset,
         next_offset=end if end < len(path) else None,
