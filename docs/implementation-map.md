@@ -264,7 +264,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 |---|---|---|---|
 | 6.6.1 | [x] OpenAPI export to `web/openapi.json`, CI fails when it is stale | 🤖 | `tether dev export-openapi --check` |
 | 6.6.2 | [x] Typed client generated from it for the web app | 🤖 | the web build uses it and fails on a drifted type |
-| 6.6.3 | [ ] API security tests: Host, Origin, unauthenticated, brute force, secret masking (part of AC-15) | 🤖 | the suite passes |
+| 6.6.3 | [x] API security tests: Host, Origin, unauthenticated, brute force, secret masking (part of AC-15) | 🤖 | the suite passes |
 
 ## Tier 7 · Web app
 
