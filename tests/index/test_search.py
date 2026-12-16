@@ -147,6 +147,31 @@ def test_a_session_with_no_text_match_counts_once_in_the_facets(repo: Repo) -> N
     assert sorted((f.value, f.count) for f in by_filter.agents) == [("claude", 1), ("codex", 1)]
 
 
+def test_the_sessions_found_past_the_hit_cap_are_listed_so_the_counts_agree(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("tether.index.search.MAX_TEXT_HITS", 2)
+    for n in range(5):
+        add(repo, session("claude", "claude:a", f"s{n}", f"T{n}", "/code/api", n), "needle once", "needle twice")
+    page = Search(repo.conn).run(parse("needle"), limit=10)
+    assert page.total == 5, "every session that matches is listed, not only the ones the best hits came from"
+    assert len(page.results) == 5
+    assert page.matches == 10
+    assert sum(r.matches for r in page.results) == page.matches
+    assert [(f.value, f.count) for f in page.agents] == [("claude", 10)]
+
+
+def test_a_project_choice_counts_what_choosing_it_returns(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/code/api", 1), "needle a", "needle b")
+    add(repo, session("claude", "claude:a", "s2", "Two", "/code/rapid", 2), "needle c")
+    add(repo, session("claude", "claude:a", "s3", "Three", "/x/api-gateway", 3), "needle d")
+    search = Search(repo.conn)
+    counts = {f.value: f.count for f in search.run(parse("needle")).projects}
+    for folder, count in counts.items():
+        assert search.run(parse(f"needle project:{folder}")).matches == count, folder
+    assert counts["api"] == 4
+
+
 def test_filters_narrow_the_sessions(repo: Repo) -> None:
     add(repo, session("claude", "claude:a", "c1", "C", "/work/Billing-API", 10, "u1"), "deploy the service")
     add(repo, session("codex", "codex:a", "x1", "X", "/work/etl", 40, "u2"), "deploy the service")

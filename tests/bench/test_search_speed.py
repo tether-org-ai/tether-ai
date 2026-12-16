@@ -110,6 +110,7 @@ def test_search_stays_under_the_limit(search: Search) -> None:
         f"{common} project:project-7",
         f"{common} account:claude@example.com",
         f"{common} after:2026-03-01",
+        f"{common} role:user",
         "session about",
         "agent:cursor",
     ]

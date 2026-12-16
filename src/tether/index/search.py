@@ -104,6 +104,7 @@ class _Found:
     cwd: str | None
     matches: int
     """The messages of the session that match: 0 when it was found by its title, its folder or the filters alone."""
+    updated_at: str
 
 
 def _facet(found: list[_Found], value_of: Callable[[_Found], str | None]) -> list[FacetCount]:
@@ -115,6 +116,21 @@ def _facet(found: list[_Found], value_of: Callable[[_Found], str | None]) -> lis
             counts[value] += max(item.matches, 1)
     ranked = sorted(counts.items(), key=lambda entry: (-entry[1], entry[0]))
     return [FacetCount(value, count) for value, count in ranked[:FACET_LIMIT]]
+
+
+def _project_facet(found: list[_Found]) -> list[FacetCount]:
+    """The folders on offer, each counted by the rule `project:` filters with (a piece of the path, in any case), so a
+    choice's count is what choosing it returns."""
+    counts = []
+    for folder in _facet(found, _folder):
+        piece = folder.value.lower()
+        counts.append(
+            FacetCount(
+                folder.value,
+                sum(max(i.matches, 1) for i in found if i.cwd is not None and piece in i.cwd.lower()),
+            )
+        )
+    return sorted(counts, key=lambda f: (-f.count, f.value))
 
 
 def _in_agents(item: _Found, agents: tuple[str, ...]) -> bool:
@@ -185,14 +201,15 @@ class Search:
 
     def run(self, query: Query, *, limit: int = 50, offset: int = 0) -> SearchPage:
         ordered = self._ordered(query)
-        page = self._attach(ordered[offset : offset + limit])
-        self._cut_snippets(query, page)
         # One scan finds every session with its message count; the agent and project filters are then applied to it
         # here, so the facets (each counted without its own filter) cost no second scan.
         wide = self._found(replace(query, agents=(), projects=()))
         in_agents = [i for i in wide if _in_agents(i, query.agents)] if query.agents else wide
         in_projects = [i for i in wide if _in_projects(i, query.projects)] if query.projects else wide
         found = [i for i in in_agents if _in_projects(i, query.projects)] if query.projects else in_agents
+        ordered = self._with_sessions_past_the_cap(ordered, found)
+        page = self._attach(ordered[offset : offset + limit])
+        self._cut_snippets(query, page)
         counts = {item.key: item.matches for item in found}
         for result in page:
             result.matches = counts.get(result.key, 0)
@@ -203,8 +220,19 @@ class Search:
             problems=query.problems,
             matches=sum(item.matches for item in found),
             agents=_facet(by_agent, lambda item: item.agent),
-            projects=_facet(by_project, _folder),
+            projects=_project_facet(by_project),
         )
+
+    @staticmethod
+    def _with_sessions_past_the_cap(ordered: list[SessionResult], found: list[_Found]) -> list[SessionResult]:
+        """The ranked sessions, then any other session that matches (its hits fell outside the best `MAX_TEXT_HITS`),
+        the one with most matching messages first. Without this a very common word would count sessions the list
+        never shows."""
+        have = {result.key for result in ordered}
+        rest = [item for item in found if item.key not in have]
+        rest.sort(key=lambda item: item.updated_at, reverse=True)
+        rest.sort(key=lambda item: item.matches, reverse=True)
+        return ordered + [SessionResult(key=item.key, updated_at=item.updated_at) for item in rest]
 
     def _cut_snippets(self, query: Query, page: list[SessionResult]) -> None:
         """Give the hits of these sessions their snippets, with the matched words marked."""
@@ -226,27 +254,30 @@ class Search:
         snippets, no ranking, no session details."""
         where, params = session_filters(query)
         if not query.has_text:
-            rows = self.conn.execute(f"SELECT s.key, s.agent, s.cwd FROM sessions s WHERE {where}", params)  # noqa: S608 - fixed fragments
-            return [_Found(r["key"], r["agent"], r["cwd"], 0) for r in rows]
+            rows = self.conn.execute(
+                f"SELECT s.key, s.agent, s.cwd, s.updated_at FROM sessions s WHERE {where}",  # noqa: S608 - fixed fragments
+                params,
+            )
+            return [_Found(r["key"], r["agent"], r["cwd"], 0, r["updated_at"]) for r in rows]
         role_where = f" AND f.role IN ({','.join('?' * len(query.roles))})" if query.roles else ""
         # Count the matches per session first, then look up the few thousand sessions: cheaper than joining every match.
         sql = (
-            "SELECT g.key, s.agent, s.cwd, g.n FROM ("  # noqa: S608 - fixed fragments only
+            "SELECT g.key, s.agent, s.cwd, s.updated_at, g.n FROM ("  # noqa: S608 - fixed fragments only
             "SELECT f.session_key AS key, COUNT(*) AS n FROM messages_fts f "
             f"WHERE messages_fts MATCH ?{role_where} GROUP BY f.session_key"
             f") g JOIN sessions s ON s.key = g.key WHERE {where}"
         )
         found = {
-            r["key"]: _Found(r["key"], r["agent"], r["cwd"], r["n"])
+            r["key"]: _Found(r["key"], r["agent"], r["cwd"], r["n"], r["updated_at"])
             for r in self.conn.execute(sql, [match_expression(query.terms), *query.roles, *params])
         }
         conditions, like = _title_conditions(query)
         titled = self.conn.execute(
-            f"SELECT s.key, s.agent, s.cwd FROM sessions s WHERE {where} AND {conditions}",  # noqa: S608 - fixed fragments
+            f"SELECT s.key, s.agent, s.cwd, s.updated_at FROM sessions s WHERE {where} AND {conditions}",  # noqa: S608 - fixed fragments
             [*params, *like],
         )
         for r in titled:
-            found.setdefault(r["key"], _Found(r["key"], r["agent"], r["cwd"], 0))
+            found.setdefault(r["key"], _Found(r["key"], r["agent"], r["cwd"], 0, r["updated_at"]))
         return list(found.values())
 
     def _ordered(self, query: Query) -> list[SessionResult]:
