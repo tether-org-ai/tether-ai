@@ -17,6 +17,7 @@ import { Login } from "./pages/login";
 import { parseSessionSearch } from "./lib/sessions";
 import { AccountsPage } from "./pages/accounts";
 import { McpDetailPage, McpPage } from "./pages/mcp";
+import { SettingsPage } from "./pages/settings";
 import { SkillDetailPage, SkillsPage } from "./pages/skills";
 import { SearchPage } from "./pages/search";
 import { SessionViewer } from "./pages/session-viewer";
@@ -158,6 +159,8 @@ const mcpServerRoute = createRoute({
 
 const accountsRoute = createRoute({ getParentRoute: () => shellRoute, path: "/accounts", component: AccountsPage });
 
+const settingsRoute = createRoute({ getParentRoute: () => shellRoute, path: "/settings", component: SettingsPage });
+
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
@@ -170,6 +173,7 @@ const routeTree = rootRoute.addChildren([
     mcpRoute,
     mcpServerRoute,
     accountsRoute,
+    settingsRoute,
   ]),
 ]);
 

@@ -9,7 +9,7 @@ const found = [
 
 describe("buildItems", () => {
   it("lists the screens alone when nothing is typed", () => {
-    const all = ["screen:/", "screen:/search", "screen:/skills", "screen:/mcp", "screen:/accounts"];
+    const all = ["screen:/", "screen:/search", "screen:/skills", "screen:/mcp", "screen:/accounts", "screen:/settings"];
     expect(buildItems("", found).map((item) => item.id)).toEqual(all);
     expect(buildItems("   ", found).map((item) => item.id)).toEqual(all);
   });
@@ -23,11 +23,19 @@ describe("buildItems", () => {
 
   it("puts the sessions found after the screens, and the search of everything last", () => {
     const items = buildItems("se", found);
-    // "se" is in Sessions, Search and MCP servers, not in Skills.
-    expect(items.map((item) => item.kind)).toEqual(["screen", "screen", "screen", "session", "session", "search"]);
-    expect(items[3]).toMatchObject({ label: "Fix the limiter", sessionKey: "a" });
-    expect(items[4]).toMatchObject({ label: "Untitled session", sessionKey: "b" });
-    expect(items[5]).toMatchObject({ q: "se", label: "Search all sessions for “se”" });
+    // "se" is in Sessions, Search, MCP servers and Settings, not in Skills or Accounts.
+    expect(items.map((item) => item.kind)).toEqual([
+      "screen",
+      "screen",
+      "screen",
+      "screen",
+      "session",
+      "session",
+      "search",
+    ]);
+    expect(items[4]).toMatchObject({ label: "Fix the limiter", sessionKey: "a" });
+    expect(items[5]).toMatchObject({ label: "Untitled session", sessionKey: "b" });
+    expect(items[6]).toMatchObject({ q: "se", label: "Search all sessions for “se”" });
   });
 
   it("searches for the text as typed, trimmed", () => {

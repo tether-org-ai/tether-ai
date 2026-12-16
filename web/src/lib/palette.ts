@@ -10,6 +10,7 @@ export const SCREENS = [
   { to: "/skills", label: "Skills" },
   { to: "/mcp", label: "MCP servers" },
   { to: "/accounts", label: "Accounts" },
+  { to: "/settings", label: "Settings" },
 ] as const;
 
 export type ScreenPath = (typeof SCREENS)[number]["to"];
