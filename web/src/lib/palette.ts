@@ -1,15 +1,18 @@
 export type PaletteItem =
-  | { kind: "screen"; id: string; label: string; to: "/" | "/search" | "/skills" | "/mcp" }
+  | { kind: "screen"; id: string; label: string; to: ScreenPath }
   | { kind: "session"; id: string; label: string; detail: string; sessionKey: string }
   | { kind: "search"; id: string; label: string; q: string };
 
 /** The screens the palette can go to, in the order the navigation rail has them. */
-export const SCREENS: readonly { to: "/" | "/search" | "/skills" | "/mcp"; label: string }[] = [
+export const SCREENS = [
   { to: "/", label: "Sessions" },
   { to: "/search", label: "Search" },
   { to: "/skills", label: "Skills" },
   { to: "/mcp", label: "MCP servers" },
-];
+  { to: "/accounts", label: "Accounts" },
+] as const;
+
+export type ScreenPath = (typeof SCREENS)[number]["to"];
 
 export interface FoundSession {
   key: string;

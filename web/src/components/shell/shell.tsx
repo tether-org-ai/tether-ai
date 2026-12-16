@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter } from "@tanstack/react-router";
-import { List, Plug, Search, Sparkles } from "lucide-react";
+import { List, Plug, Search, Sparkles, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { signOut, systemStatusQuery } from "../../lib/auth";
@@ -20,6 +20,7 @@ const NAV = [
   { to: "/search", label: "Search", icon: Search },
   { to: "/skills", label: "Skills", icon: Sparkles },
   { to: "/mcp", label: "MCP servers", icon: Plug },
+  { to: "/accounts", label: "Accounts", icon: Users },
 ] as const;
 
 /** The frame of every signed-in screen: navigation rail, top bar, alerts, and the screen itself (SDD 13.2). */

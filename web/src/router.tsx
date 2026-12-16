@@ -15,6 +15,7 @@ import { Shell } from "./components/shell/shell";
 import { authStatusQuery } from "./lib/auth";
 import { Login } from "./pages/login";
 import { parseSessionSearch } from "./lib/sessions";
+import { AccountsPage } from "./pages/accounts";
 import { McpDetailPage, McpPage } from "./pages/mcp";
 import { SkillDetailPage, SkillsPage } from "./pages/skills";
 import { SearchPage } from "./pages/search";
@@ -155,10 +156,21 @@ const mcpServerRoute = createRoute({
   },
 });
 
+const accountsRoute = createRoute({ getParentRoute: () => shellRoute, path: "/accounts", component: AccountsPage });
+
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
-  shellRoute.addChildren([sessionsRoute, sessionRoute, searchRoute, skillsRoute, skillRoute, mcpRoute, mcpServerRoute]),
+  shellRoute.addChildren([
+    sessionsRoute,
+    sessionRoute,
+    searchRoute,
+    skillsRoute,
+    skillRoute,
+    mcpRoute,
+    mcpServerRoute,
+    accountsRoute,
+  ]),
 ]);
 
 /** The router. Tests pass a memory history so they can start at any address. */

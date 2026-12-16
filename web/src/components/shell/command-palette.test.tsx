@@ -75,6 +75,7 @@ describe("the command palette", () => {
       "SearchScreen",
       "SkillsScreen",
       "MCP serversScreen",
+      "AccountsScreen",
     ]);
     expect(options[0]).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{Escape}");
@@ -113,9 +114,9 @@ describe("the command palette", () => {
     expect(input).toHaveAttribute("aria-activedescendant", nth(screen.getAllByRole("option"), 1).id);
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
     expect(nth(screen.getAllByRole("option"), 3)).toHaveAttribute("aria-selected", "true");
-    await userEvent.keyboard("{ArrowDown}");
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
     expect(nth(screen.getAllByRole("option"), 0)).toHaveAttribute("aria-selected", "true");
-    await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}{Enter}");
+    await userEvent.keyboard("{ArrowUp}{ArrowUp}{ArrowUp}{ArrowUp}{Enter}");
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/search");
     });
