@@ -40,6 +40,8 @@ class TranscriptScan:
     ai_title: str | None = None
     first_prompt: str | None = None
     conversation_records: int = 0
+    owner: str | None = None
+    """The account Claude Code wrote into the file as the one running the session (`session-owner`, first record)."""
 
 
 def parse_time(value: object) -> datetime | None:
@@ -84,6 +86,8 @@ def scan_transcript(path: Path) -> TranscriptScan:
             scan.ai_title = data["aiTitle"]
         elif kind == "relocated" and isinstance(data.get("relocatedCwd"), str):
             scan.relocated_cwd = data["relocatedCwd"]
+        elif kind == "session-owner" and scan.owner is None and isinstance(data.get("accountUuid"), str):
+            scan.owner = data["accountUuid"]
         if kind not in {"user", "assistant", "attachment", "system"}:
             continue
         scan.conversation_records += 1
@@ -163,7 +167,7 @@ def meta_for(
         size_bytes=stat.st_size,
         models=scan.models,
         surfaces=scan.surfaces,
-        account_uuid=account_uuid,
+        account_uuid=scan.owner or account_uuid,
         archived=bool(pointers) and all(p.archived for p in pointers),
         listed_in=sorted({p.profile_id for p in pointers}),
         sources=[

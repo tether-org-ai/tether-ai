@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import PurePosixPath
 
 from tether.domain.session import SessionMeta
+from tether.index.account import RESOLVED_PROFILE, label_of
 from tether.index.query import Query, match_expression
 from tether.index.repo import TIME_FORMAT, Repo
 
@@ -176,22 +177,18 @@ def session_filters(query: Query) -> tuple[str, list[object]]:
         where.append("(" + " OR ".join("lower(s.cwd) LIKE ? ESCAPE '\\'" for _ in query.projects) + ")")
         params += [_like(p) for p in query.projects]
     if query.accounts:
-        # A session belongs to an account through its own profile, through the account named inside its file, or
-        # through a Claude Desktop account that lists it.
-        clause = (
-            "SELECT id FROM profiles WHERE lower(coalesce(email, '')) LIKE ? ESCAPE '\\' "
-            "OR lower(coalesce(display_name, '')) LIKE ? ESCAPE '\\' OR lower(coalesce(label, '')) LIKE ? ESCAPE '\\' "
-            "OR account_uuid = ?"
+        # A session belongs to the account it shows (see tether.index.account): the filter matches that profile's
+        # e-mail, display name or label (its account's label too), or the account id itself.
+        match = (
+            "lower(coalesce(ap.email, '')) LIKE ? ESCAPE '\\' "
+            "OR lower(coalesce(ap.display_name, '')) LIKE ? ESCAPE '\\' "
+            f"OR lower(coalesce({label_of('ap')}, '')) LIKE ? ESCAPE '\\' OR ap.account_uuid = ? OR ap.id = ?"
         )
         per = []
         for account in query.accounts:
-            per.append(
-                f"(s.profile_id IN ({clause}) OR s.account_uuid IN (SELECT account_uuid FROM profiles WHERE "  # noqa: S608 - `clause` is constant; input reaches only the `?` parameters
-                f"account_uuid IS NOT NULL AND (lower(coalesce(email, '')) LIKE ? ESCAPE '\\' OR account_uuid = ?)) "
-                f"OR EXISTS (SELECT 1 FROM json_each(s.listed_in) WHERE value IN ({clause})))"
-            )
+            per.append(f"EXISTS (SELECT 1 FROM profiles ap WHERE ap.id = {RESOLVED_PROFILE} AND ({match}))")  # noqa: S608 - fixed fragments; input reaches only the `?` parameters
             like = _like(account)
-            params += [like, like, like, account, like, account, like, like, like, account]
+            params += [like, like, like, account, account]
         where.append("(" + " OR ".join(per) + ")")
     if query.after:
         where.append("s.updated_at >= ?")

@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from tether.domain.session import SessionMeta
+from tether.index.account import RESOLVED_PROFILE, label_of
 from tether.index.query import Query
 from tether.index.repo import TIME_FORMAT, Repo
 from tether.index.search import session_filters
@@ -107,8 +108,8 @@ def list_sessions(
         page_where += f" AND ({expression}, s.key) {'<' if descending else '>'} (?, ?)"
         page_params += [value, key]
     rows = conn.execute(
-        f"SELECT s.*, {expression} AS sort_value, p.label AS profile_label, p.email AS account_email, "  # noqa: S608 - `expression` comes from SORT_EXPRESSIONS
-        f"p.display_name AS account_name FROM sessions s LEFT JOIN profiles p ON p.id = s.profile_id "
+        f"SELECT s.*, {expression} AS sort_value, {label_of('p')} AS profile_label, p.email AS account_email, "  # noqa: S608 - `expression` comes from SORT_EXPRESSIONS
+        f"p.display_name AS account_name FROM sessions s LEFT JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
         f"WHERE {page_where} ORDER BY {expression} {direction}, s.key {direction} LIMIT ?",
         [*page_params, limit + 1],
     ).fetchall()
@@ -135,6 +136,8 @@ class Facet:
 
     value: str
     count: int
+    name: str | None = None
+    """What to show instead of `value`, when `value` is an id nobody would recognise."""
 
 
 @dataclass(frozen=True)
@@ -156,15 +159,18 @@ def facets(conn: sqlite3.Connection) -> Facets:
     """
 
     def counted(sql: str) -> list[Facet]:
-        return [Facet(row[0], row[1]) for row in conn.execute(sql, (FACET_LIMIT,))]
+        return [Facet(*row) for row in conn.execute(sql, (FACET_LIMIT,))]
 
     return Facets(
         agents=counted(
             "SELECT agent, count(*) AS n FROM sessions WHERE hidden = 0 GROUP BY agent ORDER BY n DESC, agent LIMIT ?"
         ),
         accounts=counted(
-            "SELECT coalesce(p.email, p.display_name, p.label, p.id) AS name, count(*) AS n FROM sessions s "
-            "JOIN profiles p ON p.id = s.profile_id WHERE s.hidden = 0 GROUP BY name ORDER BY n DESC, name LIMIT ?"
+            f"SELECT coalesce(p.email, p.display_name, {label_of('p')}, p.id) AS value, count(*) AS n, "  # noqa: S608 - fixed fragments
+            "max(CASE WHEN p.email IS NULL AND p.display_name IS NULL AND p.account_uuid IS NOT NULL "
+            f"AND {label_of('p')} IS NULL THEN 'Desktop account ' || substr(p.account_uuid, 1, 8) END) AS name "
+            f"FROM sessions s JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
+            "WHERE s.hidden = 0 GROUP BY value ORDER BY n DESC, value LIMIT ?"
         ),
         projects=counted(
             "SELECT cwd, count(*) AS n FROM sessions WHERE hidden = 0 AND cwd IS NOT NULL AND cwd != '' "
@@ -195,8 +201,8 @@ def get_many(conn: sqlite3.Connection, keys: list[str]) -> dict[str, Listed]:
         chunk = keys[start : start + 500]
         marks = ",".join("?" * len(chunk))
         rows = conn.execute(
-            "SELECT s.*, p.label AS profile_label, p.email AS account_email, p.display_name AS account_name "  # noqa: S608 - placeholders only
-            "FROM sessions s LEFT JOIN profiles p ON p.id = s.profile_id "
+            f"SELECT s.*, {label_of('p')} AS profile_label, p.email AS account_email, "  # noqa: S608 - placeholders only
+            f"p.display_name AS account_name FROM sessions s LEFT JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
             f"WHERE s.hidden = 0 AND s.key IN ({marks})",
             chunk,
         )

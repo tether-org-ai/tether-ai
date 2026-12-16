@@ -71,7 +71,7 @@ def test_list_all_pages_through_everything() -> None:
 def test_list_filters_match_the_web_apps(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(json.loads(run("list", "--agent", "claude", "--json").output)["items"]) == 6
     assert json.loads(run("list", "--agent", "codex", "--json").output)["items"] == []
-    assert len(json.loads(run("list", "--account", "user4@example.com", "--json").output)["items"]) == 6
+    assert len(json.loads(run("list", "--account", "user4@example.com", "--json").output)["items"]) == 3
     assert json.loads(run("list", "--account", "nobody", "--json").output)["total"] == 0
     assert len(json.loads(run("list", "--model", "opus", "--json").output)["items"]) >= 1
     one = listed()[0]

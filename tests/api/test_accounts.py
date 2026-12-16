@@ -66,9 +66,12 @@ def test_a_label_is_saved_in_config_toml_and_shows_at_once(api_over_fixtures: Ap
     config = api_over_fixtures.services.settings.config_file
     assert tomllib.loads(config.read_text())["labels"] == {"claude:~/.claude": "Work (Max)"}
     assert accounts(client)[0]["label"] == "Work (Max)"
+    everyone = client.get("/api/sessions").json()["items"]
+    labelled = {s["key"] for s in everyone if s["profile_label"] == "Work (Max)"}
+    assert 0 < len(labelled) < len(everyone), "only the sessions of that account show its label"
     sessions = client.get("/api/sessions", params={"account": "Work"}).json()
-    assert sessions["total"] == 6, "sessions can be filtered by the label"
-    assert {s["profile_label"] for s in sessions["items"]} == {"Work (Max)"}
+    assert {s["key"] for s in sessions["items"]} == labelled, "sessions can be filtered by the label they show"
+    assert sessions["total"] == len(labelled)
 
 
 def test_a_label_survives_a_rescan_and_a_rebuilt_index(api_over_fixtures: Api) -> None:

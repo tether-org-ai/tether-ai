@@ -1,0 +1,27 @@
+"""Which profile names the account of a session: the one shown for it, and the one the account filter and facet match.
+
+The transcripts of every account sit in one config folder, so the folder's own profile (and its current login) says
+little about who ran a session. The account of a session is, in this order:
+
+1. the Claude Desktop account whose folder lists it (if several list it, the one that also ran it, then the first);
+2. the account the transcript names as having run it (`account_uuid`), through a profile of that account;
+3. the profile that holds the transcript.
+
+A label given to one profile of an account names the account on its other profiles too.
+"""
+
+RESOLVED_PROFILE = """coalesce(
+    (SELECT q.id FROM json_each(s.listed_in) j JOIN profiles q ON q.id = j.value
+       ORDER BY (q.account_uuid IS NOT s.account_uuid), j.key LIMIT 1),
+    (SELECT q.id FROM profiles q WHERE s.account_uuid IS NOT NULL AND q.account_uuid = s.account_uuid
+       ORDER BY (q.email IS NULL), (q.kind != 'config-dir'), q.id LIMIT 1),
+    s.profile_id)"""
+"""SQL for the id of the profile naming a session's account, for a query that names the sessions table `s`."""
+
+
+def label_of(profile: str) -> str:
+    """SQL for the label of the profile aliased `profile`, or of another profile of the same account."""
+    return (
+        f"coalesce({profile}.label, (SELECT x.label FROM profiles x WHERE x.account_uuid = {profile}.account_uuid "  # noqa: S608 - an alias written in this package
+        "AND x.label IS NOT NULL ORDER BY x.id LIMIT 1))"
+    )
