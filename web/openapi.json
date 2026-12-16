@@ -447,6 +447,76 @@
         "title": "EndedBody",
         "type": "object"
       },
+      "FacetValue": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "FacetValue",
+        "type": "object"
+      },
+      "FacetsBody": {
+        "description": "What each filter of the session list can be, with counts over every session (the commonest values of each).",
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "title": "Models",
+            "type": "array"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/FacetValue"
+            },
+            "title": "Projects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "agents",
+          "accounts",
+          "projects",
+          "models"
+        ],
+        "title": "FacetsBody",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -2984,6 +3054,27 @@
           }
         },
         "summary": "List Sessions",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/facets": {
+      "get": {
+        "operationId": "session_facets_api_sessions_facets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FacetsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Session Facets",
         "tags": [
           "sessions"
         ]

@@ -330,6 +330,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/facets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Session Facets */
+        get: operations["session_facets_api_sessions_facets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{key}": {
         parameters: {
             query?: never;
@@ -579,6 +596,29 @@ export interface components {
         EndedBody: {
             /** Ended */
             ended: number;
+        };
+        /** FacetValue */
+        FacetValue: {
+            /** Count */
+            count: number;
+            /** Name */
+            name?: string | null;
+            /** Value */
+            value: string;
+        };
+        /**
+         * FacetsBody
+         * @description What each filter of the session list can be, with counts over every session (the commonest values of each).
+         */
+        FacetsBody: {
+            /** Accounts */
+            accounts: components["schemas"]["FacetValue"][];
+            /** Agents */
+            agents: components["schemas"]["FacetValue"][];
+            /** Models */
+            models: components["schemas"]["FacetValue"][];
+            /** Projects */
+            projects: components["schemas"]["FacetValue"][];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1666,6 +1706,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    session_facets_api_sessions_facets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FacetsBody"];
                 };
             };
         };

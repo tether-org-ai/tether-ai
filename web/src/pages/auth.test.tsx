@@ -2,7 +2,7 @@ import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { authStatus, json, renderApp, STATUS, stubApi } from "../test-utils";
+import { authStatus, EMPTY_SESSIONS, json, renderApp, STATUS, stubApi } from "../test-utils";
 import { codeFromHash } from "../lib/setup-link";
 
 afterEach(() => {
@@ -36,7 +36,11 @@ describe("where the app starts", () => {
   });
 
   it("keeps /login and /setup closed to the wrong visitor", async () => {
-    stubApi({ "/api/auth/status": () => authStatus(false, "yasser"), "/api/system/status": () => json(STATUS) });
+    stubApi({
+      "/api/auth/status": () => authStatus(false, "yasser"),
+      "/api/system/status": () => json(STATUS),
+      ...EMPTY_SESSIONS,
+    });
     const first = renderApp("/login");
     await screen.findByRole("heading", { name: "Sessions" });
     expect(path(first.router)).toBe("/");
@@ -122,6 +126,7 @@ describe("the setup screen", () => {
         return json({ username: "yasser" });
       },
       "/api/system/status": () => json(STATUS),
+      ...EMPTY_SESSIONS,
     });
     const { router } = renderApp("/setup#code=thecode");
     await userEvent.type(await screen.findByLabelText("Username"), " yasser ");
@@ -208,6 +213,7 @@ describe("the sign-in screen", () => {
         return json({ username: "yasser" });
       },
       "/api/system/status": () => json(STATUS),
+      ...EMPTY_SESSIONS,
     });
     const { router } = renderApp("/login");
     await userEvent.type(await screen.findByLabelText("Username"), "yasser");

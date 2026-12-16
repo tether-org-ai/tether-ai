@@ -127,6 +127,54 @@ def list_sessions(
     return ListPage(items=items, next_cursor=next_cursor, total=total)
 
 
+@dataclass(frozen=True)
+class Facet:
+    """One value a filter can take, and how many sessions have it."""
+
+    value: str
+    count: int
+
+
+@dataclass(frozen=True)
+class Facets:
+    agents: list[Facet]
+    accounts: list[Facet]
+    projects: list[Facet]
+    models: list[Facet]
+
+
+FACET_LIMIT = 50
+"""The most values of one kind the filter panel offers: the commonest ones. The text filters reach the rest."""
+
+
+def facets(conn: sqlite3.Connection) -> Facets:
+    """The values the list can be filtered by, with counts over every visible session (SDD 13.2's facet panel).
+
+    An account is named the way its filter matches it: by e-mail, else display name, else label, else profile id.
+    """
+
+    def counted(sql: str) -> list[Facet]:
+        return [Facet(row[0], row[1]) for row in conn.execute(sql, (FACET_LIMIT,))]
+
+    return Facets(
+        agents=counted(
+            "SELECT agent, count(*) AS n FROM sessions WHERE hidden = 0 GROUP BY agent ORDER BY n DESC, agent LIMIT ?"
+        ),
+        accounts=counted(
+            "SELECT coalesce(p.email, p.display_name, p.label, p.id) AS name, count(*) AS n FROM sessions s "
+            "JOIN profiles p ON p.id = s.profile_id WHERE s.hidden = 0 GROUP BY name ORDER BY n DESC, name LIMIT ?"
+        ),
+        projects=counted(
+            "SELECT cwd, count(*) AS n FROM sessions WHERE hidden = 0 AND cwd IS NOT NULL AND cwd != '' "
+            "GROUP BY cwd ORDER BY n DESC, cwd LIMIT ?"
+        ),
+        models=counted(
+            "SELECT m.value, count(*) AS n FROM sessions s, json_each(s.models) m WHERE s.hidden = 0 "
+            "GROUP BY m.value ORDER BY n DESC, m.value LIMIT ?"
+        ),
+    )
+
+
 def _listed(row: sqlite3.Row) -> Listed:
     return Listed(
         meta=Repo._meta(row),

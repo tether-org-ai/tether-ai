@@ -1,0 +1,368 @@
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { authStatus, EMPTY_SESSIONS, json, nth, renderApp, STATUS, stubApi } from "../test-utils";
+
+const DETAIL = {
+  key: "abc123",
+  agent: "claude",
+  agent_name: "Claude",
+  profile_id: "claude:~/.claude",
+  profile_label: null,
+  account_email: "me@example.com",
+  account_name: null,
+  title: "Fix the login bug",
+  cwd: "/work/tether",
+  created_at: "2026-12-01T10:00:00Z",
+  updated_at: "2026-12-10T10:00:00Z",
+  message_count: 3,
+  size_bytes: 4096,
+  est_tokens: 1500,
+  models: ["claude-opus-5-5"],
+  surfaces: ["cli"],
+  started_in: "cli",
+  archived: false,
+  listed_in: [],
+  live: false,
+  resume_command: "claude --resume abc123",
+  sources: [],
+};
+
+function msg(index: number, extra: Record<string, unknown> = {}) {
+  return {
+    id: `m${String(index)}`,
+    parent_id: index === 0 ? null : `m${String(index - 1)}`,
+    role: index % 2 === 0 ? "user" : "assistant",
+    timestamp: "2026-12-10T10:00:00Z",
+    model: index % 2 === 0 ? null : "claude-opus-5-5",
+    surface: null,
+    blocks: [{ type: "text", text: `Message number ${String(index)}` }],
+    usage: null,
+    other_branches: 0,
+    ...extra,
+  };
+}
+
+const page = (offset: number, count: number, total: number) =>
+  json({
+    items: Array.from({ length: count }, (_, i) => msg(offset + i)),
+    total,
+    offset,
+    next_offset: offset + count < total ? offset + count : null,
+    prev_offset: offset > 0 ? Math.max(0, offset - 200) : null,
+    focus: null,
+  });
+
+interface Server {
+  messageCalls: URLSearchParams[];
+}
+
+function server(routes: Record<string, (request: Request) => Response | Promise<Response>> = {}): Server {
+  const state: Server = { messageCalls: [] };
+  stubApi({
+    "/api/auth/status": () => authStatus(false, "yasser"),
+    "/api/system/status": () => json(STATUS),
+    ...EMPTY_SESSIONS,
+    "/api/sessions/abc123": () => json(DETAIL),
+    "/api/sessions/abc123/messages": (request) => {
+      state.messageCalls.push(new URL(request.url).searchParams);
+      return page(0, 3, 3);
+    },
+    ...routes,
+  });
+  return state;
+}
+
+beforeEach(() => {
+  // jsdom lays nothing out: every message would measure 0 high and all of them would count as in view.
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(150);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("the session viewer", () => {
+  it("shows the session's facts and its messages", async () => {
+    server();
+    const { router } = renderApp("/sessions/abc123");
+    expect(await screen.findByRole("heading", { name: "Fix the login bug" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/sessions/abc123");
+    const facts = screen.getByText("Agent").closest("dl");
+    expect(facts).not.toBeNull();
+    for (const text of ["Claude", "me@example.com", "tether", "3", "4.0 KB", "about 1,500", "cli"]) {
+      expect(within(facts as HTMLElement).getAllByText(text).length).toBeGreaterThan(0);
+    }
+    expect(await screen.findByText("Message number 0")).toBeInTheDocument();
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    const back = within(screen.getByRole("main")).getByRole("link", { name: "Sessions" });
+    expect(back).toHaveAttribute("href", "/");
+  });
+
+  it("shows the resume command and copies it", async () => {
+    server();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderApp("/sessions/abc123");
+    expect(await screen.findByText("claude --resume abc123")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Copy the resume command" }));
+    expect(writeText).toHaveBeenCalledWith("claude --resume abc123");
+    expect(await screen.findByRole("button", { name: "Copy the resume command: copied" })).toBeInTheDocument();
+  });
+
+  it("says so when the browser refuses to copy", async () => {
+    server();
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: vi.fn().mockRejectedValue(new Error("no")) },
+      configurable: true,
+    });
+    renderApp("/sessions/abc123");
+    await userEvent.click(await screen.findByRole("button", { name: "Copy the resume command" }));
+    expect(await screen.findByText(/Could not copy/)).toBeInTheDocument();
+  });
+
+  it("has no resume line when the agent cannot say how to resume", async () => {
+    server({ "/api/sessions/abc123": () => json({ ...DETAIL, resume_command: null, archived: true, live: true }) });
+    renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { name: "Fix the login bug" });
+    expect(screen.queryByText("Resume")).not.toBeInTheDocument();
+    expect(screen.getByText("Archived")).toBeInTheDocument();
+    expect(screen.getByText("Live")).toBeInTheDocument();
+  });
+
+  it("renders a window of a long session, and loads the page of the messages scrolled to", async () => {
+    const state = server({
+      "/api/sessions/abc123": () => json({ ...DETAIL, message_count: 1000 }),
+      "/api/sessions/abc123/messages": (request) => {
+        const url = new URL(request.url);
+        state.messageCalls.push(url.searchParams);
+        return page(Number(url.searchParams.get("offset")), 200, 1000);
+      },
+    });
+    renderApp("/sessions/abc123");
+    await screen.findByText("Message number 0");
+    expect(screen.getAllByRole("article").length).toBeLessThan(20);
+    expect(state.messageCalls.map((p) => p.get("offset"))).toEqual(["0"]);
+    const feed = screen.getByRole("feed", { name: "Messages" });
+    act(() => {
+      feed.scrollTop = 150 * 250 + 12 * 250;
+      fireEvent.scroll(feed);
+    });
+    expect((await screen.findAllByText(/Message number 2\d\d$/)).length).toBeGreaterThan(0);
+    expect(state.messageCalls.map((p) => p.get("offset"))).toContain("200");
+  });
+
+  it("shows a failed page with a way to try again", async () => {
+    let fail = true;
+    server({
+      "/api/sessions/abc123/messages": () =>
+        fail ? json({ code: "SESSION_UNREADABLE", detail: "The transcript could not be read." }, 500) : page(0, 3, 3),
+    });
+    renderApp("/sessions/abc123");
+    expect(await screen.findByText("The transcript could not be read.")).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Message number 0")).toBeInTheDocument();
+  });
+
+  it("says when a session has no messages", async () => {
+    server({ "/api/sessions/abc123/messages": () => page(0, 0, 0) });
+    renderApp("/sessions/abc123");
+    expect(await screen.findByText("This session has no messages.")).toBeInTheDocument();
+  });
+
+  it("says when the session is not found, and links back to the list", async () => {
+    server({
+      "/api/sessions/abc123": () => json({ code: "NOT_FOUND", detail: "There is no session with this key." }, 404),
+    });
+    renderApp("/sessions/abc123");
+    expect(await screen.findByRole("heading", { name: "Session not found" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to sessions" })).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("button", { name: "Try again" })).not.toBeInTheDocument();
+  });
+
+  it("says what went wrong when the session cannot be opened, and tries again", async () => {
+    let fail = true;
+    server({
+      "/api/sessions/abc123": () =>
+        fail ? json({ code: "INTERNAL_ERROR", detail: "The index is busy." }, 500) : json(DETAIL),
+    });
+    renderApp("/sessions/abc123");
+    expect(await screen.findByRole("heading", { name: "The session could not be opened" })).toBeInTheDocument();
+    expect(screen.getByText("The index is busy.")).toBeInTheDocument();
+    fail = false;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { name: "Fix the login bug" })).toBeInTheDocument();
+  });
+
+  it("opens a session from the list", async () => {
+    server({
+      "/api/sessions": () =>
+        json({
+          items: [{ ...DETAIL, sources: undefined, resume_command: undefined }],
+          total: 1,
+          next_cursor: null,
+        }),
+    });
+    renderApp("/");
+    await userEvent.click(await screen.findByRole("link", { name: "Fix the login bug" }));
+    expect(await screen.findByText("Message number 1")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(nth(screen.getAllByRole("heading", { level: 1 }), 0)).toHaveTextContent("Fix the login bug");
+    });
+  });
+});
+
+describe("exporting", () => {
+  function captureDownloads() {
+    const downloads: string[] = [];
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: () => "blob:x", revokeObjectURL: () => undefined }));
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      downloads.push(this.download);
+    });
+    return downloads;
+  }
+
+  it("downloads the Markdown or the UIR file from the menu", async () => {
+    const formats: (string | null)[] = [];
+    server({
+      "/api/sessions/abc123/export": (request) => {
+        const format = new URL(request.url).searchParams.get("format");
+        formats.push(format);
+        return new Response("data", {
+          headers: { "content-disposition": `attachment; filename="session.${format === "md" ? "md" : "uir.json"}"` },
+        });
+      },
+    });
+    const downloads = captureDownloads();
+    renderApp("/sessions/abc123");
+    await userEvent.click(await screen.findByRole("button", { name: /Export/ }));
+    expect(screen.getByRole("menuitem", { name: /UIR JSON/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("menuitem", { name: /Markdown/ }));
+    expect(await screen.findByText("Exported session.md")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Export/ }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /UIR JSON/ }));
+    await waitFor(() => {
+      expect(downloads).toEqual(["session.md", "session.uir.json"]);
+    });
+    expect(formats).toEqual(["md", "uir"]);
+  });
+
+  it("says when the export failed, and downloads nothing", async () => {
+    server({
+      "/api/sessions/abc123/export": () =>
+        json({ code: "SESSION_UNREADABLE", detail: "The transcript could not be read." }, 500),
+    });
+    const downloads = captureDownloads();
+    renderApp("/sessions/abc123");
+    await userEvent.click(await screen.findByRole("button", { name: /Export/ }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: /Markdown/ }));
+    expect(await screen.findByText(/Export failed\. The transcript could not be read\./)).toBeInTheDocument();
+    expect(downloads).toEqual([]);
+  });
+});
+
+describe("deep links", () => {
+  let scrolls: number[];
+
+  beforeEach(() => {
+    scrolls = [];
+    // jsdom's scrollHeight is 0, so the virtualizer thinks there is nowhere to scroll to: make it the list's height.
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
+      const inner = this.firstElementChild;
+      return inner instanceof HTMLElement ? Number.parseFloat(inner.style.height) || 0 : 0;
+    });
+    // jsdom has no Element.scrollTo: this one moves the scroll position and says so, as a browser does.
+    Object.defineProperty(Element.prototype, "scrollTo", {
+      configurable: true,
+      value(this: Element, options: ScrollToOptions) {
+        scrolls.push(options.top ?? 0);
+        this.scrollTop = options.top ?? 0;
+        this.dispatchEvent(new Event("scroll"));
+      },
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(Element.prototype, "scrollTo");
+  });
+
+  const long = (around: (request: Request) => Response | Promise<Response>) =>
+    server({
+      "/api/sessions/abc123": () => json({ ...DETAIL, message_count: 1000 }),
+      "/api/sessions/abc123/messages": (request) => {
+        const url = new URL(request.url);
+        if (url.searchParams.has("around")) return around(request);
+        return page(Number(url.searchParams.get("offset")), 200, 1000);
+      },
+    });
+
+  it("opens at the message, scrolled to and highlighted", async () => {
+    const asked: (string | null)[] = [];
+    long((request) => {
+      asked.push(new URL(request.url).searchParams.get("around"));
+      return json({
+        items: Array.from({ length: 200 }, (_, i) => msg(400 + i)),
+        total: 1000,
+        offset: 400,
+        next_offset: 600,
+        prev_offset: 200,
+        focus: "m450",
+      });
+    });
+    renderApp("/sessions/abc123?m=m450");
+    const text = await screen.findByText("Message number 450");
+    const article = text.closest("article");
+    expect(article).not.toBeNull();
+    expect(article).toHaveAttribute("data-highlighted", "true");
+    expect(asked).toEqual(["m450"]);
+    expect(scrolls.length).toBeGreaterThan(0);
+    expect(screen.queryByText("Message number 0")).not.toBeInTheDocument();
+    expect(screen.getAllByRole("article").length).toBeLessThan(20);
+  });
+
+  it("does not highlight any other message", async () => {
+    long(() =>
+      json({
+        items: Array.from({ length: 200 }, (_, i) => msg(400 + i)),
+        total: 1000,
+        offset: 400,
+        next_offset: 600,
+        prev_offset: 200,
+        focus: "m450",
+      }),
+    );
+    renderApp("/sessions/abc123?m=m450");
+    await screen.findByText("Message number 450");
+    const marked = document.querySelectorAll("[data-highlighted]");
+    expect(marked).toHaveLength(1);
+  });
+
+  it("says when the message is on another branch, and shows the session from the top", async () => {
+    long(() => json({ code: "NOT_FOUND", detail: "That message is not on the session's active path." }, 404));
+    renderApp("/sessions/abc123?m=elsewhere");
+    expect(await screen.findByText(/not on this session's main path/)).toBeInTheDocument();
+    expect(await screen.findByText("Message number 0")).toBeInTheDocument();
+    expect(scrolls.every((top) => top === 0)).toBe(true);
+  });
+
+  it("says when the lookup itself failed", async () => {
+    long(() => json({ code: "SESSION_UNREADABLE", detail: "The transcript could not be read." }, 500));
+    renderApp("/sessions/abc123?m=m9");
+    expect(await screen.findAllByText("The transcript could not be read.")).not.toHaveLength(0);
+  });
+
+  it("copies a link to a message that comes back to the same place", async () => {
+    server();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    renderApp("/sessions/abc123");
+    const buttons = await screen.findAllByRole("button", { name: "Copy a link to this message" });
+    await userEvent.click(nth(buttons, 1));
+    expect(await screen.findByText("Link to the message copied")).toBeInTheDocument();
+    const copied = new URL(String(writeText.mock.calls[0]?.[0]));
+    expect(copied.pathname).toBe("/sessions/abc123");
+    expect(copied.searchParams.get("m")).toContain("m1");
+  });
+});

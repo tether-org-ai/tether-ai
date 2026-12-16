@@ -128,6 +128,38 @@ def list_sessions(
     return SessionPage(items=[summary_of(i) for i in page.items], next_cursor=page.next_cursor, total=page.total)
 
 
+class FacetValue(BaseModel):
+    value: str
+    """What to pass as the filter."""
+    count: int
+    name: str | None = None
+    """How to show it, when that differs from the value (an agent's id and its name)."""
+
+
+class FacetsBody(BaseModel):
+    """What each filter of the session list can be, with counts over every session (the commonest values of each)."""
+
+    agents: list[FacetValue]
+    accounts: list[FacetValue]
+    projects: list[FacetValue]
+    models: list[FacetValue]
+
+
+@router.get("/sessions/facets")
+def session_facets(conn: IndexDep) -> FacetsBody:
+    found = listing.facets(conn)
+
+    def values(items: list[listing.Facet], *, names: dict[str, str] | None = None) -> list[FacetValue]:
+        return [FacetValue(value=i.value, count=i.count, name=(names or {}).get(i.value)) for i in items]
+
+    return FacetsBody(
+        agents=values(found.agents, names=AGENT_NAMES),
+        accounts=values(found.accounts),
+        projects=values(found.projects),
+        models=values(found.models),
+    )
+
+
 def detail_of(item: Listed, services: Services) -> SessionDetail:
     """One session with the command that resumes it and the files it lives in, for the API and for `tether show`."""
     meta = item.meta

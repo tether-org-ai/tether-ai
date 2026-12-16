@@ -7,12 +7,15 @@ import {
   Outlet,
   redirect,
   type RouterHistory,
+  type SearchSchemaInput,
 } from "@tanstack/react-router";
 
 import { makeQueryClient } from "./lib/query";
 import { Shell } from "./components/shell/shell";
 import { authStatusQuery } from "./lib/auth";
 import { Login } from "./pages/login";
+import { parseSessionSearch } from "./lib/sessions";
+import { SessionViewer } from "./pages/session-viewer";
 import { Sessions } from "./pages/sessions";
 import { Setup } from "./pages/setup";
 
@@ -67,9 +70,43 @@ const shellRoute = createRoute({
   },
 });
 
-const sessionsRoute = createRoute({ getParentRoute: () => shellRoute, path: "/", component: Sessions });
+const sessionsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/",
+  // `SearchSchemaInput` tells links the search is optional: a bare `/` is a valid address, parsed into the defaults.
+  validateSearch: (raw: Record<string, unknown> & SearchSchemaInput) => parseSessionSearch(raw),
+  component: function SessionsScreen() {
+    const search = sessionsRoute.useSearch();
+    const navigate = sessionsRoute.useNavigate();
+    return (
+      <Sessions
+        search={search}
+        onSearch={(next) => {
+          void navigate({ search: next });
+        }}
+      />
+    );
+  },
+});
 
-const routeTree = rootRoute.addChildren([setupRoute, loginRoute, shellRoute.addChildren([sessionsRoute])]);
+const sessionRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/sessions/$key",
+  // `?m=<message id>` is a deep link to one message. A bare number in an address reads as a number, so both are taken.
+  validateSearch: (raw: Record<string, unknown> & SearchSchemaInput): { m?: string } =>
+    typeof raw.m === "string" && raw.m !== "" ? { m: raw.m } : typeof raw.m === "number" ? { m: String(raw.m) } : {},
+  component: function SessionScreen() {
+    const { key } = sessionRoute.useParams();
+    const { m } = sessionRoute.useSearch();
+    return <SessionViewer key={key} sessionKey={key} messageId={m} />;
+  },
+});
+
+const routeTree = rootRoute.addChildren([
+  setupRoute,
+  loginRoute,
+  shellRoute.addChildren([sessionsRoute, sessionRoute]),
+]);
 
 /** The router. Tests pass a memory history so they can start at any address. */
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {

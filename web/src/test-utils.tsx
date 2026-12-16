@@ -36,6 +36,12 @@ export const STATUS = {
   index: { sessions: 6, profiles: 3, last_full_scan: null, scan: null, watcher: "running" },
 };
 
+/** The sessions screen is what `/` shows: routes that give it an empty list. */
+export const EMPTY_SESSIONS = {
+  "/api/sessions": () => json({ items: [], total: 0, next_cursor: null }),
+  "/api/sessions/facets": () => json({ agents: [], accounts: [], projects: [], models: [] }),
+};
+
 export function authStatus(setupRequired: boolean, username: string | null): Response {
   return json({ setup_required: setupRequired, authenticated: username !== null, username });
 }
@@ -55,4 +61,11 @@ export function renderApp(path = "/") {
 export function renderWithProviders(ui: ReactElement) {
   const { queryClient } = createApp({ retries: 0 });
   return { ...render(<Providers queryClient={queryClient}>{ui}</Providers>), queryClient };
+}
+
+/** The item at `index`, or a failure that says so: tests index lists a lot and `noUncheckedIndexedAccess` is on. */
+export function nth<T>(items: readonly T[], index: number): T {
+  const item = items[index];
+  if (item === undefined) throw new Error(`expected an item at index ${String(index)}, found ${String(items.length)}`);
+  return item;
 }
