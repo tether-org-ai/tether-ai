@@ -8,7 +8,7 @@ from collections.abc import Iterable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from tether.domain.extensions import McpEntry, Skill, mask_secret
+from tether.domain.extensions import McpEntry, Skill, mask_args, mask_secret, mask_url
 from tether.domain.identity import Profile, SessionRef
 from tether.domain.session import SessionMeta, SessionSource
 
@@ -34,8 +34,8 @@ def mask_spec(entry: McpEntry) -> str:
     return json.dumps(
         {
             "command": server.command,
-            "args": server.args,
-            "url": server.url,
+            "args": mask_args(server.args),
+            "url": mask_url(server.url),
             "env": {k: mask_secret(v.get_secret_value()) for k, v in sorted(server.env.items())},
             "headers": {k: mask_secret(v.get_secret_value()) for k, v in sorted(server.headers.items())},
             "extra_keys": sorted(server.extra),
