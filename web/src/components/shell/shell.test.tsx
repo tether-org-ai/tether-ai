@@ -4,14 +4,18 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { GRACE_MS } from "../../lib/events";
 import { FakeEventSource, latestStream } from "../../test-event-source";
-import { authStatus, json, renderApp, STATUS, stubApi } from "../../test-utils";
+import { authStatus, EMPTY_SESSIONS, json, renderApp, STATUS, stubApi } from "../../test-utils";
 
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 function signedIn(status: object = STATUS) {
-  return stubApi({ "/api/auth/status": () => authStatus(false, "yasser"), "/api/system/status": () => json(status) });
+  return stubApi({
+    "/api/auth/status": () => authStatus(false, "yasser"),
+    "/api/system/status": () => json(status),
+    ...EMPTY_SESSIONS,
+  });
 }
 
 describe("the shell", () => {
@@ -21,7 +25,7 @@ describe("the shell", () => {
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Sessions" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("button", { name: /signed in as yasser/ })).toBeInTheDocument();
-    expect(await screen.findByText("6 sessions from 3 profiles are indexed.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Sessions" })).toBeInTheDocument();
     expect(screen.queryByText("Read-only")).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Alerts" })).not.toBeInTheDocument();
   });
@@ -88,6 +92,7 @@ describe("the shell", () => {
     stubApi({
       "/api/auth/status": () => authStatus(false, "yasser"),
       "/api/system/status": () => new Response("", { status: 502 }),
+      ...EMPTY_SESSIONS,
     });
     renderApp("/");
     expect(await screen.findByRole("region", { name: "Alerts" })).toHaveTextContent(/could not be read/);
@@ -98,6 +103,7 @@ describe("the shell", () => {
     const fetchMock = stubApi({
       "/api/auth/status": () => (out ? authStatus(false, null) : authStatus(false, "yasser")),
       "/api/system/status": () => json(STATUS),
+      ...EMPTY_SESSIONS,
       "POST /api/auth/logout": () => {
         out = true;
         return new Response(null, { status: 204 });
@@ -120,6 +126,7 @@ describe("the shell", () => {
     stubApi({
       "/api/auth/status": () => authStatus(false, "yasser"),
       "/api/system/status": () => json(STATUS),
+      ...EMPTY_SESSIONS,
       "POST /api/auth/logout": () => json({ code: "INTERNAL_ERROR", detail: "Could not end the session." }, 500),
     });
     const { router } = renderApp("/");
@@ -135,9 +142,13 @@ describe("the shell", () => {
       "/api/auth/status": () => (ended ? authStatus(false, null) : authStatus(false, "yasser")),
       "/api/system/status": () =>
         ended ? json({ code: "UNAUTHENTICATED", detail: "Sign in first." }, 401) : json(STATUS),
+      ...EMPTY_SESSIONS,
     });
     const { router, queryClient } = renderApp("/");
-    await screen.findByText("6 sessions from 3 profiles are indexed.");
+    await screen.findByRole("heading", { name: "Sessions" });
+    await waitFor(() => {
+      expect(queryClient.getQueryData(["system", "status"])).toBeDefined();
+    });
     ended = true;
     await queryClient.invalidateQueries({ queryKey: ["system", "status"] });
     await waitFor(() => {

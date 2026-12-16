@@ -48,7 +48,7 @@ export function Shell({ username }: { username: string }) {
           <Link
             key={to}
             to={to}
-            activeOptions={{ exact: true }}
+            activeOptions={{ exact: true, includeSearch: false }}
             className="flex items-center gap-2 rounded-md px-2 py-2 text-sm text-muted hover:bg-surface-2 data-[status=active]:bg-accent-soft data-[status=active]:text-text"
           >
             <Icon aria-hidden="true" className="size-4 shrink-0" />
