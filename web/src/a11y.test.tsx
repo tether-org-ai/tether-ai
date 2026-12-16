@@ -310,7 +310,7 @@ describe("every screen, checked with axe", () => {
   it("an MCP server with a secret shown, and its JSON view, have no violations", async () => {
     world(true, false, { "POST /api/mcp/reveal": () => json({ value: "clear-token" }) });
     renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal GITHUB_TOKEN" }));
     await screen.findByText("clear-token");
     expect(await violations()).toEqual([]);
     await userEvent.click(screen.getByRole("tab", { name: "JSON" }));

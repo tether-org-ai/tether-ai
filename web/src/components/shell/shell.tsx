@@ -22,10 +22,19 @@ export function Shell({ username }: { username: string }) {
   const status = useQuery(systemStatusQuery);
   const events = useEventStream(queryClient);
   const [palette, setPalette] = useState(false);
-  // The design draws a session, and the search screen, with a header band of their own at the very top, without the
-  // shell's search bar above it.
+  // Only the sessions list is drawn with the search bar and account menu above it. Every other board starts with its
+  // own header (a session, the search screen) or with its title, so the bar steps aside there; Ctrl K still opens the
+  // palette, which also holds Settings and Sign out.
   const ownHeader = useRouterState({
-    select: (state) => state.location.pathname.startsWith("/sessions/") || state.location.pathname === "/search",
+    select: ({ location }) => {
+      const path = location.pathname;
+      return (
+        path.startsWith("/sessions/") ||
+        ["/search", "/skills", "/mcp", "/accounts", "/history"].some(
+          (screen) => path === screen || path.startsWith(`${screen}/`),
+        )
+      );
+    },
   });
 
   // Ctrl K (⌘ K on a Mac) opens the palette from anywhere, also while typing in a box.

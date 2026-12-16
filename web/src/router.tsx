@@ -16,10 +16,10 @@ import { authStatusQuery } from "./lib/auth";
 import { Login } from "./pages/login";
 import { parseSessionSearch } from "./lib/sessions";
 import { AccountsPage } from "./pages/accounts";
-import { McpDetailPage, McpPage } from "./pages/mcp";
+import { McpPage } from "./pages/mcp";
 import { HistoryPage } from "./pages/history";
 import { SettingsPage } from "./pages/settings";
-import { SkillDetailPage, SkillsPage } from "./pages/skills";
+import { SkillsPage } from "./pages/skills";
 import { SearchPage } from "./pages/search";
 import { SessionViewer } from "./pages/session-viewer";
 import { Sessions } from "./pages/sessions";
@@ -129,7 +129,13 @@ const searchRoute = createRoute({
   },
 });
 
-const skillsRoute = createRoute({ getParentRoute: () => shellRoute, path: "/skills", component: SkillsPage });
+const skillsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/skills",
+  component: function SkillsScreen() {
+    return <SkillsPage />;
+  },
+});
 
 /** `?place=` is the column (the folder) of the skill to show, when its name is in more than one. */
 const placeOnly = (raw: Record<string, unknown> & SearchSchemaInput): { place?: string } =>
@@ -142,11 +148,17 @@ const skillRoute = createRoute({
   component: function SkillScreen() {
     const { name } = skillRoute.useParams();
     const { place } = skillRoute.useSearch();
-    return <SkillDetailPage name={name} place={place} />;
+    return <SkillsPage name={name} place={place} />;
   },
 });
 
-const mcpRoute = createRoute({ getParentRoute: () => shellRoute, path: "/mcp", component: McpPage });
+const mcpRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/mcp",
+  component: function McpScreen() {
+    return <McpPage />;
+  },
+});
 
 const mcpServerRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -155,7 +167,7 @@ const mcpServerRoute = createRoute({
   component: function McpServerScreen() {
     const { name } = mcpServerRoute.useParams();
     const { place } = mcpServerRoute.useSearch();
-    return <McpDetailPage name={name} place={place} />;
+    return <McpPage name={name} place={place} />;
   },
 });
 

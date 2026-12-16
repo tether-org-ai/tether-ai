@@ -530,12 +530,20 @@ const column = (id: string, label: string, path: string, agent: string, agentNam
 });
 
 type State = "same" | "differs" | "absent";
-const row = (name: string, states: State[], columns: S["ColumnOut"][]): S["RowOut"] => ({
+const row = (
+  name: string,
+  states: State[],
+  columns: S["ColumnOut"][],
+  detail: Record<string, unknown> = {},
+): S["RowOut"] => ({
   name,
   cells: Object.fromEntries(
     columns.map((c, i) => {
       const state = states[i] ?? "absent";
-      return [c.id, { state, key: state === "absent" ? null : `${name}:${c.id}`, detail: {} }];
+      return [
+        c.id,
+        { state, key: state === "absent" ? null : `${name}:${c.id}`, detail: state === "absent" ? {} : detail },
+      ];
     }),
   ),
 });
@@ -548,13 +556,25 @@ const SKILL_COLUMNS = [
 export const SKILLS = {
   columns: SKILL_COLUMNS,
   rows: [
-    row("frontend-design", ["same", "same", "differs"], SKILL_COLUMNS),
-    row("code-review", ["same", "absent", "same"], SKILL_COLUMNS),
-    row("pdf-tools", ["same", "same", "absent"], SKILL_COLUMNS),
-    row("sql-style", ["absent", "same", "same"], SKILL_COLUMNS),
-    row("data-cleaning", ["absent", "same", "differs"], SKILL_COLUMNS),
-    row("release-notes", ["same", "absent", "absent"], SKILL_COLUMNS),
-    row("incident-postmortem", ["same", "same", "same"], SKILL_COLUMNS),
+    row("frontend-design", ["same", "same", "differs"], SKILL_COLUMNS, {
+      description: "Distinctive visual design for new UI",
+    }),
+    row("code-review", ["same", "absent", "same"], SKILL_COLUMNS, {
+      description: "Review a diff for bugs and risky changes",
+    }),
+    row("pdf-tools", ["same", "same", "absent"], SKILL_COLUMNS, { description: "Read, split and fill PDF files" }),
+    row("sql-style", ["absent", "same", "same"], SKILL_COLUMNS, {
+      description: "House style for SQL queries and migrations",
+    }),
+    row("data-cleaning", ["absent", "same", "differs"], SKILL_COLUMNS, {
+      description: "Clean messy CSV and Excel exports",
+    }),
+    row("release-notes", ["same", "absent", "absent"], SKILL_COLUMNS, {
+      description: "Write release notes from merged PRs",
+    }),
+    row("incident-postmortem", ["same", "same", "same"], SKILL_COLUMNS, {
+      description: "Blameless postmortem from an incident thread",
+    }),
   ],
 } satisfies S["MatrixOut"];
 
@@ -593,12 +613,12 @@ const MCP_COLUMNS = [
 export const MCP = {
   columns: MCP_COLUMNS,
   rows: [
-    row("github", ["same", "same", "absent"], MCP_COLUMNS),
-    row("playwright", ["same", "absent", "absent"], MCP_COLUMNS),
-    row("linear", ["same", "same", "absent"], MCP_COLUMNS),
-    row("postgres", ["same", "same", "same"], MCP_COLUMNS),
-    row("sentry", ["same", "differs", "same"], MCP_COLUMNS),
-    row("filesystem", ["absent", "same", "absent"], MCP_COLUMNS),
+    row("github", ["same", "same", "absent"], MCP_COLUMNS, { transport: "stdio", enabled: true }),
+    row("playwright", ["same", "absent", "absent"], MCP_COLUMNS, { transport: "stdio", enabled: true }),
+    row("linear", ["same", "same", "absent"], MCP_COLUMNS, { transport: "http", enabled: true }),
+    row("postgres", ["same", "same", "same"], MCP_COLUMNS, { transport: "stdio", enabled: true }),
+    row("sentry", ["same", "differs", "same"], MCP_COLUMNS, { transport: "stdio", enabled: true }),
+    row("filesystem", ["absent", "same", "absent"], MCP_COLUMNS, { transport: "stdio", enabled: true }),
   ],
 } satisfies S["MatrixOut"];
 

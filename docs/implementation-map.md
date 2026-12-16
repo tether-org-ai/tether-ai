@@ -325,7 +325,7 @@ The screens are rebuilt to look exactly like the boards of `docs/design/ui-desig
 | 7.6.5 | [x] `/` sessions to the design | 🤖 | tests; parity within budget |
 | 7.6.6 | [x] `/sessions/$key` viewer to the design | 🤖 | tests; parity within budget |
 | 7.6.7 | [x] `/search` to the design, with the "who said it" filter | 🤖 | tests; parity within budget |
-| 7.6.8 | [ ] `/skills` and `/mcp` matrices with their detail beside the matrix | 🤖 | tests; parity within budget |
+| 7.6.8 | [x] `/skills` and `/mcp` matrices with their detail beside the matrix | 🤖 | tests; parity within budget |
 | 7.6.9 | [ ] `/accounts` rows grouped by agent | 🤖 | tests; parity within budget |
 | 7.6.10 | [ ] `/history` to the design | 🤖 | tests; parity within budget |
 | 7.6.11 | [ ] `/welcome` first run, `/login` and `/setup` in the first-run style | 🤖 | tests; parity within budget |

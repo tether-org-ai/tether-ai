@@ -1,124 +1,50 @@
 import { Link } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 
-import { STATE_TEXT, type Cell, type Column, type Matrix } from "../../lib/extensions";
-import { Legend, StateMark } from "./state-cell";
+import { cn } from "../../lib/cn";
+import type { Column, Matrix, Row } from "../../lib/extensions";
+import { AgentMark } from "../agent-mark";
+import { RELEASE_TWO } from "../ui/button";
+import { AddPill, StateWord, type StateWords } from "./state-cell";
+
+export type Target = { to: "/skills/$name" | "/mcp/$name"; name: string; place: string };
 
 interface MatrixTableProps {
   matrix: Matrix;
   /** What the rows are, for the label and the messages: "skills" or "MCP servers". */
   noun: string;
+  /** The heading of the first column: "Skill" or "Server". */
+  heading: string;
+  words: StateWords;
   /** The link from a name (and a place) to its detail. */
-  linkTo: (name: string, columnId: string) => { to: "/skills/$name" | "/mcp/$name"; name: string; place: string };
-  /** A small extra beside a present cell's state, such as a transport. */
-  cellNote?: (cell: Cell) => ReactNode;
+  linkTo: (name: string, columnId: string) => Target;
+  /** The row that is open, and which of its places. */
+  selected?: { name: string; place: string | undefined };
+  /** The small line under a name. */
+  note: (row: Row) => ReactNode;
+  noteClassName: string;
+  /** Skills show the profile under each agent; a missing skill can be added (release 2). */
+  profiles: boolean;
+  /** MCP servers have a column of checkboxes to pick servers to copy (release 2). */
+  selectColumn: boolean;
+  minWidth: number;
 }
 
-function ColumnHeader({ column }: { column: Column }) {
+function ColumnHeader({ column, profile }: { column: Column; profile: boolean }) {
+  const agent = column.agent_names[0];
   return (
-    <th
-      scope="col"
-      className="min-w-40 border-b border-border bg-surface-2 px-3 py-2 text-left align-bottom font-semibold"
-    >
-      <span className="block">{column.label}</span>
-      <span title={column.path} className="block max-w-56 truncate text-xs font-normal text-muted">
-        {column.path}
+    <th scope="col" className="border-b border-line px-3 py-[14px] font-medium" title={column.path}>
+      <span className="inline-flex items-center gap-2 text-ink">
+        <AgentMark agent={column.agents[0] ?? ""} />
+        {agent ?? column.label}
       </span>
+      {profile && agent !== undefined && <div className="font-normal">{column.label}</div>}
     </th>
   );
 }
 
-/** Names down the side, places across the top, and in each cell whether the name is the same, differs, or is absent. */
-export function MatrixTable({ matrix, noun, linkTo, cellNote }: MatrixTableProps) {
-  const [filter, setFilter] = useState("");
-  const needle = filter.trim().toLowerCase();
-  const rows = matrix.rows.filter((row) => row.name.toLowerCase().includes(needle));
-
-  return (
-    <div className="flex min-h-0 flex-col gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-sm">
-          Filter by name
-          <input
-            type="search"
-            value={filter}
-            onChange={(event) => {
-              setFilter(event.target.value);
-            }}
-            className="h-8 rounded-md border border-border bg-surface px-2"
-          />
-        </label>
-        <p role="status" className="text-sm text-muted">
-          {rows.length} of {matrix.rows.length} {noun}
-        </p>
-      </div>
-      <Legend />
-      {rows.length === 0 ? (
-        <p className="text-muted">No {noun} match this name.</p>
-      ) : (
-        <div className="min-h-0 overflow-auto rounded-lg border border-border bg-surface">
-          <table className="w-full border-collapse text-sm">
-            <caption className="sr-only">{noun} by place: whether each is the same, differs or is absent</caption>
-            <thead>
-              <tr>
-                <th
-                  scope="col"
-                  className="sticky left-0 z-10 min-w-48 border-b border-border bg-surface-2 px-3 py-2 text-left align-bottom font-semibold"
-                >
-                  Name
-                </th>
-                {matrix.columns.map((column) => (
-                  <ColumnHeader key={column.id} column={column} />
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row) => (
-                <tr key={row.name} className="border-b border-border last:border-b-0 hover:bg-surface-2">
-                  <th scope="row" className="sticky left-0 z-10 bg-surface px-3 py-2 text-left font-medium">
-                    {row.name}
-                  </th>
-                  {matrix.columns.map((column) => {
-                    const cell = row.cells[column.id];
-                    const state = cell?.state ?? "absent";
-                    return (
-                      <td key={column.id} className="px-3 py-2">
-                        {state === "absent" ? (
-                          <StateMark state="absent" />
-                        ) : (
-                          <DetailLink
-                            target={linkTo(row.name, column.id)}
-                            label={`${row.name}, ${column.label}: ${STATE_TEXT[state].label}`}
-                          >
-                            <StateMark state={state} />
-                          </DetailLink>
-                        )}
-                        {cell !== undefined && state !== "absent" && cellNote !== undefined && (
-                          <span className="ml-2 text-xs text-muted">{cellNote(cell)}</span>
-                        )}
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function DetailLink({
-  target,
-  label,
-  children,
-}: {
-  target: { to: "/skills/$name" | "/mcp/$name"; name: string; place: string };
-  label: string;
-  children: ReactNode;
-}) {
-  const className = "hover:underline";
+function DetailLink({ target, label, children }: { target: Target; label: string; children: ReactNode }) {
+  const className = "text-inherit no-underline hover:underline";
   return target.to === "/skills/$name" ? (
     <Link
       to="/skills/$name"
@@ -139,5 +65,102 @@ function DetailLink({
     >
       {children}
     </Link>
+  );
+}
+
+/** Names down the side, places across the top, and in each cell whether the name is the same, differs, or is absent. */
+export function MatrixTable({
+  matrix,
+  noun,
+  heading,
+  words,
+  linkTo,
+  selected,
+  note,
+  noteClassName,
+  profiles,
+  selectColumn,
+  minWidth,
+}: MatrixTableProps) {
+  const nameCell = selectColumn ? "px-3" : "px-[18px]";
+  return (
+    <table className="w-full border-collapse" style={{ minWidth }}>
+      <caption className="sr-only">{noun} by place: whether each is installed or set up, differs, or is absent</caption>
+      <thead>
+        <tr className="text-left text-[12px] text-quiet">
+          {selectColumn && (
+            <th scope="col" className="box-content w-7 border-b border-line py-[14px] pr-2 pl-[18px]">
+              <span className="sr-only">Select</span>
+            </th>
+          )}
+          <th scope="col" className={cn("border-b border-line py-[14px] font-medium", nameCell)}>
+            {heading}
+          </th>
+          {matrix.columns.map((column) => (
+            <ColumnHeader key={column.id} column={column} profile={profiles} />
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {matrix.rows.map((row) => {
+          const first = matrix.columns.find((column) => row.cells[column.id]?.state !== "absent");
+          const open = selected?.name === row.name;
+          return (
+            <tr key={row.name} aria-selected={open || undefined} className={cn(open && "bg-selected")}>
+              {selectColumn && (
+                <td className="border-b border-rule py-[14px] pr-2 pl-[18px]">
+                  <input
+                    type="checkbox"
+                    disabled
+                    title={RELEASE_TWO}
+                    aria-label={`Select ${row.name}`}
+                    className="m-0 size-[17px] accent-ink"
+                  />
+                </td>
+              )}
+              <th scope="row" className={cn("border-b border-rule py-[14px] text-left font-normal", nameCell)}>
+                {first === undefined ? (
+                  <div className="font-mono text-[13px] font-medium">{row.name}</div>
+                ) : (
+                  <Link
+                    to={linkTo(row.name, first.id).to}
+                    params={{ name: row.name }}
+                    search={{ place: first.id }}
+                    className="block font-mono text-[13px] font-medium text-ink no-underline hover:underline"
+                  >
+                    {row.name}
+                  </Link>
+                )}
+                <div className={cn("mt-0.5 text-quiet", noteClassName)}>{note(row)}</div>
+              </th>
+              {matrix.columns.map((column) => {
+                const state = row.cells[column.id]?.state ?? "absent";
+                const chosen = open && selected?.place === column.id;
+                return (
+                  <td key={column.id} className="border-b border-rule px-3 py-[14px] text-[13px] whitespace-nowrap">
+                    {state === "absent" ? (
+                      profiles ? (
+                        <AddPill label={`Add ${row.name} to ${column.label}`} />
+                      ) : (
+                        <StateWord state="absent" words={words} />
+                      )
+                    ) : (
+                      <span className={cn(chosen && "underline decoration-1 underline-offset-4")}>
+                        <DetailLink
+                          target={linkTo(row.name, column.id)}
+                          label={`${row.name}, ${column.label}: ${words[state]}`}
+                        >
+                          <StateWord state={state} words={words} />
+                        </DetailLink>
+                      </span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
