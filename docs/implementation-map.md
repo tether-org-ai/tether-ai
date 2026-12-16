@@ -240,7 +240,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 6.4.1 | [ ] `GET /api/system/status`: version, adapters, agent versions, warnings (untested versions, unreadable formats), index state | 🤖 | schema and fixture tests |
+| 6.4.1 | [x] `GET /api/system/status`: version, adapters, agent versions, warnings (untested versions, unreadable formats), index state | 🤖 | schema and fixture tests |
 | 6.4.2 | [ ] `GET /api/sessions` with filters, sorting and cursor paging; `GET /api/sessions/{key}` | 🤖 | paging is stable while the index changes |
 | 6.4.3 | [ ] `GET /api/sessions/{key}/messages`: active path, pages of 200, `around=<message_id>` | 🤖 | a long fixture pages correctly and jumps to a message |
 | 6.4.4 | [ ] `GET /api/sessions/{key}/export`: Markdown and UIR JSON | 🤖 | a round trip of the UIR; Markdown snapshot |
