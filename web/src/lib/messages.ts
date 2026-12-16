@@ -1,0 +1,120 @@
+import { queryOptions, useQueries } from "@tanstack/react-query";
+import { useCallback, useState } from "react";
+
+import { api } from "../api/client";
+import type { components } from "../api/schema";
+import { unwrap } from "./problem";
+
+export type Message = components["schemas"]["MessageOut"];
+export type MessagePage = components["schemas"]["MessagePage"];
+export type Block = Message["blocks"][number];
+
+/** The server's page size for messages. Pages are aligned to it, so message `i` is on page `floor(i / PAGE)`. */
+export const PAGE = 200;
+
+export const sessionQuery = (key: string) =>
+  queryOptions({
+    queryKey: ["sessions", "detail", key],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/sessions/{key}", { params: { path: { key } }, signal })),
+  });
+
+export const messagesPageQuery = (key: string, page: number) =>
+  queryOptions({
+    queryKey: ["sessions", "messages", key, page],
+    queryFn: async ({ signal }) =>
+      unwrap(
+        await api.GET("/api/sessions/{key}/messages", {
+          params: { path: { key }, query: { offset: page * PAGE, limit: PAGE } },
+          signal,
+        }),
+      ),
+  });
+
+export type Slot =
+  { state: "loaded"; message: Message } | { state: "loading" } | { state: "failed"; error: unknown; retry: () => void };
+
+/**
+ * The messages of a session's active path, a page of 200 at a time, loaded as they come into view. The first page
+ * says how many there are in all, so the timeline is as long as the session from the start and its scroll bar is true.
+ */
+export function useMessages(key: string) {
+  const [wanted, setWanted] = useState<readonly number[]>([0]);
+  const results = useQueries({ queries: wanted.map((page) => messagesPageQuery(key, page)) });
+  const pages = new Map(wanted.flatMap((page, i) => (results[i] === undefined ? [] : [[page, results[i]] as const])));
+  let total: number | undefined;
+  for (const result of results) {
+    if (result.data !== undefined) {
+      total = result.data.total;
+      break;
+    }
+  }
+
+  /** Make sure the page holding message `index` is on its way. */
+  const want = useCallback((index: number) => {
+    const page = Math.floor(index / PAGE);
+    setWanted((current) => (current.includes(page) ? current : [...current, page]));
+  }, []);
+
+  const at = (index: number): Slot => {
+    const result = pages.get(Math.floor(index / PAGE));
+    const message = result?.data?.items[index % PAGE];
+    if (message !== undefined) return { state: "loaded", message };
+    if (result?.isError === true) {
+      return {
+        state: "failed",
+        error: result.error,
+        retry: () => {
+          void result.refetch();
+        },
+      };
+    }
+    return { state: "loading" };
+  };
+
+  const first = pages.get(0);
+  return {
+    total,
+    at,
+    want,
+    firstPageError: first?.error ?? null,
+    retryFirstPage: () => {
+      void first?.refetch();
+    },
+    isPending: first?.isPending ?? true,
+  };
+}
+
+/** The input field most worth showing on the one collapsed line of a tool call. */
+const SUMMARY_KEYS = ["command", "file_path", "path", "pattern", "query", "url", "description", "prompt"] as const;
+const SUMMARY_LENGTH = 100;
+
+/** A short one-line view of a tool call's input: its command, file or query, else its first text value. */
+export function summariseToolInput(input: Record<string, unknown> | undefined): string {
+  if (input === undefined) return "";
+  const named = SUMMARY_KEYS.map((key) => input[key]).find((value): value is string => typeof value === "string");
+  const first = named ?? Object.values(input).find((value): value is string => typeof value === "string") ?? "";
+  const line = first.split("\n")[0]?.trim() ?? "";
+  return line.length > SUMMARY_LENGTH ? `${line.slice(0, SUMMARY_LENGTH - 1)}…` : line;
+}
+
+/** How a result's output reads as text: a string as it is, a list of blocks with its text parts joined. */
+export function outputText(output: string | readonly { type: string; text?: string }[]): string {
+  if (typeof output === "string") return output;
+  return output
+    .map((part) => (part.type === "text" ? (part.text ?? "") : `[${part.type}]`))
+    .filter((part) => part !== "")
+    .join("\n");
+}
+
+export function roleLabel(message: Message): string {
+  switch (message.role) {
+    case "user":
+      return "You";
+    case "assistant":
+      return message.model ?? "Assistant";
+    case "system":
+      return "System";
+    case "tool":
+      return "Tool";
+  }
+}

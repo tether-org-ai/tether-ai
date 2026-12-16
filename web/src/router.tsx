@@ -94,7 +94,7 @@ const sessionRoute = createRoute({
   path: "/sessions/$key",
   component: function SessionScreen() {
     const { key } = sessionRoute.useParams();
-    return <SessionViewer sessionKey={key} />;
+    return <SessionViewer key={key} sessionKey={key} />;
   },
 });
 
