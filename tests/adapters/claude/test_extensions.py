@@ -11,7 +11,7 @@ from tether.domain.identity import Profile
 FIXTURE = "claude/2.1.339"
 ACCOUNT = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
 ORG = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
-SECRET = "sk-live-abcdef0123456789"  # noqa: S105  # gitleaks:allow - a made-up value, to prove it is never printed
+SECRET = "sk-live-abcdef0123456789"  # gitleaks:allow - a made-up value, to prove it is never printed
 
 
 def setup(home: Path, state: dict[str, Any]) -> tuple[Adapter, Profile]:

@@ -360,7 +360,7 @@ def test_fifty_failures_block_every_address(world: World) -> None:
 def test_every_attempt_is_logged_and_no_password_ever_is(world: World) -> None:
     import structlog.testing
 
-    secret = "the-password-that-must-not-leak"  # gitleaks:allow  # noqa: S105
+    secret = "the-password-that-must-not-leak"  # gitleaks:allow
     with structlog.testing.capture_logs() as logs:
         world.login("yasser", secret)
         fail_login(world, 4)

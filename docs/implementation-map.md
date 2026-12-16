@@ -245,7 +245,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 | 6.4.3 | [x] `GET /api/sessions/{key}/messages`: active path, pages of 200, `around=<message_id>` | 🤖 | a long fixture pages correctly and jumps to a message |
 | 6.4.4 | [x] `GET /api/sessions/{key}/export`: Markdown and UIR JSON | 🤖 | a round trip of the UIR; Markdown snapshot |
 | 6.4.5 | [x] `GET /api/search` over the search module, with problems reported | 🤖 | filter and snippet tests through HTTP |
-| 6.4.6 | [ ] `GET /api/skills` and `/api/mcp` as matrices per config file, secrets masked, `POST /api/mcp/reveal` one value at a time and logged | 🤖 | no secret in any response except a reveal |
+| 6.4.6 | [x] `GET /api/skills` and `/api/mcp` as matrices per config file, secrets masked, `POST /api/mcp/reveal` one value at a time and logged | 🤖 | no secret in any response except a reveal |
 | 6.4.7 | [ ] `GET /api/accounts`, `PATCH` label, `GET /api/jobs/{id}` | 🤖 | labels persist in `config.toml` |
 | 6.4.8 | [ ] `GET /api/events` Server-Sent Events: `index.changed`, `job.*`, `warning`, `watcher.degraded`; the stream ends when its session expires or is ended | 🤖 | an edited transcript produces an event in a client; signing out closes the stream |
 

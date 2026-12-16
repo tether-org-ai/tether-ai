@@ -13,7 +13,7 @@ from tether.domain.extensions import (
     skill_content_hash,
 )
 
-TOKEN = "ghp_SuperSecretToken1234567890"  # noqa: S105 - fake value for the test
+TOKEN = "ghp_SuperSecretToken1234567890"
 
 
 def github_server(token: str = TOKEN) -> McpServer:
