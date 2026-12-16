@@ -6,8 +6,6 @@ running server (SDD section 12).
 
 import ipaddress
 import os
-import platform
-import sys
 import threading
 import webbrowser
 from pathlib import Path
@@ -19,8 +17,7 @@ import uvicorn
 import tether
 from tether import __version__
 from tether.api import launch
-from tether.cli import admin, dev
-from tether.infra.datadir import DataDir
+from tether.cli import admin, dev, extensions, inspect, sessions
 from tether.infra.settings import load_settings
 
 DEFAULT_HOST = "127.0.0.1"
@@ -33,6 +30,16 @@ app = typer.Typer(
 )
 app.add_typer(admin.app, name="admin")
 app.add_typer(dev.app, name="dev")
+app.add_typer(inspect.index_app, name="index")
+app.add_typer(extensions.skills_app, name="skills")
+app.add_typer(extensions.mcp_app, name="mcp")
+app.add_typer(extensions.accounts_app, name="accounts")
+app.command()(inspect.doctor)
+app.command()(inspect.init)
+app.command("list")(sessions.list_command)
+app.command("search")(sessions.search_command)
+app.command("show")(sessions.show_command)
+app.command("export")(sessions.export_command)
 
 
 def _print_version(value: bool) -> None:
@@ -109,27 +116,3 @@ def serve(
         proxy_headers=False,  # our own middleware trusts X-Forwarded-* only from [server] trusted_proxies
         reload_dirs=[str(Path(tether.__file__).parent)] if reload else None,
     )
-
-
-@app.command()
-def doctor() -> None:
-    """Show versions, settings, the data folder and what Tether.ai can see on this machine."""
-    settings = load_settings()
-    data = DataDir(settings.home)
-    overrides = sorted(name for name in os.environ if name.startswith("TETHER_"))
-    rows = [
-        ("Tether.ai", __version__),
-        ("Python", f"{platform.python_version()} ({sys.executable})"),
-        ("Platform", f"{platform.system()} {platform.release()} {platform.machine()}"),
-        ("Data folder", f"{data.root}" + ("" if data.root.exists() else " (created on first start)")),
-        ("Config file", f"{data.config_file}" + ("" if data.config_file.is_file() else " (not present: defaults)")),
-        ("Environment", ", ".join(overrides) if overrides else "no TETHER_* variables set"),
-        ("Server", f"http://{settings.server.host}:{settings.server.port}/"),
-        ("Agents home", str(settings.agents_home) + (" (TETHER_DEV_HOME)" if settings.dev_home else "")),
-        ("Agents", "detection arrives with the adapters (implementation map, tier 4)"),
-    ]
-    width = max(len(name) for name, _ in rows)
-    for name, value in rows:
-        typer.echo(f"{name:<{width}}  {value}")
-    for problem in data.problems():
-        typer.secho(f"Warning: {problem}", fg=typer.colors.YELLOW)

@@ -61,10 +61,11 @@ def shared_processors() -> list[Any]:
     ]
 
 
-def configure_logging(level: str = "INFO", log_dir: Path | None = None) -> None:
+def configure_logging(level: str = "INFO", log_dir: Path | None = None, console_level: str | None = None) -> None:
     """Send structlog and standard-library logs (uvicorn included) to the console and, if given, a log folder.
 
-    Safe to call more than once: it replaces the handlers it added before.
+    `console_level` lets the console be quieter than the file (the CLI shows warnings only, the file keeps everything
+    `level` allows). Safe to call more than once: it replaces the handlers it added before.
     """
     chain = shared_processors()
     structlog.configure(
@@ -79,6 +80,8 @@ def configure_logging(level: str = "INFO", log_dir: Path | None = None) -> None:
         handler.close()
 
     console = logging.StreamHandler(sys.stderr)
+    if console_level:
+        console.setLevel(console_level)
     console.setFormatter(
         structlog.stdlib.ProcessorFormatter(
             foreign_pre_chain=chain,

@@ -2,6 +2,7 @@
 
 import json
 import os
+import sqlite3
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -124,11 +125,11 @@ def skill_tree(root: Path) -> tuple[list[TreeEntry], bool]:
     return entries, False
 
 
-@router.get("/skills/{key}")
-def skill(key: str, conn: IndexDep) -> SkillDetail:
+def skill_detail(conn: sqlite3.Connection, key: str) -> SkillDetail | None:
+    """One skill with its files and SKILL.md, for the API and `tether skills show`. None when there is no such key."""
     row = conn.execute("SELECT * FROM skills WHERE key = ?", (key,)).fetchone()
     if row is None:
-        raise ApiError("NOT_FOUND", "There is no skill with this key.")
+        return None
     root = Path(row["path"])
     exists = root.is_dir() and not root.is_symlink()
     tree, truncated = skill_tree(root) if exists else ([], False)
@@ -158,6 +159,14 @@ def skill(key: str, conn: IndexDep) -> SkillDetail:
     )
 
 
+@router.get("/skills/{key}")
+def skill(key: str, conn: IndexDep) -> SkillDetail:
+    found = skill_detail(conn, key)
+    if found is None:
+        raise ApiError("NOT_FOUND", "There is no skill with this key.")
+    return found
+
+
 @router.get("/mcp")
 def mcp(conn: IndexDep) -> MatrixOut:
     return matrix_out(mcp_matrix(conn))
@@ -183,11 +192,11 @@ class McpDetail(BaseModel):
     """Every secret above is masked. Use `POST /api/mcp/reveal` to read one."""
 
 
-@router.get("/mcp/{key}")
-def mcp_server(key: str, conn: IndexDep) -> McpDetail:
+def mcp_detail(conn: sqlite3.Connection, key: str) -> McpDetail | None:
+    """One MCP server as stored in the index, every secret masked. None when there is no such key."""
     row = conn.execute("SELECT * FROM mcp_entries WHERE key = ?", (key,)).fetchone()
     if row is None:
-        raise ApiError("NOT_FOUND", "There is no MCP server with this key.")
+        return None
     spec = json.loads(row["spec_masked"])
     return McpDetail(
         key=key,
@@ -207,6 +216,14 @@ def mcp_server(key: str, conn: IndexDep) -> McpDetail:
         headers=spec.get("headers", {}),
         extra_keys=spec.get("extra_keys", []),
     )
+
+
+@router.get("/mcp/{key}")
+def mcp_server(key: str, conn: IndexDep) -> McpDetail:
+    found = mcp_detail(conn, key)
+    if found is None:
+        raise ApiError("NOT_FOUND", "There is no MCP server with this key.")
+    return found
 
 
 class RevealRequest(BaseModel):

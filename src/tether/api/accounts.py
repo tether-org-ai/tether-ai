@@ -1,5 +1,6 @@
 """Accounts and jobs (SDD 11.3): the profiles of every agent with who owns them, and the state of a background job."""
 
+import sqlite3
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -11,6 +12,7 @@ from tether.api.errors import ApiError
 from tether.domain.identity import AGENT_NAMES
 from tether.infra import config_file
 from tether.infra.logs import get_logger
+from tether.infra.settings import Settings
 from tether.services.jobs import Job
 
 log = get_logger(__name__)
@@ -39,7 +41,7 @@ class AccountList(BaseModel):
     accounts: list[AccountOut]
 
 
-def _accounts(conn: Any, only: str | None = None) -> list[AccountOut]:
+def accounts_of(conn: Any, only: str | None = None) -> list[AccountOut]:
     rows = conn.execute(
         "SELECT p.*, (SELECT count(*) FROM sessions s WHERE s.profile_id = p.id AND s.hidden = 0) AS sessions "
         "FROM profiles p WHERE (? IS NULL OR p.id = ?) ORDER BY p.agent, p.kind, p.id",
@@ -67,7 +69,7 @@ def _accounts(conn: Any, only: str | None = None) -> list[AccountOut]:
 
 @router.get("/accounts")
 def accounts(conn: IndexDep) -> AccountList:
-    return AccountList(accounts=_accounts(conn))
+    return AccountList(accounts=accounts_of(conn))
 
 
 Label = Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
@@ -78,23 +80,33 @@ class LabelChange(BaseModel):
     """The new name, or null (or an empty text) to remove it."""
 
 
-@router.patch("/accounts/{profile_id:path}")
-def label_account(profile_id: str, body: LabelChange, conn: IndexDep, services: ServicesDep) -> AccountOut:
-    """Name a profile. The name goes into `config.toml`, so it survives a rebuilt index, and into the index now."""
+def relabel(conn: sqlite3.Connection, settings: Settings, profile_id: str, label: str | None) -> AccountOut | None:
+    """Name a profile, or with None remove its name. The name goes into `config.toml`, so it survives a rebuilt
+    index, and into the index now. None when there is no such profile; raises `ConfigFileError` when the file cannot
+    be written."""
     if not conn.execute("SELECT 1 FROM profiles WHERE id = ?", (profile_id,)).fetchone():
-        raise ApiError("NOT_FOUND", "There is no profile with this id.")
-    label = body.label or None
-    try:
-        config_file.set_label(services.settings.config_file, profile_id, label)
-    except config_file.ConfigFileError as exc:
-        raise ApiError("CONFIG_UNWRITABLE", str(exc)) from None
+        return None
+    label = label or None
+    config_file.set_label(settings.config_file, profile_id, label)
     if label is None:
-        services.settings.labels.pop(profile_id, None)
+        settings.labels.pop(profile_id, None)
     else:
-        services.settings.labels[profile_id] = label
+        settings.labels[profile_id] = label
     conn.execute("UPDATE profiles SET label = ? WHERE id = ?", (label, profile_id))
     log.info("profile_labelled", profile=profile_id, cleared=label is None)
-    return _accounts(conn, profile_id)[0]
+    return accounts_of(conn, profile_id)[0]
+
+
+@router.patch("/accounts/{profile_id:path}")
+def label_account(profile_id: str, body: LabelChange, conn: IndexDep, services: ServicesDep) -> AccountOut:
+    """Name a profile (SDD 11.3)."""
+    try:
+        changed = relabel(conn, services.settings, profile_id, body.label)
+    except config_file.ConfigFileError as exc:
+        raise ApiError("CONFIG_UNWRITABLE", str(exc)) from None
+    if changed is None:
+        raise ApiError("NOT_FOUND", "There is no profile with this id.")
+    return changed
 
 
 class JobOut(BaseModel):

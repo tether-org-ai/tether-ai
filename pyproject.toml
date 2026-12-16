@@ -26,6 +26,7 @@ dependencies = [
     "pydantic>=2.13",
     "pydantic-settings>=2.16.4",
     "pyyaml>=6.0.4",
+    "rich>=15.0.0",
     "structlog>=26.1.0",
     "tomlkit>=0.15.3",
     "typer>=0.29",
