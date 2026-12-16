@@ -17,7 +17,7 @@ import uvicorn
 import tether
 from tether import __version__
 from tether.api import launch
-from tether.cli import admin, dev, inspect, sessions
+from tether.cli import admin, dev, extensions, inspect, sessions
 from tether.infra.settings import load_settings
 
 DEFAULT_HOST = "127.0.0.1"
@@ -31,6 +31,9 @@ app = typer.Typer(
 app.add_typer(admin.app, name="admin")
 app.add_typer(dev.app, name="dev")
 app.add_typer(inspect.index_app, name="index")
+app.add_typer(extensions.skills_app, name="skills")
+app.add_typer(extensions.mcp_app, name="mcp")
+app.add_typer(extensions.accounts_app, name="accounts")
 app.command()(inspect.doctor)
 app.command()(inspect.init)
 app.command("list")(sessions.list_command)

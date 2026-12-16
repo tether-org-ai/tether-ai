@@ -186,9 +186,9 @@ def show_search(found: SearchResponse, *, shown: int) -> None:
         s = result.session
         head = Text()
         head.append(prefixes[s.key], style="bold cyan")
-        head.append(f"  {s.agent_name}  ", style="dim")
+        head.append(f"  {clean(s.agent_name)}  ", style="dim")
         head.append(clean(session_label(s)), style="bold")
-        head.append(f"  {short_home(s.cwd)}  {shown_when(s)}", style="dim")
+        head.append(f"  {clean(short_home(s.cwd))}  {shown_when(s)}", style="dim")
         out.print(head)
         for hit in result.hits:
             line = Text("    ")

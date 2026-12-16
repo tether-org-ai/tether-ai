@@ -16,10 +16,16 @@ from tether.services.container import Services, build_services
 from tether.services.scanner import ScanReport
 
 
+def _console_level(configured: str) -> str:
+    """A command shows warnings and errors on the terminal; the log file keeps whatever `[log] level` asks for. Only
+    DEBUG, which someone asks for to see what a command does, reaches the terminal."""
+    return "DEBUG" if configured.upper() == "DEBUG" else "WARNING"
+
+
 def open_services() -> Services:
     settings = load_settings()
     services = build_services(settings)
-    configure_logging(settings.log_level, services.data.logs)
+    configure_logging(settings.log_level, services.data.logs, console_level=_console_level(settings.log_level))
     return services
 
 
