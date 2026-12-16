@@ -113,6 +113,14 @@ describe("the skills matrix", () => {
     expect(within(table).getByText("Ship a build.")).toBeInTheDocument();
   });
 
+  it("keeps a long description to two lines and gives all of it on hover, so a row stays compact", async () => {
+    server();
+    renderApp("/skills");
+    const description = await screen.findByText("Ship a build.");
+    expect(description).toHaveClass("line-clamp-2");
+    expect(description).toHaveAttribute("title", "Ship a build.");
+  });
+
   it("explains the three marks in a legend", async () => {
     server();
     renderApp("/skills");

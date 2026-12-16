@@ -11,6 +11,7 @@ import { Chip } from "./chip";
 import { Dialog } from "./dialog";
 import { Field } from "./field";
 import { Panel } from "./panel";
+import { PasswordMeter } from "./password-meter";
 import { Spinner } from "./spinner";
 import { StateDot } from "./state-dot";
 import { Table, Td, Th } from "./table";
@@ -320,5 +321,15 @@ describe("the design's controls", () => {
     const dialog = await screen.findByRole("dialog", { name: "Delete session" });
     expect(dialog).toHaveClass("rounded-dialog");
     expect(screen.getByRole("button", { name: "Delete" }).closest("[data-dialog-footer]")).not.toBeNull();
+  });
+});
+
+describe("PasswordMeter", () => {
+  it("shows an empty bar for no password, and a filled one once there is something to rate", () => {
+    const { container, rerender } = render(<PasswordMeter password="" />);
+    const fill = () => container.querySelector<HTMLElement>("span > span");
+    expect(fill()?.style.width).toBe("0%");
+    rerender(<PasswordMeter password="correct horse battery staple" />);
+    expect(fill()?.style.width).not.toBe("0%");
   });
 });

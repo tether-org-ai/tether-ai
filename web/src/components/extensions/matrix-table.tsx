@@ -73,6 +73,18 @@ function DetailLink({ target, label, children }: { target: Target; label: string
 }
 
 /** Names down the side, places across the top, and in each cell whether the name is the same, differs, or is absent. */
+/** The line under a row's name: at most two lines, with all of it as the hover text when it is a plain string. */
+function NoteLine({ children, className }: { children: ReactNode; className: string }) {
+  return (
+    <div
+      className={cn("mt-0.5 line-clamp-2 text-quiet", className)}
+      title={typeof children === "string" ? children : undefined}
+    >
+      {children}
+    </div>
+  );
+}
+
 export function MatrixTable({
   matrix,
   noun,
@@ -135,7 +147,7 @@ export function MatrixTable({
                     {row.name}
                   </Link>
                 )}
-                <div className={cn("mt-0.5 text-quiet", noteClassName)}>{note(row)}</div>
+                <NoteLine className={noteClassName}>{note(row)}</NoteLine>
               </th>
               {matrix.columns.map((column) => {
                 const state = row.cells[column.id]?.state ?? "absent";

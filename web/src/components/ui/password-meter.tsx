@@ -18,7 +18,7 @@ export function PasswordMeter({ password, username = "" }: { password: string; u
       <span className="h-1.5 flex-1 overflow-hidden rounded bg-rule">
         <span
           className={`block h-full ${TONE[strength.score]}`}
-          style={{ width: `${String((strength.score + 1) * 20)}%` }}
+          style={{ width: password === "" ? "0%" : `${String((strength.score + 1) * 20)}%` }}
         />
       </span>
       <span>{strength.label}</span>
