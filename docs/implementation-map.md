@@ -274,7 +274,7 @@ Phases: 7.1 shell, setup and sign-in · 7.2 sessions list and viewer · 7.3 sear
 
 | # | Task | Owner | Done when |
 |---|---|---|---|
-| 7.1.1 | [ ] Foundations: TanStack Router and Query, Tailwind with the design tokens (light and dark from CSS variables), small accessible components (button, input, dialog, table, tabs, toast), one error type for the API's problem documents | 🤖 | component tests, and the build uses them |
+| 7.1.1 | [x] Foundations: TanStack Router and Query, Tailwind with the design tokens (light and dark from CSS variables), small accessible components (button, input, dialog, table, tabs, toast), one error type for the API's problem documents | 🤖 | component tests, and the build uses them |
 | 7.1.2 | [ ] App shell: navigation rail, top bar with the read-only badge and account menu, alert area fed by `/api/system/status`, agent marks from `docs/design/brand/` | 🤖 | shell test with each state of the status |
 | 7.1.3 | [ ] Sign-in gate and the `/setup` and `/login` screens: the setup code is pre-filled from the `#code=` fragment and removed from the address, a strength meter, the wait time after too many failures, sign out | 🤖 | tests for every state of AC-15's browser steps |
 | 7.1.4 | [ ] One `EventSource` per tab on `/api/events` that invalidates the affected queries, and shows the "events are not arriving" state | 🤖 | test with a fake event source |
