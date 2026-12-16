@@ -66,6 +66,8 @@ class IndexStatus(BaseModel):
     sessions: int
     profiles: int
     last_full_scan: datetime | None
+    last_change: datetime | None
+    """When a session was last added or changed in the index."""
     scan: ScanStatus | None
     watcher: Literal["running", "degraded", "off"]
 
@@ -145,6 +147,7 @@ def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> Sy
                 )
             )
     last = conn.execute("SELECT value FROM meta WHERE key = 'last_full_scan'").fetchone()
+    changed = conn.execute("SELECT max(indexed_at) FROM sessions").fetchone()[0]
     return SystemStatus(
         version=__version__,
         read_only=services.settings.read_only,
@@ -154,6 +157,7 @@ def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> Sy
             sessions=conn.execute("SELECT count(*) FROM sessions").fetchone()[0],
             profiles=conn.execute("SELECT count(*) FROM profiles").fetchone()[0],
             last_full_scan=parse_iso(last["value"]) if last else None,
+            last_change=parse_iso(changed) if changed else None,
             scan=scan,
             watcher=watcher,
         ),

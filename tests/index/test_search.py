@@ -92,6 +92,112 @@ def test_only_the_best_three_hits_of_a_session_are_kept(repo: Repo) -> None:
     assert len(page.results[0].hits) == 3
 
 
+def test_a_session_says_how_many_of_its_messages_match_not_only_the_three_it_shows(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/w", 1), *[f"needle number {i}" for i in range(8)])
+    add(repo, session("claude", "claude:a", "s2", "Two", "/w", 2), "one needle here", "and nothing else")
+    page = Search(repo.conn).run(parse("needle"))
+    by_key = {r.session.ref.native_id: r for r in page.results}
+    assert [len(by_key["s1"].hits), by_key["s1"].matches] == [3, 8]
+    assert [len(by_key["s2"].hits), by_key["s2"].matches] == [1, 1]
+    assert page.matches == 9
+
+
+def test_the_matches_in_all_cover_every_session_not_just_the_page_asked_for(repo: Repo) -> None:
+    for number in range(3):
+        add(repo, session("claude", "claude:a", f"s{number}", "T", "/w", number), "needle one", "needle two")
+    first = Search(repo.conn).run(parse("needle"), limit=1)
+    assert len(first.results) == 1
+    assert first.total == 3
+    assert first.matches == 6
+
+
+def test_a_title_match_with_no_text_hit_counts_no_matches(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "Needle title", "/w", 1), "something else")
+    page = Search(repo.conn).run(parse("needle"))
+    assert [(r.title_match, r.matches) for r in page.results] == [(True, 0)]
+    assert page.matches == 0
+
+
+def test_facets_count_the_matches_by_agent_and_by_project(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/code/billing-api", 1), "needle a", "needle b", "needle c")
+    add(repo, session("claude", "claude:a", "s2", "Two", "/code/gateway", 2), "needle d")
+    add(repo, session("codex", "codex:a", "s3", "Three", "/code/billing-api", 3), "needle e", "needle f")
+    page = Search(repo.conn).run(parse("needle"))
+    assert [(f.value, f.count) for f in page.agents] == [("claude", 4), ("codex", 2)]
+    assert [(f.value, f.count) for f in page.projects] == [("billing-api", 5), ("gateway", 1)]
+
+
+def test_a_facet_ignores_its_own_filter_so_the_other_choices_stay_on_offer(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/code/billing-api", 1), "needle a", "needle b")
+    add(repo, session("codex", "codex:a", "s2", "Two", "/code/gateway", 2), "needle c")
+    only_codex = Search(repo.conn).run(parse("needle agent:codex"))
+    assert keys(only_codex) == ["s2"]
+    assert [(f.value, f.count) for f in only_codex.agents] == [("claude", 2), ("codex", 1)]
+    assert [(f.value, f.count) for f in only_codex.projects] == [("gateway", 1)]
+    only_gateway = Search(repo.conn).run(parse("needle project:gateway"))
+    assert [(f.value, f.count) for f in only_gateway.projects] == [("billing-api", 2), ("gateway", 1)]
+    assert [(f.value, f.count) for f in only_gateway.agents] == [("codex", 1)]
+
+
+def test_a_session_with_no_text_match_counts_once_in_the_facets(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "Needle title", "/code/billing-api", 1), "something else")
+    assert [(f.value, f.count) for f in Search(repo.conn).run(parse("needle")).agents] == [("claude", 1)]
+    add(repo, session("codex", "codex:a", "s2", "Plain", "/code/gateway", 2), "x")
+    by_filter = Search(repo.conn).run(parse("agent:claude agent:codex"))
+    assert sorted((f.value, f.count) for f in by_filter.agents) == [("claude", 1), ("codex", 1)]
+
+
+def test_the_sessions_found_past_the_hit_cap_are_listed_so_the_counts_agree(
+    repo: Repo, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("tether.index.search.MAX_TEXT_HITS", 2)
+    for n in range(5):
+        add(repo, session("claude", "claude:a", f"s{n}", f"T{n}", "/code/api", n), "needle once", "needle twice")
+    page = Search(repo.conn).run(parse("needle"), limit=10)
+    assert page.total == 5, "every session that matches is listed, not only the ones the best hits came from"
+    assert len(page.results) == 5
+    assert page.matches == 10
+    assert sum(r.matches for r in page.results) == page.matches
+    assert [(f.value, f.count) for f in page.agents] == [("claude", 10)]
+
+
+def test_a_project_choice_counts_what_choosing_it_returns(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/code/api", 1), "needle a", "needle b")
+    add(repo, session("claude", "claude:a", "s2", "Two", "/code/rapid", 2), "needle c")
+    add(repo, session("claude", "claude:a", "s3", "Three", "/x/api-gateway", 3), "needle d")
+    search = Search(repo.conn)
+    counts = {f.value: f.count for f in search.run(parse("needle")).projects}
+    for folder, count in counts.items():
+        assert search.run(parse(f"needle project:{folder}")).matches == count, folder
+    assert counts["api"] == 4
+
+
+def _count_scans(repo: Repo, queries: list[str]) -> list[int]:
+    """How many full counting scans each query ran (the grouped count over every matching message)."""
+    seen: list[str] = []
+    repo.conn.set_trace_callback(seen.append)
+    scans = []
+    try:
+        for raw in queries:
+            before = len([sql for sql in seen if "GROUP BY f.session_key" in sql])
+            Search(repo.conn).run(parse(raw))
+            scans.append(len([sql for sql in seen if "GROUP BY f.session_key" in sql]) - before)
+    finally:
+        repo.conn.set_trace_callback(None)
+    return scans
+
+
+def test_the_counting_scan_is_reused_while_the_words_and_the_index_stay_the_same(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/code/api", 1), "needle a")
+    add(repo, session("codex", "codex:a", "s2", "Two", "/code/web", 2), "needle b", "needle c")
+    # Narrowing, paging and the facets all search the same words: only the first needs the scan.
+    assert _count_scans(repo, ["needle", "needle agent:codex", "needle project:web", "needle"]) == [1, 0, 0, 0]
+    assert _count_scans(repo, ["other"]) == [1], "other words are scanned"
+    add(repo, session("claude", "claude:a", "s3", "Three", "/code/api", 3), "needle d")
+    after = Search(repo.conn).run(parse("needle"))
+    assert after.matches == 4, "a change to the index is never answered from before it"
+
+
 def test_filters_narrow_the_sessions(repo: Repo) -> None:
     add(repo, session("claude", "claude:a", "c1", "C", "/work/Billing-API", 10, "u1"), "deploy the service")
     add(repo, session("codex", "codex:a", "x1", "X", "/work/etl", 40, "u2"), "deploy the service")
@@ -194,3 +300,23 @@ def test_title_matching_needs_every_term_and_respects_filters_and_literal_wildca
     assert keys(Search(repo.conn).run(parse("b%g"))) == [], "a percent sign is not a wildcard"
     assert keys(Search(repo.conn).run(parse("b_g"))) == [], "an underscore is not a wildcard"
     assert keys(Search(repo.conn).run(parse('"billing bug"'))) == ["s2", "s1"]
+
+
+def test_the_role_filter_keeps_only_the_messages_said_by_that_role(repo: Repo) -> None:
+    add(
+        repo,
+        session("claude", "claude:a", "s1", "One", "/w/a", 1),
+        "the refresh token is read too early",  # m0, said by the user
+        "the token is read before the clock is frozen",  # m1, said by the agent
+    )
+    add(repo, session("claude", "claude:a", "s2", "Two", "/w/b", 2), "only the user said token here")
+    both = Search(repo.conn).run(parse("token"))
+    assert sorted(keys(both)) == ["s1", "s2"]
+    first = next(r for r in both.results if r.session.ref.native_id == "s1")
+    assert sorted(h.message_id for h in first.hits) == ["m0", "m1"]
+    agent_only = Search(repo.conn).run(parse("token role:assistant"))
+    assert keys(agent_only) == ["s1"]
+    assert [(h.message_id, h.role) for h in agent_only.results[0].hits] == [("m1", "assistant")]
+    user_only = Search(repo.conn).run(parse("token role:user"))
+    assert sorted(keys(user_only)) == ["s1", "s2"]
+    assert all(h.role == "user" for r in user_only.results for h in r.hits)

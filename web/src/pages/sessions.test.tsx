@@ -2,9 +2,11 @@ import { act, fireEvent, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { ROW_HEIGHT } from "../components/sessions/sessions-table";
 import { authStatus, json, nth, renderApp, STATUS, stubApi } from "../test-utils";
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -64,16 +66,45 @@ function server(list: (params: URLSearchParams) => Response | Promise<Response>)
   return calls;
 }
 
-/** A checkbox of the filter panel by the start of its name: the count is part of the name, after the value. */
-const box = (scope: HTMLElement, name: string) => within(scope).getByRole("checkbox", { name: new RegExp(`^${name}`) });
+/** A chip of the filter row by its label, and an entry of the menu it opens by the start of its name. */
+const chip = (name: string) => screen.getByRole("button", { name });
+const entry = (role: "menuitemcheckbox" | "menuitemradio" | "menuitem", name: string) =>
+  screen.findByRole(role, { name: new RegExp(`^${name}`) });
 
 const page = (items: unknown[], total = items.length, next: string | null = null) =>
   json({ items, total, next_cursor: next });
 
 describe("the sessions screen", () => {
+  it("says what is on this computer, and has the three buttons of the design, two of them for release 2", async () => {
+    server(() => page([row(1)]));
+    renderApp("/");
+    expect(await screen.findByRole("heading", { level: 1, name: "Sessions" })).toBeInTheDocument();
+    expect(
+      await screen.findByText("6 conversations from 2 agents and 3 profiles on this computer"),
+    ).toBeInTheDocument();
+    for (const name of ["Import", "Export", "Select sessions"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+      expect(screen.getByRole("button", { name })).toHaveAttribute("title", "Comes in release 2");
+    }
+  });
+
+  it("has the design's columns, in its order", async () => {
+    server(() => page([row(1)]));
+    renderApp("/");
+    const table = await screen.findByRole("table", { name: "Sessions" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent),
+    ).toEqual(["Conversation", "Agent", "Account", "Project", "Tokens", "Updated"]);
+  });
+
   it("lists sessions with what to know at a glance, each linking to its viewer", async () => {
     server(() =>
-      page([row(1, { message_count: 1234, size_bytes: 5 * 1024 * 1024 }), row(2, { title: null, cwd: null })]),
+      page([
+        row(1, { est_tokens: 88_000, preview: "The refresh-token test fails about one run in five.", live: true }),
+        row(2, { title: null, cwd: null }),
+      ]),
     );
     renderApp("/");
     const table = await screen.findByRole("table", { name: "Sessions" });
@@ -82,12 +113,40 @@ describe("the sessions screen", () => {
     const first = within(nth(rows, 1));
     expect(first.getByRole("link", { name: "Session 1" })).toHaveAttribute("href", "/sessions/k1");
     expect(first.getByText("Claude")).toBeInTheDocument();
-    expect(first.getByText("tether")).toHaveAttribute("title", "/work/tether");
+    expect(first.getByText("CLI")).toBeInTheDocument();
+    expect(first.getByText("/work/tether")).toHaveAttribute("title", "/work/tether");
     expect(first.getByText("me@example.com")).toBeInTheDocument();
-    expect(first.getByText("1,234")).toBeInTheDocument();
-    expect(first.getByText("5.0 MB")).toBeInTheDocument();
-    expect(within(nth(rows, 2)).getByRole("link", { name: "Untitled session" })).toBeInTheDocument();
-    expect(screen.getByText("2 sessions")).toBeInTheDocument();
+    expect(first.getByText("88k")).toBeInTheDocument();
+    expect(first.getByText("The refresh-token test fails about one run in five.")).toBeInTheDocument();
+    expect(first.getByText("In use now")).toBeInTheDocument();
+    const second = within(nth(rows, 2));
+    expect(second.getByRole("link", { name: "Untitled session" })).toBeInTheDocument();
+    expect(second.queryByText("In use now")).not.toBeInTheDocument();
+  });
+
+  it("cuts a very long title with an ellipsis instead of widening the row", async () => {
+    server(() => page([row(1, { title: "A".repeat(200) })]));
+    renderApp("/");
+    const link = await screen.findByRole("link", { name: "A".repeat(200) });
+    expect(link).toHaveClass("truncate");
+  });
+
+  it("says how many are shown of how many, and that more load as you scroll", async () => {
+    server(() =>
+      page(
+        Array.from({ length: 100 }, (_, i) => row(i)),
+        10_000,
+        "next",
+      ),
+    );
+    renderApp("/");
+    expect(await screen.findByText("Showing 100 of 10,000. Scroll to load more.")).toBeInTheDocument();
+  });
+
+  it("does not ask to scroll when everything is shown", async () => {
+    server(() => page([row(1), row(2)]));
+    renderApp("/");
+    expect(await screen.findByText("Showing 2 of 2.")).toBeInTheDocument();
   });
 
   it("asks for newest first, 100 at a time, with no filters", async () => {
@@ -98,7 +157,7 @@ describe("the sessions screen", () => {
     expect(Object.fromEntries(params)).toEqual({ sort: "updated", order: "desc", limit: "100" });
   });
 
-  it("renders a window of 10,000 sessions, not all of them, and says how many there are", async () => {
+  it("renders a window of 10,000 sessions, not all of them", async () => {
     server(() =>
       page(
         Array.from({ length: 100 }, (_, i) => row(i)),
@@ -108,7 +167,6 @@ describe("the sessions screen", () => {
     );
     renderApp("/");
     const table = await screen.findByRole("table", { name: "Sessions" });
-    expect(screen.getByText("10,000 sessions")).toBeInTheDocument();
     expect(table).toHaveAttribute("aria-rowcount", "10001");
     const rendered = within(table).getAllByRole("row").length;
     expect(rendered).toBeGreaterThan(10);
@@ -132,7 +190,7 @@ describe("the sessions screen", () => {
     const table = await screen.findByRole("table", { name: "Sessions" });
     const body = nth(within(table).getAllByRole("rowgroup"), 0);
     act(() => {
-      body.scrollTop = 100 * 44;
+      body.scrollTop = 100 * ROW_HEIGHT;
       fireEvent.scroll(body);
     });
     await waitFor(() => {
@@ -141,26 +199,54 @@ describe("the sessions screen", () => {
     expect(await screen.findByRole("link", { name: "Session 104" })).toBeInTheDocument();
   });
 
-  it("shows the facets with counts, and filters by the ones ticked, in the address", async () => {
+  it("filters by the agent picked in its chip, in the address", async () => {
     const calls = server(() => page([row(1)]));
     const { router } = renderApp("/");
     await screen.findByRole("table", { name: "Sessions" });
-    const filters = screen.getByRole("complementary", { name: "Filters" });
-    await within(filters).findByRole("checkbox", { name: /^Codex/ });
-    expect(box(filters, "Codex")).not.toBeChecked();
-    expect(within(filters).getByText("8")).toBeInTheDocument();
-    await userEvent.click(box(filters, "Codex"));
+    await userEvent.click(chip("All agents"));
+    const codex = await entry("menuitemcheckbox", "Codex");
+    expect(codex).toHaveAttribute("aria-checked", "false");
+    expect(codex).toHaveTextContent("2");
+    await userEvent.click(codex);
     await waitFor(() => {
       expect(calls.lists.at(-1)?.getAll("agent")).toEqual(["codex"]);
     });
     expect(router.state.location.search).toMatchObject({ agent: ["codex"] });
-    expect(box(filters, "Codex")).toBeChecked();
-    expect(screen.getByRole("heading", { name: "Filters (1)" })).toBeInTheDocument();
-    await userEvent.click(box(filters, "claude-opus-5-5"));
+    expect(await entry("menuitemcheckbox", "Codex")).toHaveAttribute("aria-checked", "true");
+    await userEvent.keyboard("{Escape}");
+    expect(chip("Codex")).toBeInTheDocument();
+  });
+
+  it("keeps the other filters when another chip is used", async () => {
+    const calls = server(() => page([row(1)]));
+    renderApp("/");
+    await screen.findByRole("table", { name: "Sessions" });
+    await userEvent.click(chip("All agents"));
+    await userEvent.click(await entry("menuitemcheckbox", "Codex"));
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(chip("Any model"));
+    await userEvent.click(await entry("menuitemcheckbox", "claude-opus-5-5"));
     await waitFor(() => {
       expect(calls.lists.at(-1)?.getAll("model")).toEqual(["claude-opus-5-5"]);
     });
     expect(calls.lists.at(-1)?.getAll("agent")).toEqual(["codex"]);
+  });
+
+  it("filters by account and by project, naming the project by its folder", async () => {
+    const calls = server(() => page([row(1)]));
+    renderApp("/");
+    await screen.findByRole("table", { name: "Sessions" });
+    await userEvent.click(chip("Any account"));
+    await userEvent.click(await entry("menuitemcheckbox", "me@example.com"));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(calls.lists.at(-1)?.getAll("account")).toEqual(["me@example.com"]);
+    });
+    await userEvent.click(chip("Any project"));
+    await userEvent.click(await entry("menuitemcheckbox", "tether"));
+    await waitFor(() => {
+      expect(calls.lists.at(-1)?.getAll("project")).toEqual(["/work/tether"]);
+    });
   });
 
   it("opens a shared link with its filters on, even for values the facets do not list", async () => {
@@ -175,69 +261,73 @@ describe("the sessions screen", () => {
     expect(params.get("after")).toBe("2026-12-01");
     expect(params.get("sort")).toBe("size");
     expect(params.get("order")).toBe("asc");
-    const filters = screen.getByRole("complementary", { name: "Filters" });
-    await within(filters).findByRole("checkbox", { name: /^elsewhere/ });
-    expect(box(filters, "elsewhere")).toBeChecked();
-    expect(within(filters).getByLabelText("From")).toHaveValue("2026-12-01");
+    expect(chip("elsewhere")).toBeInTheDocument();
+    expect(chip("From Dec 1, 2026")).toBeInTheDocument();
+    await userEvent.click(chip("elsewhere"));
+    expect(await entry("menuitemcheckbox", "elsewhere")).toHaveAttribute("aria-checked", "true");
   });
 
-  it("filters by dates, and clears every filter", async () => {
+  it("filters by a preset period, by the days before today", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-12-16T15:00:00Z"));
+    const calls = server(() => page([row(1)]));
+    renderApp("/");
+    await screen.findByRole("table", { name: "Sessions" });
+    await userEvent.click(chip("Any time"));
+    await userEvent.click(await entry("menuitemradio", "Last 30 days"));
+    await waitFor(() => {
+      expect(calls.lists.at(-1)?.get("after")).toBe("2026-11-16");
+    });
+    expect(chip("Last 30 days")).toBeInTheDocument();
+  });
+
+  it("filters by a range of dates from the custom range, and clears every filter", async () => {
     const calls = server(() => page([row(1)]));
     renderApp(`/?model=${encodeURIComponent('["claude-opus-5-5"]')}`);
     await screen.findByRole("table", { name: "Sessions" });
-    const filters = screen.getByRole("complementary", { name: "Filters" });
-    fireEvent.change(within(filters).getByLabelText("From"), { target: { value: "2026-11-01" } });
+    await userEvent.click(chip("Any time"));
+    await userEvent.click(await entry("menuitem", "Custom range"));
+    const dialog = await screen.findByRole("dialog", { name: "Last active between" });
+    fireEvent.change(within(dialog).getByLabelText("From"), { target: { value: "2026-11-01" } });
+    fireEvent.change(within(dialog).getByLabelText("To"), { target: { value: "2026-11-30" } });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
     await waitFor(() => {
       expect(calls.lists.at(-1)?.get("after")).toBe("2026-11-01");
     });
-    fireEvent.change(within(filters).getByLabelText("To"), { target: { value: "2026-11-30" } });
-    await waitFor(() => {
-      expect(calls.lists.at(-1)?.get("before")).toBe("2026-11-30");
-    });
-    expect(calls.lists.at(-1)?.get("after")).toBe("2026-11-01");
-    await userEvent.click(within(filters).getByRole("button", { name: "Clear" }));
+    expect(calls.lists.at(-1)?.get("before")).toBe("2026-11-30");
+    expect(chip("Nov 1 – Nov 30, 2026")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Clear filters" }));
     await waitFor(() => {
       expect(calls.lists.at(-1)?.has("model")).toBe(false);
     });
     expect(calls.lists.at(-1)?.has("after")).toBe(false);
-    expect(within(filters).getByRole("button", { name: "Clear" })).toBeDisabled();
+    expect(calls.lists.at(-1)?.has("before")).toBe(false);
+    expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
   });
 
-  it("sorts from the column headers, flipping the order on a second click", async () => {
+  it("sorts from the Conversation and Updated headers, flipping the order on a second click", async () => {
     const calls = server(() => page([row(1)]));
     renderApp("/");
     const table = await screen.findByRole("table", { name: "Sessions" });
     expect(within(table).getByRole("columnheader", { name: "Updated" })).toHaveAttribute("aria-sort", "descending");
-    await userEvent.click(within(table).getByRole("button", { name: "Messages" }));
-    await waitFor(() => {
-      expect(calls.lists.at(-1)?.get("sort")).toBe("messages");
-    });
-    expect(calls.lists.at(-1)?.get("order")).toBe("desc");
-    await userEvent.click(within(table).getByRole("button", { name: "Messages" }));
-    await waitFor(() => {
-      expect(calls.lists.at(-1)?.get("order")).toBe("asc");
-    });
-    expect(within(table).getByRole("columnheader", { name: "Messages" })).toHaveAttribute("aria-sort", "ascending");
-    await userEvent.click(within(table).getByRole("button", { name: "Title" }));
+    await userEvent.click(within(table).getByRole("button", { name: "Conversation" }));
     await waitFor(() => {
       expect(calls.lists.at(-1)?.get("sort")).toBe("title");
     });
     expect(calls.lists.at(-1)?.get("order")).toBe("asc");
-  });
-
-  it("sorts from the menu, including by creation date, and flips the direction", async () => {
-    const calls = server(() => page([row(1)]));
-    renderApp("/");
-    await screen.findByRole("table", { name: "Sessions" });
-    await userEvent.selectOptions(screen.getByLabelText("Sort by"), "created");
+    await userEvent.click(within(table).getByRole("button", { name: "Conversation" }));
     await waitFor(() => {
-      expect(calls.lists.at(-1)?.get("sort")).toBe("created");
+      expect(calls.lists.at(-1)?.get("order")).toBe("desc");
     });
-    await userEvent.click(screen.getByRole("button", { name: "Descending" }));
+    expect(within(table).getByRole("columnheader", { name: "Conversation" })).toHaveAttribute(
+      "aria-sort",
+      "descending",
+    );
+    await userEvent.click(within(table).getByRole("button", { name: "Updated" }));
+    // The list for this sort was loaded at the start and is kept, so it is not asked for again: the header says it.
     await waitFor(() => {
-      expect(calls.lists.at(-1)?.get("order")).toBe("asc");
+      expect(within(table).getByRole("columnheader", { name: "Updated" })).toHaveAttribute("aria-sort", "descending");
     });
-    expect(screen.getByRole("button", { name: "Ascending" })).toBeInTheDocument();
   });
 
   it("says so when nothing matches the filters, and when there is nothing at all", async () => {
@@ -260,5 +350,20 @@ describe("the sessions screen", () => {
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByRole("table", { name: "Sessions" });
     expect(calls.lists.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("shows what needs attention in the screen's own column, above the title", async () => {
+    stubApi({
+      "/api/auth/status": () => authStatus(false, "yasser"),
+      "/api/system/status": () =>
+        json({ ...STATUS, warnings: [{ code: "version_untested", message: "Codex 0.143 is newer.", agent: "codex" }] }),
+      "/api/sessions/facets": () => json(FACETS),
+      "/api/sessions": () => page([row(1)]),
+    });
+    renderApp("/");
+    const alerts = await screen.findByRole("region", { name: "Alerts" });
+    const title = screen.getByRole("heading", { level: 1, name: "Sessions" });
+    expect(alerts.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(alerts).toHaveTextContent("Codex: Codex 0.143 is newer.");
   });
 });

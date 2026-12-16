@@ -1,26 +1,31 @@
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { Link, useRouter } from "@tanstack/react-router";
+import { useContext, type ReactNode } from "react";
 
 import { AgentMark } from "../components/agent-mark";
 import { ExportMenu } from "../components/sessions/export-menu";
 import { Timeline } from "../components/sessions/timeline";
+import { AlertsSlot } from "../components/shell/alerts-slot";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { CopyButton } from "../components/ui/copy-button";
+import { Panel } from "../components/ui/panel";
 import { useToast } from "../components/ui/use-toast";
 import { Spinner } from "../components/ui/spinner";
 import { agentName } from "../lib/agents";
-import { formatBytes, formatCount, formatMoment, projectName, relativeTime } from "../lib/format";
+import { formatCount, formatStarted, shortPath } from "../lib/format";
 import { sessionQuery, useDeepLink, useMessages } from "../lib/messages";
 import { ApiError, describeError } from "../lib/problem";
 
-function Fact({ label, children }: { label: string; children: ReactNode }) {
+const SURFACE: Readonly<Record<string, string>> = { cli: "CLI", desktop: "Desktop", vscode: "VS Code" };
+
+/** One line of the Details list: a quiet 96 px label and its value. */
+function Detail({ label, mono = false, children }: { label: string; mono?: boolean; children: ReactNode }) {
   return (
-    <div className="flex flex-col">
-      <dt className="text-xs text-muted">{label}</dt>
-      <dd className="truncate">{children}</dd>
-    </div>
+    <>
+      <dt className="text-quiet">{label}</dt>
+      <dd className={mono ? "font-mono text-label leading-[18px] break-all" : undefined}>{children}</dd>
+    </>
   );
 }
 
@@ -31,6 +36,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   const session = useQuery(sessionQuery(sessionKey));
   const messages = useMessages(sessionKey);
   const link = useDeepLink(sessionKey, messageId);
+  const alerts = useContext(AlertsSlot);
 
   function copyLink(id: string) {
     const { href } = router.buildLocation({ to: "/sessions/$key", params: { key: sessionKey }, search: { m: id } });
@@ -44,13 +50,21 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
     );
   }
 
-  if (session.isPending) return <Spinner label="Opening the session" />;
+  if (session.isPending) {
+    return (
+      <div className="px-8 pt-7">
+        <Spinner label="Opening the session" />
+      </div>
+    );
+  }
   if (session.isError) {
     const gone = session.error instanceof ApiError && session.error.status === 404;
     return (
-      <div role="alert" className="flex flex-col items-start gap-3">
-        <h1 className="text-xl font-semibold">{gone ? "Session not found" : "The session could not be opened"}</h1>
-        <p className="text-muted">
+      <div role="alert" className="flex flex-col items-start gap-3 px-8 pt-7">
+        <h1 className="font-display text-page-title font-semibold">
+          {gone ? "Session not found" : "The session could not be opened"}
+        </h1>
+        <p className="text-quiet">
           {gone
             ? "There is no session with this link. It may have been deleted, or it is not in the index yet."
             : describeError(session.error)}
@@ -65,7 +79,10 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
               Try again
             </Button>
           )}
-          <Link to="/" className="inline-flex items-center rounded-md border border-border px-3 py-1.5 text-sm">
+          <Link
+            to="/"
+            className="inline-flex h-10 items-center rounded-button border border-control-edge bg-surface px-4 font-medium"
+          >
             Back to sessions
           </Link>
         </div>
@@ -74,81 +91,132 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   }
 
   const s = session.data;
-  const account = s.account_email ?? s.account_name ?? s.profile_label;
+  const agent = agentName(s.agent) === s.agent ? s.agent_name : agentName(s.agent);
+  const account = s.account_name ?? s.profile_label ?? s.account_email;
+  const alsoIn = s.listed_in
+    .filter((surface) => surface !== s.started_in)
+    .map((surface) => `${agent} ${SURFACE[surface] ?? surface}`);
+  const stored = s.sources[0]?.path;
   return (
-    <div className="flex h-full flex-col gap-4">
-      <header className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="text-sm">
-              <Link to="/" className="text-muted hover:underline">
-                Sessions
-              </Link>
-            </p>
-            <h1 className="truncate text-xl font-semibold">{s.title ?? "Untitled session"}</h1>
+    <div className="flex h-full flex-col">
+      <header className="flex shrink-0 flex-col gap-[14px] border-b border-line bg-surface px-8 pt-6 pb-5">
+        <Link to="/" className="w-fit text-[13px] text-quiet hover:underline">
+          Sessions
+        </Link>
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="min-w-[420px] flex-1">
+            <h1 className="font-display text-viewer-title font-semibold">{s.title ?? "Untitled session"}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-quiet">
+              <span className="inline-flex items-center gap-2 text-ink">
+                <AgentMark agent={s.agent} className="rounded-[3px]" />
+                {agent}
+              </span>
+              {account !== null && <span>{account}</span>}
+              {s.cwd !== null && (
+                <span title={s.cwd} className="font-mono text-code">
+                  {shortPath(s.cwd)}
+                </span>
+              )}
+              <span>
+                {formatCount(s.message_count)} {s.message_count === 1 ? "message" : "messages"}
+              </span>
+              <span>Started {formatStarted(s.created_at)}</span>
+              {s.live && (
+                <span className="-my-0.5 rounded-[10px] bg-success-bg px-2 py-0.5 text-[12px] leading-4 text-success-fg">
+                  In use now
+                </span>
+              )}
+              {s.archived && <Badge tone="neutral">Archived</Badge>}
+            </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap gap-2">
             <ExportMenu sessionKey={sessionKey} />
-            {s.archived && <Badge tone="neutral">Archived</Badge>}
-            {s.live && <Badge tone="ok">Live</Badge>}
+            <Button size="viewer" releaseTwo>
+              Share
+            </Button>
+            <Button size="viewer" releaseTwo>
+              Fork
+            </Button>
+            <Button size="viewer" variant="danger" releaseTwo>
+              Delete
+            </Button>
+            <Button size="viewer" variant="primary" releaseTwo>
+              Send to another agent
+            </Button>
           </div>
         </div>
-        <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
-          <Fact label="Agent">
-            <span className="inline-flex items-center gap-2">
-              <AgentMark agent={s.agent} />
-              {agentName(s.agent) === s.agent ? s.agent_name : agentName(s.agent)}
-            </span>
-          </Fact>
-          <Fact label="Account">{account ?? "—"}</Fact>
-          <Fact label="Project">
-            <span title={s.cwd ?? undefined}>{projectName(s.cwd) || "—"}</span>
-          </Fact>
-          <Fact label="Last active">
-            <span title={formatMoment(s.updated_at)}>{relativeTime(s.updated_at)}</span>
-          </Fact>
-          <Fact label="Messages">{formatCount(s.message_count)}</Fact>
-          <Fact label="Size">{formatBytes(s.size_bytes)}</Fact>
-          <Fact label="Tokens">{s.est_tokens === null ? "—" : `about ${formatCount(s.est_tokens)}`}</Fact>
-          <Fact label="Started in">{s.started_in}</Fact>
-        </dl>
-        {s.cwd !== null && <p className="truncate font-mono text-xs text-muted">{s.cwd}</p>}
-        {s.resume_command !== null && (
-          <div className="flex items-center gap-2 rounded-md border border-border bg-surface-2 px-3 py-2">
-            <span className="text-sm text-muted">Resume</span>
-            <code className="min-w-0 flex-1 truncate font-mono text-sm select-all">{s.resume_command}</code>
-            <CopyButton text={s.resume_command} label="Copy the resume command" />
-          </div>
-        )}
       </header>
-      {link.state === "missing" && (
-        <p role="status" className="rounded-md border border-border bg-surface-2 px-3 py-2 text-sm">
-          That message is not on this session&apos;s main path. It may be on a branch that is not shown here.
-        </p>
-      )}
-      {link.state === "failed" && (
-        <p role="alert" className="text-sm text-danger">
-          {describeError(link.error)}
-        </p>
-      )}
-      {messages.isPending && <Spinner label="Loading messages" />}
-      {messages.firstPageError !== null && (
-        <div role="alert" className="flex items-center gap-3 text-danger">
-          <p>{describeError(messages.firstPageError)}</p>
-          <Button onClick={messages.retryFirstPage}>Try again</Button>
-        </div>
-      )}
-      {messages.total === 0 && <p className="text-muted">This session has no messages.</p>}
-      {messages.total !== undefined && messages.total > 0 && (
-        <Timeline
-          total={messages.total}
-          at={messages.at}
-          want={messages.want}
-          highlightId={link.state === "found" ? messageId : undefined}
-          scrollTo={link.state === "found" ? link.index : undefined}
-          onCopyLink={copyLink}
-        />
-      )}
+      <div className="flex min-h-0 flex-1 flex-wrap items-start gap-6 overflow-y-auto px-8 pt-6">
+        <section
+          aria-label="Conversation"
+          className="flex min-h-0 min-w-0 flex-[999_1_520px] flex-col gap-3 self-stretch"
+        >
+          <div className="empty:hidden">{alerts}</div>
+          {link.state === "missing" && (
+            <p role="status" className="rounded-button border border-line bg-surface px-3 py-2 text-body">
+              That message is not on this session&apos;s main path. It may be on a branch that is not shown here.
+            </p>
+          )}
+          {link.state === "failed" && (
+            <p role="alert" className="text-body text-danger">
+              {describeError(link.error)}
+            </p>
+          )}
+          {messages.isPending && <Spinner label="Loading messages" />}
+          {messages.firstPageError !== null && (
+            <div role="alert" className="flex items-center gap-3 text-danger">
+              <p>{describeError(messages.firstPageError)}</p>
+              <Button onClick={messages.retryFirstPage}>Try again</Button>
+            </div>
+          )}
+          {messages.total === 0 && <p className="text-quiet">This session has no messages.</p>}
+          {messages.total !== undefined && messages.total > 0 && (
+            <Timeline
+              total={messages.total}
+              at={messages.at}
+              want={messages.want}
+              speaker={agent}
+              highlightId={link.state === "found" ? messageId : undefined}
+              scrollTo={link.state === "found" ? link.index : undefined}
+              onCopyLink={copyLink}
+            />
+          )}
+        </section>
+        <aside aria-label="Session details" className="flex flex-[1_1_280px] flex-col gap-4 pb-10">
+          {s.resume_command !== null && (
+            <Panel className="flex flex-col gap-[10px] p-4">
+              <h2 className="text-[15px] font-semibold">Resume in {agent}</h2>
+              <div className="flex items-center gap-2 rounded-button bg-ink py-2 pr-2 pl-3 text-rail-bright">
+                <code className="min-w-0 flex-1 truncate font-mono text-code select-all">{s.resume_command}</code>
+                <CopyButton compact text={s.resume_command} label="Copy the resume command" />
+              </div>
+            </Panel>
+          )}
+          <Panel className="p-4">
+            <h2 className="mb-3 text-[15px] font-semibold">Details</h2>
+            <dl className="grid grid-cols-[96px_minmax(0,1fr)] gap-x-3 gap-y-[10px] text-[13px]">
+              {account !== null && (
+                <Detail label="Account">
+                  {account}
+                  {s.account_email !== null && s.account_email !== account && (
+                    <>
+                      <br />
+                      <span className="text-quiet">{s.account_email}</span>
+                    </>
+                  )}
+                </Detail>
+              )}
+              {s.models.length > 0 && <Detail label="Model">{s.models.join(", ")}</Detail>}
+              {alsoIn.length > 0 && <Detail label="Also in">{alsoIn.join(", ")}</Detail>}
+              {stored !== undefined && (
+                <Detail label="Stored at" mono>
+                  {shortPath(stored)}
+                </Detail>
+              )}
+            </dl>
+          </Panel>
+        </aside>
+      </div>
     </div>
   );
 }

@@ -134,7 +134,7 @@ describe("the setup screen", () => {
     await userEvent.type(screen.getByLabelText("Password"), "correct horse battery staple");
     await userEvent.type(screen.getByLabelText("Password again"), "correct horse battery staple");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
-    await screen.findByRole("heading", { name: "Welcome to Tether.ai" });
+    await screen.findByRole("heading", { level: 1, name: /^Found \d+ agents? and/ });
     expect(path(router)).toBe("/welcome");
     expect(bodies).toEqual([{ code: "thecode", username: "yasser", password: "correct horse battery staple" }]);
   });

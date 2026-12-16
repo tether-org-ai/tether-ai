@@ -115,7 +115,7 @@ function server(routes: Record<string, Handler> = {}) {
 const form = async (name: string) => within(await screen.findByRole("form", { name }));
 
 describe("the settings screen, account tab", () => {
-  it("shows the account, its dates and the active sign-ins, and is in the navigation rail", async () => {
+  it("shows the account, its dates and the active sign-ins", async () => {
     server();
     renderApp("/settings");
     expect(await screen.findByText(/The admin account was created/)).toBeInTheDocument();
@@ -126,8 +126,15 @@ describe("the settings screen, account tab", () => {
     expect(within(table).getByText("Firefox")).toBeInTheDocument();
     expect(within(table).getByText("curl")).toBeInTheDocument();
     expect(within(table).getByText("10.0.0.5")).toBeInTheDocument();
-    const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("link", { name: "Settings" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("is reached from the account menu, not from the navigation rail", async () => {
+    server();
+    renderApp("/settings");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+    await userEvent.click(await screen.findByRole("button", { name: /signed in as yasser/ }));
+    expect(await screen.findByRole("menuitem", { name: "Settings" })).toBeInTheDocument();
   });
 
   it("changes the username with the current password, and the top bar shows the new name", async () => {

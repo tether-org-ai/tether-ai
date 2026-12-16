@@ -58,9 +58,9 @@ export function Setup() {
   if (alreadySetUp) {
     return (
       <AuthCard title="Already set up">
-        <p className="text-sm">
+        <p className="text-body">
           An admin account already exists.{" "}
-          <Link to="/login" className="text-accent underline">
+          <Link to="/login" className="underline">
             Sign in
           </Link>{" "}
           instead.
@@ -123,7 +123,7 @@ export function Setup() {
           required
         />
         {failure !== undefined && (
-          <p role="alert" className="text-sm text-danger">
+          <p role="alert" className="text-body text-danger">
             {failure}
           </p>
         )}

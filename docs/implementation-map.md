@@ -268,7 +268,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 
 ## Tier 7 · Web app
 
-Phases: 7.1 shell, setup and sign-in · 7.2 sessions list and viewer · 7.3 search · 7.4 skills and MCP matrices · 7.5 accounts, history, settings, welcome. Screens and routes are in SDD 13.2; the stack is in SDD 13.1. The web app reads the API through the typed client (`web/src/api`) and shows only what release 1 can do: read screens, and the account and label changes the API already has. Write screens (prune, fork, transfer, share, delete, history actions) are release 2 and appear only as the empty or disabled states the design shows.
+Phases: 7.1 shell, setup and sign-in · 7.2 sessions list and viewer · 7.3 search · 7.4 skills and MCP matrices · 7.5 accounts, history, settings, welcome · 7.6 match the UI design. Screens and routes are in SDD 13.2; the stack is in SDD 13.1. The web app reads the API through the typed client (`web/src/api`) and shows only what release 1 can do: read screens, and the account and label changes the API already has. Write screens (prune, fork, transfer, share, delete, history actions) are release 2 and appear only as the empty or disabled states the design shows.
 
 ### Phase 7.1 · Shell, setup and sign-in
 
@@ -311,6 +311,25 @@ Phases: 7.1 shell, setup and sign-in · 7.2 sessions list and viewer · 7.3 sear
 | 7.5.2 | [x] `/settings` with the Account tab (username, password change, active sessions, end one, sign out everywhere) and the paths and profiles shown read-only | 🤖 | tests of each account action |
 | 7.5.3 | [x] `/welcome` first run (agents found, profiles, labels, warnings) and `/history` with its release 1 empty state | 🤖 | tests of both |
 | 7.5.4 | [x] Accessibility: every screen reachable by keyboard, focus kept in dialogs, an `axe` check on each screen | 🤖 | `axe` finds no violation |
+
+### Phase 7.6 · Match the UI design
+
+The screens are rebuilt to look exactly like the boards of `docs/design/ui-design.html`, at the same size (1440 px wide boards, pixel values, not a different scale), with the same colours, IBM Plex type and spacing. The plan and the decisions behind it (light theme only; release 2 controls shown disabled; Settings in the account menu; three small API additions) are in `docs/superpowers/plans/2026-12-16-ui-design-parity.md`. `pnpm --dir web test:parity` renders each board and the matching screen, with the boards' demo data, and fails when more than a set share of pixels differs.
+
+| # | Task | Owner | Done when |
+|---|---|---|---|
+| 7.6.1 | [x] Parity suite: unpack the design into boards, render each board and its screen at the board's size with the boards' demo data, compare the images | 🤖 | the suite runs and prints the mismatch of all 8 screens |
+| 7.6.2 | [x] API: each session's first message (`preview`), the `role:` search filter, the index's `last_change` | 🤖 | API tests for each |
+| 7.6.3 | [x] Design tokens, IBM Plex fonts bundled (no request to Google), type roles, shapes; the dark theme is removed | 🤖 | token test; the build has no request to a font host |
+| 7.6.4 | [x] Base components (button, badge, chip, table, tabs, field, dialog, banner, panel) and the shell (dark rail with agents and index state, top bar, page head) | 🤖 | shell tests; `axe` finds no violation |
+| 7.6.5 | [x] `/` sessions to the design | 🤖 | tests; parity within budget |
+| 7.6.6 | [x] `/sessions/$key` viewer to the design | 🤖 | tests; parity within budget |
+| 7.6.7 | [x] `/search` to the design, with the "who said it" filter | 🤖 | tests; parity within budget |
+| 7.6.8 | [x] `/skills` and `/mcp` matrices with their detail beside the matrix | 🤖 | tests; parity within budget |
+| 7.6.9 | [x] `/accounts` rows grouped by agent | 🤖 | tests; parity within budget |
+| 7.6.10 | [x] `/history` to the design | 🤖 | tests; parity within budget |
+| 7.6.11 | [x] `/welcome` first run, `/login` and `/setup` in the first-run style | 🤖 | tests; parity within budget |
+| 7.6.12 | [x] Settings, command palette, menus and toasts in the design's style; SDD 13.2 and 13.6 updated | 🤖 | all web checks and the parity suite pass |
 
 ## Tier 8 · Release v0.1
 

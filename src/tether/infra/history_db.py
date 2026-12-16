@@ -57,7 +57,9 @@ def statements(sql: str) -> Iterator[str]:
 
 
 def connect(path: Path) -> sqlite3.Connection:
-    conn = sqlite3.connect(path, isolation_level=None)  # transactions are explicit
+    # Transactions are explicit. One owner uses a connection at a time, but a request's connection is opened in one
+    # worker thread and used in another.
+    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
     try:
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA foreign_keys=ON")

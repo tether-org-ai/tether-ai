@@ -65,23 +65,60 @@ function server(routes: Record<string, (request: Request) => Response | Promise<
   return patches;
 }
 
-const card = (name: RegExp | string) => screen.findByRole("article", { name });
+/** The row of a profile: its label (or what stands in for it) names it. */
+const row = (name: RegExp | string) => screen.findByRole("listitem", { name });
 
 describe("the accounts screen", () => {
-  it("shows one card per profile with its facts", async () => {
+  it("groups the profiles by agent, and by kind for an agent that has both", async () => {
     server();
     renderApp("/accounts");
-    const desktop = within(await card("Claude: work"));
-    expect(desktop.getByText("Desktop account")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: /^Claude · CLI profiles/ })).toHaveTextContent(
+      "version 2.1.339",
+    );
+    expect(screen.getByRole("heading", { level: 2, name: /^Claude · Desktop accounts/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 2, name: /^Codex/ })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 2 })).toHaveLength(3);
+  });
+
+  it("says how many profiles there are, and that labels stay on this computer", async () => {
+    server();
+    renderApp("/accounts");
+    expect(
+      await screen.findByText("3 profiles on this computer. Labels are yours; they are only stored here."),
+    ).toBeInTheDocument();
+  });
+
+  it("shows each profile as a row with its label, who it is, its folder, its sessions and what may be done", async () => {
+    server();
+    renderApp("/accounts");
+    const desktop = within(await row("Claude: work"));
+    expect(desktop.getByText("work")).toBeInTheDocument();
     expect(desktop.getByText("me@work.example")).toBeInTheDocument();
-    expect(desktop.getByText("Me At Work")).toBeInTheDocument();
     expect(desktop.getByText("/home/me/.config/Claude/claude-code-sessions/a1")).toBeInTheDocument();
-    const plain = within(await card("Claude: /home/me/.claude"));
+    expect(desktop.getByText("3 sessions")).toBeInTheDocument();
+    const plain = within(await row("Claude: /home/me/.claude"));
     expect(plain.getByText("No label")).toBeInTheDocument();
-    expect(plain.getByText("1,234")).toBeInTheDocument();
-    expect(plain.getByText("2.1.339")).toBeInTheDocument();
-    expect(plain.getByText("Read-only")).toBeInTheDocument();
-    expect(within(await card("Codex: /home/me/.codex")).getByText("unknown")).toBeInTheDocument();
+    expect(plain.getByText("No account name on file")).toBeInTheDocument();
+    expect(plain.getByText("1,234 sessions")).toBeInTheDocument();
+    expect(plain.getByText("Read only for now")).toBeInTheDocument();
+    expect(within(await row("Codex: /home/me/.codex")).getByText("0 sessions")).toBeInTheDocument();
+  });
+
+  it("says Changes allowed for a profile Tether.ai may change", async () => {
+    server({
+      "GET /api/accounts": () => json({ accounts: [account({ writable: true, label: "work" })] }),
+    });
+    renderApp("/accounts");
+    expect(await screen.findByText("Changes allowed")).toBeInTheDocument();
+    expect(screen.queryByText("Read only for now")).not.toBeInTheDocument();
+  });
+
+  it("has the Add a profile folder button of the design, disabled until release 2", async () => {
+    server();
+    renderApp("/accounts");
+    const add = await screen.findByRole("button", { name: "Add a profile folder" });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAttribute("title", "Comes in release 2");
   });
 
   it("is in the navigation rail", async () => {
@@ -91,48 +128,48 @@ describe("the accounts screen", () => {
     expect(within(nav).getByRole("link", { name: "Accounts" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("edits a label in place, saves it, and gives focus back to the button", async () => {
+  it("renames in place with the pencil, saves with Enter, and gives focus back to the pencil", async () => {
     const patches = server();
     renderApp("/accounts");
-    const plain = within(await card("Claude: /home/me/.claude"));
-    await userEvent.click(plain.getByRole("button", { name: "Edit the label of /home/me/.claude" }));
+    const plain = within(await row("Claude: /home/me/.claude"));
+    await userEvent.click(plain.getByRole("button", { name: "Rename /home/me/.claude" }));
     const box = plain.getByRole("textbox", { name: "Label" });
     expect(box).toHaveFocus();
     await userEvent.type(box, "personal{Enter}");
     await waitFor(() => {
       expect(patches).toEqual([{ label: "personal" }]);
     });
-    const saved = within(await card("Claude: personal"));
+    const saved = within(await row("Claude: personal"));
     expect(saved.getByText("personal")).toBeInTheDocument();
     expect(saved.queryByRole("textbox")).not.toBeInTheDocument();
     await waitFor(() => {
-      expect(saved.getByRole("button", { name: "Edit the label of personal" })).toHaveFocus();
+      expect(saved.getByRole("button", { name: "Rename personal" })).toHaveFocus();
     });
   });
 
   it("removes the label when the box is emptied", async () => {
     const patches = server();
     renderApp("/accounts");
-    const plain = within(await card("Claude: /home/me/.claude"));
-    await userEvent.click(plain.getByRole("button", { name: /Edit the label/ }));
+    const plain = within(await row("Claude: /home/me/.claude"));
+    await userEvent.click(plain.getByRole("button", { name: /Rename/ }));
     await userEvent.type(plain.getByRole("textbox", { name: "Label" }), "temp{Enter}");
-    await card("Claude: temp");
-    await userEvent.click(screen.getByRole("button", { name: "Edit the label of temp" }));
+    await row("Claude: temp");
+    await userEvent.click(screen.getByRole("button", { name: "Rename temp" }));
     await userEvent.clear(screen.getByRole("textbox", { name: "Label" }));
     await userEvent.click(screen.getByRole("button", { name: "Save" }));
-    await card("Claude: /home/me/.claude");
+    await row("Claude: /home/me/.claude");
     expect(patches).toEqual([{ label: "temp" }, { label: null }]);
   });
 
   it("leaves the label alone on Escape or Cancel, without asking the server", async () => {
     const patches = server();
     renderApp("/accounts");
-    const plain = within(await card("Claude: /home/me/.claude"));
-    await userEvent.click(plain.getByRole("button", { name: /Edit the label/ }));
+    const plain = within(await row("Claude: /home/me/.claude"));
+    await userEvent.click(plain.getByRole("button", { name: /Rename/ }));
     await userEvent.type(plain.getByRole("textbox", { name: "Label" }), "nope{Escape}");
     expect(plain.queryByRole("textbox")).not.toBeInTheDocument();
     expect(plain.getByText("No label")).toBeInTheDocument();
-    await userEvent.click(plain.getByRole("button", { name: /Edit the label/ }));
+    await userEvent.click(plain.getByRole("button", { name: /Rename/ }));
     expect(plain.getByRole("textbox", { name: "Label" })).toHaveValue("");
     await userEvent.click(plain.getByRole("button", { name: "Cancel" }));
     expect(plain.queryByRole("textbox")).not.toBeInTheDocument();
@@ -145,8 +182,8 @@ describe("the accounts screen", () => {
         json({ code: "CONFIG_UNWRITABLE", detail: "config.toml cannot be written." }, 500),
     });
     renderApp("/accounts");
-    const plain = within(await card("Claude: /home/me/.claude"));
-    await userEvent.click(plain.getByRole("button", { name: /Edit the label/ }));
+    const plain = within(await row("Claude: /home/me/.claude"));
+    await userEvent.click(plain.getByRole("button", { name: /Rename/ }));
     await userEvent.type(plain.getByRole("textbox", { name: "Label" }), "x{Enter}");
     expect(await plain.findByText("config.toml cannot be written.")).toBeInTheDocument();
     expect(plain.getByRole("textbox", { name: "Label" })).toHaveValue("x");

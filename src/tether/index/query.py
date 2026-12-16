@@ -3,7 +3,8 @@
     refresh token "rate limit" agent:codex project:billing after:2026-11-01
 
 Words and phrases must all match (AND). Filters narrow which sessions are searched; the same filter given twice
-means either value. `agent:`, `account:`, `project:` and `after:` are filters. Anything else with a colon, such as
+means either value. `agent:`, `account:`, `project:` and `after:` are filters, and so is `role:` (`user`, `assistant` or
+`tool`), which narrows whose messages the words are looked for in. Anything else with a colon, such as
 `http://x` or `foo:bar`, is an ordinary word, and a filter with an invalid value is dropped and reported in
 `Query.problems` rather than silently searching for something else.
 """
@@ -11,7 +12,8 @@ means either value. `agent:`, `account:`, `project:` and `after:` are filters. A
 from dataclasses import dataclass, field
 from datetime import date
 
-FILTER_KEYS = ("agent", "account", "project", "after")
+FILTER_KEYS = ("agent", "account", "project", "after", "role")
+ROLES = ("user", "assistant", "tool")
 
 
 @dataclass(frozen=True)
@@ -27,6 +29,7 @@ class Query:
     accounts: tuple[str, ...] = ()
     projects: tuple[str, ...] = ()
     after: date | None = None
+    roles: tuple[str, ...] = ()
     problems: tuple[str, ...] = field(default=())
 
     @property
@@ -35,7 +38,7 @@ class Query:
 
     @property
     def is_empty(self) -> bool:
-        return not (self.terms or self.agents or self.accounts or self.projects or self.after)
+        return not (self.terms or self.agents or self.accounts or self.projects or self.after or self.roles)
 
 
 def _split(raw: str) -> list[tuple[str, bool]]:
@@ -86,6 +89,11 @@ def parse(raw: str) -> Query:
                 value = value.strip()
                 if not value:
                     problems.append(f"{key}: needs a value")
+                elif key == "role":
+                    if value.lower() in ROLES:
+                        values[key].append(value.lower())
+                    else:
+                        problems.append(f"role: expects user, assistant or tool, not {value!r}")
                 elif key == "after":
                     try:
                         after = date.fromisoformat(value)
@@ -102,6 +110,7 @@ def parse(raw: str) -> Query:
         accounts=tuple(values["account"]),
         projects=tuple(values["project"]),
         after=after,
+        roles=tuple(values["role"]),
         problems=tuple(problems),
     )
 

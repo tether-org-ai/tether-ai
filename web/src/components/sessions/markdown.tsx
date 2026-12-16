@@ -19,7 +19,7 @@ export function Markdown({ children }: { children: string }) {
               {label}
             </a>
           ),
-          img: ({ alt }: { alt?: string }) => <span className="text-muted">[image{alt ? `: ${alt}` : ""}]</span>,
+          img: ({ alt }: { alt?: string }) => <span className="text-quiet">[image{alt ? `: ${alt}` : ""}]</span>,
         }}
       >
         {children}

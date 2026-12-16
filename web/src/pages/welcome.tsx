@@ -1,171 +1,243 @@
-import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle } from "lucide-react";
+import { useState, type SubmitEvent } from "react";
 
 import { AgentMark } from "../components/agent-mark";
-import { LabelEditor } from "../components/accounts/label-editor";
-import { Badge } from "../components/ui/badge";
+import mark from "../assets/tether-mark-on-dark.svg";
 import { Spinner } from "../components/ui/spinner";
-import { accountsQuery, kindText } from "../lib/accounts";
+import { accountsQuery, setLabel, type Account } from "../lib/accounts";
 import { systemStatusQuery } from "../lib/auth";
-import type { components } from "../api/schema";
+import { useEventStream } from "../lib/events";
 import { formatCount } from "../lib/format";
 import { describeError } from "../lib/problem";
 
-type Adapter = components["schemas"]["AdapterStatus"];
+const plural = (n: number, one: string, many: string) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
-const VERSION_TEXT: Record<Adapter["version_status"], { label: string; tone: "ok" | "warn" | "neutral" }> = {
-  tested: { label: "Tested version", tone: "ok" },
-  newer: { label: "Newer than tested", tone: "warn" },
-  older: { label: "Older than tested", tone: "warn" },
-  unknown: { label: "Version unknown", tone: "neutral" },
-};
+/** What the agents panel says under an agent's name: its folders and accounts, and its version. */
+function detailOf(accounts: Account[], fallbackVersion: string | null): string {
+  const folders = accounts.filter((account) => account.kind !== "desktop-account").length;
+  const desktop = accounts.length - folders;
+  const parts = [
+    ...(folders > 0 ? [plural(folders, "folder", "folders")] : []),
+    ...(desktop > 0 ? [plural(desktop, "account", "accounts")] : []),
+  ];
+  const version = accounts.find((account) => account.agent_version !== null)?.agent_version ?? fallbackVersion;
+  const text = `${folders > 0 && desktop > 0 ? "CLI and Desktop: " : ""}${parts.join(", ")}`;
+  return version === null ? text : `${text}, version ${version}`;
+}
 
-function AgentRow({ adapter }: { adapter: Adapter }) {
-  const found = adapter.profiles > 0;
-  const version = VERSION_TEXT[adapter.version_status];
+/**
+ * What a profile is, for the box that names it: where it lives, or whose account it is. An agent that has both a
+ * command-line folder and a desktop account says which is which.
+ */
+function whereOf(account: Account, both: boolean): string {
+  if (account.kind !== "desktop-account") return `${account.agent_name}${both ? " CLI" : ""} in ${account.root}`;
+  return `${account.agent_name}${both ? " Desktop" : ""} account, ${account.email ?? account.root}`;
+}
+
+function ProfileForm({ accounts }: { accounts: Account[] }) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [texts, setTexts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(accounts.map((account) => [account.id, account.label ?? ""])),
+  );
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const desktopAgents = new Set(accounts.filter((a) => a.kind === "desktop-account").map((a) => a.agent));
+  const folderAgents = new Set(accounts.filter((a) => a.kind !== "desktop-account").map((a) => a.agent));
+
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setErrors({});
+    const changed = accounts.filter((account) => (texts[account.id] ?? "").trim() !== (account.label ?? ""));
+    const failures = await Promise.all(
+      changed.map(async (account): Promise<[string, string] | null> => {
+        try {
+          await setLabel(account.id, (texts[account.id] ?? "").trim() || null);
+          return null;
+        } catch (error) {
+          return [account.id, describeError(error)];
+        }
+      }),
+    );
+    if (changed.length > 0) {
+      await queryClient.invalidateQueries({ queryKey: ["accounts"] });
+      // The label is part of what sessions show for their account.
+      void queryClient.invalidateQueries({ queryKey: ["sessions"] });
+    }
+    setBusy(false);
+    const failed = Object.fromEntries(failures.filter((failure) => failure !== null));
+    if (Object.keys(failed).length > 0) {
+      setErrors(failed);
+      return;
+    }
+    await navigate({ to: "/" });
+  }
+
   return (
-    <li className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <AgentMark agent={adapter.id} className="size-5" />
-        <h3 className="text-base font-semibold">{adapter.name}</h3>
-        {found ? (
-          <Badge tone="ok">{`Found: ${String(adapter.profiles)} ${adapter.profiles === 1 ? "profile" : "profiles"}`}</Badge>
-        ) : (
-          <Badge>Not found on this machine</Badge>
-        )}
-        {adapter.version !== null && <span className="text-sm text-muted">{adapter.version}</span>}
-        {found && <Badge tone={version.tone}>{version.label}</Badge>}
-      </div>
-      {adapter.warnings.map((warning) => (
-        <p key={warning} className="flex items-start gap-2 text-sm text-warn">
-          <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          {warning}
+    <form
+      onSubmit={(event) => void submit(event)}
+      noValidate
+      className="box-content flex min-w-0 flex-[1_1_380px] flex-col gap-[18px] rounded-dialog bg-surface p-7 text-ink"
+    >
+      <div>
+        <h2 className="text-[20px] font-semibold">Name your profiles</h2>
+        <p className="mt-1.5 leading-5 text-quiet">
+          {plural(accounts.length, "profile was", "profiles were")} found across{" "}
+          {plural(new Set(accounts.map((account) => account.agent)).size, "agent", "agents")}. Short names make them
+          easy to tell apart.
         </p>
-      ))}
-    </li>
+      </div>
+      {accounts.map((account) => {
+        const error = errors[account.id];
+        const id = `profile-${account.id}`;
+        return (
+          <div key={account.id} className="flex flex-col gap-1.5">
+            <label htmlFor={id} className="flex items-center gap-2 text-[13px] text-quiet">
+              <AgentMark agent={account.agent} className="size-4" />
+              {whereOf(account, desktopAgents.has(account.agent) && folderAgents.has(account.agent))}
+            </label>
+            <input
+              id={id}
+              type="text"
+              value={texts[account.id] ?? ""}
+              onChange={(event) => {
+                setTexts((current) => ({ ...current, [account.id]: event.target.value }));
+              }}
+              maxLength={80}
+              aria-invalid={error !== undefined || undefined}
+              aria-describedby={error === undefined ? undefined : `${id}-error`}
+              className={`box-content h-[42px] rounded-button border bg-surface px-3 text-[15px] text-ink ${
+                error === undefined ? "border-control-edge" : "border-danger"
+              }`}
+            />
+            {error !== undefined && (
+              <p id={`${id}-error`} role="alert" className="text-label text-danger">
+                {error}
+              </p>
+            )}
+          </div>
+        );
+      })}
+      <button
+        type="submit"
+        disabled={busy}
+        aria-busy={busy || undefined}
+        className="mt-1.5 flex h-[46px] items-center justify-center rounded-[9px] bg-ink text-[15px] font-semibold text-white disabled:opacity-60"
+      >
+        Open my sessions
+      </button>
+      <p className="text-center text-[13px] text-quiet">You can change names later in Accounts.</p>
+    </form>
   );
 }
 
-/** `/welcome`: the first screen after setup. What was found, where, what to name, and what needs attention. */
+/**
+ * `/welcome`: the first screen after setup, on the design's ink page (SDD 13.2). What was found on this computer, what
+ * needs attention, and a form to name the profiles before going on to the sessions.
+ */
 export function WelcomePage() {
+  // The shell keeps the page current while a scan runs; this screen is outside the shell, so it listens itself.
+  useEventStream(useQueryClient());
   const status = useQuery(systemStatusQuery);
   const accounts = useQuery(accountsQuery);
+  const found = status.data?.adapters.filter((adapter) => adapter.profiles > 0) ?? [];
+  const missing = status.data?.adapters.filter((adapter) => adapter.profiles === 0) ?? [];
+  const sessions = status.data?.index.sessions ?? 0;
+  const scanning = status.data?.index.scan?.running === true;
+
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6">
-      <header className="flex flex-col gap-2">
-        <h1 className="text-xl font-semibold">Welcome to Tether.ai</h1>
-        <p className="text-sm text-muted">
-          This is what Tether.ai found on this machine. In this version it only reads your agents&rsquo; files: nothing
-          is changed, moved or deleted.
-        </p>
-      </header>
+    <main className="min-h-full bg-ink px-8 py-14 text-[14px] leading-[normal] text-rail-bright">
+      <div className="mx-auto flex max-w-[1160px] flex-wrap items-start gap-12">
+        <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-7">
+          <div className="flex items-center gap-[10px]">
+            <img src={mark} alt="" width={45} height={45} className="m-[-4.5px] block flex-none" />
+            <span className="font-display text-[22px] font-semibold text-white">tether.ai</span>
+          </div>
 
-      {status.isPending && <Spinner label="Looking for your agents" />}
-      {status.isError && (
-        <p role="alert" className="text-danger">
-          {describeError(status.error)}
-        </p>
-      )}
-      {status.isSuccess && (
-        <>
-          <p aria-live="polite" className="text-sm">
-            {status.data.index.scan?.running === true ? (
-              <Spinner label={`Reading sessions: ${formatCount(status.data.index.sessions)} so far`} />
-            ) : (
-              <>
-                <strong>{formatCount(status.data.index.sessions)}</strong>{" "}
-                {status.data.index.sessions === 1 ? "session" : "sessions"} in{" "}
-                <strong>{formatCount(status.data.index.profiles)}</strong>{" "}
-                {status.data.index.profiles === 1 ? "profile" : "profiles"}.
-              </>
-            )}
-          </p>
+          {status.isPending && <Spinner label="Looking for your agents" />}
+          {status.isError && (
+            <p role="alert" className="text-caution-line">
+              {describeError(status.error)}
+            </p>
+          )}
+          {status.isSuccess && (
+            <>
+              <h1 className="max-w-[560px] font-display text-[52px] leading-[58px] font-semibold text-white">
+                {scanning
+                  ? `Reading sessions: ${formatCount(sessions)} so far`
+                  : `Found ${plural(found.length, "agent", "agents")} and ${plural(sessions, "session", "sessions")} on this computer`}
+              </h1>
+              <p className="max-w-[520px] text-[17px] leading-[27px] text-rail-text">
+                tether.ai reads them where they are. In this version it changes nothing, and nothing leaves this
+                computer.
+              </p>
 
-          <section aria-labelledby="agents-heading" className="flex flex-col gap-3">
-            <h2 id="agents-heading" className="text-lg font-semibold">
-              Agents
-            </h2>
-            {status.data.adapters.length === 0 ? (
-              <p className="text-muted">No agents are set up in this version of Tether.ai.</p>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {status.data.adapters.map((adapter) => (
-                  <AgentRow key={adapter.id} adapter={adapter} />
-                ))}
-              </ul>
-            )}
-          </section>
+              {found.length === 0 ? (
+                <p className="max-w-[560px] text-rail-text">No agents were found on this computer.</p>
+              ) : (
+                <ul aria-label="Agents found" className="m-0 max-w-[560px] list-none rounded-dialog bg-first-run py-2">
+                  {found.map((adapter) => {
+                    const mine = accounts.data?.filter((account) => account.agent === adapter.id) ?? [];
+                    return (
+                      <li key={adapter.id} className="flex items-center gap-4 px-5 py-[14px]">
+                        <span className="grid size-[38px] flex-none place-items-center rounded-[9px] bg-white">
+                          <AgentMark agent={adapter.id} className="size-6" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold text-white">{adapter.name}</div>
+                          <div className="text-[13px] text-rail-quiet">
+                            {accounts.isSuccess
+                              ? detailOf(mine, adapter.version)
+                              : plural(adapter.profiles, "profile", "profiles")}
+                          </div>
+                        </div>
+                        <div className="text-right tabular-nums">
+                          <div className="font-medium text-white">
+                            {formatCount(mine.reduce((sum, account) => sum + account.sessions, 0))}
+                          </div>
+                          <div className="text-label text-rail-quiet">sessions</div>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+              {missing.length > 0 && (
+                <p className="max-w-[560px] text-[13px] text-rail-quiet">
+                  Not found on this computer: {missing.map((adapter) => adapter.name).join(", ")}.
+                </p>
+              )}
 
-          <section aria-labelledby="warnings-heading" className="flex flex-col gap-2">
-            <h2 id="warnings-heading" className="text-lg font-semibold">
-              Needs your attention
-            </h2>
-            {status.data.warnings.length === 0 ? (
-              <p className="text-sm text-muted">Nothing. Everything that was found can be read.</p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {status.data.warnings.map((warning) => (
-                  <li
-                    key={`${warning.code}:${warning.agent ?? ""}:${warning.message}`}
-                    className="flex items-start gap-2 text-sm text-warn"
-                  >
-                    <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                    <span>{warning.message}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </>
-      )}
+              {status.data.warnings.map((warning) => (
+                <div
+                  key={`${warning.code}:${warning.agent ?? ""}:${warning.message}`}
+                  role="status"
+                  className="flex max-w-[560px] gap-3 rounded-panel border border-first-run-edge px-4 py-[14px] leading-[21px] text-caution-line"
+                >
+                  <AlertTriangle aria-hidden="true" className="mt-0.5 size-[18px] flex-none" />
+                  <span>{warning.message}</span>
+                </div>
+              ))}
+            </>
+          )}
+        </div>
 
-      <section aria-labelledby="profiles-heading" className="flex flex-col gap-3">
-        <h2 id="profiles-heading" className="text-lg font-semibold">
-          Profiles
-        </h2>
-        <p className="text-sm text-muted">
-          Give each profile a name you will recognise, such as &ldquo;work&rdquo;. You can change it any time on the{" "}
-          <Link to="/accounts" className="text-accent underline">
-            Accounts
-          </Link>{" "}
-          screen.
-        </p>
         {accounts.isPending && <Spinner label="Reading the profiles" />}
         {accounts.isError && (
-          <p role="alert" className="text-danger">
+          <p role="alert" className="text-caution-line">
             {describeError(accounts.error)}
           </p>
         )}
         {accounts.isSuccess &&
           (accounts.data.length === 0 ? (
-            <p className="text-muted">No agent profiles were found on this machine.</p>
+            <p className="min-w-0 flex-[1_1_380px] text-rail-text">No agent profiles were found on this computer.</p>
           ) : (
-            <ul className="flex flex-col gap-2">
-              {accounts.data.map((account) => (
-                <li key={account.id} className="flex flex-col gap-1 rounded-lg border border-border bg-surface p-3">
-                  <div className="flex flex-wrap items-center gap-2 text-sm">
-                    <AgentMark agent={account.agent} />
-                    <strong>{account.agent_name}</strong>
-                    <span className="text-muted">{kindText(account.kind)}</span>
-                    {account.email !== null && <span className="text-muted">{account.email}</span>}
-                  </div>
-                  <div className="font-mono text-xs break-all text-muted">{account.root}</div>
-                  <LabelEditor account={account} />
-                </li>
-              ))}
-            </ul>
+            <ProfileForm accounts={accounts.data} />
           ))}
-      </section>
-
-      <div>
-        <Link
-          to="/"
-          className="inline-flex h-9 items-center rounded-md bg-accent px-4 text-sm font-medium text-accent-text hover:opacity-90"
-        >
-          Go to your sessions
-        </Link>
       </div>
-    </div>
+    </main>
   );
 }

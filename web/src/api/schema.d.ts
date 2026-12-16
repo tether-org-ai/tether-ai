@@ -651,6 +651,8 @@ export interface components {
         };
         /** IndexStatus */
         IndexStatus: {
+            /** Last Change */
+            last_change: string | null;
             /** Last Full Scan */
             last_full_scan: string | null;
             /** Profiles */
@@ -800,6 +802,8 @@ export interface components {
             agents: string[];
             /** Projects */
             projects: string[];
+            /** Roles */
+            roles: string[];
             /** Terms */
             terms: components["schemas"]["QueryTerm"][];
         };
@@ -854,6 +858,24 @@ export interface components {
             /** Started At */
             started_at: string | null;
         };
+        /** SearchFacet */
+        SearchFacet: {
+            /** Count */
+            count: number;
+            /** Value */
+            value: string;
+        };
+        /**
+         * SearchFacets
+         * @description What the matches hold, to narrow them by. Each list is counted with every filter but its own, so choosing
+         *     one value leaves the others on offer.
+         */
+        SearchFacets: {
+            /** Agents */
+            agents: components["schemas"]["SearchFacet"][];
+            /** Projects */
+            projects: components["schemas"]["SearchFacet"][];
+        };
         /** SearchHit */
         SearchHit: {
             /** Message Id */
@@ -867,6 +889,9 @@ export interface components {
         };
         /** SearchResponse */
         SearchResponse: {
+            facets: components["schemas"]["SearchFacets"];
+            /** Matches */
+            matches: number;
             /** Problems */
             problems: string[];
             query: components["schemas"]["ParsedQuery"];
@@ -879,6 +904,8 @@ export interface components {
         SearchResult: {
             /** Hits */
             hits: components["schemas"]["SearchHit"][];
+            /** Match Count */
+            match_count: number;
             session: components["schemas"]["SessionSummary"];
             /** Title Match */
             title_match: boolean;
@@ -947,6 +974,8 @@ export interface components {
             message_count: number;
             /** Models */
             models: string[];
+            /** Preview */
+            preview: string | null;
             /** Profile Id */
             profile_id: string;
             /** Profile Label */
@@ -1012,6 +1041,8 @@ export interface components {
             message_count: number;
             /** Models */
             models: string[];
+            /** Preview */
+            preview: string | null;
             /** Profile Id */
             profile_id: string;
             /** Profile Label */

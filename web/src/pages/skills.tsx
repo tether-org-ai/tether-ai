@@ -2,22 +2,164 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
+import { Aside } from "../components/extensions/aside";
 import { FileTree } from "../components/extensions/file-tree";
-import { PlaceNav } from "../components/extensions/place-nav";
 import { MatrixTable } from "../components/extensions/matrix-table";
+import { Legend, SKILL_WORDS } from "../components/extensions/state-cell";
+import { Page } from "../components/shell/page";
 import { Markdown } from "../components/sessions/markdown";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
-import { agentName } from "../lib/agents";
-import { placesOf, skillQuery, skillsMatrixQuery, splitFrontMatter } from "../lib/extensions";
-import { ApiError, describeError } from "../lib/problem";
+import { placesOf, skillQuery, skillsMatrixQuery, splitFrontMatter, type Column, type Matrix } from "../lib/extensions";
+import { describeError } from "../lib/problem";
 
-/** `/skills`: every skill by the place it lives in (SDD 13.2). */
-export function SkillsPage() {
-  const matrix = useQuery(skillsMatrixQuery);
+/** A place as the matrix heads it: the agent, then the profile in brackets. */
+const placeName = (column: Column) =>
+  column.agent_names[0] === undefined ? column.label : `${column.agent_names[0]} (${column.label})`;
+
+/** The copy to make the others match, as the design words it: "Claude Code (Work)", or the column's label when the agent is not known. */
+const targetName = (column: Column) =>
+  column.agent_names[0] === undefined ? column.label : `${column.agent_names[0]} (${profileName(column)})`;
+
+/** The profile as the design names it in a sentence: its own name, without the plan in brackets. */
+const profileName = (column: Column) => column.label.replace(/\s*\(.*\)$/, "");
+
+function descriptionOf(matrix: Matrix, name: string): string | null {
+  const row = matrix.rows.find((candidate) => candidate.name === name);
+  for (const cell of Object.values(row?.cells ?? {})) {
+    const description = cell.detail?.description;
+    if (typeof description === "string" && description !== "") return description;
+  }
+  return null;
+}
+
+function SkillAside({ matrix, name, place }: { matrix: Matrix; name: string; place: string }) {
+  const places = placesOf(matrix, name);
+  const chosen = places.find(({ column }) => column.id === place) ?? places[0];
+  const key = chosen?.cell.key ?? null;
+  const skill = useQuery({ ...skillQuery(key ?? ""), enabled: key !== null });
+  const differing = places.filter(({ cell }) => cell.state === "differs").map(({ column }) => placeName(column));
+  const s = skill.data;
+  const parts = s?.skill_md == null ? null : splitFrontMatter(s.skill_md);
+
   return (
-    <div className="flex h-full flex-col gap-4">
-      <h1 className="text-xl font-semibold">Skills</h1>
+    <Aside label="Selected skill" closeTo="/skills" className="flex-[1_1_320px]">
+      {chosen === undefined ? (
+        <div role="alert" className="flex flex-col items-start gap-2">
+          <p>There is no skill with this name. It may have been removed.</p>
+          <Link to="/skills" className="rounded-button border border-control-edge px-3 py-1.5">
+            Back to skills
+          </Link>
+        </div>
+      ) : (
+        <>
+          <div>
+            <h2 className="pr-8 font-mono text-[17px] font-medium" title={s?.path}>
+              {name}
+            </h2>
+            {(s?.description ?? descriptionOf(matrix, name)) !== null && (
+              <p className="mt-1.5 leading-5 text-quiet">{s?.description ?? descriptionOf(matrix, name)}</p>
+            )}
+          </div>
+          {differing.length > 0 && (
+            <div className="rounded-button bg-caution-bg px-[14px] py-3 text-[13px] leading-5 text-caution-fg">
+              {differing.length === 1
+                ? `The ${differing[0] ?? ""} copy differs from the others.`
+                : `The copies in ${differing.join(" and ")} differ from the others.`}
+            </div>
+          )}
+          {skill.isPending && key !== null && <Spinner label="Opening the skill" />}
+          {skill.isError && (
+            <p role="alert" className="text-danger">
+              {describeError(skill.error)}
+            </p>
+          )}
+          {s !== undefined && (
+            <>
+              {!s.exists && (
+                <p role="alert" className="text-caution-fg">
+                  This folder is not on disk any more. The index will drop it at the next scan.
+                </p>
+              )}
+              <div>
+                <h3 className="mb-2 text-[13px] font-semibold">Files</h3>
+                <FileTree entries={s.tree} truncated={s.tree_truncated} />
+              </div>
+            </>
+          )}
+          <div className="flex flex-col gap-2">
+            <Button variant="primary" releaseTwo className="h-auto min-h-10 py-2 whitespace-normal">
+              Make all copies match {targetName(chosen.column)}
+            </Button>
+            <div className="flex gap-2">
+              <Button releaseTwo className="flex-1">
+                Compare copies
+              </Button>
+              <Button variant="danger" releaseTwo className="flex-1">
+                Remove
+              </Button>
+            </div>
+          </div>
+          {s !== undefined && parts !== null && (
+            <details className="text-[13px]">
+              <summary className="cursor-pointer text-quiet select-none">SKILL.md</summary>
+              <div className="mt-3 flex flex-col gap-3">
+                {parts.frontMatter !== null && (
+                  <pre className="overflow-auto rounded-button bg-page px-3 py-2 font-mono text-code whitespace-pre-wrap">
+                    {parts.frontMatter}
+                  </pre>
+                )}
+                <Markdown>{parts.text}</Markdown>
+              </div>
+            </details>
+          )}
+        </>
+      )}
+    </Aside>
+  );
+}
+
+/** `/skills`, and `/skills/$name` with that skill's row open beside the matrix (SDD 13.2). */
+export function SkillsPage({ name, place }: { name?: string; place?: string }) {
+  const matrix = useQuery(skillsMatrixQuery);
+  const navigate = useNavigate();
+  const places = matrix.data === undefined || name === undefined ? [] : placesOf(matrix.data, name);
+  const chosenId = (places.find(({ column }) => column.id === place) ?? places[0])?.column.id;
+
+  // An address with no place, or one that is not a place of this skill, is made into the one that is shown.
+  useEffect(() => {
+    if (name !== undefined && chosenId !== undefined && chosenId !== place) {
+      void navigate({ to: "/skills/$name", params: { name }, search: { place: chosenId }, replace: true });
+    }
+  }, [chosenId, place, name, navigate]);
+
+  const data = matrix.data;
+  const differing = data?.rows.filter((row) => Object.values(row.cells).some((cell) => cell.state === "differs"));
+  const subtitle =
+    data === undefined
+      ? undefined
+      : `${String(data.rows.length)} ${data.rows.length === 1 ? "skill" : "skills"} in ${String(data.columns.length)} ${
+          data.columns.length === 1 ? "profile" : "profiles"
+        }.${
+          differing === undefined || differing.length === 0
+            ? ""
+            : ` ${String(differing.length)} ${differing.length === 1 ? "has copies that differ" : "have copies that differ"}.`
+        }`;
+
+  return (
+    <Page
+      title="Skills"
+      subtitle={subtitle}
+      width={1300}
+      actions={
+        <>
+          <Button releaseTwo>Show project skills</Button>
+          <Button variant="primary" releaseTwo>
+            Copy skills
+          </Button>
+        </>
+      }
+    >
       {matrix.isPending && <Spinner label="Reading the skills" />}
       {matrix.isError && (
         <div role="alert" className="flex flex-col items-start gap-2 text-danger">
@@ -31,132 +173,32 @@ export function SkillsPage() {
           </Button>
         </div>
       )}
-      {matrix.isSuccess &&
-        (matrix.data.rows.length === 0 ? (
-          <p className="text-muted">No skills were found in the folders of your agents.</p>
+      {data !== undefined &&
+        (data.rows.length === 0 ? (
+          <p className="text-quiet">No skills were found in the folders of your agents.</p>
         ) : (
-          <MatrixTable
-            matrix={matrix.data}
-            noun="skills"
-            linkTo={(name, place) => ({ to: "/skills/$name", name, place })}
-          />
-        ))}
-    </div>
-  );
-}
-
-function SkillBody({ skillKey }: { skillKey: string }) {
-  const skill = useQuery(skillQuery(skillKey));
-  if (skill.isPending) return <Spinner label="Opening the skill" />;
-  if (skill.isError)
-    return (
-      <p role="alert" className="text-danger">
-        {describeError(skill.error)}
-      </p>
-    );
-  const s = skill.data;
-  const parts = s.skill_md === null ? null : splitFrontMatter(s.skill_md);
-  return (
-    <div className="flex flex-col gap-6">
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 text-sm md:grid-cols-4">
-        <div>
-          <dt className="text-xs text-muted">Agent</dt>
-          <dd>{agentName(s.agent) === s.agent ? s.agent_name : agentName(s.agent)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs text-muted">Scope</dt>
-          <dd>{s.project === null ? s.scope : `${s.scope} · ${s.project}`}</dd>
-        </div>
-        <div className="col-span-2">
-          <dt className="text-xs text-muted">Folder</dt>
-          <dd className="truncate font-mono text-xs" title={s.path}>
-            {s.path}
-          </dd>
-        </div>
-      </dl>
-      {s.description !== null && <p>{s.description}</p>}
-      {!s.exists && (
-        <p role="alert" className="text-warn">
-          This folder is not on disk any more. The index will drop it at the next scan.
-        </p>
-      )}
-      <section aria-labelledby="skill-md">
-        <h2 id="skill-md" className="mb-2 text-base font-semibold">
-          SKILL.md
-        </h2>
-        {parts === null ? (
-          <p className="text-muted">This skill has no SKILL.md.</p>
-        ) : (
-          <div className="flex flex-col gap-3">
-            {parts.frontMatter !== null && (
-              <details className="rounded-md border border-border bg-surface-2 text-sm">
-                <summary className="cursor-pointer px-3 py-1.5 select-none">Front matter</summary>
-                <pre className="overflow-auto border-t border-border px-3 py-2 font-mono text-xs whitespace-pre-wrap">
-                  {parts.frontMatter}
-                </pre>
-              </details>
-            )}
-            <div className="rounded-lg border border-border bg-surface p-4">
-              <Markdown>{parts.text}</Markdown>
+          <>
+            <Legend />
+            <div className="flex flex-wrap items-start gap-6">
+              <div className="box-content min-w-0 flex-[999_1_560px] overflow-x-auto rounded-panel border border-line bg-surface">
+                <MatrixTable
+                  matrix={data}
+                  noun="skills"
+                  heading="Skill"
+                  words={SKILL_WORDS}
+                  linkTo={(skill, column) => ({ to: "/skills/$name", name: skill, place: column })}
+                  selected={name === undefined ? undefined : { name, place: chosenId }}
+                  note={(row) => descriptionOf(data, row.name)}
+                  noteClassName="text-[13px]"
+                  profiles
+                  selectColumn={false}
+                  minWidth={640}
+                />
+              </div>
+              {name !== undefined && <SkillAside matrix={data} name={name} place={chosenId ?? place ?? ""} />}
             </div>
-          </div>
-        )}
-      </section>
-      <section aria-labelledby="skill-files">
-        <h2 id="skill-files" className="mb-2 text-base font-semibold">
-          Files
-        </h2>
-        <FileTree entries={s.tree} truncated={s.tree_truncated} />
-      </section>
-    </div>
-  );
-}
-
-/** `/skills/$name`: one skill in the place chosen, with its SKILL.md rendered and its files (SDD 13.2). */
-export function SkillDetailPage({ name, place }: { name: string; place: string | undefined }) {
-  const matrix = useQuery(skillsMatrixQuery);
-  const navigate = useNavigate();
-  const places = matrix.data === undefined ? [] : placesOf(matrix.data, name);
-  const chosen = places.find(({ column }) => column.id === place) ?? places[0];
-  const chosenId = chosen?.column.id;
-
-  // An address with no place, or one that is not a place of this skill, is made into the one that is shown.
-  useEffect(() => {
-    if (chosenId !== undefined && chosenId !== place) {
-      void navigate({ to: "/skills/$name", params: { name }, search: { place: chosenId }, replace: true });
-    }
-  }, [chosenId, place, name, navigate]);
-
-  if (matrix.isPending) return <Spinner label="Opening the skill" />;
-  if (matrix.isError) {
-    return (
-      <p role="alert" className="text-danger">
-        {matrix.error instanceof ApiError ? matrix.error.message : describeError(matrix.error)}
-      </p>
-    );
-  }
-
-  return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-4">
-      <p className="text-sm">
-        <Link to="/skills" className="text-muted hover:underline">
-          Skills
-        </Link>
-      </p>
-      <h1 className="text-xl font-semibold">{name}</h1>
-      {chosen === undefined ? (
-        <div role="alert" className="flex flex-col items-start gap-2">
-          <p>There is no skill with this name. It may have been removed.</p>
-          <Link to="/skills" className="rounded-md border border-border px-3 py-1.5 text-sm">
-            Back to skills
-          </Link>
-        </div>
-      ) : (
-        <>
-          <PlaceNav kind="skills" name={name} places={places} label="Places with this skill" />
-          {chosen.cell.key !== null && chosen.cell.key !== undefined && <SkillBody skillKey={chosen.cell.key} />}
-        </>
-      )}
-    </div>
+          </>
+        ))}
+    </Page>
   );
 }

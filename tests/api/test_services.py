@@ -115,6 +115,26 @@ def test_a_scanner_for_a_background_thread_has_its_own_connection(tmp_path: Path
     assert result["report"].failures == []
 
 
+def test_a_request_connection_can_be_used_from_another_thread_than_the_one_that_opened_it(tmp_path: Path) -> None:
+    """FastAPI opens a dependency in one worker thread and runs the endpoint in another: both must work."""
+    services = make_services(tmp_path)
+    history_db.migrate(services.data.history_db, "0.0.0")
+    failures: list[BaseException] = []
+
+    def use(conn: sqlite3.Connection, sql: str) -> None:
+        try:
+            conn.execute(sql).fetchone()
+        except BaseException as error:
+            failures.append(error)
+
+    with services.index() as index, services.history() as history:
+        for conn, sql in ((index, "SELECT count(*) FROM sessions"), (history, "SELECT count(*) FROM admin")):
+            thread = threading.Thread(target=use, args=(conn, sql))
+            thread.start()
+            thread.join(10)
+    assert failures == []
+
+
 def test_history_connections_belong_to_the_caller_and_return_named_columns(tmp_path: Path) -> None:
     services = make_services(tmp_path)
     history_db.migrate(services.data.history_db, "0.0.0")

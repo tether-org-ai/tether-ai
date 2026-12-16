@@ -47,9 +47,11 @@ function server() {
       searches.push(params.get("q") ?? "");
       const q = params.get("q") ?? "";
       return json({
-        query: { terms: [{ text: q, phrase: false }], agents: [], accounts: [], projects: [], after: null },
+        query: { terms: [{ text: q, phrase: false }], agents: [], accounts: [], projects: [], roles: [], after: null },
         total: 2,
+        matches: 2,
         results: [found("s1", "Fix the limiter"), found("s2", null)],
+        facets: { agents: [], projects: [] },
         problems: [],
       });
     },
@@ -79,6 +81,7 @@ describe("the command palette", () => {
       "HistoryScreen",
       "SettingsScreen",
       "WelcomeScreen",
+      "Sign outAction",
     ]);
     expect(options[0]).toHaveAttribute("aria-selected", "true");
     await userEvent.keyboard("{Escape}");
@@ -117,9 +120,9 @@ describe("the command palette", () => {
     expect(input).toHaveAttribute("aria-activedescendant", nth(screen.getAllByRole("option"), 1).id);
     await userEvent.keyboard("{ArrowDown}{ArrowDown}");
     expect(nth(screen.getAllByRole("option"), 3)).toHaveAttribute("aria-selected", "true");
-    await userEvent.keyboard("{ArrowDown>5/}"); // 3 + 5 is past the last of eight: round to the first
+    await userEvent.keyboard("{ArrowDown>6/}"); // 3 + 6 is past the last of nine: round to the first
     expect(nth(screen.getAllByRole("option"), 0)).toHaveAttribute("aria-selected", "true");
-    await userEvent.keyboard("{ArrowUp>7/}{Enter}");
+    await userEvent.keyboard("{ArrowUp>8/}{Enter}");
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/search");
     });

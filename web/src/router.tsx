@@ -16,10 +16,10 @@ import { authStatusQuery } from "./lib/auth";
 import { Login } from "./pages/login";
 import { parseSessionSearch } from "./lib/sessions";
 import { AccountsPage } from "./pages/accounts";
-import { McpDetailPage, McpPage } from "./pages/mcp";
+import { McpPage } from "./pages/mcp";
 import { HistoryPage } from "./pages/history";
 import { SettingsPage } from "./pages/settings";
-import { SkillDetailPage, SkillsPage } from "./pages/skills";
+import { SkillsPage } from "./pages/skills";
 import { SearchPage } from "./pages/search";
 import { SessionViewer } from "./pages/session-viewer";
 import { Sessions } from "./pages/sessions";
@@ -61,16 +61,19 @@ const loginRoute = createRoute({
   component: Login,
 });
 
-/** Every screen inside the shell needs a sign-in. The status is asked on each navigation, so an ended sign-in is noticed. */
+/** The signed-in person, or a redirect to setup or sign-in. Asked on each navigation, so an ended sign-in is noticed. */
+async function requireSignIn(queryClient: QueryClient): Promise<{ username: string }> {
+  const status = await queryClient.query(authStatusQuery);
+  if (status.setup_required) go("/setup");
+  if (!status.authenticated || status.username === null) go("/login");
+  return { username: status.username };
+}
+
+/** Every screen inside the shell needs a sign-in. */
 const shellRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "shell",
-  beforeLoad: async ({ context }) => {
-    const status = await context.queryClient.query(authStatusQuery);
-    if (status.setup_required) go("/setup");
-    if (!status.authenticated || status.username === null) go("/login");
-    return { username: status.username };
-  },
+  beforeLoad: ({ context }) => requireSignIn(context.queryClient),
   component: function ShellScreen() {
     const { username } = shellRoute.useRouteContext();
     return <Shell username={username} />;
@@ -129,7 +132,13 @@ const searchRoute = createRoute({
   },
 });
 
-const skillsRoute = createRoute({ getParentRoute: () => shellRoute, path: "/skills", component: SkillsPage });
+const skillsRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/skills",
+  component: function SkillsScreen() {
+    return <SkillsPage />;
+  },
+});
 
 /** `?place=` is the column (the folder) of the skill to show, when its name is in more than one. */
 const placeOnly = (raw: Record<string, unknown> & SearchSchemaInput): { place?: string } =>
@@ -142,11 +151,17 @@ const skillRoute = createRoute({
   component: function SkillScreen() {
     const { name } = skillRoute.useParams();
     const { place } = skillRoute.useSearch();
-    return <SkillDetailPage name={name} place={place} />;
+    return <SkillsPage name={name} place={place} />;
   },
 });
 
-const mcpRoute = createRoute({ getParentRoute: () => shellRoute, path: "/mcp", component: McpPage });
+const mcpRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/mcp",
+  component: function McpScreen() {
+    return <McpPage />;
+  },
+});
 
 const mcpServerRoute = createRoute({
   getParentRoute: () => shellRoute,
@@ -155,7 +170,7 @@ const mcpServerRoute = createRoute({
   component: function McpServerScreen() {
     const { name } = mcpServerRoute.useParams();
     const { place } = mcpServerRoute.useSearch();
-    return <McpDetailPage name={name} place={place} />;
+    return <McpPage name={name} place={place} />;
   },
 });
 
@@ -165,7 +180,13 @@ const settingsRoute = createRoute({ getParentRoute: () => shellRoute, path: "/se
 
 const historyRoute = createRoute({ getParentRoute: () => shellRoute, path: "/history", component: HistoryPage });
 
-const welcomeRoute = createRoute({ getParentRoute: () => shellRoute, path: "/welcome", component: WelcomePage });
+/** The first screen after setup has the whole window to itself, like the sign-in, but needs a sign-in too. */
+const welcomeRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/welcome",
+  beforeLoad: ({ context }) => requireSignIn(context.queryClient),
+  component: WelcomePage,
+});
 
 const routeTree = rootRoute.addChildren([
   setupRoute,
@@ -181,8 +202,8 @@ const routeTree = rootRoute.addChildren([
     accountsRoute,
     historyRoute,
     settingsRoute,
-    welcomeRoute,
   ]),
+  welcomeRoute,
 ]);
 
 /** The router. Tests pass a memory history so they can start at any address. */

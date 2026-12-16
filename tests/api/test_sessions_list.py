@@ -260,3 +260,24 @@ def test_facets_of_a_second_agent_and_account(api_over_fixtures: Api) -> None:
     body = facets(api_over_fixtures.client)
     assert {a["value"]: a["name"] for a in body["agents"]} == {"claude": "Claude", "codex": "Codex"}
     assert {a["value"] for a in body["accounts"]} == {"user4@example.com", "Work"}
+
+
+def test_every_row_carries_a_preview_of_the_first_user_message(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    seen = 0
+    for item in listing(client)["items"]:
+        messages = client.get(f"/api/sessions/{item['key']}/messages").json()["items"]
+        first = next(
+            (
+                " ".join(block["text"].split())
+                for m in messages
+                if m["role"] == "user"
+                for block in m["blocks"]
+                if block.get("type") == "text" and block["text"].strip()
+            ),
+            None,
+        )
+        expected = None if first is None else first[:160]
+        assert item["preview"] == expected, item["key"]
+        seen += expected is not None
+    assert seen >= 1, "at least one fixture session has a user message"

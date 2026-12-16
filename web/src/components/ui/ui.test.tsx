@@ -3,11 +3,17 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { Page } from "../shell/page";
 import { Badge } from "./badge";
+import { Banner } from "./banner";
 import { Button } from "./button";
+import { Chip } from "./chip";
 import { Dialog } from "./dialog";
 import { Field } from "./field";
+import { Panel } from "./panel";
+import { PasswordMeter } from "./password-meter";
 import { Spinner } from "./spinner";
+import { StateDot } from "./state-dot";
 import { Table, Td, Th } from "./table";
 import { Tabs } from "./tabs";
 import { ToastProvider } from "./toast";
@@ -199,5 +205,131 @@ describe("Toasts", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(() => render(<Shouter />)).toThrow(/ToastProvider/);
     spy.mockRestore();
+  });
+});
+
+describe("the design's controls", () => {
+  it("a release-2 button is shown, disabled, and says when it comes", () => {
+    const onClick = vi.fn();
+    render(
+      <Button releaseTwo onClick={onClick}>
+        Import
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Import" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", "Comes in release 2");
+  });
+
+  it("has the five variants and four sizes of the design", () => {
+    render(
+      <>
+        <Button variant="primary">A</Button>
+        <Button variant="quiet" size="xs">
+          B
+        </Button>
+        <Button variant="on-dark" size="sm">
+          C
+        </Button>
+        <Button variant="danger" size="viewer">
+          D
+        </Button>
+      </>,
+    );
+    expect(screen.getByRole("button", { name: "A" })).toHaveClass("h-10", "bg-ink", "text-white");
+    expect(screen.getByRole("button", { name: "B" })).toHaveClass("h-[30px]");
+    expect(screen.getByRole("button", { name: "C" })).toHaveClass("h-9", "bg-surface", "font-semibold");
+    expect(screen.getByRole("button", { name: "D" })).toHaveClass("h-[38px]", "text-danger");
+  });
+
+  it("a chip is a 34 px pill that says whether it is on, and a menu chip says it opens a menu", () => {
+    render(
+      <>
+        <Chip selected>All agents</Chip>
+        <Chip menu>Any account</Chip>
+      </>,
+    );
+    const on = screen.getByRole("button", { name: "All agents" });
+    expect(on).toHaveAttribute("aria-pressed", "true");
+    expect(on).toHaveClass("h-[34px]", "rounded-full", "bg-ink");
+    const menu = screen.getByRole("button", { name: "Any account" });
+    expect(menu).toHaveAttribute("aria-haspopup", "menu");
+    expect(menu).not.toHaveAttribute("aria-pressed");
+  });
+
+  it("a state dot always says its state in words", () => {
+    render(
+      <>
+        <StateDot state="same" />
+        <StateDot state="differs" />
+        <StateDot state="absent" />
+      </>,
+    );
+    expect(screen.getByText("Same")).toBeInTheDocument();
+    expect(screen.getByText("Differs")).toBeInTheDocument();
+    expect(screen.getByText("Not installed")).toBeInTheDocument();
+  });
+
+  it("a banner is a status with an icon, its text and an action", () => {
+    render(
+      <Banner tone="caution" action={<a href="/x">What this means</a>}>
+        Codex is newer than tested.
+      </Banner>,
+    );
+    const banner = screen.getByRole("status");
+    expect(banner).toHaveTextContent("Codex is newer than tested.");
+    expect(banner).toHaveClass("bg-caution-bg");
+    expect(banner.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "What this means" })).toBeInTheDocument();
+  });
+
+  it("a badge has a tag form for Desktop and CLI, and a pill form for what the state is", () => {
+    render(
+      <>
+        <Badge tag>CLI</Badge>
+        <Badge tone="success">Signed in</Badge>
+      </>,
+    );
+    expect(screen.getByText("CLI")).toHaveClass("rounded-[4px]", "text-[11.5px]");
+    expect(screen.getByText("Signed in")).toHaveClass("bg-success-bg", "text-success-fg");
+  });
+
+  it("a panel is a white box with a line and 10 px corners", () => {
+    render(<Panel data-testid="p">x</Panel>);
+    expect(screen.getByTestId("p")).toHaveClass("bg-surface", "border-line", "rounded-panel");
+  });
+
+  it("a page has the 34 px title, its subtitle and its buttons, at the width the design gives", () => {
+    render(
+      <Page title="Sessions" subtitle="1,284 conversations" width={1240} actions={<Button>Export</Button>}>
+        <p>content</p>
+      </Page>,
+    );
+    const title = screen.getByRole("heading", { level: 1, name: "Sessions" });
+    expect(title).toHaveClass("text-page-title", "font-display");
+    expect(screen.getByText("1,284 conversations")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Export" })).toBeInTheDocument();
+    expect(title.closest("[data-page]")).toHaveStyle({ maxWidth: "1240px" });
+  });
+
+  it("a dialog has a title, a footer for its buttons, and keeps the 14 px corners", async () => {
+    render(
+      <Dialog open onOpenChange={() => undefined} title="Delete session" footer={<Button>Delete</Button>}>
+        <p>Sure?</p>
+      </Dialog>,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Delete session" });
+    expect(dialog).toHaveClass("rounded-dialog");
+    expect(screen.getByRole("button", { name: "Delete" }).closest("[data-dialog-footer]")).not.toBeNull();
+  });
+});
+
+describe("PasswordMeter", () => {
+  it("shows an empty bar for no password, and a filled one once there is something to rate", () => {
+    const { container, rerender } = render(<PasswordMeter password="" />);
+    const fill = () => container.querySelector<HTMLElement>("span > span");
+    expect(fill()?.style.width).toBe("0%");
+    rerender(<PasswordMeter password="correct horse battery staple" />);
+    expect(fill()?.style.width).not.toBe("0%");
   });
 });

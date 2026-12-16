@@ -157,3 +157,90 @@ describe("the shell", () => {
     await screen.findByRole("heading", { name: "Sign in" });
   });
 });
+
+const FACETS = {
+  agents: [
+    { value: "claude", count: 910 },
+    { value: "codex", count: 374 },
+    { value: "cursor", count: 0 },
+    { value: "copilot-cli", count: 14 },
+  ],
+  accounts: [],
+  projects: [],
+  models: [],
+};
+
+function withAgents(status: object = STATUS) {
+  return stubApi({
+    "/api/auth/status": () => authStatus(false, "yasser"),
+    "/api/system/status": () => json(status),
+    "/api/sessions": () => json({ items: [], total: 0, next_cursor: null }),
+    "/api/sessions/facets": () => json(FACETS),
+  });
+}
+
+describe("the rail", () => {
+  it("lists the six screens in the design's order, and Settings is not one of them", async () => {
+    signedIn();
+    renderApp("/");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const screens = ["Sessions", "Search", "Skills", "MCP servers", "Accounts", "History"];
+    const links = within(nav)
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+    expect(links.slice(1, 7)).toEqual(screens);
+    expect(within(nav).queryByRole("link", { name: "Settings" })).not.toBeInTheDocument();
+  });
+
+  it("lists the agents that have sessions, each with its count, in the order the API gives", async () => {
+    withAgents();
+    renderApp("/");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const list = await within(nav).findByRole("list", { name: "Agents" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual(["Claude910", "Codex374", "Copilot CLI14"]);
+    expect(within(list).getByRole("link", { name: /Claude/ })).toHaveAttribute(
+      "href",
+      expect.stringContaining("agent=%5B%22claude%22%5D"),
+    );
+  });
+
+  it("says the index is up to date, and when it last changed", async () => {
+    const twoMinutesAgo = new Date(Date.now() - 2 * 60_000).toISOString();
+    withAgents({ ...STATUS, index: { ...STATUS.index, last_change: twoMinutesAgo } });
+    renderApp("/");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    const footer = await within(nav).findByText("Index up to date");
+    expect(footer.parentElement).toHaveTextContent("Last change 2 minutes ago");
+  });
+
+  it("says it is indexing while a scan runs, and has nothing to say about a change before there is one", async () => {
+    const scan = { running: true, started_at: null, finished_at: null, sessions_read: 3, failures: 0, error: null };
+    withAgents({ ...STATUS, index: { ...STATUS.index, last_change: null, scan } });
+    renderApp("/");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(await within(nav).findByText("Indexing…")).toBeInTheDocument();
+    expect(within(nav).queryByText(/Last change/)).not.toBeInTheDocument();
+  });
+
+  it("marks the screen you are on, also on a screen inside it", async () => {
+    withAgents();
+    renderApp("/skills/frontend-design");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "Skills" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Sessions" })).not.toHaveAttribute("aria-current");
+  });
+});
+
+describe("the account menu", () => {
+  it("has Settings and Sign out, and Settings opens the settings screen", async () => {
+    signedIn();
+    const { router } = renderApp("/");
+    await userEvent.click(await screen.findByRole("button", { name: /signed in as yasser/ }));
+    expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("menuitem", { name: "Settings" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/settings");
+    });
+  });
+});

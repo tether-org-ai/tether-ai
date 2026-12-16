@@ -34,6 +34,8 @@ class SessionSummary(BaseModel):
     account_email: str | None
     account_name: str | None
     title: str | None
+    preview: str | None
+    """The first thing the person said, on one line and at most 160 characters."""
     cwd: str | None
     created_at: datetime
     updated_at: datetime
@@ -77,6 +79,7 @@ def summary_of(item: Listed) -> SessionSummary:
         account_email=item.account_email,
         account_name=item.account_name,
         title=meta.title,
+        preview=item.preview,
         cwd=str(meta.cwd) if meta.cwd else None,
         created_at=meta.created_at,
         updated_at=meta.updated_at,

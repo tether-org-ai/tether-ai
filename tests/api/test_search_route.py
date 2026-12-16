@@ -79,15 +79,15 @@ def test_search_syntax_characters_in_the_query_are_plain_text_not_an_error(api_o
 
 
 def test_the_response_says_how_the_query_was_read(api_over_fixtures: Api) -> None:
-    body = search(
-        api_over_fixtures.client, 'refresh "rate limit" agent:Claude account:me@x.com project:billing after:2026-11-01'
-    )
+    query = 'refresh "rate limit" agent:Claude account:me@x.com project:billing after:2026-11-01 role:Tool'
+    body = search(api_over_fixtures.client, query)
     assert body["query"] == {
         "terms": [{"text": "refresh", "phrase": False}, {"text": "rate limit", "phrase": True}],
         "agents": ["claude"],
         "accounts": ["me@x.com"],
         "projects": ["billing"],
         "after": "2026-11-01",
+        "roles": ["tool"],
     }
 
 
@@ -99,8 +99,31 @@ def test_a_query_with_no_filters_or_a_bad_one_reads_as_empty_filters(api_over_fi
         "accounts": [],
         "projects": [],
         "after": None,
+        "roles": [],
     }
     bad = search(api_over_fixtures.client, "hello after:yesterday")
     assert bad["query"]["after"] is None
     assert bad["problems"]
     assert search(api_over_fixtures.client, "")["query"]["terms"] == []
+
+
+def test_every_result_and_the_response_count_the_matching_messages(api_over_fixtures: Api) -> None:
+    word, key, _ = a_word_and_its_session(api_over_fixtures)
+    body = search(api_over_fixtures.client, word)
+    result = next(r for r in body["results"] if r["session"]["key"] == key)
+    assert result["match_count"] >= len(result["hits"]) >= 1
+    assert body["matches"] >= sum(r["match_count"] for r in body["results"])
+    assert search(api_over_fixtures.client, "agent:claude")["matches"] == 0
+
+
+def test_the_response_offers_the_agents_and_projects_of_the_matches_with_their_counts(api_over_fixtures: Api) -> None:
+    word, key, _ = a_word_and_its_session(api_over_fixtures)
+    body = search(api_over_fixtures.client, word)
+    assert set(body["facets"]) == {"agents", "projects"}
+    agents = body["facets"]["agents"]
+    assert agents
+    assert all(set(f) == {"value", "count"} and f["count"] >= 1 for f in agents)
+    agent = next(r for r in body["results"] if r["session"]["key"] == key)["session"]["agent"]
+    assert agent in [f["value"] for f in agents]
+    narrowed = search(api_over_fixtures.client, f"{word} agent:{agent}")
+    assert [f["value"] for f in narrowed["facets"]["agents"]] == [f["value"] for f in agents]

@@ -1,7 +1,8 @@
 export type PaletteItem =
   | { kind: "screen"; id: string; label: string; to: ScreenPath }
   | { kind: "session"; id: string; label: string; detail: string; sessionKey: string }
-  | { kind: "search"; id: string; label: string; q: string };
+  | { kind: "search"; id: string; label: string; q: string }
+  | { kind: "action"; id: string; label: string; action: "sign-out" };
 
 /** The screens the palette can go to, in the order the navigation rail has them. */
 export const SCREENS = [
@@ -14,6 +15,9 @@ export const SCREENS = [
   { to: "/settings", label: "Settings" },
   { to: "/welcome", label: "Welcome" },
 ] as const;
+
+/** What the palette can do without going to a screen: the account menu's other entry. */
+export const ACTIONS = [{ action: "sign-out", label: "Sign out" }] as const;
 
 export type ScreenPath = (typeof SCREENS)[number]["to"];
 
@@ -33,9 +37,16 @@ export function buildItems(text: string, sessions: readonly FoundSession[]): Pal
   const screens = SCREENS.filter((screen) => screen.label.toLowerCase().includes(needle)).map(
     (screen): PaletteItem => ({ kind: "screen", id: `screen:${screen.to}`, label: screen.label, to: screen.to }),
   );
-  if (typed === "") return screens;
+  const actions = ACTIONS.filter((entry) => entry.label.toLowerCase().includes(needle)).map((entry): PaletteItem => ({
+    kind: "action",
+    id: `action:${entry.action}`,
+    label: entry.label,
+    action: entry.action,
+  }));
+  if (typed === "") return [...screens, ...actions];
   return [
     ...screens,
+    ...actions,
     ...sessions.map((session): PaletteItem => ({
       kind: "session",
       id: `session:${session.key}`,

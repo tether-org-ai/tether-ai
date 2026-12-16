@@ -20,6 +20,7 @@ from tether.index.repo import iso
 TOOL_INPUT_MAX_CHARS = 2000
 DEFAULT_TOOL_OUTPUT_MAX_CHARS = 4000
 INDEXED_ROLES = frozenset({"user", "assistant", "tool"})
+PREVIEW_CHARS = 160
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,8 @@ class Extracted:
     rows: list[tuple[str, str, str, str]]
     """(message_id, role, timestamp, text), one per message that has searchable text."""
     est_tokens: int
+    preview: str | None = None
+    """The first thing the person said, on one line and cut to `PREVIEW_CHARS`: what the list shows under the title."""
 
 
 def _cap(text: str, limit: int) -> str:
@@ -61,13 +64,22 @@ def message_text(message: UIRMessage, tool_output_max_chars: int) -> tuple[str, 
     return "\n".join(p for p in parts if p), full
 
 
+def _preview(message: UIRMessage) -> str:
+    """What a message says in its own words, on one line: whitespace collapsed, cut to `PREVIEW_CHARS`."""
+    said = " ".join(block.text for block in message.blocks if isinstance(block, TextBlock))
+    return " ".join(said.split())[:PREVIEW_CHARS]
+
+
 def extract(session: UIRSession, tool_output_max_chars: int = DEFAULT_TOOL_OUTPUT_MAX_CHARS) -> Extracted:
     rows: list[tuple[str, str, str, str]] = []
     characters = 0
+    preview: str | None = None
     for message in session.messages:
         text, full = message_text(message, tool_output_max_chars)
         characters += full
+        if preview is None and message.role == "user":
+            preview = _preview(message) or None
         if message.role in INDEXED_ROLES and text.strip():
             stamp = iso(message.timestamp or session.updated_at)
             rows.append((message.id, message.role, stamp, text))
-    return Extracted(rows=rows, est_tokens=characters // 4)
+    return Extracted(rows=rows, est_tokens=characters // 4, preview=preview)

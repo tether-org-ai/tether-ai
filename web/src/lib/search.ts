@@ -29,7 +29,7 @@ export function searchQuery(q: string) {
 
 /** One filter of the query: `agent:codex`. Its `key` and `value` rebuild the query without it. */
 export interface Filter {
-  key: "agent" | "account" | "project" | "after";
+  key: "agent" | "account" | "project" | "after" | "role";
   value: string;
 }
 
@@ -39,6 +39,7 @@ export function filtersOf(query: ParsedQuery): Filter[] {
     ...query.accounts.map((value): Filter => ({ key: "account", value })),
     ...query.projects.map((value): Filter => ({ key: "project", value })),
     ...(query.after === null ? [] : [{ key: "after", value: query.after } satisfies Filter]),
+    ...query.roles.map((value): Filter => ({ key: "role", value })),
   ];
 }
 
@@ -48,4 +49,26 @@ export function buildQuery(query: ParsedQuery, without?: Filter): string {
   const kept = filtersOf(query).filter((f) => f.key !== without?.key || f.value !== without.value);
   const filters = kept.map((f) => (/\s/.test(f.value) ? `${f.key}:"${f.value}"` : `${f.key}:${f.value}`));
   return [...words, ...filters].join(" ");
+}
+
+const FILTER_FIELD = { agent: "agents", project: "projects", role: "roles" } as const;
+
+/** The query with one kind of filter set to exactly these values, whatever it held before. */
+export function withFilter(query: ParsedQuery, key: keyof typeof FILTER_FIELD, values: readonly string[]): string {
+  return buildQuery({ ...query, [FILTER_FIELD[key]]: [...values] });
+}
+
+/**
+ * The query after a choice in the "Narrow results" panel. `options` are the values on offer and `chosen` the ones now
+ * ticked. With no filter of that kind every option counts as ticked, so a filter is only written when it narrows:
+ * all ticked, or none, leave it out.
+ */
+export function withChoice(
+  query: ParsedQuery,
+  key: keyof typeof FILTER_FIELD,
+  options: readonly string[],
+  chosen: readonly string[],
+): string {
+  const everything = chosen.length === 0 || options.every((option) => chosen.includes(option));
+  return withFilter(query, key, everything ? [] : chosen);
 }

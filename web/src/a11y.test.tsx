@@ -136,11 +136,18 @@ function world(signedIn = true, setupRequired = false, extra: Record<string, () 
           accounts: [],
           projects: [],
           after: null,
+          roles: [],
         },
         total: 1,
+        matches: 1,
+        facets: {
+          agents: [{ value: "claude", count: 1 }],
+          projects: [{ value: "tether", count: 1 }],
+        },
         results: [
           {
             session,
+            match_count: 1,
             hits: [
               {
                 message_id: "m1",
@@ -267,20 +274,20 @@ const SCREENS: { name: string; path: string; ready: () => Promise<unknown> }[] =
   { name: "a skill", path: "/skills/review?place=c1", ready: () => screen.findByText("diff") },
   { name: "the MCP matrix", path: "/mcp", ready: () => screen.findByRole("table") },
   { name: "an MCP server", path: "/mcp/github?place=m1", ready: () => screen.findByText("GITHUB_TOKEN") },
-  { name: "accounts", path: "/accounts", ready: () => screen.findAllByRole("article") },
+  { name: "accounts", path: "/accounts", ready: () => screen.findByRole("heading", { level: 2, name: /^Claude/ }) },
   { name: "settings", path: "/settings", ready: () => screen.findByRole("table", { name: "Active sign-ins" }) },
   {
     name: "welcome",
     path: "/welcome",
     ready: async () => {
-      await screen.findByText("Not found on this machine");
-      return screen.findAllByRole("button", { name: /Edit the label/ });
+      await screen.findByRole("heading", { level: 1, name: /^Found/ });
+      return screen.findAllByRole("textbox");
     },
   },
   {
     name: "history",
     path: "/history",
-    ready: () => screen.findByRole("heading", { name: "Nothing has been changed" }),
+    ready: () => screen.findByRole("table", { name: "All changes" }),
   },
 ];
 
@@ -303,7 +310,7 @@ describe("every screen, checked with axe", () => {
   it("an MCP server with a secret shown, and its JSON view, have no violations", async () => {
     world(true, false, { "POST /api/mcp/reveal": () => json({ value: "clear-token" }) });
     renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal GITHUB_TOKEN" }));
     await screen.findByText("clear-token");
     expect(await violations()).toEqual([]);
     await userEvent.click(screen.getByRole("tab", { name: "JSON" }));
@@ -343,7 +350,7 @@ describe("every screen, checked with axe", () => {
 
   it("the account menu, open, has no violations", async () => {
     world();
-    renderApp("/history");
+    renderApp("/");
     await userEvent.click(await screen.findByRole("button", { name: /signed in as yasser/ }));
     await screen.findByRole("menu");
     expect(await violations()).toEqual([]);

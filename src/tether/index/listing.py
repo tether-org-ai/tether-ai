@@ -38,6 +38,7 @@ class Listed:
 
     meta: SessionMeta
     est_tokens: int | None
+    preview: str | None
     profile_label: str | None
     account_email: str | None
     account_name: str | None
@@ -117,6 +118,7 @@ def list_sessions(
         Listed(
             meta=Repo._meta(row),
             est_tokens=row["est_tokens"],
+            preview=row["preview"],
             profile_label=row["profile_label"],
             account_email=row["account_email"],
             account_name=row["account_name"],
@@ -179,6 +181,7 @@ def _listed(row: sqlite3.Row) -> Listed:
     return Listed(
         meta=Repo._meta(row),
         est_tokens=row["est_tokens"],
+        preview=row["preview"],
         profile_label=row["profile_label"],
         account_email=row["account_email"],
         account_name=row["account_name"],

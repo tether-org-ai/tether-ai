@@ -91,20 +91,35 @@ function server(routes: Record<string, (request: Request) => Response | Promise<
 const asked: unknown[] = [];
 
 describe("the MCP matrix", () => {
-  it("shows each server by place, with its transport, and links to the detail", async () => {
+  it("shows each server by place with the design's words, and where it runs under its name", async () => {
     server();
     renderApp("/mcp");
     const table = await screen.findByRole("table");
-    const github = within(within(table).getByRole("row", { name: /^github/ }));
-    expect(github.getByText("Same")).toBeInTheDocument();
-    expect(github.getByText("Differs")).toBeInTheDocument();
-    expect(github.getByText("stdio")).toBeInTheDocument();
-    expect(github.getByText("http · disabled")).toBeInTheDocument();
-    expect(within(table).getByText("Absent")).toBeInTheDocument();
-    expect(github.getByRole("link", { name: "github, Cursor · global: Differs" })).toHaveAttribute(
+    const github = within(within(table).getByRole("row", { name: /github/ }));
+    expect(github.getByText("Set up")).toBeInTheDocument();
+    expect(github.getByText("Different settings")).toBeInTheDocument();
+    expect(github.getByText("Runs on this computer")).toBeInTheDocument();
+    expect(within(table).getByText("Not set up")).toBeInTheDocument();
+    expect(github.getByRole("link", { name: "github, Cursor · global: Different settings" })).toHaveAttribute(
       "href",
       "/mcp/github?place=m2",
     );
+  });
+
+  it("has the select column and the Add server button of the design, disabled until release 2", async () => {
+    server();
+    renderApp("/mcp");
+    const table = await screen.findByRole("table");
+    const box = within(table).getByRole("checkbox", { name: "Select github" });
+    expect(box).toBeDisabled();
+    expect(box).toHaveAttribute("title", "Comes in release 2");
+    expect(screen.getByRole("button", { name: "Add server" })).toBeDisabled();
+  });
+
+  it("counts the servers and agents in the subtitle", async () => {
+    server();
+    renderApp("/mcp");
+    expect(await screen.findByText(/^2 servers configured across 0 agents\./)).toBeInTheDocument();
   });
 
   it("says when there are none, and when they cannot be read", async () => {
@@ -125,7 +140,37 @@ describe("the MCP matrix", () => {
   });
 });
 
-describe("an MCP server's detail", () => {
+describe("a server picked in the matrix", () => {
+  it("selects its row and names it in the panel beside the matrix", async () => {
+    server();
+    renderApp("/mcp/github?place=m1");
+    const aside = await screen.findByRole("complementary", { name: "Selected server" });
+    expect(within(aside).getByRole("heading", { level: 2, name: "github" })).toBeInTheDocument();
+    expect(await within(aside).findByText("GITHUB_TOKEN")).toBeInTheDocument();
+    expect(within(screen.getByRole("table")).getByRole("row", { name: /github/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("goes back to the matrix with the close button, and with Escape", async () => {
+    server();
+    const { router } = renderApp("/mcp/github?place=m1");
+    const aside = await screen.findByRole("complementary", { name: "Selected server" });
+    await userEvent.click(within(aside).getByRole("button", { name: "Close" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/mcp");
+    });
+    await router.navigate({ to: "/mcp/$name", params: { name: "github" }, search: { place: "m1" } });
+    await screen.findByRole("complementary", { name: "Selected server" });
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/mcp");
+    });
+  });
+});
+
+describe("an MCP server's settings", () => {
   it("shows the form with every secret masked, and holds no clear value until one is asked for", async () => {
     server();
     renderApp("/mcp/github?place=m1");
@@ -143,7 +188,7 @@ describe("an MCP server's detail", () => {
   it("shows one secret in clear when asked, from the field and name that it is, and hides it again", async () => {
     server();
     renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal GITHUB_TOKEN" }));
     expect(await screen.findByText(CLEAR_TOKEN)).toBeInTheDocument();
     expect(screen.queryByText("••••efgh")).not.toBeInTheDocument();
     expect(asked).toEqual([{ key: "s-github-1", field: "env", name: "GITHUB_TOKEN" }]);
@@ -155,28 +200,28 @@ describe("an MCP server's detail", () => {
   it("asks for an argument by its position and the URL by itself", async () => {
     server();
     renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Show argument 4" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal argument 4" }));
     expect(await screen.findByText("clear-args-3")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Show the URL" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reveal the URL" }));
     expect(await screen.findByText("clear-url-")).toBeInTheDocument();
   });
 
   it("shows only one at a time: asking for another hides the first", async () => {
     server();
     renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal GITHUB_TOKEN" }));
     await screen.findByText(CLEAR_TOKEN);
-    await userEvent.click(screen.getByRole("button", { name: "Show Authorization" }));
+    await userEvent.click(screen.getByRole("button", { name: "Reveal Authorization" }));
     expect(await screen.findByText(CLEAR_HEADER)).toBeInTheDocument();
     expect(document.body.textContent).not.toContain(CLEAR_TOKEN);
-    expect(screen.getByRole("button", { name: "Show GITHUB_TOKEN" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Reveal GITHUB_TOKEN" })).toBeInTheDocument();
   });
 
   it("hides the value by itself after a while", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     server();
     renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal GITHUB_TOKEN" }));
     await screen.findByText(CLEAR_TOKEN);
     act(() => {
       vi.advanceTimersByTime((REVEAL_SECONDS - 1) * 1_000);
@@ -192,7 +237,7 @@ describe("an MCP server's detail", () => {
   it("hides the value when the page goes to the background", async () => {
     server();
     renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal GITHUB_TOKEN" }));
     await screen.findByText(CLEAR_TOKEN);
     vi.spyOn(document, "hidden", "get").mockReturnValue(true);
     act(() => {
@@ -205,7 +250,7 @@ describe("an MCP server's detail", () => {
   it("hides the value when the other view is chosen, and the JSON never holds a clear value", async () => {
     server();
     renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal GITHUB_TOKEN" }));
     await screen.findByText(CLEAR_TOKEN);
     await userEvent.click(screen.getByRole("tab", { name: "JSON" }));
     const view = screen.getByLabelText("The server as JSON, with secrets masked");
@@ -225,17 +270,17 @@ describe("an MCP server's detail", () => {
         json({ code: "NOT_FOUND", detail: "The server is no longer in its config file." }, 404),
     });
     renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal GITHUB_TOKEN" }));
     expect(await screen.findByText("The server is no longer in its config file.")).toBeInTheDocument();
     expect(screen.getByText("••••efgh")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Show GITHUB_TOKEN" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Reveal GITHUB_TOKEN" })).toBeEnabled();
   });
 
   it("drops a value that arrives after it was hidden", async () => {
     let release: (response: Response) => void = () => undefined;
     server({ "POST /api/mcp/reveal": () => new Promise<Response>((resolve) => (release = resolve)) });
     renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal GITHUB_TOKEN" }));
     await userEvent.click(screen.getByRole("tab", { name: "JSON" })); // hides, and so forgets what was asked
     release(json({ value: CLEAR_TOKEN }));
     await userEvent.click(screen.getByRole("tab", { name: "Form" }));
@@ -248,14 +293,13 @@ describe("an MCP server's detail", () => {
   it("forgets a shown value when another place is chosen", async () => {
     server();
     const { router } = renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Reveal GITHUB_TOKEN" }));
     await screen.findByText(CLEAR_TOKEN);
-    const places = screen.getByRole("navigation", { name: "Places with this server" });
-    await userEvent.click(within(places).getByRole("link", { name: /Cursor/ }));
+    await userEvent.click(screen.getByRole("link", { name: "github, Cursor · global: Different settings" }));
     await screen.findByText("http");
     expect(router.state.location.search).toMatchObject({ place: "m2" });
     expect(document.body.textContent).not.toContain(CLEAR_TOKEN);
-    expect(nth(screen.getAllByRole("button", { name: "Show GITHUB_TOKEN" }), 0)).toBeInTheDocument();
+    expect(nth(screen.getAllByRole("button", { name: "Reveal GITHUB_TOKEN" }), 0)).toBeInTheDocument();
   });
 
   it("opens the first place when none is given, and says when there is no such server", async () => {

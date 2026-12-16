@@ -36,3 +36,7 @@ site/.astro/
 .claude/settings.local.json
 *.tsbuildinfo
 server.log
+
+# Parity suite (web/e2e): the unpacked design boards and the screenshots of each run
+web/.design/
+web/test-results/

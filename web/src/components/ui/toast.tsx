@@ -31,8 +31,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={item.id}
             className={cn(
-              "rounded-md border bg-surface px-3 py-2 text-sm shadow-lg",
-              item.tone === "error" ? "border-danger text-danger" : "border-border",
+              "rounded-button px-4 py-3 text-body text-white",
+              item.tone === "error" ? "bg-danger" : "bg-ink",
             )}
           >
             {item.text}
