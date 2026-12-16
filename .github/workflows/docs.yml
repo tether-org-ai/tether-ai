@@ -2,7 +2,7 @@ name: docs
 
 # The docs site: docs/ synced into the Astro Starlight site in site/ (docs/engineering-handbook.md section 11).
 # A pull request that touches the docs only builds the site and checks its links. A manual run publishes it to GitHub
-# Pages from a tag or branch, by default the latest release tag, so the site matches what users install. A release
+# Pages from a release tag, by default the latest, so the site matches what users install. A release
 # publishes the site itself, from publish.yml.
 
 on:
@@ -17,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Tag or branch to publish (empty = the latest release tag)
+        description: Release tag to publish, such as v0.1.0 (empty = the latest release)
         required: false
         default: ""
 
@@ -43,7 +43,12 @@ jobs:
           if [ "$EVENT" != workflow_dispatch ]; then
             ref="$GITHUB_SHA"
           elif [ -n "$INPUT_REF" ]; then
-            ref="$INPUT_REF"
+            # Only a published release: a branch would put unreleased docs on the site.
+            if ! [[ "$INPUT_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::$INPUT_REF is not a release tag (vX.Y.Z)"
+              exit 1
+            fi
+            ref="$(gh release view "$INPUT_REF" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
           else
             ref="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
           fi

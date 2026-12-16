@@ -1,10 +1,14 @@
 """Structural contract tests for the GitHub workflows and actions (Tier 8). actionlint checks the syntax; these check
 the rules the release depends on."""
 
+import os
 import re
+import shutil
+import subprocess
 from pathlib import Path
 from typing import Any
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -72,3 +76,54 @@ def test_the_site_is_built_by_the_shared_action() -> None:
     assert uploads[0]["with"]["path"] == "site/dist"
     docs = load("docs.yml")
     assert any(s.get("uses") == "./.github/actions/build-site" for job in docs["jobs"].values() for s in steps_of(job))
+
+
+FAKE_GH = """#!/bin/sh
+# release view [TAG] --repo R --json tagName --jq .tagName: v0.1.0 is the only release.
+[ "$1 $2" = "release view" ] || exit 2
+case "$3" in
+  --repo) echo v0.1.0 ;;
+  v0.1.0) echo v0.1.0 ;;
+  *) echo "release not found" >&2; exit 1 ;;
+esac
+"""
+
+
+def run_ref_step(tmp_path: Path, event: str, ref: str) -> tuple[int, str]:
+    """Runs the docs workflow's "pick the ref" step with a fake gh; returns its exit status and the ref it chose."""
+    step = next(s for s in steps_of(load("docs.yml")["jobs"]["build"]) if s.get("id") == "ref")
+    gh = tmp_path / "bin" / "gh"
+    gh.parent.mkdir(exist_ok=True)
+    gh.write_text(FAKE_GH)
+    gh.chmod(0o755)
+    output = tmp_path / "output"
+    output.write_text("")
+    env = {
+        "PATH": f"{gh.parent}:{os.environ['PATH']}",
+        "GITHUB_OUTPUT": str(output),
+        "GITHUB_SHA": "abc123",
+        "GITHUB_REPOSITORY": "tether-org-ai/tether-ai",
+        "EVENT": event,
+        "INPUT_REF": ref,
+    }
+    bash = shutil.which("bash")
+    assert bash
+    # The script is the workflow's own step from this repository, the thing under test.
+    done = subprocess.run([bash, "-e", "-c", step["run"]], env=env, capture_output=True, text=True, check=False)  # noqa: S603
+    chosen = dict(line.split("=", 1) for line in output.read_text().splitlines() if "=" in line)
+    return done.returncode, chosen.get("ref", "")
+
+
+@pytest.mark.parametrize(
+    ("event", "ref", "expected"),
+    [("pull_request", "", "abc123"), ("workflow_dispatch", "", "v0.1.0"), ("workflow_dispatch", "v0.1.0", "v0.1.0")],
+)
+def test_the_docs_workflow_builds_the_commit_or_a_release(tmp_path: Path, event: str, ref: str, expected: str) -> None:
+    assert run_ref_step(tmp_path, event, ref) == (0, expected)
+
+
+@pytest.mark.parametrize("ref", ["main", "dev", "v9.9.9", "v0.1.0-rc1", "refs/heads/v0.1.0", "v0.1.0 --x"])
+def test_a_manual_docs_run_publishes_only_a_release_tag(tmp_path: Path, ref: str) -> None:
+    status, chosen = run_ref_step(tmp_path, "workflow_dispatch", ref)
+    assert status != 0
+    assert chosen == ""
