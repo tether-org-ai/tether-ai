@@ -15,6 +15,7 @@ import { Shell } from "./components/shell/shell";
 import { authStatusQuery } from "./lib/auth";
 import { Login } from "./pages/login";
 import { parseSessionSearch } from "./lib/sessions";
+import { SearchPage } from "./pages/search";
 import { SessionViewer } from "./pages/session-viewer";
 import { Sessions } from "./pages/sessions";
 import { Setup } from "./pages/setup";
@@ -102,10 +103,30 @@ const sessionRoute = createRoute({
   },
 });
 
+const searchRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/search",
+  validateSearch: (raw: Record<string, unknown> & SearchSchemaInput): { q: string } => ({
+    q: typeof raw.q === "string" ? raw.q : typeof raw.q === "number" ? String(raw.q) : "",
+  }),
+  component: function SearchScreen() {
+    const { q } = searchRoute.useSearch();
+    const navigate = searchRoute.useNavigate();
+    return (
+      <SearchPage
+        q={q}
+        onSearch={(next) => {
+          void navigate({ search: { q: next } });
+        }}
+      />
+    );
+  },
+});
+
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
-  shellRoute.addChildren([sessionsRoute, sessionRoute]),
+  shellRoute.addChildren([sessionsRoute, sessionRoute, searchRoute]),
 ]);
 
 /** The router. Tests pass a memory history so they can start at any address. */

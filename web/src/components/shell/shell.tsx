@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter } from "@tanstack/react-router";
-import { List } from "lucide-react";
+import { List, Search } from "lucide-react";
 
 import { signOut, systemStatusQuery } from "../../lib/auth";
 import { useEventStream } from "../../lib/events";
@@ -12,7 +12,10 @@ import { AccountMenu } from "./account-menu";
 import { Alerts } from "./alerts";
 
 /** The screens in the rail, in order. A phase that adds a screen adds a line here. */
-const NAV = [{ to: "/", label: "Sessions", icon: List }] as const;
+const NAV = [
+  { to: "/", label: "Sessions", icon: List },
+  { to: "/search", label: "Search", icon: Search },
+] as const;
 
 /** The frame of every signed-in screen: navigation rail, top bar, alerts, and the screen itself (SDD 13.2). */
 export function Shell({ username }: { username: string }) {

@@ -293,7 +293,7 @@ Phases: 7.1 shell, setup and sign-in · 7.2 sessions list and viewer · 7.3 sear
 | # | Task | Owner | Done when |
 |---|---|---|---|
 | 7.3.0 | [x] The search response says how the query was read (`query`: words, phrases and the `agent:`, `account:`, `project:`, `after:` filters), so the screen can show filters as chips and rebuild the query without one | 🤖 | API tests for a query with every kind of part, with none, and with a bad filter |
-| 7.3.1 | [ ] `/search?q=` results grouped by session with highlighted snippets, filter chips for the query's filters, the query's ignored parts shown | 🤖 | test with a phrase result |
+| 7.3.1 | [x] `/search?q=` results grouped by session with highlighted snippets, filter chips for the query's filters, the query's ignored parts shown | 🤖 | test with a phrase result |
 | 7.3.2 | [ ] Global search box in the top bar and the `Ctrl/⌘ K` command palette (screens, then sessions) | 🤖 | keyboard test |
 
 ### Phase 7.4 · Skills and MCP
