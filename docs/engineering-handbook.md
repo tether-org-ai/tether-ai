@@ -1033,7 +1033,7 @@ on:
   pull_request: { paths: ["docs/**", "site/**"] }
   workflow_dispatch:
     inputs:
-      ref: { description: "Tag or branch to publish (empty = latest release tag)", required: false }
+      ref: { description: "Release tag to publish, such as v0.1.0 (empty = latest release)", required: false }
 permissions: { contents: read }
 jobs:
   build:
@@ -1055,6 +1055,8 @@ jobs:
       - id: d
         uses: actions/deploy-pages@v4
 ```
+
+A manual run accepts only a published release tag (`vX.Y.Z`, checked with `gh release view`) whose commit is on `main`, never a branch, so the site can't show docs for code nobody can install. `tests/test_workflows.py` runs that step with a fake `gh`.
 
 **One-time setup:** make the repo public (GitHub Free doesn't publish Pages from private repos), then **Settings → Pages → Source: GitHub Actions**.
 

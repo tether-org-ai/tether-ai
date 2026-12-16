@@ -1,0 +1,79 @@
+# Quick start
+
+Tether.ai puts the sessions, skills and MCP servers of your AI coding agents in one place, on your own machine. Version 0.1 reads **Claude Code and Claude Desktop**. The other agents (Codex, Cursor, OpenCode, Antigravity, GitHub Copilot) follow in 0.1.x releases. Version 0.1 only reads: it never changes an agent's files.
+
+You need Linux or macOS. For the first three ways you also need [uv](https://docs.astral.sh/uv/) (or pipx); for the last one, Docker.
+
+## 1. Try it with one command
+
+```bash
+uvx tether-hub
+```
+
+`uvx` downloads Tether.ai into a cached environment and starts it. The server listens on `http://127.0.0.1:8765` and your browser opens on it. Stop it with `Ctrl+C`.
+
+## 2. Install it
+
+```bash
+uv tool install tether-hub
+tether
+```
+
+`pipx install tether-hub` works too. Either one puts the `tether` command on your `PATH`; `tether` with no arguments starts the server and opens the browser, like `tether serve`. Upgrade with `uv tool upgrade tether-hub`.
+
+## 3. Create the admin account
+
+Tether.ai has one account, the admin, and every page needs it. The first time it starts, it prints a setup link and a one-time setup code in the terminal:
+
+```text
+Tether.ai has no admin account yet. Create it at:
+  http://127.0.0.1:8765/setup
+and enter this setup code: …
+```
+
+The browser opens on the setup page. Type the code, choose a username and a password of at least 12 characters, and you are in. The code works once, and only while this server runs: a restart prints a new one.
+
+## 4. What you see
+
+- **Sessions**: every Claude Code and Claude Desktop session on this machine, newest first, with its project, account, model and where it ran (CLI, Desktop or VS Code). Filter by agent, account, project, date and model.
+- **A session**: the conversation along its active path, tool calls and thinking folded, the command that resumes it (`claude --resume …`), and Markdown or JSON export.
+- **Search**: full text over every session. Use `"exact phrases"` and the filters `agent:`, `account:`, `project:`, `after:` and `role:`.
+- **Skills** and **MCP**: one matrix each, with a row per skill or server and a column per config file, so you can see what is the same, what differs and what is missing. Secrets are masked; you can reveal one value at a time.
+- **Accounts**: each Claude Code config folder and each Claude Desktop account, with the sessions it holds. Give them names such as "Work" or "Personal".
+
+The same is in the terminal:
+
+```bash
+tether doctor
+tether list --limit 10
+tether search "connection refused"
+tether show 3f9a2c
+tether export 3f9a2c --format md --output session.md
+tether skills list
+tether mcp list
+tether accounts list
+tether accounts label claude:~/.claude "Work"
+```
+
+A session key can be shortened to its first 6 characters. Every listing takes `--json`.
+
+## 5. Run it with Docker
+
+The image is `ghcr.io/tether-org-ai/tether-ai`. The sample Compose file runs it as your user, mounts your agent folders read-only, and publishes the port on `127.0.0.1` only:
+
+```bash
+mkdir -p ~/.tether
+curl -fsSL https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docker/compose.yaml -o compose.yaml
+TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d
+docker compose logs tether
+```
+
+The last command shows the setup link and code. On macOS, edit `compose.yaml` to mount `~/Library/Application Support/Claude` instead of `~/.config/Claude` (the line is there, commented). To create the admin without the setup link, use the `TETHER_ADMIN_USERNAME` and `TETHER_ADMIN_PASSWORD_FILE` lines of the file, with the password in a Docker secret.
+
+## 6. If something is wrong
+
+```bash
+tether doctor
+```
+
+It shows the version, where Tether.ai looks for agents, the profiles it found, the data folder and the state of the search index. The [FAQ](faq.md) answers the common questions.
