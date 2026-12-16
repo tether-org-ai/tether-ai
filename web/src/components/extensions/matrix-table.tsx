@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 
-import { STATE_TEXT, type Column, type Matrix } from "../../lib/extensions";
+import { STATE_TEXT, type Cell, type Column, type Matrix } from "../../lib/extensions";
 import { Legend, StateMark } from "./state-cell";
 
 interface MatrixTableProps {
@@ -9,7 +9,9 @@ interface MatrixTableProps {
   /** What the rows are, for the label and the messages: "skills" or "MCP servers". */
   noun: string;
   /** The link from a name (and a place) to its detail. */
-  linkTo: (name: string, columnId: string) => { to: "/skills/$name"; name: string; place: string };
+  linkTo: (name: string, columnId: string) => { to: "/skills/$name" | "/mcp/$name"; name: string; place: string };
+  /** A small extra beside a present cell's state, such as a transport. */
+  cellNote?: (cell: Cell) => ReactNode;
 }
 
 function ColumnHeader({ column }: { column: Column }) {
@@ -27,7 +29,7 @@ function ColumnHeader({ column }: { column: Column }) {
 }
 
 /** Names down the side, places across the top, and in each cell whether the name is the same, differs, or is absent. */
-export function MatrixTable({ matrix, noun, linkTo }: MatrixTableProps) {
+export function MatrixTable({ matrix, noun, linkTo, cellNote }: MatrixTableProps) {
   const [filter, setFilter] = useState("");
   const needle = filter.trim().toLowerCase();
   const rows = matrix.rows.filter((row) => row.name.toLowerCase().includes(needle));
@@ -91,6 +93,9 @@ export function MatrixTable({ matrix, noun, linkTo }: MatrixTableProps) {
                             <StateMark state={state} />
                           </DetailLink>
                         )}
+                        {cell !== undefined && state !== "absent" && cellNote !== undefined && (
+                          <span className="ml-2 text-xs text-muted">{cellNote(cell)}</span>
+                        )}
                       </td>
                     );
                   })}
@@ -109,17 +114,28 @@ function DetailLink({
   label,
   children,
 }: {
-  target: { to: "/skills/$name"; name: string; place: string };
+  target: { to: "/skills/$name" | "/mcp/$name"; name: string; place: string };
   label: string;
   children: ReactNode;
 }) {
-  return (
+  const className = "hover:underline";
+  return target.to === "/skills/$name" ? (
     <Link
-      to={target.to}
+      to="/skills/$name"
       params={{ name: target.name }}
       search={{ place: target.place }}
       aria-label={label}
-      className="hover:underline"
+      className={className}
+    >
+      {children}
+    </Link>
+  ) : (
+    <Link
+      to="/mcp/$name"
+      params={{ name: target.name }}
+      search={{ place: target.place }}
+      aria-label={label}
+      className={className}
     >
       {children}
     </Link>

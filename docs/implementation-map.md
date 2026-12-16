@@ -301,7 +301,7 @@ Phases: 7.1 shell, setup and sign-in · 7.2 sessions list and viewer · 7.3 sear
 | # | Task | Owner | Done when |
 |---|---|---|---|
 | 7.4.1 | [x] `/skills` matrix with same, differs and absent cells (icons as well as colour) and `/skills/$name` with the rendered `SKILL.md` and file tree | 🤖 | test of the three states |
-| 7.4.2 | [ ] `/mcp` matrix and `/mcp/$name` detail (Form and JSON views, read-only), secrets masked, one reveal at a time that hides again | 🤖 | test: no clear value in the page until asked |
+| 7.4.2 | [x] `/mcp` matrix and `/mcp/$name` detail (Form and JSON views, read-only), secrets masked, one reveal at a time that hides again | 🤖 | test: no clear value in the page until asked |
 
 ### Phase 7.5 · Accounts, settings, welcome
 

@@ -3,8 +3,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect } from "react";
 
 import { FileTree } from "../components/extensions/file-tree";
+import { PlaceNav } from "../components/extensions/place-nav";
 import { MatrixTable } from "../components/extensions/matrix-table";
-import { StateMark } from "../components/extensions/state-cell";
 import { Markdown } from "../components/sessions/markdown";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
@@ -153,23 +153,7 @@ export function SkillDetailPage({ name, place }: { name: string; place: string |
         </div>
       ) : (
         <>
-          <nav aria-label="Places with this skill">
-            <ul className="flex flex-wrap gap-2">
-              {places.map(({ column, cell }) => (
-                <li key={column.id}>
-                  <Link
-                    to="/skills/$name"
-                    params={{ name }}
-                    search={{ place: column.id }}
-                    className="flex items-center gap-2 rounded-full border border-border px-3 py-1 text-sm hover:bg-surface-2 aria-[current=page]:border-accent aria-[current=page]:bg-accent-soft"
-                  >
-                    {column.label}
-                    <StateMark state={cell.state} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <PlaceNav kind="skills" name={name} places={places} label="Places with this skill" />
           {chosen.cell.key !== null && chosen.cell.key !== undefined && <SkillBody skillKey={chosen.cell.key} />}
         </>
       )}

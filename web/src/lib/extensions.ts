@@ -61,7 +61,27 @@ export function splitFrontMatter(source: string): { frontMatter: string | null; 
 
 export const MASK = "••••";
 
-/** A value the server has masked: dots, then at most the last four characters. */
+/** A value with something the server has masked in it: a whole secret, or a part of a URL or of `NAME=value`. */
 export function isMasked(value: string): boolean {
-  return value.startsWith(MASK);
+  return value.includes(MASK);
+}
+
+export type RevealField = components["schemas"]["RevealRequest"]["field"];
+
+/** The clear value of one secret, read by the server from the agent's own file. Never put in the query cache. */
+export async function revealSecret(key: string, field: RevealField, name: string): Promise<string> {
+  const { value } = unwrap(await api.POST("/api/mcp/reveal", { body: { key, field, name } }));
+  return value;
+}
+
+/** The server as the config file would hold it, secrets still masked: what the JSON view shows. */
+export function serverJson(server: McpDetail): string {
+  const spec: Record<string, unknown> = {};
+  if (server.command !== null) spec.command = server.command;
+  if (server.args.length > 0) spec.args = server.args;
+  if (server.url !== null) spec.url = server.url;
+  if (Object.keys(server.env).length > 0) spec.env = server.env;
+  if (Object.keys(server.headers).length > 0) spec.headers = server.headers;
+  if (!server.enabled) spec.enabled = false;
+  return JSON.stringify(spec, null, 2);
 }

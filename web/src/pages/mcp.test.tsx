@@ -1,0 +1,272 @@
+import { act, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { authStatus, EMPTY_SESSIONS, json, nth, renderApp, STATUS, stubApi } from "../test-utils";
+import { REVEAL_SECONDS } from "./mcp";
+
+afterEach(() => {
+  asked.length = 0;
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const CLEAR_TOKEN = "ghp_clearTokenValue0123456789abcdefgh"; // gitleaks:allow
+const CLEAR_HEADER = "Bearer clear-header-value-9876"; // gitleaks:allow
+
+const column = (id: string, label: string, path: string) => ({
+  id,
+  label,
+  path,
+  agents: [],
+  agent_names: [],
+  profile_ids: [],
+  scope: "global",
+  project: null,
+});
+
+const MATRIX = {
+  columns: [
+    column("m1", "Claude · global", "/home/me/.claude.json"),
+    column("m2", "Cursor · global", "/home/me/.cursor/mcp.json"),
+  ],
+  rows: [
+    {
+      name: "github",
+      cells: {
+        m1: { state: "same", key: "s-github-1", detail: { transport: "stdio", enabled: true } },
+        m2: { state: "differs", key: "s-github-2", detail: { transport: "http", enabled: false } },
+      },
+    },
+    {
+      name: "files",
+      cells: {
+        m1: { state: "same", key: "s-files", detail: { transport: "stdio", enabled: true } },
+        m2: { state: "absent", detail: {} },
+      },
+    },
+  ],
+};
+
+const SERVER = {
+  key: "s-github-1",
+  name: "github",
+  agent: "claude",
+  agent_name: "Claude",
+  profile_id: "p",
+  scope: "global",
+  project: null,
+  source: "/home/me/.claude.json",
+  transport: "stdio",
+  enabled: true,
+  command: "npx",
+  args: ["-y", "@mcp/github", "--token", "••••wxyz"],
+  url: "https://api.example.com/mcp?key=••••9f2a",
+  env: { GITHUB_TOKEN: "••••efgh", REGION: "eu" },
+  headers: { Authorization: "••••9876" },
+  extra_keys: ["timeout"],
+};
+
+function server(routes: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
+  return stubApi({
+    "/api/auth/status": () => authStatus(false, "yasser"),
+    "/api/system/status": () => json(STATUS),
+    ...EMPTY_SESSIONS,
+    "/api/mcp": () => json(MATRIX),
+    "/api/mcp/s-github-1": () => json(SERVER),
+    "/api/mcp/s-github-2": () =>
+      json({ ...SERVER, key: "s-github-2", agent: "cursor", agent_name: "Cursor", transport: "http" }),
+    "POST /api/mcp/reveal": async (request) => {
+      const body = (await request.json()) as { key: string; field: string; name: string };
+      asked.push(body);
+      if (body.field === "env") return json({ value: CLEAR_TOKEN });
+      if (body.field === "headers") return json({ value: CLEAR_HEADER });
+      return json({ value: `clear-${body.field}-${body.name}` });
+    },
+    ...routes,
+  });
+}
+
+/** What was sent to the reveal route, in order. */
+const asked: unknown[] = [];
+
+describe("the MCP matrix", () => {
+  it("shows each server by place, with its transport, and links to the detail", async () => {
+    server();
+    renderApp("/mcp");
+    const table = await screen.findByRole("table");
+    const github = within(within(table).getByRole("row", { name: /^github/ }));
+    expect(github.getByText("Same")).toBeInTheDocument();
+    expect(github.getByText("Differs")).toBeInTheDocument();
+    expect(github.getByText("stdio")).toBeInTheDocument();
+    expect(github.getByText("http · disabled")).toBeInTheDocument();
+    expect(within(table).getByText("Absent")).toBeInTheDocument();
+    expect(github.getByRole("link", { name: "github, Cursor · global: Differs" })).toHaveAttribute(
+      "href",
+      "/mcp/github?place=m2",
+    );
+  });
+
+  it("says when there are none, and when they cannot be read", async () => {
+    server({ "/api/mcp": () => json({ columns: [], rows: [] }) });
+    const empty = renderApp("/mcp");
+    expect(await screen.findByText(/No MCP servers were found/)).toBeInTheDocument();
+    empty.unmount();
+    server({ "/api/mcp": () => json({ code: "INTERNAL_ERROR", detail: "The index is busy." }, 500) });
+    renderApp("/mcp");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The index is busy.");
+  });
+
+  it("is in the navigation rail", async () => {
+    server();
+    renderApp("/mcp");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(within(nav).getByRole("link", { name: "MCP servers" })).toHaveAttribute("aria-current", "page");
+  });
+});
+
+describe("an MCP server's detail", () => {
+  it("shows the form with every secret masked, and holds no clear value until one is asked for", async () => {
+    server();
+    renderApp("/mcp/github?place=m1");
+    await screen.findByText("GITHUB_TOKEN");
+    expect(screen.getByText("npx")).toBeInTheDocument();
+    expect(screen.getByText("••••efgh")).toBeInTheDocument();
+    expect(screen.getByText("••••9876")).toBeInTheDocument();
+    expect(screen.getByText("eu")).toBeInTheDocument(); // not a secret: shown as it is
+    expect(screen.getByText(/Kept as they are: timeout/)).toBeInTheDocument();
+    const text = document.body.textContent;
+    for (const clear of [CLEAR_TOKEN, CLEAR_HEADER, "clear-"]) expect(text).not.toContain(clear);
+    expect(asked).toEqual([]);
+  });
+
+  it("shows one secret in clear when asked, from the field and name that it is, and hides it again", async () => {
+    server();
+    renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    expect(await screen.findByText(CLEAR_TOKEN)).toBeInTheDocument();
+    expect(screen.queryByText("••••efgh")).not.toBeInTheDocument();
+    expect(asked).toEqual([{ key: "s-github-1", field: "env", name: "GITHUB_TOKEN" }]);
+    await userEvent.click(screen.getByRole("button", { name: "Hide GITHUB_TOKEN" }));
+    expect(screen.getByText("••••efgh")).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(CLEAR_TOKEN);
+  });
+
+  it("asks for an argument by its position and the URL by itself", async () => {
+    server();
+    renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Show argument 4" }));
+    expect(await screen.findByText("clear-args-3")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Show the URL" }));
+    expect(await screen.findByText("clear-url-")).toBeInTheDocument();
+  });
+
+  it("shows only one at a time: asking for another hides the first", async () => {
+    server();
+    renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await screen.findByText(CLEAR_TOKEN);
+    await userEvent.click(screen.getByRole("button", { name: "Show Authorization" }));
+    expect(await screen.findByText(CLEAR_HEADER)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain(CLEAR_TOKEN);
+    expect(screen.getByRole("button", { name: "Show GITHUB_TOKEN" })).toBeInTheDocument();
+  });
+
+  it("hides the value by itself after a while", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    server();
+    renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await screen.findByText(CLEAR_TOKEN);
+    act(() => {
+      vi.advanceTimersByTime((REVEAL_SECONDS - 1) * 1_000);
+    });
+    expect(screen.getByText(CLEAR_TOKEN)).toBeInTheDocument();
+    act(() => {
+      vi.advanceTimersByTime(2_000);
+    });
+    expect(screen.queryByText(CLEAR_TOKEN)).not.toBeInTheDocument();
+    expect(screen.getByText("••••efgh")).toBeInTheDocument();
+  });
+
+  it("hides the value when the page goes to the background", async () => {
+    server();
+    renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await screen.findByText(CLEAR_TOKEN);
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(screen.queryByText(CLEAR_TOKEN)).not.toBeInTheDocument();
+    vi.restoreAllMocks();
+  });
+
+  it("hides the value when the other view is chosen, and the JSON never holds a clear value", async () => {
+    server();
+    renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await screen.findByText(CLEAR_TOKEN);
+    await userEvent.click(screen.getByRole("tab", { name: "JSON" }));
+    const view = screen.getByLabelText("The server as JSON, with secrets masked");
+    expect(JSON.parse(view.textContent)).toMatchObject({
+      command: "npx",
+      env: { GITHUB_TOKEN: "••••efgh", REGION: "eu" },
+      headers: { Authorization: "••••9876" },
+    });
+    expect(document.body.textContent).not.toContain(CLEAR_TOKEN);
+    await userEvent.click(screen.getByRole("tab", { name: "Form" }));
+    expect(screen.getByText("••••efgh")).toBeInTheDocument();
+  });
+
+  it("keeps the value masked and says why when it cannot be read", async () => {
+    server({
+      "POST /api/mcp/reveal": () =>
+        json({ code: "NOT_FOUND", detail: "The server is no longer in its config file." }, 404),
+    });
+    renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    expect(await screen.findByText("The server is no longer in its config file.")).toBeInTheDocument();
+    expect(screen.getByText("••••efgh")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Show GITHUB_TOKEN" })).toBeEnabled();
+  });
+
+  it("drops a value that arrives after it was hidden", async () => {
+    let release: (response: Response) => void = () => undefined;
+    server({ "POST /api/mcp/reveal": () => new Promise<Response>((resolve) => (release = resolve)) });
+    renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await userEvent.click(screen.getByRole("tab", { name: "JSON" })); // hides, and so forgets what was asked
+    release(json({ value: CLEAR_TOKEN }));
+    await userEvent.click(screen.getByRole("tab", { name: "Form" }));
+    await waitFor(() => {
+      expect(screen.getByText("••••efgh")).toBeInTheDocument();
+    });
+    expect(document.body.textContent).not.toContain(CLEAR_TOKEN);
+  });
+
+  it("forgets a shown value when another place is chosen", async () => {
+    server();
+    const { router } = renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Show GITHUB_TOKEN" }));
+    await screen.findByText(CLEAR_TOKEN);
+    const places = screen.getByRole("navigation", { name: "Places with this server" });
+    await userEvent.click(within(places).getByRole("link", { name: /Cursor/ }));
+    await screen.findByText("http");
+    expect(router.state.location.search).toMatchObject({ place: "m2" });
+    expect(document.body.textContent).not.toContain(CLEAR_TOKEN);
+    expect(nth(screen.getAllByRole("button", { name: "Show GITHUB_TOKEN" }), 0)).toBeInTheDocument();
+  });
+
+  it("opens the first place when none is given, and says when there is no such server", async () => {
+    server();
+    const first = renderApp("/mcp/github");
+    await waitFor(() => {
+      expect(first.router.state.location.search).toMatchObject({ place: "m1" });
+    });
+    first.unmount();
+    renderApp("/mcp/missing");
+    expect(await screen.findByText(/There is no MCP server with this name/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to MCP servers" })).toHaveAttribute("href", "/mcp");
+  });
+});

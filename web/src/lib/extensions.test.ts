@@ -84,6 +84,8 @@ describe("isMasked", () => {
   it("knows a masked value", () => {
     expect(isMasked("••••")).toBe(true);
     expect(isMasked("••••abcd")).toBe(true);
+    expect(isMasked("https://x.example/mcp?key=••••9f2a")).toBe(true);
+    expect(isMasked("--token=••••")).toBe(true);
     expect(isMasked("npx")).toBe(false);
     expect(isMasked("")).toBe(false);
   });
