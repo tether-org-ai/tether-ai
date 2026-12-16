@@ -221,7 +221,8 @@ def test_a_dry_run_never_pushes_or_deploys() -> None:
 
 def git(repo: Path, *args: str) -> str:
     exe = shutil.which("git")
-    assert exe
+    if exe is None:
+        pytest.skip("git is not installed")
     done = subprocess.run([exe, "-C", str(repo), *args], check=True, capture_output=True, text=True)  # noqa: S603
     return done.stdout.strip()
 
