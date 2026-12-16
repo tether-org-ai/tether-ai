@@ -23,7 +23,7 @@ def uir_schema_text() -> str:
 
 
 def write_or_check(path: Path, text: str, command: str, *, check: bool) -> None:
-    """Write `text` to `path`, or with `check` only compare: exit 1 (and write nothing) when the file is not the same."""
+    """Write `text` to `path`, or with `check` only compare: exit 1, writing nothing, when the file differs."""
     if check:
         if not path.is_file() or path.read_text(encoding="utf-8") != text:
             typer.secho(f"{path} is stale: run `tether dev {command}` and commit it.", fg=typer.colors.RED, err=True)
