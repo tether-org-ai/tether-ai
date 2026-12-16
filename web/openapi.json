@@ -1300,6 +1300,49 @@
         "title": "ScanStatus",
         "type": "object"
       },
+      "SearchFacet": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "SearchFacet",
+        "type": "object"
+      },
+      "SearchFacets": {
+        "description": "What the matches hold, to narrow them by. Each list is counted with every filter but its own, so choosing\none value leaves the others on offer.",
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/SearchFacet"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/SearchFacet"
+            },
+            "title": "Projects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "agents",
+          "projects"
+        ],
+        "title": "SearchFacets",
+        "type": "object"
+      },
       "SearchHit": {
         "properties": {
           "message_id": {
@@ -1333,6 +1376,13 @@
       },
       "SearchResponse": {
         "properties": {
+          "facets": {
+            "$ref": "#/components/schemas/SearchFacets"
+          },
+          "matches": {
+            "title": "Matches",
+            "type": "integer"
+          },
           "problems": {
             "items": {
               "type": "string"
@@ -1358,6 +1408,8 @@
         "required": [
           "query",
           "total",
+          "matches",
+          "facets",
           "results",
           "problems"
         ],
@@ -1373,6 +1425,10 @@
             "title": "Hits",
             "type": "array"
           },
+          "match_count": {
+            "title": "Match Count",
+            "type": "integer"
+          },
           "session": {
             "$ref": "#/components/schemas/SessionSummary"
           },
@@ -1384,7 +1440,8 @@
         "required": [
           "session",
           "hits",
-          "title_match"
+          "title_match",
+          "match_count"
         ],
         "title": "SearchResult",
         "type": "object"

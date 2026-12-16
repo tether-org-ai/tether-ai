@@ -40,7 +40,11 @@ const SCREENS: Record<Screen, ScreenSpec> = {
     quiet: true,
     masks: [[253, 161, 851, 919]],
   },
-  search: { board: "05-search.html", route: `/search?q=${encodeURIComponent(SEARCH_QUERY)}` },
+  search: {
+    board: "05-search.html",
+    route: `/search?q=${encodeURIComponent(`${SEARCH_QUERY} after:2026-11-01`)}`,
+    quiet: true,
+  },
   skills: { board: "06-skills.html", route: "/skills/frontend-design" },
   mcp: { board: "07-mcp-servers-copy-preview.html", route: "/mcp" },
   accounts: { board: "08-accounts.html", route: "/accounts" },
@@ -56,7 +60,7 @@ const SCREENS: Record<Screen, ScreenSpec> = {
 export const PARITY_BUDGET: Record<Screen, number> = {
   sessions: 0.017,
   viewer: 0.028,
-  search: 1,
+  search: 0.004,
   skills: 1,
   mcp: 1,
   accounts: 1,

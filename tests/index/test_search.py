@@ -92,6 +92,61 @@ def test_only_the_best_three_hits_of_a_session_are_kept(repo: Repo) -> None:
     assert len(page.results[0].hits) == 3
 
 
+def test_a_session_says_how_many_of_its_messages_match_not_only_the_three_it_shows(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/w", 1), *[f"needle number {i}" for i in range(8)])
+    add(repo, session("claude", "claude:a", "s2", "Two", "/w", 2), "one needle here", "and nothing else")
+    page = Search(repo.conn).run(parse("needle"))
+    by_key = {r.session.ref.native_id: r for r in page.results}
+    assert [len(by_key["s1"].hits), by_key["s1"].matches] == [3, 8]
+    assert [len(by_key["s2"].hits), by_key["s2"].matches] == [1, 1]
+    assert page.matches == 9
+
+
+def test_the_matches_in_all_cover_every_session_not_just_the_page_asked_for(repo: Repo) -> None:
+    for number in range(3):
+        add(repo, session("claude", "claude:a", f"s{number}", "T", "/w", number), "needle one", "needle two")
+    first = Search(repo.conn).run(parse("needle"), limit=1)
+    assert len(first.results) == 1
+    assert first.total == 3
+    assert first.matches == 6
+
+
+def test_a_title_match_with_no_text_hit_counts_no_matches(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "Needle title", "/w", 1), "something else")
+    page = Search(repo.conn).run(parse("needle"))
+    assert [(r.title_match, r.matches) for r in page.results] == [(True, 0)]
+    assert page.matches == 0
+
+
+def test_facets_count_the_matches_by_agent_and_by_project(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/code/billing-api", 1), "needle a", "needle b", "needle c")
+    add(repo, session("claude", "claude:a", "s2", "Two", "/code/gateway", 2), "needle d")
+    add(repo, session("codex", "codex:a", "s3", "Three", "/code/billing-api", 3), "needle e", "needle f")
+    page = Search(repo.conn).run(parse("needle"))
+    assert [(f.value, f.count) for f in page.agents] == [("claude", 4), ("codex", 2)]
+    assert [(f.value, f.count) for f in page.projects] == [("billing-api", 5), ("gateway", 1)]
+
+
+def test_a_facet_ignores_its_own_filter_so_the_other_choices_stay_on_offer(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "One", "/code/billing-api", 1), "needle a", "needle b")
+    add(repo, session("codex", "codex:a", "s2", "Two", "/code/gateway", 2), "needle c")
+    only_codex = Search(repo.conn).run(parse("needle agent:codex"))
+    assert keys(only_codex) == ["s2"]
+    assert [(f.value, f.count) for f in only_codex.agents] == [("claude", 2), ("codex", 1)]
+    assert [(f.value, f.count) for f in only_codex.projects] == [("gateway", 1)]
+    only_gateway = Search(repo.conn).run(parse("needle project:gateway"))
+    assert [(f.value, f.count) for f in only_gateway.projects] == [("billing-api", 2), ("gateway", 1)]
+    assert [(f.value, f.count) for f in only_gateway.agents] == [("codex", 1)]
+
+
+def test_a_session_with_no_text_match_counts_once_in_the_facets(repo: Repo) -> None:
+    add(repo, session("claude", "claude:a", "s1", "Needle title", "/code/billing-api", 1), "something else")
+    assert [(f.value, f.count) for f in Search(repo.conn).run(parse("needle")).agents] == [("claude", 1)]
+    add(repo, session("codex", "codex:a", "s2", "Plain", "/code/gateway", 2), "x")
+    by_filter = Search(repo.conn).run(parse("agent:claude agent:codex"))
+    assert sorted((f.value, f.count) for f in by_filter.agents) == [("claude", 1), ("codex", 1)]
+
+
 def test_filters_narrow_the_sessions(repo: Repo) -> None:
     add(repo, session("claude", "claude:a", "c1", "C", "/work/Billing-API", 10, "u1"), "deploy the service")
     add(repo, session("codex", "codex:a", "x1", "X", "/work/etl", 40, "u2"), "deploy the service")

@@ -50,3 +50,25 @@ export function buildQuery(query: ParsedQuery, without?: Filter): string {
   const filters = kept.map((f) => (/\s/.test(f.value) ? `${f.key}:"${f.value}"` : `${f.key}:${f.value}`));
   return [...words, ...filters].join(" ");
 }
+
+const FILTER_FIELD = { agent: "agents", project: "projects", role: "roles" } as const;
+
+/** The query with one kind of filter set to exactly these values, whatever it held before. */
+export function withFilter(query: ParsedQuery, key: keyof typeof FILTER_FIELD, values: readonly string[]): string {
+  return buildQuery({ ...query, [FILTER_FIELD[key]]: [...values] });
+}
+
+/**
+ * The query after a choice in the "Narrow results" panel. `options` are the values on offer and `chosen` the ones now
+ * ticked. With no filter of that kind every option counts as ticked, so a filter is only written when it narrows:
+ * all ticked, or none, leave it out.
+ */
+export function withChoice(
+  query: ParsedQuery,
+  key: keyof typeof FILTER_FIELD,
+  options: readonly string[],
+  chosen: readonly string[],
+): string {
+  const everything = chosen.length === 0 || options.every((option) => chosen.includes(option));
+  return withFilter(query, key, everything ? [] : chosen);
+}

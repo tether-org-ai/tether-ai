@@ -433,6 +433,7 @@ If `meta.schema_version` does not match the code, the app deletes `index.db` and
 - Results are ranked by `bm25()`, grouped by session (best 3 hits per session), with `snippet()` highlights of 12 tokens.
 - Selecting a hit opens the session viewer scrolled to `message_id` (FR-SES-03).
 - Title and path search use `LIKE` on `sessions` and are merged above the text hits.
+- The response also says what the results hold, so the screen can offer to narrow them. Each result has `match_count`, the messages of that session that match (`hits` holds only the best three), and the response has `matches`, the total over all pages, and `facets`: the agents and the project folders of the matches, each with a count (the matching messages, or 1 for a session found only by its title), the biggest first, at most 10. A facet is counted with every filter but its own, so choosing one agent leaves the other agents on offer. The search reads the matches in one scan and cuts snippets and loads session details only for the page asked for, which keeps it under the 500 ms of NFR-PERF-02.
 
 ## 8. Write engine and safety layer
 

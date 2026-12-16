@@ -1,6 +1,7 @@
 const NUMBER = new Intl.NumberFormat("en");
 const DAY = new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric" });
 const MOMENT = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
+const DAY_SHORT = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
 const CLOCK = new Intl.DateTimeFormat("en", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 const STARTED = new Intl.DateTimeFormat("en", {
   month: "short",
@@ -101,6 +102,28 @@ export function formatClock(iso: string): string {
 export function formatStarted(iso: string): string {
   const at = new Date(iso);
   return Number.isNaN(at.getTime()) ? "" : STARTED.format(at);
+}
+
+/** A day as `Nov 27`, and `Nov 27, 2025` when it is not this year. */
+export function formatDay(iso: string, now = Date.now()): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  return at.getFullYear() === new Date(now).getFullYear() ? DAY_SHORT.format(at) : DAY.format(at);
+}
+
+/** A day as a result's facts line writes it: `today`, `yesterday`, then `Nov 27` or `Nov 27, 2025`. */
+export function dayLabel(iso: string, now = Date.now()): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return "";
+  const today = new Date(now);
+  const days = Math.round(
+    (new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime() -
+      new Date(at.getFullYear(), at.getMonth(), at.getDate()).getTime()) /
+      86_400_000,
+  );
+  if (days === 0) return "today";
+  if (days === 1) return "yesterday";
+  return formatDay(iso, now);
 }
 
 /** The last folder of a path, either kind of separator: `/home/me/tether` is `tether`. */

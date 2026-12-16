@@ -22,8 +22,11 @@ export function Shell({ username }: { username: string }) {
   const status = useQuery(systemStatusQuery);
   const events = useEventStream(queryClient);
   const [palette, setPalette] = useState(false);
-  // The design draws a session with its own header band at the very top, without the search bar above it.
-  const inSession = useRouterState({ select: (state) => state.location.pathname.startsWith("/sessions/") });
+  // The design draws a session, and the search screen, with a header band of their own at the very top, without the
+  // shell's search bar above it.
+  const ownHeader = useRouterState({
+    select: (state) => state.location.pathname.startsWith("/sessions/") || state.location.pathname === "/search",
+  });
 
   // Ctrl K (⌘ K on a Mac) opens the palette from anywhere, also while typing in a box.
   useEffect(() => {
@@ -55,7 +58,7 @@ export function Shell({ username }: { username: string }) {
     <div className="flex h-full">
       <Rail />
       <div className="flex min-w-0 flex-1 flex-col">
-        {!inSession && (
+        {!ownHeader && (
           <header className="flex shrink-0 flex-wrap items-center gap-3 border-b border-line bg-surface px-8 py-[14px]">
             <GlobalSearch
               onOpenPalette={() => {

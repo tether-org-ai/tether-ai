@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  dayLabel,
   formatBytes,
   formatClock,
   formatCount,
+  formatDay,
   formatMoment,
   formatStarted,
   formatTokens,
@@ -108,5 +110,33 @@ describe("formatClock and formatStarted", () => {
     expect(formatStarted("2026-12-08T09:12:00Z")).toMatch(/^Dec (7|8|9), \d{2}:\d{2}$/);
     expect(formatClock("nonsense")).toBe("");
     expect(formatStarted("nonsense")).toBe("");
+  });
+});
+
+describe("dayLabel", () => {
+  const noon = (iso: string) => `${iso}T12:00:00`;
+  const now = new Date(noon("2026-12-16")).getTime();
+
+  it("says today and yesterday in words, an older day as Nov 27, and adds the year from another year", () => {
+    expect(dayLabel(noon("2026-12-16"), now)).toBe("today");
+    expect(dayLabel(noon("2026-12-15"), now)).toBe("yesterday");
+    expect(dayLabel(noon("2026-11-27"), now)).toBe("Nov 27");
+    expect(dayLabel(noon("2025-11-27"), now)).toBe("Nov 27, 2025");
+    expect(dayLabel("nonsense", now)).toBe("");
+  });
+
+  it("goes by the calendar day, not by 24 hours", () => {
+    const lateEvening = new Date("2026-12-16T23:30:00").getTime();
+    expect(dayLabel("2026-12-16T00:10:00", lateEvening)).toBe("today");
+    expect(dayLabel("2026-12-15T23:50:00", lateEvening)).toBe("yesterday");
+  });
+});
+
+describe("formatDay", () => {
+  it("writes a day as Nov 1, with the year only from another year", () => {
+    const now = new Date("2026-12-16T12:00:00").getTime();
+    expect(formatDay("2026-11-01T12:00:00", now)).toBe("Nov 1");
+    expect(formatDay("2025-11-01T12:00:00", now)).toBe("Nov 1, 2025");
+    expect(formatDay("nonsense", now)).toBe("");
   });
 });

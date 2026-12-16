@@ -35,6 +35,8 @@ class SearchResult(BaseModel):
     hits: list[SearchHit]
     title_match: bool
     """The session was found by its title or folder, not only by message text."""
+    match_count: int
+    """How many of the session's messages match. `hits` holds only the best few of them."""
 
 
 class QueryTerm(BaseModel):
@@ -55,9 +57,28 @@ class ParsedQuery(BaseModel):
     """Whose messages the words are looked for in: `user`, `assistant` or `tool`. Empty means everyone's."""
 
 
+class SearchFacet(BaseModel):
+    value: str
+    count: int
+    """The matching messages, or the sessions found by title alone, that have this value."""
+
+
+class SearchFacets(BaseModel):
+    """What the matches hold, to narrow them by. Each list is counted with every filter but its own, so choosing
+    one value leaves the others on offer."""
+
+    agents: list[SearchFacet]
+    """Agent ids, the biggest first."""
+    projects: list[SearchFacet]
+    """Folder names, the biggest first."""
+
+
 class SearchResponse(BaseModel):
     query: ParsedQuery
     total: int
+    matches: int
+    """The matching messages in all the sessions found, over every page."""
+    facets: SearchFacets
     results: list[SearchResult]
     problems: list[str]
     """Parts of the query that were ignored, such as a filter with a bad date."""
@@ -81,6 +102,7 @@ def run_search(conn: sqlite3.Connection, q: str, limit: int = 50, offset: int = 
                 for h in r.hits
             ],
             title_match=r.title_match,
+            match_count=r.matches,
         )
         for r in page.results
         if r.session.key in listed
@@ -93,7 +115,18 @@ def run_search(conn: sqlite3.Connection, q: str, limit: int = 50, offset: int = 
         after=query.after,
         roles=list(query.roles),
     )
-    return SearchResponse(query=parsed, total=page.total, results=results, problems=list(page.problems))
+    facets = SearchFacets(
+        agents=[SearchFacet(value=f.value, count=f.count) for f in page.agents],
+        projects=[SearchFacet(value=f.value, count=f.count) for f in page.projects],
+    )
+    return SearchResponse(
+        query=parsed,
+        total=page.total,
+        matches=page.matches,
+        facets=facets,
+        results=results,
+        problems=list(page.problems),
+    )
 
 
 @router.get("/search")

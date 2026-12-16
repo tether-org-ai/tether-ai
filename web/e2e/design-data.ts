@@ -426,10 +426,24 @@ export const SEARCH = {
     roles: [],
   },
   total: 18,
+  matches: 47,
+  facets: {
+    agents: [
+      { value: "claude", count: 31 },
+      { value: "codex", count: 12 },
+      { value: "cursor", count: 4 },
+    ],
+    projects: [
+      { value: "billing-api", count: 29 },
+      { value: "gateway", count: 14 },
+      { value: "mobile-app", count: 4 },
+    ],
+  },
   results: [
     {
       session: session(0),
       title_match: false,
+      match_count: 9,
       hits: [
         {
           message_id: "m1",
@@ -458,8 +472,9 @@ export const SEARCH = {
       ],
     },
     {
-      session: { ...session(1), title: "Rotate API keys for the gateway" },
+      session: { ...session(1), title: "Rotate API keys for the gateway", updated_at: "2026-11-27T16:40:00Z" },
       title_match: false,
+      match_count: 6,
       hits: [
         {
           message_id: "m9",
@@ -471,6 +486,29 @@ export const SEARCH = {
             [" "],
             ["token", true],
             [" can still exchange it once."],
+          ),
+        },
+      ],
+    },
+    {
+      session: {
+        ...session(SESSIONS.length - 1),
+        title: "Explain the mobile login flow",
+        updated_at: "2026-11-12T10:03:00Z",
+      },
+      title_match: false,
+      match_count: 2,
+      hits: [
+        {
+          message_id: "m2",
+          role: "user",
+          timestamp: "2026-11-12T10:03:00Z",
+          snippet: segments(
+            ["Draw the sequence from app start to the first API call, including when the "],
+            ["refresh", true],
+            [" "],
+            ["token", true],
+            [" is read from the keychain."],
           ),
         },
       ],

@@ -139,9 +139,15 @@ function world(signedIn = true, setupRequired = false, extra: Record<string, () 
           roles: [],
         },
         total: 1,
+        matches: 1,
+        facets: {
+          agents: [{ value: "claude", count: 1 }],
+          projects: [{ value: "tether", count: 1 }],
+        },
         results: [
           {
             session,
+            match_count: 1,
             hits: [
               {
                 message_id: "m1",
