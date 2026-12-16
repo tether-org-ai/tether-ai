@@ -253,7 +253,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 6.5.1 | [ ] Shared output helpers: `rich` tables, `--json` everywhere, exit codes, key prefixes of 6 or more characters | 🤖 | prefix and exit-code tests |
+| 6.5.1 | [x] Shared output helpers: `rich` tables, `--json` everywhere, exit codes, key prefixes of 6 or more characters | 🤖 | prefix and exit-code tests |
 | 6.5.2 | [ ] `tether init`, `doctor` (versions, paths, watcher, unverified formats), `index rebuild` | 🤖 | runs against the fixture home |
 | 6.5.3 | [ ] `tether list`, `search`, `show`, `export` | 🤖 | same results as the API |
 | 6.5.4 | [ ] `tether skills list\|show`, `mcp list\|show`, `accounts list\|label` | 🤖 | secrets masked in output |
