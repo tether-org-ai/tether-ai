@@ -1,6 +1,7 @@
 """A signed-in API over the scrubbed Claude fixture home, for the tests of the read endpoints."""
 
 from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,12 +25,9 @@ class Api:
     home: Path
 
 
-@pytest.fixture
-def api_over_fixtures(fixture_home: Callable[..., Path], tmp_path: Path) -> Iterator[Api]:
-    """The app with the Claude adapter on the fixture home, scanned once, with the admin signed in."""
-    home = fixture_home("claude/2.1.339")
-    adapter = ClaudeAdapter(home=home, env={}, platform="linux")
-    registry = Registry(adapters={"claude": LoadedAdapter("claude", adapter, set(adapter.capabilities))})
+@contextmanager
+def signed_in_api(registry: Registry, tmp_path: Path, home: Path | None = None) -> Iterator[Api]:
+    """The app over `registry`, scanned once, with the admin signed in."""
     services = build_services(Settings(home=tmp_path / "tether-home"), registry)
     history_db.migrate(services.data.history_db, "0.0.0")
     with services.history() as conn:
@@ -43,4 +41,14 @@ def api_over_fixtures(fixture_home: Callable[..., Path], tmp_path: Path) -> Iter
     with TestClient(app, base_url="http://localhost") as client:
         app.state.auth.passwords = CHEAP
         assert client.post("/api/auth/login", json={"username": "yasser", "password": GOOD}).status_code == 200
-        yield Api(client, services, home)
+        yield Api(client, services, home or tmp_path)
+
+
+@pytest.fixture
+def api_over_fixtures(fixture_home: Callable[..., Path], tmp_path: Path) -> Iterator[Api]:
+    """The app with the Claude adapter on the fixture home, scanned once, with the admin signed in."""
+    home = fixture_home("claude/2.1.339")
+    adapter = ClaudeAdapter(home=home, env={}, platform="linux")
+    registry = Registry(adapters={"claude": LoadedAdapter("claude", adapter, set(adapter.capabilities))})
+    with signed_in_api(registry, tmp_path, home) as api:
+        yield api

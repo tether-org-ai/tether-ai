@@ -10,9 +10,12 @@ from pydantic import BaseModel
 from tether.api.deps import IndexDep, ServicesDep
 from tether.api.errors import ApiError
 from tether.domain.identity import AGENT_NAMES
+from tether.domain.uir import Block, ImageBlock, UIRMessage, Usage
+from tether.domain.uir_rules import active_path
 from tether.index import listing
 from tether.index.listing import PAGE_SIZE, BadCursor, Listed, SortKey
 from tether.index.query import Query as SearchQuery
+from tether.services.reader import SessionUnreadable
 
 router = APIRouter(tags=["sessions"])
 
@@ -139,4 +142,86 @@ def get_session(key: str, conn: IndexDep, services: ServicesDep) -> SessionDetai
         **summary_of(item).model_dump(),
         resume_command=resume,
         sources=[SourceFile(role=s.role, path=s.path) for s in meta.sources],
+    )
+
+
+MESSAGE_PAGE = 200
+
+
+class MessageOut(BaseModel):
+    """One message of the active path, as the viewer draws it. The agent's own raw record is never sent."""
+
+    id: str
+    parent_id: str | None
+    role: Literal["user", "assistant", "system", "tool"]
+    timestamp: datetime | None
+    model: str | None
+    surface: str | None
+    blocks: list[Block]
+    usage: Usage | None
+    other_branches: int
+    """How many other branches leave the same parent: the viewer shows a "N other branches" marker."""
+
+
+class MessagePage(BaseModel):
+    items: list[MessageOut]
+    total: int
+    """Messages on the active path, over all pages."""
+    offset: int
+    next_offset: int | None
+    prev_offset: int | None
+    focus: str | None
+    """With `around`, the id of the message the page was cut around, so the screen can scroll to it."""
+
+
+def _out(message: UIRMessage, siblings: dict[str | None, int]) -> MessageOut:
+    blocks = [b.model_copy(update={"data_b64": None}) if isinstance(b, ImageBlock) else b for b in message.blocks]
+    return MessageOut(
+        id=message.id,
+        parent_id=message.parent_id,
+        role=message.role,
+        timestamp=message.timestamp,
+        model=message.model,
+        surface=message.surface,
+        blocks=blocks,
+        usage=message.usage,
+        other_branches=max(0, siblings.get(message.parent_id, 1) - 1),
+    )
+
+
+@router.get("/sessions/{key}/messages")
+def get_messages(
+    key: str,
+    conn: IndexDep,
+    services: ServicesDep,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MESSAGE_PAGE)] = MESSAGE_PAGE,
+    around: Annotated[str | None, Query(description="Return the page that holds this message id")] = None,
+) -> MessagePage:
+    item = listing.get_listed(conn, key)
+    if item is None:
+        raise ApiError("NOT_FOUND", "There is no session with this key.")
+    try:
+        session = services.reader.read(item.meta)
+    except SessionUnreadable as exc:
+        raise ApiError("SESSION_UNREADABLE", str(exc)) from None
+    path = active_path(session)
+    focus: str | None = None
+    if around is not None:
+        index = next((i for i, m in enumerate(path) if m.id == around), None)
+        if index is None:
+            raise ApiError("NOT_FOUND", "That message is not on the session's active path.")
+        offset, focus = index // limit * limit, around
+    siblings: dict[str | None, int] = {}
+    for message in session.messages:
+        siblings[message.parent_id] = siblings.get(message.parent_id, 0) + 1
+    chunk = path[offset : offset + limit]
+    end = offset + len(chunk)
+    return MessagePage(
+        items=[_out(m, siblings) for m in chunk],
+        total=len(path),
+        offset=offset,
+        next_offset=end if end < len(path) else None,
+        prev_offset=max(0, offset - limit) if offset > 0 else None,
+        focus=focus,
     )

@@ -242,7 +242,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 |---|---|---|---|
 | 6.4.1 | [x] `GET /api/system/status`: version, adapters, agent versions, warnings (untested versions, unreadable formats), index state | 🤖 | schema and fixture tests |
 | 6.4.2 | [x] `GET /api/sessions` with filters, sorting and cursor paging; `GET /api/sessions/{key}` | 🤖 | paging is stable while the index changes |
-| 6.4.3 | [ ] `GET /api/sessions/{key}/messages`: active path, pages of 200, `around=<message_id>` | 🤖 | a long fixture pages correctly and jumps to a message |
+| 6.4.3 | [x] `GET /api/sessions/{key}/messages`: active path, pages of 200, `around=<message_id>` | 🤖 | a long fixture pages correctly and jumps to a message |
 | 6.4.4 | [ ] `GET /api/sessions/{key}/export`: Markdown and UIR JSON | 🤖 | a round trip of the UIR; Markdown snapshot |
 | 6.4.5 | [ ] `GET /api/search` over the search module, with problems reported | 🤖 | filter and snippet tests through HTTP |
 | 6.4.6 | [ ] `GET /api/skills` and `/api/mcp` as matrices per config file, secrets masked, `POST /api/mcp/reveal` one value at a time and logged | 🤖 | no secret in any response except a reveal |

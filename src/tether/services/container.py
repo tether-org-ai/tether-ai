@@ -21,6 +21,7 @@ from tether.infra.datadir import DataDir
 from tether.infra.settings import Settings
 from tether.services.events import EventBus
 from tether.services.jobs import JobRunner
+from tether.services.reader import SessionReader
 from tether.services.scanner import Scanner
 
 
@@ -33,9 +34,11 @@ class Services:
     gates: dict[str, Gate] = field(default_factory=dict)
     """Each adapter's version check, by adapter id (NFR-COMP-01)."""
     jobs: JobRunner = field(init=False)
+    reader: SessionReader = field(init=False)
 
     def __post_init__(self) -> None:
         self.jobs = JobRunner(self.bus)
+        self.reader = SessionReader(self.registry)
 
     @contextmanager
     def index(self) -> Iterator[sqlite3.Connection]:
