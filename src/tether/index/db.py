@@ -7,8 +7,12 @@ from tether.index.schema import PRAGMAS, SCHEMA_VERSION, TABLES
 
 
 def connect(path: Path) -> sqlite3.Connection:
-    """A connection with the cache's settings. Statements run in autocommit unless the caller opens a transaction."""
-    conn = sqlite3.connect(path, isolation_level=None)
+    """A connection with the cache's settings. Statements run in autocommit unless the caller opens a transaction.
+
+    One owner uses a connection at a time, but not always the thread that opened it: the web framework opens a request's
+    connection in one worker thread and runs the endpoint in another.
+    """
+    conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
     try:
         conn.row_factory = sqlite3.Row
         for pragma in PRAGMAS:
