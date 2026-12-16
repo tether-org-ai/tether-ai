@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Outlet, useRouter } from "@tanstack/react-router";
 import { List, Search } from "lucide-react";
+import { useEffect, useState } from "react";
 
 import { signOut, systemStatusQuery } from "../../lib/auth";
 import { useEventStream } from "../../lib/events";
@@ -9,6 +10,8 @@ import { describeError } from "../../lib/problem";
 import { Badge } from "../ui/badge";
 import mark from "../../tether-mark.svg";
 import { AccountMenu } from "./account-menu";
+import { CommandPalette } from "./command-palette";
+import { GlobalSearch } from "./global-search";
 import { Alerts } from "./alerts";
 
 /** The screens in the rail, in order. A phase that adds a screen adds a line here. */
@@ -24,6 +27,21 @@ export function Shell({ username }: { username: string }) {
   const toast = useToast();
   const status = useQuery(systemStatusQuery);
   const events = useEventStream(queryClient);
+  const [palette, setPalette] = useState(false);
+
+  // Ctrl K (⌘ K on a Mac) opens the palette from anywhere, also while typing in a box.
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPalette((open) => !open);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
 
   async function leave() {
     try {
@@ -61,6 +79,11 @@ export function Shell({ username }: { username: string }) {
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-12 shrink-0 items-center justify-end gap-3 border-b border-border bg-surface px-4">
+          <GlobalSearch
+            onOpenPalette={() => {
+              setPalette(true);
+            }}
+          />
           {status.data?.read_only === true && <Badge tone="warn">Read-only</Badge>}
           <AccountMenu
             username={username}
@@ -69,6 +92,7 @@ export function Shell({ username }: { username: string }) {
             }}
           />
         </header>
+        <CommandPalette open={palette} onOpenChange={setPalette} />
         <Alerts warnings={status.data?.warnings ?? []} unreachable={status.isError} eventsLost={events === "lost"} />
         <main className="min-h-0 flex-1 overflow-auto p-6">
           <Outlet />
