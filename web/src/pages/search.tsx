@@ -113,7 +113,7 @@ export function SearchPage({ q, onSearch }: SearchPageProps) {
   return (
     <div className="mx-auto flex max-w-4xl flex-col gap-4">
       <h1 className="text-xl font-semibold">Search</h1>
-      <form role="search" onSubmit={submit} className="flex gap-2">
+      <form role="search" aria-label="Search sessions" onSubmit={submit} className="flex gap-2">
         <label className="sr-only" htmlFor="search-box">
           Search sessions
         </label>

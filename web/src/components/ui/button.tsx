@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 
 import { cn } from "../../lib/cn";
 
@@ -11,7 +11,7 @@ const variants: Record<Variant, string> = {
   danger: "bg-danger text-accent-text hover:opacity-90",
 };
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends ComponentProps<"button"> {
   variant?: Variant;
   /** Shows a busy state and ignores clicks, so a form cannot be sent twice. */
   busy?: boolean;

@@ -307,10 +307,10 @@ Phases: 7.1 shell, setup and sign-in · 7.2 sessions list and viewer · 7.3 sear
 
 | # | Task | Owner | Done when |
 |---|---|---|---|
-| 7.5.1 | [ ] `/accounts` one card per profile with its label editable in place | 🤖 | test saves a label |
-| 7.5.2 | [ ] `/settings` with the Account tab (username, password change, active sessions, end one, sign out everywhere) and the paths and profiles shown read-only | 🤖 | tests of each account action |
-| 7.5.3 | [ ] `/welcome` first run (agents found, profiles, labels, warnings) and `/history` with its release 1 empty state | 🤖 | tests of both |
-| 7.5.4 | [ ] Accessibility: every screen reachable by keyboard, focus kept in dialogs, an `axe` check on each screen | 🤖 | `axe` finds no violation |
+| 7.5.1 | [x] `/accounts` one card per profile with its label editable in place | 🤖 | test saves a label |
+| 7.5.2 | [x] `/settings` with the Account tab (username, password change, active sessions, end one, sign out everywhere) and the paths and profiles shown read-only | 🤖 | tests of each account action |
+| 7.5.3 | [x] `/welcome` first run (agents found, profiles, labels, warnings) and `/history` with its release 1 empty state | 🤖 | tests of both |
+| 7.5.4 | [x] Accessibility: every screen reachable by keyboard, focus kept in dialogs, an `axe` check on each screen | 🤖 | `axe` finds no violation |
 
 ## Tier 8 · Release v0.1
 

@@ -15,12 +15,16 @@ import { Shell } from "./components/shell/shell";
 import { authStatusQuery } from "./lib/auth";
 import { Login } from "./pages/login";
 import { parseSessionSearch } from "./lib/sessions";
+import { AccountsPage } from "./pages/accounts";
 import { McpDetailPage, McpPage } from "./pages/mcp";
+import { HistoryPage } from "./pages/history";
+import { SettingsPage } from "./pages/settings";
 import { SkillDetailPage, SkillsPage } from "./pages/skills";
 import { SearchPage } from "./pages/search";
 import { SessionViewer } from "./pages/session-viewer";
 import { Sessions } from "./pages/sessions";
 import { Setup } from "./pages/setup";
+import { WelcomePage } from "./pages/welcome";
 
 export interface RouterContext {
   queryClient: QueryClient;
@@ -155,10 +159,30 @@ const mcpServerRoute = createRoute({
   },
 });
 
+const accountsRoute = createRoute({ getParentRoute: () => shellRoute, path: "/accounts", component: AccountsPage });
+
+const settingsRoute = createRoute({ getParentRoute: () => shellRoute, path: "/settings", component: SettingsPage });
+
+const historyRoute = createRoute({ getParentRoute: () => shellRoute, path: "/history", component: HistoryPage });
+
+const welcomeRoute = createRoute({ getParentRoute: () => shellRoute, path: "/welcome", component: WelcomePage });
+
 const routeTree = rootRoute.addChildren([
   setupRoute,
   loginRoute,
-  shellRoute.addChildren([sessionsRoute, sessionRoute, searchRoute, skillsRoute, skillRoute, mcpRoute, mcpServerRoute]),
+  shellRoute.addChildren([
+    sessionsRoute,
+    sessionRoute,
+    searchRoute,
+    skillsRoute,
+    skillRoute,
+    mcpRoute,
+    mcpServerRoute,
+    accountsRoute,
+    historyRoute,
+    settingsRoute,
+    welcomeRoute,
+  ]),
 ]);
 
 /** The router. Tests pass a memory history so they can start at any address. */

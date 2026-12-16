@@ -5,12 +5,10 @@ import { useState, type SubmitEvent } from "react";
 import { AuthCard } from "../components/auth-card";
 import { Button } from "../components/ui/button";
 import { Field } from "../components/ui/field";
+import { PasswordMeter } from "../components/ui/password-meter";
 import { createAdmin } from "../lib/auth";
 import { ApiError, describeError } from "../lib/problem";
 import { codeFromHash } from "../lib/setup-link";
-import { passwordStrength } from "../lib/strength";
-
-const METER_TONE = ["bg-danger", "bg-danger", "bg-warn", "bg-ok", "bg-ok"] as const;
 
 export function Setup() {
   const router = useRouter();
@@ -28,7 +26,6 @@ export function Setup() {
   const [failure, setFailure] = useState<string | undefined>();
   const [alreadySetUp, setAlreadySetUp] = useState(false);
   const [busy, setBusy] = useState(false);
-  const strength = passwordStrength(password, username);
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -42,7 +39,7 @@ export function Setup() {
     try {
       await createAdmin(code.trim(), username.trim(), password);
       queryClient.clear();
-      await router.navigate({ to: "/" });
+      await router.navigate({ to: "/welcome" });
     } catch (error) {
       if (error instanceof ApiError && error.code === "SETUP_CODE_INVALID") {
         setErrors({ code: error.message });
@@ -112,23 +109,7 @@ export function Setup() {
             autoComplete="new-password"
             required
           />
-          <div
-            role="meter"
-            aria-label="Password strength"
-            aria-valuemin={0}
-            aria-valuemax={4}
-            aria-valuenow={strength.score}
-            aria-valuetext={strength.label}
-            className="flex items-center gap-2 text-xs text-muted"
-          >
-            <span className="h-1.5 flex-1 overflow-hidden rounded bg-surface-2">
-              <span
-                className={`block h-full ${METER_TONE[strength.score]}`}
-                style={{ width: `${String((strength.score + 1) * 20)}%` }}
-              />
-            </span>
-            <span>{strength.label}</span>
-          </div>
+          <PasswordMeter password={password} username={username} />
         </div>
         <Field
           label="Password again"
