@@ -8,19 +8,43 @@ export class ApiError extends Error {
   readonly requestId: string | undefined;
   /** Seconds to wait before trying again, from `Retry-After` (sign-in back-off). */
   readonly retryAfter: number | undefined;
+  /** What was wrong with each field of a request, by field name (`password`, `username`...). */
+  readonly fieldErrors: Readonly<Record<string, string>>;
 
-  constructor(init: { status: number; code: string; message: string; requestId?: string; retryAfter?: number }) {
+  constructor(init: {
+    status: number;
+    code: string;
+    message: string;
+    requestId?: string;
+    retryAfter?: number;
+    fieldErrors?: Record<string, string>;
+  }) {
     super(init.message);
     this.name = "ApiError";
     this.status = init.status;
     this.code = init.code;
     this.requestId = init.requestId;
     this.retryAfter = init.retryAfter;
+    this.fieldErrors = init.fieldErrors ?? {};
   }
 }
 
 function text(value: unknown): string | undefined {
   return typeof value === "string" && value !== "" ? value : undefined;
+}
+
+/** `errors: [{loc: ["body", "password"], message}]` of a problem document, as `{password: message}`. */
+function fieldErrorsOf(problem: Record<string, unknown>): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!Array.isArray(problem.errors)) return out;
+  for (const item of problem.errors as unknown[]) {
+    if (typeof item !== "object" || item === null) continue;
+    const { loc, message } = item as { loc?: unknown; message?: unknown };
+    const path: unknown[] = Array.isArray(loc) ? (loc as unknown[]) : [];
+    const field = path[path.length - 1];
+    if (typeof field === "string" && typeof message === "string" && !(field in out)) out[field] = message;
+  }
+  return out;
 }
 
 /** Make an `ApiError` from whatever the server sent: a problem document, some other body, or nothing. */
@@ -33,6 +57,7 @@ export function toApiError(status: number, body: unknown, response?: Response): 
     message: text(problem.detail) ?? text(problem.title) ?? `The server answered ${String(status)}.`,
     requestId: text(problem.request_id),
     retryAfter: Number.isFinite(retry) && retry > 0 ? retry : undefined,
+    fieldErrors: fieldErrorsOf(problem),
   });
 }
 

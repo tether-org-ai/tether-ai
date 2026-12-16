@@ -5,24 +5,91 @@ import {
   createRoute,
   createRouter,
   Outlet,
+  redirect,
   type RouterHistory,
 } from "@tanstack/react-router";
 
-import { Home } from "./pages/home";
+import { makeQueryClient } from "./lib/query";
+import { Shell } from "./components/shell/shell";
+import { authStatusQuery } from "./lib/auth";
+import { Login } from "./pages/login";
+import { Sessions } from "./pages/sessions";
+import { Setup } from "./pages/setup";
 
 export interface RouterContext {
   queryClient: QueryClient;
 }
 
+/** Leave the route for another one. TanStack Router's way is to throw a redirect; it is not an Error object. */
+function go(to: "/" | "/login" | "/setup"): never {
+  // eslint-disable-next-line @typescript-eslint/only-throw-error
+  throw redirect({ to });
+}
+
 const rootRoute = createRootRouteWithContext<RouterContext>()({ component: () => <Outlet /> });
 
-const homeRoute = createRoute({ getParentRoute: () => rootRoute, path: "/", component: Home });
+/** /setup: only while there is no admin. */
+const setupRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/setup",
+  beforeLoad: async ({ context }) => {
+    const status = await context.queryClient.query(authStatusQuery);
+    if (!status.setup_required) go(status.authenticated ? "/" : "/login");
+  },
+  component: Setup,
+});
 
-const routeTree = rootRoute.addChildren([homeRoute]);
+/** /login: not while there is no admin, and not when already signed in. */
+const loginRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/login",
+  beforeLoad: async ({ context }) => {
+    const status = await context.queryClient.query(authStatusQuery);
+    if (status.setup_required) go("/setup");
+    if (status.authenticated) go("/");
+  },
+  component: Login,
+});
+
+/** Every screen inside the shell needs a sign-in. The status is asked on each navigation, so an ended sign-in is noticed. */
+const shellRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "shell",
+  beforeLoad: async ({ context }) => {
+    const status = await context.queryClient.query(authStatusQuery);
+    if (status.setup_required) go("/setup");
+    if (!status.authenticated || status.username === null) go("/login");
+    return { username: status.username };
+  },
+  component: function ShellScreen() {
+    const { username } = shellRoute.useRouteContext();
+    return <Shell username={username} />;
+  },
+});
+
+const sessionsRoute = createRoute({ getParentRoute: () => shellRoute, path: "/", component: Sessions });
+
+const routeTree = rootRoute.addChildren([setupRoute, loginRoute, shellRoute.addChildren([sessionsRoute])]);
 
 /** The router. Tests pass a memory history so they can start at any address. */
 export function createAppRouter(queryClient: QueryClient, history?: RouterHistory) {
   return createRouter({ routeTree, context: { queryClient }, ...(history ? { history } : {}) });
+}
+
+/**
+ * The query client and the router, wired together: a query refused because the sign-in ended (idle, signed out in
+ * another tab, password reset) clears what was loaded and goes to the sign-in screen.
+ */
+export function createApp(options: { history?: RouterHistory; retries?: number } = {}) {
+  const queryClient = makeQueryClient({
+    ...(options.retries === undefined ? {} : { retries: options.retries }),
+    onSignedOut: () => {
+      queryClient.clear();
+      void router.navigate({ to: "/login" });
+    },
+  });
+  const router = createAppRouter(queryClient, options.history);
+  return { queryClient, router };
 }
 
 export function memoryHistory(path: string): RouterHistory {

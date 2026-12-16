@@ -29,6 +29,21 @@ describe("toApiError", () => {
     expect(toApiError(418, null).code).toBe("REQUEST_FAILED");
   });
 
+  it("reads the error of each field", () => {
+    const error = toApiError(422, {
+      code: "INVALID_REQUEST",
+      errors: [
+        { loc: ["body", "password"], message: "Use at least 12 characters." },
+        { loc: ["body", "password"], message: "a second message for the same field is ignored" },
+        { loc: ["body", "username"], message: "Too long." },
+        { loc: [], message: "no field" },
+        "not an object",
+      ],
+    });
+    expect(error.fieldErrors).toEqual({ password: "Use at least 12 characters.", username: "Too long." });
+    expect(toApiError(500, {}).fieldErrors).toEqual({});
+  });
+
   it("ignores a Retry-After that is not a positive number", () => {
     expect(toApiError(429, {}, new Response(null, { headers: { "retry-after": "soon" } })).retryAfter).toBeUndefined();
     expect(toApiError(429, {}, new Response(null, { headers: { "retry-after": "0" } })).retryAfter).toBeUndefined();
