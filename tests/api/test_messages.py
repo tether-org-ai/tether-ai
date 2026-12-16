@@ -17,6 +17,7 @@ from tether.domain.uir import (
     UIRSession,
     UIRSource,
 )
+from tether.index.listing import get_listed
 
 START = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
 LONG = 450
@@ -187,3 +188,35 @@ def test_a_real_fixture_session_shows_its_messages(api_over_fixtures: Api) -> No
             "thinking",
             "image",
         }
+
+
+def test_export_downloads_markdown_and_the_whole_session_as_uir_json(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    key = client.get("/api/sessions").json()["items"][0]["key"]
+
+    markdown = client.get(f"/api/sessions/{key}/export")
+    assert markdown.status_code == 200
+    assert markdown.headers["content-type"].startswith("text/markdown")
+    assert markdown.headers["content-disposition"].startswith('attachment; filename="')
+    assert markdown.headers["content-disposition"].endswith(f'-{key[:6]}.md"')
+    assert markdown.text.startswith("# ")
+    assert "- **Agent:** Claude" in markdown.text
+
+    uir = client.get(f"/api/sessions/{key}/export", params={"format": "uir"})
+    assert uir.status_code == 200
+    assert uir.headers["content-type"] == "application/json"
+    assert uir.headers["content-disposition"].endswith('.uir.json"')
+    parsed = UIRSession.model_validate_json(uir.text)
+    assert parsed.id == key
+    with api_over_fixtures.services.index() as conn:
+        listed = get_listed(conn, key)
+    assert listed is not None
+    direct = api_over_fixtures.services.reader.read(listed.meta)
+    assert parsed == direct, "the export is the session as the adapter read it"
+
+
+def test_export_refuses_unknown_sessions_and_formats(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    assert client.get("/api/sessions/0000000000000000/export").status_code == 404
+    key = client.get("/api/sessions").json()["items"][0]["key"]
+    assert client.get(f"/api/sessions/{key}/export", params={"format": "pdf"}).status_code == 422

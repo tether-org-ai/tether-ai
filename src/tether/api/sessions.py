@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
+from fastapi.responses import Response
 from pydantic import BaseModel
 
 from tether.api.deps import IndexDep, ServicesDep
@@ -15,6 +16,7 @@ from tether.domain.uir_rules import active_path
 from tether.index import listing
 from tether.index.listing import PAGE_SIZE, BadCursor, Listed, SortKey
 from tether.index.query import Query as SearchQuery
+from tether.services import export
 from tether.services.reader import SessionUnreadable
 
 router = APIRouter(tags=["sessions"])
@@ -225,3 +227,25 @@ def get_messages(
         prev_offset=max(0, offset - limit) if offset > 0 else None,
         focus=focus,
     )
+
+
+@router.get(
+    "/sessions/{key}/export",
+    response_class=Response,
+    responses={200: {"content": {"text/markdown": {}, "application/json": {}}}},
+)
+def export_session(key: str, conn: IndexDep, services: ServicesDep, format: Literal["md", "uir"] = "md") -> Response:
+    """Download a session: `md` is the readable Markdown of the active path, `uir` the whole session as UIR JSON."""
+    item = listing.get_listed(conn, key)
+    if item is None:
+        raise ApiError("NOT_FOUND", "There is no session with this key.")
+    try:
+        session = services.reader.read(item.meta)
+    except SessionUnreadable as exc:
+        raise ApiError("SESSION_UNREADABLE", str(exc)) from None
+    if format == "md":
+        body, media, extension = export.to_markdown(session), "text/markdown; charset=utf-8", "md"
+    else:
+        body, media, extension = export.to_uir_json(session), "application/json", "uir.json"
+    name = export.file_name(session, key, extension)
+    return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
