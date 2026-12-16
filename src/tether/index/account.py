@@ -22,6 +22,15 @@ RESOLVED_PROFILE = """coalesce(
 """SQL for the id of the profile naming a session's account, for a query that names the sessions table `s`."""
 
 
+def unnamed_account(profile: str) -> str:
+    """SQL for the name of the profile aliased `profile` when nothing names its account (no e-mail, display name or
+    label, but an account uuid): "Desktop account" and the uuid's first 8 characters. NULL otherwise."""
+    return (
+        f"CASE WHEN {profile}.email IS NULL AND {profile}.display_name IS NULL AND {profile}.account_uuid IS NOT NULL "
+        f"AND {label_of(profile)} IS NULL THEN 'Desktop account ' || substr({profile}.account_uuid, 1, 8) END"
+    )
+
+
 def label_of(profile: str) -> str:
     """SQL for the label of the profile aliased `profile`, or of another profile of the same account."""
     return (

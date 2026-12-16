@@ -21,7 +21,15 @@ export async function setLabel(profileId: string, label: string | null): Promise
 
 /** What a profile is called on screen: the person's own name for it, else who it belongs to, else where it is. */
 export function accountTitle(account: Account): string {
-  return account.label ?? account.display_name ?? account.email ?? account.root;
+  return account.label ?? account.display_name ?? account.email ?? unnamedAccount(account) ?? account.root;
+}
+
+/**
+ * The name of an account that nothing names (no label, display name or e-mail on file, but an account uuid): the
+ * same "Desktop account" and the uuid's first 8 characters the server gives it in the sessions list and its filter.
+ */
+function unnamedAccount(account: Account): string | undefined {
+  return account.account_uuid ? `Desktop account ${account.account_uuid.slice(0, 8)}` : undefined;
 }
 
 /** The kinds of profile the API names, in words. A kind this list does not know is shown as it is. */
