@@ -1,0 +1,146 @@
+import { useQuery } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useId, useState, type KeyboardEvent } from "react";
+
+import { api } from "../../api/client";
+import { agentName } from "../../lib/agents";
+import { cn } from "../../lib/cn";
+import { useDebounced } from "../../lib/debounce";
+import { projectName, relativeTime } from "../../lib/format";
+import { buildItems, type FoundSession, type PaletteItem } from "../../lib/palette";
+import { unwrap } from "../../lib/problem";
+import { Dialog } from "../ui/dialog";
+
+const PAUSE_MS = 200;
+const SESSIONS_SHOWN = 6;
+
+/** Sessions that match the typed text, for the palette. Its key starts with `search`, so index events refresh it. */
+function useFoundSessions(text: string): FoundSession[] {
+  const typed = useDebounced(text.trim(), PAUSE_MS);
+  const found = useQuery({
+    queryKey: ["search", "palette", typed],
+    enabled: typed.length >= 2,
+    queryFn: async ({ signal }) =>
+      unwrap(await api.GET("/api/search", { params: { query: { q: typed, limit: SESSIONS_SHOWN } }, signal })),
+  });
+  if (typed.length < 2) return [];
+  return (found.data?.results ?? []).map(({ session }) => ({
+    key: session.key,
+    title: session.title,
+    detail: [
+      agentName(session.agent) === session.agent ? session.agent_name : agentName(session.agent),
+      projectName(session.cwd),
+      relativeTime(session.updated_at),
+    ]
+      .filter((part) => part !== "")
+      .join(" · "),
+  }));
+}
+
+/** Ctrl/⌘ K: go to a screen or a session by typing (SDD 13.2). Arrow keys move, Enter goes, Escape closes. */
+export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const navigate = useNavigate();
+  const id = useId();
+  const [text, setText] = useState("");
+  const [active, setActive] = useState(0);
+  const sessions = useFoundSessions(text);
+  const items = buildItems(text, sessions);
+  const current = Math.min(active, items.length - 1);
+
+  function close() {
+    onOpenChange(false);
+    setText("");
+    setActive(0);
+  }
+
+  function go(item: PaletteItem) {
+    close();
+    switch (item.kind) {
+      case "screen":
+        void navigate({ to: item.to });
+        break;
+      case "session":
+        void navigate({ to: "/sessions/$key", params: { key: item.sessionKey } });
+        break;
+      case "search":
+        void navigate({ to: "/search", search: { q: item.q } });
+        break;
+    }
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    const last = items.length - 1;
+    if (event.key === "ArrowDown") setActive(current >= last ? 0 : current + 1);
+    else if (event.key === "ArrowUp") setActive(current <= 0 ? last : current - 1);
+    else if (event.key === "Home") setActive(0);
+    else if (event.key === "End") setActive(last);
+    else if (event.key === "Enter") {
+      const item = items[current];
+      if (item !== undefined) go(item);
+    } else return;
+    event.preventDefault();
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (next) onOpenChange(true);
+        else close();
+      }}
+      title="Go to"
+      className="top-[18%] translate-y-0 p-0"
+    >
+      <div className="-mt-3 flex flex-col">
+        <input
+          role="combobox"
+          aria-label="Go to a screen or a session"
+          aria-expanded
+          aria-controls={`${id}-list`}
+          aria-activedescendant={items[current] === undefined ? undefined : `${id}-${String(current)}`}
+          aria-autocomplete="list"
+          value={text}
+          placeholder="Type a screen or what a session is about"
+          autoComplete="off"
+          spellCheck={false}
+          onChange={(event) => {
+            setText(event.target.value);
+            setActive(0);
+          }}
+          onKeyDown={onKeyDown}
+          className="mx-4 mb-2 h-10 rounded-md border border-border bg-surface px-3 text-sm"
+        />
+        <ul
+          id={`${id}-list`}
+          role="listbox"
+          aria-label="Results"
+          className="max-h-80 overflow-auto border-t border-border p-1"
+        >
+          {items.map((item, index) => (
+            <li
+              key={item.id}
+              id={`${id}-${String(index)}`}
+              role="option"
+              aria-selected={index === current}
+              onMouseMove={() => {
+                setActive(index);
+              }}
+              onClick={() => {
+                go(item);
+              }}
+              className={cn(
+                "flex cursor-pointer items-baseline gap-3 rounded px-3 py-2 text-sm",
+                index === current && "bg-accent-soft",
+              )}
+            >
+              <span className="min-w-0 truncate">{item.label}</span>
+              {item.kind === "session" && <span className="ml-auto shrink-0 text-xs text-muted">{item.detail}</span>}
+              {item.kind === "screen" && <span className="ml-auto shrink-0 text-xs text-muted">Screen</span>}
+            </li>
+          ))}
+          {items.length === 0 && <li className="px-3 py-2 text-sm text-muted">Nothing matches.</li>}
+        </ul>
+      </div>
+    </Dialog>
+  );
+}

@@ -787,6 +787,29 @@ export interface components {
             /** Total */
             total: number;
         };
+        /**
+         * ParsedQuery
+         * @description How the server read the query, so the screen can show its filters as chips and rebuild the query without one.
+         */
+        ParsedQuery: {
+            /** Accounts */
+            accounts: string[];
+            /** After */
+            after: string | null;
+            /** Agents */
+            agents: string[];
+            /** Projects */
+            projects: string[];
+            /** Terms */
+            terms: components["schemas"]["QueryTerm"][];
+        };
+        /** QueryTerm */
+        QueryTerm: {
+            /** Phrase */
+            phrase: boolean;
+            /** Text */
+            text: string;
+        };
         /** RevealRequest */
         RevealRequest: {
             /**
@@ -846,6 +869,7 @@ export interface components {
         SearchResponse: {
             /** Problems */
             problems: string[];
+            query: components["schemas"]["ParsedQuery"];
             /** Results */
             results: components["schemas"]["SearchResult"][];
             /** Total */

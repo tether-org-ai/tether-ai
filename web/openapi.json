@@ -1082,6 +1082,78 @@
         "title": "MessagePage",
         "type": "object"
       },
+      "ParsedQuery": {
+        "description": "How the server read the query, so the screen can show its filters as chips and rebuild the query without one.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "after": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "After"
+          },
+          "agents": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "projects": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "terms": {
+            "items": {
+              "$ref": "#/components/schemas/QueryTerm"
+            },
+            "title": "Terms",
+            "type": "array"
+          }
+        },
+        "required": [
+          "terms",
+          "agents",
+          "accounts",
+          "projects",
+          "after"
+        ],
+        "title": "ParsedQuery",
+        "type": "object"
+      },
+      "QueryTerm": {
+        "properties": {
+          "phrase": {
+            "title": "Phrase",
+            "type": "boolean"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "phrase"
+        ],
+        "title": "QueryTerm",
+        "type": "object"
+      },
       "RevealRequest": {
         "properties": {
           "field": {
@@ -1247,6 +1319,9 @@
             "title": "Problems",
             "type": "array"
           },
+          "query": {
+            "$ref": "#/components/schemas/ParsedQuery"
+          },
           "results": {
             "items": {
               "$ref": "#/components/schemas/SearchResult"
@@ -1260,6 +1335,7 @@
           }
         },
         "required": [
+          "query",
           "total",
           "results",
           "problems"

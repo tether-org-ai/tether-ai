@@ -1,6 +1,7 @@
 """Full-text search over every session (SDD 7.4, FR-SES-03)."""
 
 import sqlite3
+from datetime import date
 from typing import Annotated
 
 from fastapi import APIRouter, Query
@@ -36,7 +37,24 @@ class SearchResult(BaseModel):
     """The session was found by its title or folder, not only by message text."""
 
 
+class QueryTerm(BaseModel):
+    text: str
+    phrase: bool
+    """Written in double quotes: the words must appear together, in this order."""
+
+
+class ParsedQuery(BaseModel):
+    """How the server read the query, so the screen can show its filters as chips and rebuild the query without one."""
+
+    terms: list[QueryTerm]
+    agents: list[str]
+    accounts: list[str]
+    projects: list[str]
+    after: date | None
+
+
 class SearchResponse(BaseModel):
+    query: ParsedQuery
     total: int
     results: list[SearchResult]
     problems: list[str]
@@ -65,7 +83,14 @@ def run_search(conn: sqlite3.Connection, q: str, limit: int = 50, offset: int = 
         for r in page.results
         if r.session.key in listed
     ]
-    return SearchResponse(total=page.total, results=results, problems=list(page.problems))
+    parsed = ParsedQuery(
+        terms=[QueryTerm(text=t.text, phrase=t.phrase) for t in query.terms],
+        agents=list(query.agents),
+        accounts=list(query.accounts),
+        projects=list(query.projects),
+        after=query.after,
+    )
+    return SearchResponse(query=parsed, total=page.total, results=results, problems=list(page.problems))
 
 
 @router.get("/search")
