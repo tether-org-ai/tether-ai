@@ -28,6 +28,11 @@ interface ScreenSpec {
    * out of the share: what the board shows that this release does not build (prune mode, the copy preview, history rows).
    */
   masks?: [number, number, number, number][];
+  /**
+   * The text of a block of the board that this release does not build and that would only push the rest down (a
+   * release 2 callout): the block that holds it is taken out of the board before it is shot.
+   */
+  dropFromBoard?: string;
 }
 
 const SCREENS: Record<Screen, ScreenSpec> = {
@@ -53,7 +58,13 @@ const SCREENS: Record<Screen, ScreenSpec> = {
     quiet: true,
     masks: [[1010, 0, 430, 820]],
   },
-  accounts: { board: "08-accounts.html", route: "/accounts" },
+  // The dark callout about moving sessions to another account is release 2: it is left out of the board.
+  accounts: {
+    board: "08-accounts.html",
+    route: "/accounts",
+    quiet: true,
+    dropFromBoard: "sessions are only visible in the Old Pro account",
+  },
   history: { board: "09-history-and-trash.html", route: "/history" },
   welcome: { board: "10-first-run.html", route: "/welcome" },
 };
@@ -69,14 +80,14 @@ export const PARITY_BUDGET: Record<Screen, number> = {
   search: 0.004,
   skills: 0.03,
   mcp: 0.005,
-  accounts: 1,
+  accounts: 0.006,
   history: 1,
   welcome: 1,
 };
 
 const only = process.env.PARITY_ONLY?.split(",");
 
-for (const [name, { board, route, quiet, masks }] of Object.entries(SCREENS) as [Screen, ScreenSpec][]) {
+for (const [name, { board, route, quiet, masks, dropFromBoard }] of Object.entries(SCREENS) as [Screen, ScreenSpec][]) {
   const size = boards.find((b) => b.file === board);
   if (size === undefined) throw new Error(`run "pnpm design:boards" first: no board ${board}`);
   test.describe(name, () => {
@@ -91,6 +102,22 @@ for (const [name, { board, route, quiet, masks }] of Object.entries(SCREENS) as 
       await page.goto(`file://${join(root, ".design", board)}`);
       await page.evaluate(() => document.fonts.ready);
       await page.waitForTimeout(800);
+      if (dropFromBoard !== undefined) {
+        await page.evaluate((text) => {
+          const holder = [...document.querySelectorAll("main *")].find(
+            (el) => el.children.length === 0 && el.textContent.includes(text),
+          );
+          let block = holder?.parentElement ?? null;
+          while (
+            block !== null &&
+            block.parentElement?.tagName !== "MAIN" &&
+            block.parentElement?.parentElement?.tagName !== "MAIN"
+          ) {
+            block = block.parentElement;
+          }
+          block?.remove();
+        }, dropFromBoard);
+      }
       const design = await page.screenshot({ path: join(dir, "design.png"), animations: "disabled" });
 
       // The app, with the demo data and a fixed clock.

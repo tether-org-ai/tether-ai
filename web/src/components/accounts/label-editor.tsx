@@ -60,21 +60,19 @@ export function LabelEditor({ account }: { account: Account }) {
   if (!editing) {
     return (
       <div className="flex items-center gap-2">
-        <span className={account.label === null ? "text-sm text-muted" : "text-sm font-medium"}>
-          {account.label ?? "No label"}
-        </span>
-        <Button
+        <span className={account.label === null ? "text-quiet" : "font-semibold"}>{account.label ?? "No label"}</span>
+        <button
           ref={opener}
-          variant="ghost"
-          aria-label={`Edit the label of ${title}`}
+          type="button"
+          aria-label={`Rename ${title}`}
           onClick={() => {
             setText(account.label ?? "");
             setEditing(true);
           }}
+          className="grid size-7 place-items-center rounded-control text-quiet hover:bg-hover hover:text-ink"
         >
-          <Pencil aria-hidden="true" className="size-4" />
-          Edit
-        </Button>
+          <Pencil aria-hidden="true" className="size-[14px]" />
+        </button>
       </div>
     );
   }

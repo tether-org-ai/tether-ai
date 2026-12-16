@@ -1,5 +1,6 @@
 import { useContext, type ReactNode } from "react";
 
+import { cn } from "../../lib/cn";
 import { AlertsSlot } from "./alerts-slot";
 
 /** The widest a screen's content gets in the design, in px, by screen. */
@@ -14,17 +15,24 @@ export function Page({
   subtitle,
   actions,
   width,
+  loose = false,
   children,
 }: {
   title: string;
   subtitle?: ReactNode;
   actions?: ReactNode;
   width: PageWidth;
+  /** The accounts screen spaces its parts 22 px apart, the others 20. */
+  loose?: boolean;
   children: ReactNode;
 }) {
   const alerts = useContext(AlertsSlot);
   return (
-    <div data-page className="flex w-full flex-col gap-5 px-8 pt-7 pb-10" style={{ maxWidth: width }}>
+    <div
+      data-page
+      className={cn("flex w-full flex-col px-8 pt-7 pb-10", loose ? "gap-[22px]" : "gap-5")}
+      style={{ maxWidth: width }}
+    >
       {alerts}
       <div className="flex flex-wrap items-end gap-4">
         <div className="min-w-[320px] flex-1">
