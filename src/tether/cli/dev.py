@@ -11,6 +11,8 @@ from tether.domain.uir import UIR_VERSION, UIRSession
 app = typer.Typer(help="Contributor tools.", no_args_is_help=True)
 
 SCHEMA_PATH = Path("schemas") / f"uir-{UIR_VERSION}.json"
+OPENAPI_PATH = Path("web") / "openapi.json"
+OPENAPI_VERSION = "0.0.0"
 
 
 def uir_schema_text() -> str:
@@ -18,6 +20,19 @@ def uir_schema_text() -> str:
     schema["$schema"] = "https://json-schema.org/draft/2020-12/schema"
     schema["$id"] = f"https://tether-org-ai.github.io/tether-ai/schemas/uir-{UIR_VERSION}.json"
     return json.dumps(schema, indent=2, sort_keys=True) + "\n"
+
+
+def write_or_check(path: Path, text: str, command: str, *, check: bool) -> None:
+    """Write `text` to `path`, or with `check` only compare: exit 1 (and write nothing) when the file is not the same."""
+    if check:
+        if not path.is_file() or path.read_text(encoding="utf-8") != text:
+            typer.secho(f"{path} is stale: run `tether dev {command}` and commit it.", fg=typer.colors.RED, err=True)
+            raise typer.Exit(1)
+        typer.echo(f"{path} is up to date")
+        return
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    typer.echo(f"wrote {path}")
 
 
 @app.command("export-schema")
@@ -28,18 +43,30 @@ def export_schema(
     ] = False,
 ) -> None:
     """Write the UIR JSON Schema generated from the models."""
-    text = uir_schema_text()
-    if check:
-        if not path.is_file() or path.read_text(encoding="utf-8") != text:
-            typer.secho(
-                f"{path} is stale: run `tether dev export-schema` and commit it.", fg=typer.colors.RED, err=True
-            )
-            raise typer.Exit(1)
-        typer.echo(f"{path} is up to date")
-        return
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text, encoding="utf-8")
-    typer.echo(f"wrote {path}")
+    write_or_check(path, uir_schema_text(), "export-schema", check=check)
+
+
+def openapi_text() -> str:
+    """The HTTP API's OpenAPI document, the contract the web app's typed client is generated from.
+
+    The app's own version is replaced by a fixed one: it changes with every release, and a release must not make the
+    committed copy stale. Building the app starts nothing and reads no data folder."""
+    from tether.api.app import create_app
+
+    document = create_app(web_dist=None, start_background=False).openapi()
+    document["info"]["version"] = OPENAPI_VERSION
+    return json.dumps(document, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
+
+
+@app.command("export-openapi")
+def export_openapi(
+    path: Annotated[Path, typer.Option(help="Where to write the OpenAPI document.")] = OPENAPI_PATH,
+    check: Annotated[
+        bool, typer.Option("--check", help="Fail if the file is missing or stale; write nothing.")
+    ] = False,
+) -> None:
+    """Write the HTTP API's OpenAPI document, which the web app's typed client is generated from."""
+    write_or_check(path, openapi_text(), "export-openapi", check=check)
 
 
 @app.command("scrub")
