@@ -73,6 +73,8 @@ def test_the_site_is_built_by_the_shared_action() -> None:
     assert "pnpm --dir site install --frozen-lockfile" in commands
     assert "pnpm --dir site test" in commands
     assert "pnpm --dir site build" in commands
+    (node,) = [s for s in action["runs"]["steps"] if "actions/setup-node" in s.get("uses", "")]
+    assert node["with"]["package-manager-cache"] is False, "a release builds the site from scratch: no cache"
     uploads = [s for s in action["runs"]["steps"] if "upload-pages-artifact" in s.get("uses", "")]
     assert len(uploads) == 1
     assert uploads[0]["with"]["path"] == "site/dist"
