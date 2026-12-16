@@ -328,7 +328,7 @@ The screens are rebuilt to look exactly like the boards of `docs/design/ui-desig
 | 7.6.8 | [x] `/skills` and `/mcp` matrices with their detail beside the matrix | 🤖 | tests; parity within budget |
 | 7.6.9 | [x] `/accounts` rows grouped by agent | 🤖 | tests; parity within budget |
 | 7.6.10 | [x] `/history` to the design | 🤖 | tests; parity within budget |
-| 7.6.11 | [ ] `/welcome` first run, `/login` and `/setup` in the first-run style | 🤖 | tests; parity within budget |
+| 7.6.11 | [x] `/welcome` first run, `/login` and `/setup` in the first-run style | 🤖 | tests; parity within budget |
 | 7.6.12 | [ ] Settings, command palette, menus and toasts in the design's style; SDD 13.2 and 13.6 updated | 🤖 | all web checks and the parity suite pass |
 
 ## Tier 8 · Release v0.1

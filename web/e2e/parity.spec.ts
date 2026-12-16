@@ -90,7 +90,7 @@ export const PARITY_BUDGET: Record<Screen, number> = {
   mcp: 0.005,
   accounts: 0.006,
   history: 0.004,
-  welcome: 1,
+  welcome: 0.01,
 };
 
 const only = process.env.PARITY_ONLY?.split(",");

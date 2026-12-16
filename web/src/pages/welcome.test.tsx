@@ -38,9 +38,21 @@ const account = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-function server(status: object = {}, accounts: object[] = [account({})]) {
-  const profiles = accounts;
-  const patches: unknown[] = [];
+function server(
+  status: object = {},
+  accounts: Record<string, unknown>[] = [
+    account({ label: null }),
+    account({ id: "p-codex", agent: "codex", agent_name: "Codex", root: "/home/me/.codex", agent_version: "0.177.4" }),
+  ],
+  routes: Record<string, (request: Request) => Response | Promise<Response>> = {},
+) {
+  const patches: { id: string; label: string | null }[] = [];
+  const patch = (id: string) => async (request: Request) => {
+    const body = (await request.json()) as { label: string | null };
+    patches.push({ id, label: body.label });
+    const mine = accounts.find((candidate) => candidate.id === id) ?? {};
+    return json({ ...mine, label: body.label });
+  };
   stubApi({
     "/api/auth/status": () => authStatus(false, "yasser"),
     "/api/system/status": () =>
@@ -54,61 +66,58 @@ function server(status: object = {}, accounts: object[] = [account({})]) {
         index: { ...STATUS.index, sessions: 1234, profiles: 3 },
         ...status,
       }),
-    "GET /api/accounts": () => json({ accounts: profiles }),
-    "PATCH /api/accounts/p-claude": async (request) => {
-      const body = (await request.json()) as { label: string | null };
-      patches.push(body);
-      const first = profiles[0] as { label: string | null };
-      first.label = body.label;
-      return json(first);
-    },
+    "GET /api/accounts": () => json({ accounts }),
+    "PATCH /api/accounts/p-claude": patch("p-claude"),
+    "PATCH /api/accounts/p-codex": patch("p-codex"),
     ...EMPTY_SESSIONS,
+    ...routes,
   });
   return patches;
 }
 
 describe("the welcome screen", () => {
-  it("says what was found: the sessions, each agent with its version, and the ones that are not there", async () => {
+  it("has the whole window: the first-run page, with no navigation rail and no top bar", async () => {
     server();
     renderApp("/welcome");
-    expect(await screen.findByRole("heading", { name: "Welcome to Tether.ai" })).toBeInTheDocument();
-    expect(await screen.findByText(/sessions in/)).toHaveTextContent("1,234 sessions in 3 profiles.");
-    const agents = within(await screen.findByRole("region", { name: "Agents" }));
-    const claude = within(agents.getByRole("heading", { name: "Claude" }).closest("li") as HTMLElement);
-    expect(claude.getByText("Found: 2 profiles")).toBeInTheDocument();
-    expect(claude.getByText("Tested version")).toBeInTheDocument();
-    const codex = within(agents.getByRole("heading", { name: "Codex" }).closest("li") as HTMLElement);
-    expect(codex.getByText("Found: 1 profile")).toBeInTheDocument();
-    expect(codex.getByText("Newer than tested")).toBeInTheDocument();
-    const missing = within(agents.getByRole("heading", { name: "OpenCode" }).closest("li") as HTMLElement);
-    expect(missing.getByText("Not found on this machine")).toBeInTheDocument();
-    expect(missing.queryByText(/tested/i)).not.toBeInTheDocument();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("navigation", { name: "Main" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
   });
 
-  it("lets a profile be labelled right there", async () => {
-    const patches = server();
+  it("says how many agents and sessions were found on this computer", async () => {
+    server();
     renderApp("/welcome");
-    await userEvent.click(await screen.findByRole("button", { name: "Edit the label of /home/me/.claude" }));
-    await userEvent.type(screen.getByRole("textbox", { name: "Label" }), "work{Enter}");
-    await waitFor(() => {
-      expect(patches).toEqual([{ label: "work" }]);
-    });
-    expect(await screen.findByText("work")).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Found 2 agents and 1,234 sessions on this computer" }),
+    ).toBeInTheDocument();
   });
 
-  it("lists what needs attention, or says that nothing does", async () => {
+  it("lists each agent found with its folders, version and sessions, and names the ones that are not there", async () => {
+    server();
+    renderApp("/welcome");
+    const agents = within(await screen.findByRole("list", { name: "Agents found" }));
+    const claude = within(agents.getByText("Claude").closest("li") as HTMLElement);
+    expect(claude.getByText("1 folder, version 2.1.339")).toBeInTheDocument();
+    expect(claude.getByText("5")).toBeInTheDocument();
+    const codex = within(agents.getByText("Codex").closest("li") as HTMLElement);
+    expect(codex.getByText("1 folder, version 0.177.4")).toBeInTheDocument();
+    expect(agents.queryByText("OpenCode")).not.toBeInTheDocument();
+    expect(screen.getByText("Not found on this computer: OpenCode.")).toBeInTheDocument();
+  });
+
+  it("shows what needs attention in a box of its own, and nothing when nothing does", async () => {
     server({
       warnings: [
         { code: "version_untested", message: "Codex 0.177.4 is newer than the versions tested.", agent: "codex" },
       ],
     });
     const first = renderApp("/welcome");
-    const section = within(await screen.findByRole("region", { name: "Needs your attention" }));
-    expect(await section.findByText("Codex 0.177.4 is newer than the versions tested.")).toBeInTheDocument();
+    expect(await screen.findByRole("status")).toHaveTextContent("Codex 0.177.4 is newer than the versions tested.");
     first.unmount();
     server();
     renderApp("/welcome");
-    expect(await screen.findByText(/Nothing. Everything that was found can be read./)).toBeInTheDocument();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("says that the first scan is still running", async () => {
@@ -122,23 +131,85 @@ describe("the welcome screen", () => {
       },
     });
     renderApp("/welcome");
-    expect(await screen.findByText("Reading sessions: 40 so far…")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Reading sessions: 40 so far" })).toBeInTheDocument();
   });
 
-  it("goes on to the sessions", async () => {
-    server();
+  it("has one box for each profile, named by where it is, with the label it has", async () => {
+    server({}, [
+      account({ label: "work" }),
+      account({ id: "p-codex", agent: "codex", agent_name: "Codex", root: "/home/me/.codex" }),
+      account({
+        id: "p-desktop",
+        kind: "desktop-account",
+        email: "me@work.example",
+        root: "/home/me/.config/Claude/claude-code-sessions/a1",
+      }),
+    ]);
+    renderApp("/welcome");
+    expect(await screen.findByRole("heading", { level: 2, name: "Name your profiles" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Claude CLI in /home/me/.claude")).toHaveValue("work");
+    expect(screen.getByLabelText("Codex in /home/me/.codex")).toHaveValue("");
+    expect(screen.getByLabelText("Claude Desktop account, me@work.example")).toHaveValue("");
+    expect(screen.getByText("You can change names later in Accounts.")).toBeInTheDocument();
+  });
+
+  it("saves the two labels that were changed, only those, and opens the sessions", async () => {
+    const patches = server();
     const { router } = renderApp("/welcome");
-    await userEvent.click(await screen.findByRole("link", { name: "Go to your sessions" }));
+    await userEvent.type(await screen.findByLabelText("Claude in /home/me/.claude"), "work");
+    await userEvent.type(screen.getByLabelText("Codex in /home/me/.codex"), "side projects");
+    await userEvent.click(screen.getByRole("button", { name: "Open my sessions" }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/");
     });
+    expect([...patches].sort((a, b) => a.id.localeCompare(b.id))).toEqual([
+      { id: "p-claude", label: "work" },
+      { id: "p-codex", label: "side projects" },
+    ]);
+  });
+
+  it("asks nothing of the server when no label was changed, and still opens the sessions", async () => {
+    const patches = server();
+    const { router } = renderApp("/welcome");
+    await userEvent.click(await screen.findByRole("button", { name: "Open my sessions" }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/");
+    });
+    expect(patches).toEqual([]);
+  });
+
+  it("removes a label when its box is emptied", async () => {
+    const patches = server({}, [account({ label: "old" })]);
+    renderApp("/welcome");
+    await userEvent.clear(await screen.findByLabelText("Claude in /home/me/.claude"));
+    await userEvent.click(screen.getByRole("button", { name: "Open my sessions" }));
+    await waitFor(() => {
+      expect(patches).toEqual([{ id: "p-claude", label: null }]);
+    });
+  });
+
+  it("stays open with the error on the field that could not be saved, and does not send the saved one again", async () => {
+    const patches = server({}, undefined, {
+      "PATCH /api/accounts/p-codex": () =>
+        json({ code: "CONFIG_UNWRITABLE", detail: "config.toml cannot be written." }, 500),
+    });
+    const { router } = renderApp("/welcome");
+    await userEvent.type(await screen.findByLabelText("Claude in /home/me/.claude"), "work");
+    await userEvent.type(screen.getByLabelText("Codex in /home/me/.codex"), "x");
+    await userEvent.click(screen.getByRole("button", { name: "Open my sessions" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("config.toml cannot be written.");
+    expect(screen.getByLabelText("Codex in /home/me/.codex")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Codex in /home/me/.codex")).toHaveValue("x");
+    expect(router.state.location.pathname).toBe("/welcome");
+    expect(patches).toEqual([{ id: "p-claude", label: "work" }]);
   });
 
   it("says when there are no profiles, and when the status cannot be read", async () => {
     server({ adapters: [] }, []);
     const empty = renderApp("/welcome");
     expect(await screen.findByText(/No agent profiles were found/)).toBeInTheDocument();
-    expect(await screen.findByText(/No agents are set up/)).toBeInTheDocument();
+    expect(await screen.findByText(/No agents were found/)).toBeInTheDocument();
     empty.unmount();
     stubApi({
       "/api/auth/status": () => authStatus(false, "yasser"),
@@ -148,5 +219,13 @@ describe("the welcome screen", () => {
     });
     renderApp("/welcome");
     expect((await screen.findAllByRole("alert"))[0]).toHaveTextContent("The index is busy.");
+  });
+
+  it("needs a sign-in, like the screens inside the shell", async () => {
+    stubApi({ "/api/auth/status": () => authStatus(false, null) });
+    const { router } = renderApp("/welcome");
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/login");
+    });
   });
 });
