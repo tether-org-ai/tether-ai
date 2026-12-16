@@ -10,9 +10,12 @@ little about who ran a session. The account of a session is, in this order:
 A label given to one profile of an account names the account on its other profiles too.
 """
 
+# The sessions table `s` is named only in WHERE clauses: SQLite before 3.41 (Debian 12's, the Docker image's)
+# refuses a column of an outer query inside a subquery's ORDER BY.
 RESOLVED_PROFILE = """coalesce(
     (SELECT q.id FROM json_each(s.listed_in) j JOIN profiles q ON q.id = j.value
-       ORDER BY (q.account_uuid IS NOT s.account_uuid), j.key LIMIT 1),
+       WHERE q.account_uuid IS s.account_uuid ORDER BY j.key LIMIT 1),
+    (SELECT q.id FROM json_each(s.listed_in) j JOIN profiles q ON q.id = j.value ORDER BY j.key LIMIT 1),
     (SELECT q.id FROM profiles q WHERE s.account_uuid IS NOT NULL AND q.account_uuid = s.account_uuid
        ORDER BY (q.email IS NULL), (q.kind != 'config-dir'), q.id LIMIT 1),
     s.profile_id)"""

@@ -175,8 +175,8 @@ def detail_of(item: Listed, services: Services) -> SessionDetail:
             resume = None
     return SessionDetail(
         **summary_of(item).model_dump(),
-        resume_command=resume,
-        sources=[SourceFile(role=s.role, path=s.path) for s in meta.sources],
+        resume_command=services.settings.shown_text(resume) if resume else None,
+        sources=[SourceFile(role=s.role, path=Path(services.settings.shown(s.path))) for s in meta.sources],
     )
 
 

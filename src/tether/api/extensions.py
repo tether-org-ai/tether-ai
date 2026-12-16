@@ -3,6 +3,7 @@
 import json
 import os
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -51,13 +52,13 @@ class MatrixOut(BaseModel):
     rows: list[RowOut]
 
 
-def matrix_out(matrix: Matrix) -> MatrixOut:
+def matrix_out(matrix: Matrix, shown: Callable[[str], str] = str) -> MatrixOut:
     return MatrixOut(
         columns=[
             ColumnOut(
                 id=c.id,
                 label=c.label,
-                path=c.path,
+                path=shown(c.path),
                 agents=list(c.agents),
                 agent_names=[AGENT_NAMES.get(a, a) for a in c.agents],
                 profile_ids=list(c.profile_ids),
@@ -77,8 +78,8 @@ def matrix_out(matrix: Matrix) -> MatrixOut:
 
 
 @router.get("/skills")
-def skills(conn: IndexDep) -> MatrixOut:
-    return matrix_out(skills_matrix(conn))
+def skills(conn: IndexDep, services: ServicesDep) -> MatrixOut:
+    return matrix_out(skills_matrix(conn), services.settings.shown)
 
 
 class TreeEntry(BaseModel):
@@ -125,7 +126,7 @@ def skill_tree(root: Path) -> tuple[list[TreeEntry], bool]:
     return entries, False
 
 
-def skill_detail(conn: sqlite3.Connection, key: str) -> SkillDetail | None:
+def skill_detail(conn: sqlite3.Connection, key: str, shown: Callable[[str], str] = str) -> SkillDetail | None:
     """One skill with its files and SKILL.md, for the API and `tether skills show`. None when there is no such key."""
     row = conn.execute("SELECT * FROM skills WHERE key = ?", (key,)).fetchone()
     if row is None:
@@ -150,7 +151,7 @@ def skill_detail(conn: sqlite3.Connection, key: str) -> SkillDetail | None:
         profile_id=row["profile_id"],
         scope=row["scope"],
         project=row["project"],
-        path=row["path"],
+        path=shown(row["path"]),
         content_hash=row["content_hash"],
         exists=exists,
         tree=tree,
@@ -160,16 +161,16 @@ def skill_detail(conn: sqlite3.Connection, key: str) -> SkillDetail | None:
 
 
 @router.get("/skills/{key}")
-def skill(key: str, conn: IndexDep) -> SkillDetail:
-    found = skill_detail(conn, key)
+def skill(key: str, conn: IndexDep, services: ServicesDep) -> SkillDetail:
+    found = skill_detail(conn, key, services.settings.shown)
     if found is None:
         raise ApiError("NOT_FOUND", "There is no skill with this key.")
     return found
 
 
 @router.get("/mcp")
-def mcp(conn: IndexDep) -> MatrixOut:
-    return matrix_out(mcp_matrix(conn))
+def mcp(conn: IndexDep, services: ServicesDep) -> MatrixOut:
+    return matrix_out(mcp_matrix(conn), services.settings.shown)
 
 
 class McpDetail(BaseModel):
@@ -192,7 +193,7 @@ class McpDetail(BaseModel):
     """Every secret above is masked. Use `POST /api/mcp/reveal` to read one."""
 
 
-def mcp_detail(conn: sqlite3.Connection, key: str) -> McpDetail | None:
+def mcp_detail(conn: sqlite3.Connection, key: str, shown: Callable[[str], str] = str) -> McpDetail | None:
     """One MCP server as stored in the index, every secret masked. None when there is no such key."""
     row = conn.execute("SELECT * FROM mcp_entries WHERE key = ?", (key,)).fetchone()
     if row is None:
@@ -206,7 +207,7 @@ def mcp_detail(conn: sqlite3.Connection, key: str) -> McpDetail | None:
         profile_id=row["profile_id"],
         scope=row["scope"],
         project=row["project"],
-        source=row["source"],
+        source=shown(row["source"]),
         transport=row["transport"],
         enabled=bool(row["enabled"]),
         command=spec.get("command"),
@@ -219,8 +220,8 @@ def mcp_detail(conn: sqlite3.Connection, key: str) -> McpDetail | None:
 
 
 @router.get("/mcp/{key}")
-def mcp_server(key: str, conn: IndexDep) -> McpDetail:
-    found = mcp_detail(conn, key)
+def mcp_server(key: str, conn: IndexDep, services: ServicesDep) -> McpDetail:
+    found = mcp_detail(conn, key, services.settings.shown)
     if found is None:
         raise ApiError("NOT_FOUND", "There is no MCP server with this key.")
     return found

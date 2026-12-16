@@ -1,0 +1,43 @@
+# Tether.ai with Docker Compose.
+#
+# Before the first start, create the data folder yourself (Docker would create it owned by root):
+#   mkdir -p ~/.tether
+# Then, from the folder holding this file:
+#   TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d
+#   docker compose logs tether      # the setup link with its one-time code, on the first start
+# and open http://127.0.0.1:8765.
+#
+# The container runs as your user id, so the files it writes in ~/.tether are yours. Your agent folders are mounted
+# read-only (v0.1 only reads them), and TETHER_HOME_MAP shows their paths as they are on your machine. The port is
+# published on 127.0.0.1 only: put a reverse proxy in front of it to reach it from another machine.
+# Remove the mount of any agent folder or file you do not have: Docker would create it, owned by root.
+name: tether
+services:
+  tether:
+    image: ${TETHER_IMAGE:-ghcr.io/tether-org-ai/tether-ai:latest}
+    user: "${TETHER_UID:-1000}:${TETHER_GID:-1000}"
+    ports:
+      - "127.0.0.1:${TETHER_PORT:-8765}:8765"
+    environment:
+      TETHER_HOME_MAP: "${HOME}=/host-home"
+      # Create the admin without the setup link, from a Docker secret (see `secrets` below):
+      # TETHER_ADMIN_USERNAME: admin
+      # TETHER_ADMIN_PASSWORD_FILE: /run/secrets/tether_admin_password
+    volumes:
+      - ${HOME}/.tether:/data
+      # Claude Code
+      - ${HOME}/.claude:/host-home/.claude:ro
+      - ${HOME}/.claude.json:/host-home/.claude.json:ro
+      # Claude Desktop on Linux
+      - ${HOME}/.config/Claude:/host-home/.config/Claude:ro
+      # Claude Desktop on macOS, instead of the line above (the container reads it in the Linux layout):
+      # - "${HOME}/Library/Application Support/Claude:/host-home/.config/Claude:ro"
+      # The other agents are read from 0.1.x on, starting with Codex:
+      # - ${HOME}/.codex:/host-home/.codex:ro
+    # secrets:
+    #   - tether_admin_password
+    restart: unless-stopped
+
+# secrets:
+#   tether_admin_password:
+#     file: ./admin_password.txt

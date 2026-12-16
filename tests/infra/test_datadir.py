@@ -46,3 +46,38 @@ def test_paths_follow_the_layout(tmp_path: Path) -> None:
     assert data.history_db == tmp_path / "history.db"
     assert data.index_db == tmp_path / "index.db"
     assert data.problems() == [] or data.root.exists()
+
+
+def refuse_chmod_of(monkeypatch: pytest.MonkeyPatch, refused: Path) -> None:
+    """Make chmod fail on one folder as it does on a folder owned by another user (a mount point, a container's
+    /data)."""
+    real = Path.chmod
+
+    def chmod(self: Path, mode: int, *, follow_symlinks: bool = True) -> None:
+        if self == refused:
+            raise PermissionError(1, "Operation not permitted", str(self))
+        real(self, mode, follow_symlinks=follow_symlinks)
+
+    monkeypatch.setattr(Path, "chmod", chmod)
+
+
+@posix_only
+def test_a_data_folder_owned_by_another_user_is_used_with_its_contents_private(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "data"
+    root.mkdir(mode=0o777)
+    refuse_chmod_of(monkeypatch, root)
+    data = DataDir(root).ensure()
+    for folder in (data.snapshots, data.plans, data.inbox, data.run, data.logs):
+        assert mode(folder) == 0o700
+
+
+@posix_only
+def test_a_subfolder_that_cannot_be_made_private_is_still_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "data"
+    refuse_chmod_of(monkeypatch, root / "run")
+    with pytest.raises(PermissionError):
+        DataDir(root).ensure()

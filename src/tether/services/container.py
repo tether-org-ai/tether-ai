@@ -75,6 +75,6 @@ def build_services(settings: Settings, registry: Registry | None = None) -> Serv
     index_db.open_index(data.index_db).close()
     if registry is None:
         disabled = [name for name, entry in settings.adapters.items() if not entry.enabled]
-        home = settings.agents_home if settings.dev_home else None
+        home = settings.agents_home if settings.agents_home_set else None
         registry = adapter_registry.load(disabled=disabled, home=home)
     return Services(settings=settings, data=data, registry=registry, gates=apply_gates(registry))

@@ -6,6 +6,7 @@ from urllib.parse import quote
 from fastapi.testclient import TestClient
 
 from tests.api.conftest import Api
+from tether.infra.settings import HomeMap
 from tether.services.jobs import JobContext
 
 
@@ -150,3 +151,18 @@ def test_a_job_shows_its_progress_result_and_failure(api_over_fixtures: Api) -> 
     assert client.get(f"/api/jobs/{failed.id}").json()["error"] == "ValueError: nope"
     missing = client.get("/api/jobs/does-not-exist")
     assert (missing.status_code, missing.json()["code"]) == (404, "NOT_FOUND")
+
+
+def test_folders_read_inside_a_container_are_shown_with_host_paths(api_over_fixtures: Api) -> None:
+    api_over_fixtures.services.settings.home_map = HomeMap(host=Path("/home/me"), container=api_over_fixtures.home)
+    client = api_over_fixtures.client
+
+    roots = [a["root"] for a in accounts(client)]
+    assert roots
+    assert all(root.startswith("/home/me/") for root in roots), roots
+
+    key = listed_sessions(client)[0]["key"]
+    sources = client.get(f"/api/sessions/{key}").json()["sources"]
+    assert sources
+    assert all(s["path"].startswith("/home/me/") for s in sources), sources
+    assert client.get(f"/api/sessions/{key}").json()["resume_command"]

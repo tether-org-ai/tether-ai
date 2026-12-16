@@ -7,12 +7,14 @@ config.toml in the data folder, then defaults.
 
 import ipaddress
 import os
+import re
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic_settings import (
     BaseSettings,
+    NoDecode,
     PydanticBaseSettingsSource,
     SettingsConfigDict,
     TomlConfigSettingsSource,
@@ -24,6 +26,45 @@ LogLevel = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 def default_home() -> Path:
     """The data folder: $TETHER_HOME, or ~/.tether."""
     return Path(os.environ.get("TETHER_HOME") or Path.home() / ".tether").expanduser()
+
+
+class HomeMap(NamedTuple):
+    """The host's home folder and where it is mounted in a container (TETHER_HOME_MAP="/home/me=/host-home").
+
+    Agent folders are read on the container side; the paths the app shows are translated to the host side, so they
+    mean something to the person reading them and resume commands work on the host. Paths recorded by the agents
+    themselves (a session's working folder) are host paths already and are never translated.
+    """
+
+    host: Path
+    container: Path
+
+    @classmethod
+    def parse(cls, value: str) -> "HomeMap":
+        host, sep, container = value.partition("=")
+        if not sep or not Path(host).is_absolute() or not Path(container).is_absolute():
+            raise ValueError(f"TETHER_HOME_MAP must be HOST=CONTAINER with two absolute paths, not {value!r}")
+        return cls(Path(host), Path(container))
+
+    def to_host(self, path: Path) -> Path:
+        """A container path under the mounted home, as the host sees it; any other path unchanged."""
+        return _moved(path, self.container, self.host)
+
+    def text_to_host(self, text: str) -> str:
+        """Every container path under the mounted home inside a command line, as the host sees it."""
+        container = re.escape(str(self.container))
+        return re.sub(rf"(?<![\w/.-]){container}(?![\w.-])", lambda _: str(self.host), text)
+
+    def to_container(self, path: Path) -> Path:
+        """A host path under the home, as the container sees it; any other path unchanged."""
+        return _moved(path, self.host, self.container)
+
+
+def _moved(path: Path, source: Path, target: Path) -> Path:
+    try:
+        return target / path.relative_to(source)
+    except ValueError:
+        return path
 
 
 class Section(BaseModel):
@@ -87,6 +128,8 @@ class Settings(BaseSettings):
     """Tether.ai's own data folder (TETHER_HOME)."""
     dev_home: Path | None = None
     """Read agent folders under this home instead of the real one (TETHER_DEV_HOME, used by the dev stack)."""
+    home_map: Annotated[HomeMap | None, NoDecode] = None
+    """The host home and its container mount (TETHER_HOME_MAP="/home/me=/host-home"), set by the Docker image."""
     log_level: LogLevel = "INFO"
     admin_username: str | None = None
     admin_password_file: Path | None = None
@@ -104,14 +147,39 @@ class Settings(BaseSettings):
     safety: SafetySettings = Field(default_factory=SafetySettings)
     sharing: SharingSettings = Field(default_factory=SharingSettings)
 
+    @field_validator("home_map", mode="before")
+    @classmethod
+    def _parse_home_map(cls, value: Any) -> Any:
+        if isinstance(value, str):
+            return HomeMap.parse(value) if value else None
+        return value
+
+    def shown(self, path: str | Path) -> str:
+        """A path the app read, as the user should see it: host-side when running in a container."""
+        return str(self.home_map.to_host(Path(path))) if self.home_map else str(path)
+
+    def shown_text(self, text: str) -> str:
+        """A command line the app built, with its paths as the user should see them."""
+        return self.home_map.text_to_host(text) if self.home_map else text
+
     @property
     def config_file(self) -> Path:
         return self.home / "config.toml"
 
     @property
     def agents_home(self) -> Path:
-        """Where the agents' folders are looked up: the dev home if set, else the user's home."""
-        return (self.dev_home or Path.home()).expanduser()
+        """Where the agents' folders are looked up: the dev home, else the container side of the home map, else the
+        user's home."""
+        if self.dev_home:
+            return self.dev_home.expanduser()
+        if self.home_map:
+            return self.home_map.container
+        return Path.home()
+
+    @property
+    def agents_home_set(self) -> bool:
+        """True when the agents home is not simply the user's home, so the adapters must be told where to look."""
+        return self.dev_home is not None or self.home_map is not None
 
     @classmethod
     def settings_customise_sources(

@@ -138,9 +138,9 @@ def skills_show(
     as_json: JsonOption = False,
 ) -> None:
     """Show one skill: where it is, its files and its SKILL.md."""
-    with world(scan=not no_scan) as (_, conn):
+    with world(scan=not no_scan) as (services, conn):
         key = entry_key(conn, "skills", name)
-        detail = skill_detail(conn, key)
+        detail = skill_detail(conn, key, services.settings.shown)
     if detail is None:
         fail("That skill is gone.")
     if as_json:
@@ -191,7 +191,7 @@ def mcp_list(
     if project:
         clause += " AND project LIKE ? ESCAPE '\\'"
         params.append(f"%{_like(project)}%")
-    with world(scan=not no_scan) as (_, conn):
+    with world(scan=not no_scan) as (services, conn):
         keys = [
             r["key"]
             for r in conn.execute(
@@ -201,7 +201,7 @@ def mcp_list(
                 params,
             )
         ]
-        details = [d for k in keys if (d := mcp_detail(conn, k)) is not None]
+        details = [d for k in keys if (d := mcp_detail(conn, k, services.settings.shown)) is not None]
     if as_json:
         print_json(details)
         return
@@ -234,9 +234,9 @@ def mcp_show(
     as_json: JsonOption = False,
 ) -> None:
     """Show one MCP server. Every secret is masked: only the last 4 characters of a long value are shown."""
-    with world(scan=not no_scan) as (_, conn):
+    with world(scan=not no_scan) as (services, conn):
         key = entry_key(conn, "mcp_entries", name)
-        detail = mcp_detail(conn, key)
+        detail = mcp_detail(conn, key, services.settings.shown)
     if detail is None:
         fail("That MCP server is gone.")
     if as_json:
@@ -271,8 +271,8 @@ def print_mcp(d: McpDetail) -> None:
 @accounts_app.command("list")
 def accounts_list(no_scan: NoScan = False, as_json: JsonOption = False) -> None:
     """The profiles Tether.ai found, with the account each one is signed in to."""
-    with world(scan=not no_scan) as (_, conn):
-        accounts = accounts_of(conn)
+    with world(scan=not no_scan) as (services, conn):
+        accounts = accounts_of(conn, shown=services.settings.shown)
     if as_json:
         print_json({"accounts": accounts})
         return

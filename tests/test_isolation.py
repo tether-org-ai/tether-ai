@@ -1,4 +1,5 @@
 import os
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
@@ -33,3 +34,20 @@ def test_fixture_home_installs_a_folder_and_refuses_unknown_ones(
 ) -> None:
     with pytest.raises(FileNotFoundError):
         fixture_home("does-not-exist")
+
+
+def test_fixture_home_puts_claude_desktop_where_the_platform_keeps_it(
+    fixture_home: Callable[..., Path], isolated_home: Path
+) -> None:
+    linux = isolated_home / ".config" / "Claude"
+    mac = isolated_home / "Library" / "Application Support" / "Claude"
+
+    fixture_home("claude/2.1.339", platform="darwin")
+    assert (mac / "claude-code-sessions").is_dir()
+    assert (linux / "claude-code-sessions").is_dir()  # for the tests that pin an adapter to Linux
+
+    shutil.rmtree(mac)
+    shutil.rmtree(linux)
+    fixture_home("claude/2.1.339", platform="linux")
+    assert (linux / "claude-code-sessions").is_dir()
+    assert not mac.exists()

@@ -47,11 +47,21 @@ class DataDir:
         return self.root / "logs"
 
     def ensure(self) -> "DataDir":
-        """Create the folder tree if needed and make it private. Safe to call at every start."""
+        """Create the folder tree if needed and make it private. Safe to call at every start.
+
+        A data folder that belongs to another user (a mount point, the /data folder of the Docker image when the
+        container runs as the host user's id) cannot be tightened; it is used as it is, and everything inside it is
+        still made private. `tether doctor` reports its mode.
+        """
         for folder in (self.root, *(self.root / name for name in SUBFOLDERS)):
             folder.mkdir(mode=FOLDER_MODE, parents=True, exist_ok=True)
-            if not folder.is_symlink():
+            if folder.is_symlink():
+                continue
+            try:
                 folder.chmod(FOLDER_MODE)
+            except PermissionError:
+                if folder != self.root:
+                    raise
         return self
 
     def problems(self) -> list[str]:

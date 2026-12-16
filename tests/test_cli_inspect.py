@@ -169,3 +169,14 @@ def test_index_rebuild_refuses_while_the_server_holds_the_index(
     result = run("index", "rebuild")
     assert result.exit_code == 3
     assert "Stop it" in result.output
+
+
+def test_doctor_reads_the_container_side_of_the_home_map_and_names_the_host_side(
+    fixtures: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TETHER_HOME_MAP", f"/home/me={fixtures}")
+    result = run("doctor")
+    assert result.exit_code == 0, result.output
+    assert "TETHER_HOME_MAP" in result.output
+    assert "/home/me" in result.output
+    assert "user4@example.com" in result.output  # the profiles were read through the map

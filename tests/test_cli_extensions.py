@@ -17,6 +17,7 @@ from tests.api.test_extensions import (
     edit_json,
     github,
 )
+from tether.adapters.claude.profiles import desktop_data_dir
 from tether.cli import app
 
 runner = CliRunner()
@@ -44,7 +45,7 @@ def home(fixture_home: Callable[..., Path], tmp_path: Path) -> Path:
 
     edit_json(root / ".claude.json", claude_json)
     edit_json(
-        root / ".config" / "Claude" / "claude_desktop_config.json",
+        desktop_data_dir(root) / "claude_desktop_config.json",
         lambda data: data.update(mcpServers={"github": github(OTHER_TOKEN), "docs": DOCS}),
     )
     return root
