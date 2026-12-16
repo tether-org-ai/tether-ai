@@ -127,14 +127,7 @@ def list_sessions(
     return ListPage(items=items, next_cursor=next_cursor, total=total)
 
 
-def get_listed(conn: sqlite3.Connection, key: str) -> Listed | None:
-    row = conn.execute(
-        "SELECT s.*, p.label AS profile_label, p.email AS account_email, p.display_name AS account_name "
-        "FROM sessions s LEFT JOIN profiles p ON p.id = s.profile_id WHERE s.key = ? AND s.hidden = 0",
-        (key,),
-    ).fetchone()
-    if row is None:
-        return None
+def _listed(row: sqlite3.Row) -> Listed:
     return Listed(
         meta=Repo._meta(row),
         est_tokens=row["est_tokens"],
@@ -142,3 +135,23 @@ def get_listed(conn: sqlite3.Connection, key: str) -> Listed | None:
         account_email=row["account_email"],
         account_name=row["account_name"],
     )
+
+
+def get_many(conn: sqlite3.Connection, keys: list[str]) -> dict[str, Listed]:
+    """The visible sessions among `keys`, with their profile details, in the order given."""
+    found: dict[str, Listed] = {}
+    for start in range(0, len(keys), 500):
+        chunk = keys[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        rows = conn.execute(
+            "SELECT s.*, p.label AS profile_label, p.email AS account_email, p.display_name AS account_name "  # noqa: S608 - placeholders only
+            "FROM sessions s LEFT JOIN profiles p ON p.id = s.profile_id "
+            f"WHERE s.hidden = 0 AND s.key IN ({marks})",
+            chunk,
+        )
+        found.update({row["key"]: _listed(row) for row in rows})
+    return {key: found[key] for key in keys if key in found}
+
+
+def get_listed(conn: sqlite3.Connection, key: str) -> Listed | None:
+    return get_many(conn, [key]).get(key)

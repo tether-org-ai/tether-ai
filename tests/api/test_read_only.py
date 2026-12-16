@@ -23,7 +23,7 @@ def make_app(tmp_path: Path, *, read_only: bool) -> TestClient:
     writes.add_api_route("/plans/{plan_id}/apply", lambda plan_id: {"applied": plan_id}, methods=["POST"])
     writes.add_api_route("/operations/{op}/undo", lambda op: {"undone": op}, methods=["POST"])
     reads = APIRouter()
-    reads.add_api_route("/sessions", lambda: {"sessions": []}, methods=["GET"])
+    reads.add_api_route("/probe-read", lambda: {"read": True}, methods=["GET"])
     app.include_router(writes, prefix="/api")
     app.include_router(reads, prefix="/api")
     return TestClient(app, base_url="http://localhost")
@@ -47,7 +47,7 @@ def test_write_routes_work_when_the_server_is_not_read_only(tmp_path: Path, path
 
 def test_reads_work_in_read_only_mode(tmp_path: Path) -> None:
     client = make_app(tmp_path, read_only=True)
-    assert client.get("/api/sessions").json() == {"sessions": []}
+    assert client.get("/api/probe-read").json() == {"read": True}
     assert client.get("/api/health").status_code == 200
 
 
