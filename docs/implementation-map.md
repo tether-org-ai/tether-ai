@@ -283,6 +283,7 @@ Phases: 7.1 shell, setup and sign-in · 7.2 sessions list and viewer · 7.3 sear
 
 | # | Task | Owner | Done when |
 |---|---|---|---|
+| 7.2.0 | [x] `GET /api/sessions/facets`: the values each filter can take, with counts, for the facet panel (the list's filters were free text with no way to know the values) | 🤖 | API tests that each value filters to its own count |
 | 7.2.1 | [ ] `/` sessions: facet panel (agent, account, project, date, model), sort, filters kept in the URL, virtualised table with cursor paging | 🤖 | test with 10,000 rows renders a window of them |
 | 7.2.2 | [ ] `/sessions/$key` viewer: header, resume command with a copy button, virtualised timeline of the active path, Markdown text, collapsed tool calls and thinking, "N other branches" marker | 🤖 | tests for each block type |
 | 7.2.3 | [ ] Export (Markdown, UIR) from the viewer, deep links `?m=<message id>` that scroll to and highlight a message | 🤖 | test opens a deep link at the message |

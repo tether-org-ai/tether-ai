@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -166,3 +167,96 @@ def test_the_profile_of_a_session_gives_its_label(api_over_fixtures: Api) -> Non
     with api_over_fixtures.services.index() as conn:
         conn.execute("UPDATE profiles SET label = 'Work'")
     assert {i["profile_label"] for i in listing(api_over_fixtures.client)["items"]} == {"Work"}
+
+
+def facets(client: TestClient) -> dict[str, Any]:
+    response = client.get("/api/sessions/facets")
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def test_the_facets_need_a_session(api_over_fixtures: Api) -> None:
+    signed_out = TestClient(api_over_fixtures.client.app, base_url="http://localhost")
+    assert signed_out.get("/api/sessions/facets").status_code == 401
+
+
+def _add(api: Api, native_id: str, **fields: Any) -> None:
+    profile = fields.pop("profile_id", "claude:~/.claude")
+    meta = SessionMeta(
+        ref=SessionRef(agent=fields.pop("agent", "claude"), profile_id=profile, native_id=native_id),
+        title=native_id,
+        created_at=datetime(2026, 12, 16, tzinfo=UTC),
+        updated_at=datetime(2026, 12, 16, tzinfo=UTC),
+        message_count=1,
+        size_bytes=1,
+        sources=[SessionSource(role="transcript", path=api.home / f"{native_id}.jsonl")],
+        fingerprint="f",
+        **fields,
+    )
+    with api.services.index() as conn:
+        Repo(conn).upsert_session(meta)
+
+
+def test_the_facets_count_every_visible_session_for_each_filter(api_over_fixtures: Api) -> None:
+    body = facets(api_over_fixtures.client)
+    assert body["agents"] == [{"value": "claude", "count": ALL, "name": "Claude"}]
+    assert body["accounts"] == [{"value": "user4@example.com", "count": ALL, "name": None}]
+    assert {m["value"]: m["count"] for m in body["models"]} == {"claude-sonnet-5-5": 5, "claude-opus-5-5": 2}
+    assert len(body["projects"]) == ALL
+    assert all(project["count"] == 1 for project in body["projects"])
+
+
+def test_a_facet_value_is_one_the_matching_filter_accepts(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    body = facets(client)
+    for kind, param in (("agents", "agent"), ("accounts", "account"), ("projects", "project"), ("models", "model")):
+        for facet in body[kind]:
+            assert listing(client, **{param: facet["value"]})["total"] == facet["count"], (kind, facet)
+
+
+def test_the_commonest_values_come_first(api_over_fixtures: Api) -> None:
+    for index in range(3):
+        _add(api_over_fixtures, f"busy-{index}", cwd=Path("/work/busy"), models=["claude-opus-5-5"])
+    body = facets(api_over_fixtures.client)
+    assert body["projects"][0] == {"value": "/work/busy", "count": 3, "name": None}
+    assert body["models"][0]["value"] == "claude-opus-5-5"
+    counts = [m["count"] for m in body["models"]]
+    assert counts == sorted(counts, reverse=True)
+
+
+def test_sessions_without_a_folder_or_model_add_no_empty_value(api_over_fixtures: Api) -> None:
+    _add(api_over_fixtures, "bare")
+    body = facets(api_over_fixtures.client)
+    assert all(project["value"] != "" for project in body["projects"])
+    assert all(model["value"] != "" for model in body["models"])
+    assert body["agents"][0]["count"] == ALL + 1
+
+
+def test_hidden_sessions_are_not_counted(api_over_fixtures: Api) -> None:
+    _add(api_over_fixtures, "secret", cwd=Path("/work/hidden"), models=["gone-model"])
+    with api_over_fixtures.services.index() as conn:
+        conn.execute("UPDATE sessions SET hidden = 1 WHERE native_id = 'secret'")
+    body = facets(api_over_fixtures.client)
+    assert body["agents"][0]["count"] == ALL
+    assert all(project["value"] != "/work/hidden" for project in body["projects"])
+    assert all(model["value"] != "gone-model" for model in body["models"])
+
+
+def test_each_filter_offers_at_most_fifty_values(api_over_fixtures: Api) -> None:
+    for index in range(60):
+        _add(api_over_fixtures, f"many-{index}", cwd=Path(f"/work/p{index:02d}"), models=[f"model-{index:02d}"])
+    body = facets(api_over_fixtures.client)
+    assert len(body["projects"]) == len(body["models"]) == 50
+
+
+def test_facets_of_a_second_agent_and_account(api_over_fixtures: Api) -> None:
+    with api_over_fixtures.services.index() as conn:
+        conn.execute(
+            "INSERT INTO profiles (id, agent, kind, root, label, detected_at) "
+            "VALUES ('codex:~/.codex', 'codex', 'cli', '/c', 'Work', '2026-01-01T00:00:00Z')"
+        )
+    _add(api_over_fixtures, "x1", agent="codex", profile_id="codex:~/.codex")
+    body = facets(api_over_fixtures.client)
+    assert {a["value"]: a["name"] for a in body["agents"]} == {"claude": "Claude", "codex": "Codex"}
+    assert {a["value"] for a in body["accounts"]} == {"user4@example.com", "Work"}
