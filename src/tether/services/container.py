@@ -19,6 +19,7 @@ from tether.infra import history_db
 from tether.infra.datadir import DataDir
 from tether.infra.settings import Settings
 from tether.services.events import EventBus
+from tether.services.jobs import JobRunner
 from tether.services.scanner import Scanner
 
 
@@ -28,6 +29,10 @@ class Services:
     data: DataDir
     registry: Registry
     bus: EventBus = field(default_factory=EventBus)
+    jobs: JobRunner = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.jobs = JobRunner(self.bus)
 
     @contextmanager
     def index(self) -> Iterator[sqlite3.Connection]:

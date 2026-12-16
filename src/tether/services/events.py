@@ -12,6 +12,9 @@ from typing import Any
 INDEX_CHANGED = "index.changed"
 WATCHER_DEGRADED = "watcher.degraded"
 WATCHER_RECOVERED = "watcher.recovered"
+JOB_PROGRESS = "job.progress"
+JOB_DONE = "job.done"
+WARNING = "warning"
 
 
 @dataclass(frozen=True)

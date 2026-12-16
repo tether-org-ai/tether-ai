@@ -84,6 +84,7 @@ def create_app(
             yield
         finally:
             background.stop()
+            given.jobs.shutdown()
 
     app = FastAPI(
         title="Tether.ai",
