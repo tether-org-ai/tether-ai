@@ -1,0 +1,71 @@
+name: docs
+
+# The docs site: docs/ synced into the Astro Starlight site in site/ (docs/engineering-handbook.md section 11).
+# A pull request that touches the docs only builds the site and checks its links. A manual run publishes it to GitHub
+# Pages from a tag or branch, by default the latest release tag, so the site matches what users install. A release
+# publishes the site itself, from publish.yml.
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "site/**"
+      - "CONTRIBUTING.md"
+      - "SECURITY.md"
+      - ".github/actions/build-site/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tag or branch to publish (empty = the latest release tag)
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    name: Docs site
+    runs-on: ubuntu-latest
+    steps:
+      - name: Pick the ref to build
+        id: ref
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          INPUT_REF: ${{ inputs.ref }}
+        run: |
+          if [ "$EVENT" != workflow_dispatch ]; then
+            ref="$GITHUB_SHA"
+          elif [ -n "$INPUT_REF" ]; then
+            ref="$INPUT_REF"
+          else
+            ref="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
+          fi
+          echo "Building $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+          persist-credentials: false
+      - uses: ./.github/actions/build-site
+
+  deploy:
+    name: Publish to GitHub Pages
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
