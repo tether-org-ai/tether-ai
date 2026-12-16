@@ -103,6 +103,8 @@ class Watcher:
         self.watch_fn = watch_fn
         self.clock = clock
         self._last_scan: dict[str, float] = {}
+        self.degraded = False
+        """True once watching failed and the watcher fell back to scanning on a timer."""
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
 
@@ -202,6 +204,7 @@ class Watcher:
                     self.clear_stale_live_flags(scanner)
         except Exception as exc:
             log.warning("watcher_failed", error=f"{type(exc).__name__}: {exc}")
+            self.degraded = True
             self.bus.publish(Event(WATCHER_DEGRADED, {"reason": type(exc).__name__}))
             self.fallback(scanner, stop, self.fallback_interval)
 

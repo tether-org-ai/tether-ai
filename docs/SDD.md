@@ -661,7 +661,7 @@ Both services follow one pattern: collect entries from every adapter, group them
 
 - **Read.** Each adapter's `read_mcp` converts native entries to `McpServer`. Keys the model does not know go into `extra`, so a write back to the same agent loses nothing.
 - **Matrix.** Rows are server names; columns are profiles. Cells compare `spec_hash`, computed over the normalised server with `enabled` and secrets excluded, so the same server with different keys is still `same` (FR-MCP-02).
-- **Masking.** A value is a secret when its key matches `(key|token|secret|password|auth|cookie)` (case-insensitive) or the value matches known prefixes or long high-entropy strings. The API returns `••••` plus the last 4 characters. `POST /api/mcp/reveal` returns the clear value for one field and is logged without the value (FR-MCP-03).
+- **Masking.** A value is a secret when its key matches `(key|token|secret|password|auth|cookie)` (case-insensitive) or the value matches known prefixes or long high-entropy strings. Every environment and header value is masked, and so are secrets in `args` (the value after a flag such as `--token`, `NAME=value` with a secret-like name, known key formats) and in the `url` (a password, secret-like query values). The API and the index hold `••••` plus the last 4 characters, never the clear value. `POST /api/mcp/reveal` reads the one value asked for (`env`, `headers`, `args` by position, or `url`) from the agent's own config file and is logged without the value (FR-MCP-03).
 - **Copy plan.** For each target: check the transport against the adapter's `mcp_transports` (block remote servers for Codex, FR-MCP-06); convert to the target shape; ask the adapter for a `replace` action that changes only the MCP section (FR-MCP-07).
 - **Surgical writers.** JSON files: load, change only the `mcpServers` key, write with the file's detected indentation and key order. TOML files: `tomlkit` document edits on `mcp_servers.<name>` tables only, so comments and other tables stay. The plan preview carries a unified diff of the whole file.
 - **Name clash.** If the target already has a server with that name and a different spec, the user picks skip, overwrite, or rename to `<name>-<source-agent>`.
@@ -955,6 +955,10 @@ session_max_days = 30
 agent = "claude"
 path = "~/.claude-work"
 label = "Work (Max)"
+
+[labels]                          # names you gave to profiles, by profile id (set in the web app or `tether accounts label`)
+"claude:~/.claude" = "Work (Max)"
+"claude:desktop/<account>/<org>" = "Personal"
 
 [adapters.cursor]
 enabled = false

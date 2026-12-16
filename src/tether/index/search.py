@@ -72,7 +72,7 @@ def _like(value: str) -> str:
     return "%" + value.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
-def _filters(query: Query) -> tuple[str, list[object]]:
+def session_filters(query: Query) -> tuple[str, list[object]]:
     """SQL conditions (joined by AND) over `sessions AS s`, with their parameters."""
     where = ["s.hidden = 0"]
     params: list[object] = []
@@ -112,7 +112,7 @@ class Search:
         self.repo = Repo(conn)
 
     def run(self, query: Query, *, limit: int = 50, offset: int = 0) -> SearchPage:
-        where, params = _filters(query)
+        where, params = session_filters(query)
         if query.has_text:
             ordered = self._with_title_matches(query, where, params, self._text_results(query, where, params))
         else:

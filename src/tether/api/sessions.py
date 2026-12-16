@@ -1,0 +1,251 @@
+"""Session routes (SDD 11.3): the list, one session, its messages and its export."""
+
+from datetime import date, datetime
+from pathlib import Path
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Query
+from fastapi.responses import Response
+from pydantic import BaseModel
+
+from tether.api.deps import IndexDep, ServicesDep
+from tether.api.errors import ApiError
+from tether.domain.identity import AGENT_NAMES
+from tether.domain.uir import Block, ImageBlock, UIRMessage, Usage
+from tether.domain.uir_rules import active_path
+from tether.index import listing
+from tether.index.listing import PAGE_SIZE, BadCursor, Listed, SortKey
+from tether.index.query import Query as SearchQuery
+from tether.services import export
+from tether.services.reader import SessionUnreadable
+
+router = APIRouter(tags=["sessions"])
+
+
+class SessionSummary(BaseModel):
+    """One row of the session list."""
+
+    key: str
+    agent: str
+    agent_name: str
+    profile_id: str
+    profile_label: str | None
+    account_email: str | None
+    account_name: str | None
+    title: str | None
+    cwd: str | None
+    created_at: datetime
+    updated_at: datetime
+    message_count: int
+    size_bytes: int
+    est_tokens: int | None
+    models: list[str]
+    surfaces: list[str]
+    started_in: str
+    archived: bool
+    listed_in: list[str]
+    live: bool
+
+
+class SessionPage(BaseModel):
+    items: list[SessionSummary]
+    next_cursor: str | None
+    """Pass it back as `cursor` to get the next page; null on the last page."""
+    total: int
+    """How many sessions match the filters, over all pages."""
+
+
+class SourceFile(BaseModel):
+    role: Literal["transcript", "pointer", "index-row", "tombstone"]
+    path: Path
+
+
+class SessionDetail(SessionSummary):
+    resume_command: str | None
+    sources: list[SourceFile]
+
+
+def summary_of(item: Listed) -> SessionSummary:
+    meta = item.meta
+    return SessionSummary(
+        key=meta.key,
+        agent=meta.ref.agent,
+        agent_name=AGENT_NAMES.get(meta.ref.agent, meta.ref.agent),
+        profile_id=meta.ref.profile_id,
+        profile_label=item.profile_label,
+        account_email=item.account_email,
+        account_name=item.account_name,
+        title=meta.title,
+        cwd=str(meta.cwd) if meta.cwd else None,
+        created_at=meta.created_at,
+        updated_at=meta.updated_at,
+        message_count=meta.message_count,
+        size_bytes=meta.size_bytes,
+        est_tokens=item.est_tokens,
+        models=meta.models,
+        surfaces=meta.surfaces,
+        started_in=meta.started_in,
+        archived=meta.archived,
+        listed_in=meta.listed_in,
+        live=meta.live,
+    )
+
+
+@router.get("/sessions")
+def list_sessions(
+    conn: IndexDep,
+    agent: Annotated[list[str] | None, Query(description="Only these agents; repeat for several")] = None,
+    account: Annotated[list[str] | None, Query(description="Account e-mail, name, label or id contains")] = None,
+    project: Annotated[list[str] | None, Query(description="Project folder contains")] = None,
+    model: Annotated[list[str] | None, Query(description="A model used in the session contains")] = None,
+    after: Annotated[date | None, Query(description="Last active on or after this day")] = None,
+    before: Annotated[date | None, Query(description="Last active on or before this day")] = None,
+    sort: SortKey = "updated",
+    order: Literal["asc", "desc"] = "desc",
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=PAGE_SIZE)] = PAGE_SIZE,
+) -> SessionPage:
+    query = SearchQuery(
+        agents=tuple(a.lower() for a in agent or ()),
+        accounts=tuple(account or ()),
+        projects=tuple(project or ()),
+        after=after,
+    )
+    try:
+        page = listing.list_sessions(
+            conn,
+            query,
+            models=tuple(model or ()),
+            before=before,
+            sort=sort,
+            descending=order == "desc",
+            cursor=cursor,
+            limit=limit,
+        )
+    except BadCursor as exc:
+        raise ApiError("INVALID_REQUEST", str(exc)) from None
+    return SessionPage(items=[summary_of(i) for i in page.items], next_cursor=page.next_cursor, total=page.total)
+
+
+@router.get("/sessions/{key}")
+def get_session(key: str, conn: IndexDep, services: ServicesDep) -> SessionDetail:
+    item = listing.get_listed(conn, key)
+    if item is None:
+        raise ApiError("NOT_FOUND", "There is no session with this key.")
+    meta = item.meta
+    resume: str | None = None
+    loaded = services.registry.get(meta.ref.agent)
+    if loaded is not None:
+        try:
+            resume = loaded.adapter.resume_command(meta.ref)
+        except Exception:  # an adapter that cannot say is not an error for the viewer
+            resume = None
+    return SessionDetail(
+        **summary_of(item).model_dump(),
+        resume_command=resume,
+        sources=[SourceFile(role=s.role, path=s.path) for s in meta.sources],
+    )
+
+
+MESSAGE_PAGE = 200
+
+
+class MessageOut(BaseModel):
+    """One message of the active path, as the viewer draws it. The agent's own raw record is never sent."""
+
+    id: str
+    parent_id: str | None
+    role: Literal["user", "assistant", "system", "tool"]
+    timestamp: datetime | None
+    model: str | None
+    surface: str | None
+    blocks: list[Block]
+    usage: Usage | None
+    other_branches: int
+    """How many other branches leave the same parent: the viewer shows a "N other branches" marker."""
+
+
+class MessagePage(BaseModel):
+    items: list[MessageOut]
+    total: int
+    """Messages on the active path, over all pages."""
+    offset: int
+    next_offset: int | None
+    prev_offset: int | None
+    focus: str | None
+    """With `around`, the id of the message the page was cut around, so the screen can scroll to it."""
+
+
+def _out(message: UIRMessage, siblings: dict[str | None, int]) -> MessageOut:
+    blocks = [b.model_copy(update={"data_b64": None}) if isinstance(b, ImageBlock) else b for b in message.blocks]
+    return MessageOut(
+        id=message.id,
+        parent_id=message.parent_id,
+        role=message.role,
+        timestamp=message.timestamp,
+        model=message.model,
+        surface=message.surface,
+        blocks=blocks,
+        usage=message.usage,
+        other_branches=max(0, siblings.get(message.parent_id, 1) - 1),
+    )
+
+
+@router.get("/sessions/{key}/messages")
+def get_messages(
+    key: str,
+    conn: IndexDep,
+    services: ServicesDep,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    limit: Annotated[int, Query(ge=1, le=MESSAGE_PAGE)] = MESSAGE_PAGE,
+    around: Annotated[str | None, Query(description="Return the page that holds this message id")] = None,
+) -> MessagePage:
+    item = listing.get_listed(conn, key)
+    if item is None:
+        raise ApiError("NOT_FOUND", "There is no session with this key.")
+    try:
+        session = services.reader.read(item.meta)
+    except SessionUnreadable as exc:
+        raise ApiError("SESSION_UNREADABLE", str(exc)) from None
+    path = active_path(session)
+    focus: str | None = None
+    if around is not None:
+        index = next((i for i, m in enumerate(path) if m.id == around), None)
+        if index is None:
+            raise ApiError("NOT_FOUND", "That message is not on the session's active path.")
+        offset, focus = index // limit * limit, around
+    siblings: dict[str | None, int] = {}
+    for message in session.messages:
+        siblings[message.parent_id] = siblings.get(message.parent_id, 0) + 1
+    chunk = path[offset : offset + limit]
+    end = offset + len(chunk)
+    return MessagePage(
+        items=[_out(m, siblings) for m in chunk],
+        total=len(path),
+        offset=offset,
+        next_offset=end if end < len(path) else None,
+        prev_offset=max(0, offset - limit) if offset > 0 else None,
+        focus=focus,
+    )
+
+
+@router.get(
+    "/sessions/{key}/export",
+    response_class=Response,
+    responses={200: {"content": {"text/markdown": {}, "application/json": {}}}},
+)
+def export_session(key: str, conn: IndexDep, services: ServicesDep, format: Literal["md", "uir"] = "md") -> Response:
+    """Download a session: `md` is the readable Markdown of the active path, `uir` the whole session as UIR JSON."""
+    item = listing.get_listed(conn, key)
+    if item is None:
+        raise ApiError("NOT_FOUND", "There is no session with this key.")
+    try:
+        session = services.reader.read(item.meta)
+    except SessionUnreadable as exc:
+        raise ApiError("SESSION_UNREADABLE", str(exc)) from None
+    if format == "md":
+        body, media, extension = export.to_markdown(session), "text/markdown; charset=utf-8", "md"
+    else:
+        body, media, extension = export.to_uir_json(session), "application/json", "uir.json"
+    name = export.file_name(session, key, extension)
+    return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})

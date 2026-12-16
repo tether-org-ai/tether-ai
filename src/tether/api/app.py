@@ -8,8 +8,8 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from tether import __version__
+from tether.api import accounts, errors, events, extensions, launch, search, security, sessions, system
 from tether.api import auth as auth_routes
-from tether.api import errors, launch, security, system
 from tether.api.request_id import RequestIdMiddleware
 from tether.api.web import PACKAGED_WEB_DIST, mount_web_app
 from tether.infra import history_db
@@ -84,6 +84,7 @@ def create_app(
             yield
         finally:
             background.stop()
+            given.jobs.shutdown()
 
     app = FastAPI(
         title="Tether.ai",
@@ -100,6 +101,11 @@ def create_app(
         app.state.services = services
     app.include_router(system.router, prefix="/api")
     app.include_router(auth_routes.router, prefix="/api")
+    app.include_router(sessions.router, prefix="/api")
+    app.include_router(search.router, prefix="/api")
+    app.include_router(extensions.router, prefix="/api")
+    app.include_router(accounts.router, prefix="/api")
+    app.include_router(events.router, prefix="/api")
     if web_dist is not None and (web_dist / "index.html").is_file():
         mount_web_app(app, web_dist)
     return app

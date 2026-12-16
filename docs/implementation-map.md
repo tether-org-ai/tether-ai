@@ -211,7 +211,7 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 | 6.1.1 | [x] App state: settings, both databases, registry, scanner, watcher and event bus built once and injected through dependencies (no router touches an adapter or the index directly) | 🤖 | a test app has every service; routers get them only through `Depends` |
 | 6.1.2 | [x] Lifespan: open databases, run migrations, load adapters, first scan in a background thread, start the watcher, stop both cleanly | 🤖 | start and stop leave no thread or open connection; the first scan fills the index |
 | 6.1.3 | [x] Error model: RFC 9457 `problem+json` with stable codes (SDD 11.5), unknown errors logged and hidden | 🤖 | every error response has `code`, `title`, `status`; a crash shows no traceback |
-| 6.1.4 | [ ] Read job runner: a pool of four workers for scans, exports and checks, jobs with progress | 🤖 | a job goes queued, running, done; failures are captured |
+| 6.1.4 | [x] Read job runner: a pool of four workers for scans, exports and checks, jobs with progress | 🤖 | a job goes queued, running, done; failures are captured |
 
 ### Phase 6.2 · Request checks
 
@@ -240,14 +240,14 @@ Goal: everything the web app and the terminal need to read, over one signed-in A
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 6.4.1 | [ ] `GET /api/system/status`: version, adapters, agent versions, warnings (untested versions, unreadable formats), index state | 🤖 | schema and fixture tests |
-| 6.4.2 | [ ] `GET /api/sessions` with filters, sorting and cursor paging; `GET /api/sessions/{key}` | 🤖 | paging is stable while the index changes |
-| 6.4.3 | [ ] `GET /api/sessions/{key}/messages`: active path, pages of 200, `around=<message_id>` | 🤖 | a long fixture pages correctly and jumps to a message |
-| 6.4.4 | [ ] `GET /api/sessions/{key}/export`: Markdown and UIR JSON | 🤖 | a round trip of the UIR; Markdown snapshot |
-| 6.4.5 | [ ] `GET /api/search` over the search module, with problems reported | 🤖 | filter and snippet tests through HTTP |
-| 6.4.6 | [ ] `GET /api/skills` and `/api/mcp` as matrices per config file, secrets masked, `POST /api/mcp/reveal` one value at a time and logged | 🤖 | no secret in any response except a reveal |
-| 6.4.7 | [ ] `GET /api/accounts`, `PATCH` label, `GET /api/jobs/{id}` | 🤖 | labels persist in `config.toml` |
-| 6.4.8 | [ ] `GET /api/events` Server-Sent Events: `index.changed`, `job.*`, `warning`, `watcher.degraded`; the stream ends when its session expires or is ended | 🤖 | an edited transcript produces an event in a client; signing out closes the stream |
+| 6.4.1 | [x] `GET /api/system/status`: version, adapters, agent versions, warnings (untested versions, unreadable formats), index state | 🤖 | schema and fixture tests |
+| 6.4.2 | [x] `GET /api/sessions` with filters, sorting and cursor paging; `GET /api/sessions/{key}` | 🤖 | paging is stable while the index changes |
+| 6.4.3 | [x] `GET /api/sessions/{key}/messages`: active path, pages of 200, `around=<message_id>` | 🤖 | a long fixture pages correctly and jumps to a message |
+| 6.4.4 | [x] `GET /api/sessions/{key}/export`: Markdown and UIR JSON | 🤖 | a round trip of the UIR; Markdown snapshot |
+| 6.4.5 | [x] `GET /api/search` over the search module, with problems reported | 🤖 | filter and snippet tests through HTTP |
+| 6.4.6 | [x] `GET /api/skills` and `/api/mcp` as matrices per config file, secrets masked, `POST /api/mcp/reveal` one value at a time and logged | 🤖 | no secret in any response except a reveal |
+| 6.4.7 | [x] `GET /api/accounts`, `PATCH` label, `GET /api/jobs/{id}` | 🤖 | labels persist in `config.toml` |
+| 6.4.8 | [x] `GET /api/events` Server-Sent Events: `index.changed`, `job.*`, `warning`, `watcher.degraded`; the stream ends when its session expires or is ended | 🤖 | an edited transcript produces an event in a client; signing out closes the stream |
 
 ### Phase 6.5 · Command line (read)
 

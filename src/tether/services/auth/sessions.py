@@ -89,6 +89,20 @@ class SessionStore:
             )
         return session
 
+    def is_alive(self, session_id: str) -> bool:
+        """Whether the session still exists and is within its idle and absolute limits. Unlike `resolve` it does not
+        count as activity: a long-lived event stream must not keep a session from going idle."""
+        row = self.conn.execute(
+            "SELECT id_hash, created_at, last_seen_at, expires_at, user_agent, client_addr "
+            "FROM auth_sessions WHERE id_hash = ?",
+            (session_id,),
+        ).fetchone()
+        if row is None:
+            return False
+        session = _session(row)
+        now = self.clock()
+        return now < session.expires_at and now - session.last_seen_at < self.idle
+
     def end(self, session_id: str) -> bool:
         return self.conn.execute("DELETE FROM auth_sessions WHERE id_hash = ?", (session_id,)).rowcount > 0
 

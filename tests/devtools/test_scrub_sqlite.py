@@ -9,7 +9,7 @@ from tether.devtools.scrub_text import TextScrubber
 
 HOME = "/home/alice"
 PRIVATE = "Refactor the billing service for Acme"
-TOKEN = "zz-private-credential-value"  # noqa: S105 - fake value for the test
+TOKEN = "zz-private-credential-value"
 
 
 def make_source(path: Path) -> None:

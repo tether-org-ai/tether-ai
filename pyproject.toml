@@ -27,6 +27,7 @@ dependencies = [
     "pydantic-settings>=2.16.4",
     "pyyaml>=6.0.4",
     "structlog>=26.1.0",
+    "tomlkit>=0.15.3",
     "typer>=0.29",
     "uvicorn[standard]>=0.57.0",
     "watchfiles>=1.3.0",
@@ -93,7 +94,7 @@ select = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]   # assert is how pytest works
+"tests/**" = ["S101", "S105", "S106"]   # assert is how pytest works; the "passwords" and tokens in tests are made up
 "src/tether/adapters/sdk/contract.py" = ["S101"]   # the shared adapter tests: test code that ships with the package
 
 [tool.mypy]

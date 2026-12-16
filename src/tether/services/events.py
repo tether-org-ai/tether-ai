@@ -12,6 +12,9 @@ from typing import Any
 INDEX_CHANGED = "index.changed"
 WATCHER_DEGRADED = "watcher.degraded"
 WATCHER_RECOVERED = "watcher.recovered"
+JOB_PROGRESS = "job.progress"
+JOB_DONE = "job.done"
+WARNING = "warning"
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,11 @@ class EventBus:
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._subscriptions: list[Subscription] = []
+
+    @property
+    def subscribers(self) -> int:
+        with self._lock:
+            return len(self._subscriptions)
 
     def subscribe(self, maxsize: int = 100) -> Subscription:
         subscription = Subscription(self, maxsize)

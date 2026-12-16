@@ -1,0 +1,157 @@
+"""List sessions with filters, a sort and cursor paging (SDD 11.3, FR-SES-02).
+
+Paging is by keyset, not by offset: a cursor remembers the sort value and key of the last row shown, so a page never
+repeats or skips a session because the index changed between two requests (a new session at the top shifts nothing).
+A cursor only works for the sort and direction it was made for.
+"""
+
+import base64
+import json
+import sqlite3
+from dataclasses import dataclass
+from datetime import date, datetime, timedelta
+from typing import Any, Literal
+
+from tether.domain.session import SessionMeta
+from tether.index.query import Query
+from tether.index.repo import TIME_FORMAT, Repo
+from tether.index.search import session_filters
+
+SortKey = Literal["updated", "created", "messages", "size", "title"]
+SORT_EXPRESSIONS: dict[str, str] = {
+    "updated": "s.updated_at",
+    "created": "s.created_at",
+    "messages": "s.message_count",
+    "size": "s.size_bytes",
+    "title": "lower(coalesce(s.title, ''))",
+}
+PAGE_SIZE = 100
+
+
+class BadCursor(ValueError):
+    """The cursor is not one this listing made, or belongs to another sort."""
+
+
+@dataclass(frozen=True)
+class Listed:
+    """A session as the list shows it: its metadata plus what the screen needs from its profile."""
+
+    meta: SessionMeta
+    est_tokens: int | None
+    profile_label: str | None
+    account_email: str | None
+    account_name: str | None
+
+
+@dataclass(frozen=True)
+class ListPage:
+    items: list[Listed]
+    next_cursor: str | None
+    total: int
+
+
+def encode_cursor(sort: str, descending: bool, value: Any, key: str) -> str:
+    raw = json.dumps([sort, descending, value, key], separators=(",", ":"))
+    return base64.urlsafe_b64encode(raw.encode()).decode().rstrip("=")
+
+
+def decode_cursor(cursor: str, sort: str, descending: bool) -> tuple[Any, str]:
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        found_sort, found_descending, value, key = json.loads(base64.urlsafe_b64decode(padded))
+    except (ValueError, TypeError) as exc:
+        raise BadCursor("the cursor is not valid") from exc
+    if (found_sort, found_descending) != (sort, descending) or not isinstance(key, str):
+        raise BadCursor("the cursor belongs to another sort order")
+    return value, key
+
+
+def _day_start(day: date) -> str:
+    return datetime.combine(day, datetime.min.time()).strftime(TIME_FORMAT)
+
+
+def _like(value: str) -> str:
+    return "%" + value.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def list_sessions(
+    conn: sqlite3.Connection,
+    query: Query,
+    *,
+    models: tuple[str, ...] = (),
+    before: date | None = None,
+    sort: SortKey = "updated",
+    descending: bool = True,
+    cursor: str | None = None,
+    limit: int = PAGE_SIZE,
+) -> ListPage:
+    """One page of sessions matching the filters of `query` (agents, accounts, projects, after) and the extra ones."""
+    where, params = session_filters(query)
+    if models:
+        any_model = " OR ".join(
+            "EXISTS (SELECT 1 FROM json_each(s.models) WHERE lower(value) LIKE ? ESCAPE '\\')" for _ in models
+        )
+        where = f"{where} AND ({any_model})"
+        params += [_like(m) for m in models]
+    if before:
+        where += " AND s.updated_at < ?"
+        params.append(_day_start(before + timedelta(days=1)))
+    total = conn.execute(f"SELECT count(*) FROM sessions s WHERE {where}", params).fetchone()[0]  # noqa: S608 - fixed fragments
+
+    expression = SORT_EXPRESSIONS[sort]
+    direction = "DESC" if descending else "ASC"
+    page_where, page_params = where, list(params)
+    if cursor is not None:
+        value, key = decode_cursor(cursor, sort, descending)
+        page_where += f" AND ({expression}, s.key) {'<' if descending else '>'} (?, ?)"
+        page_params += [value, key]
+    rows = conn.execute(
+        f"SELECT s.*, {expression} AS sort_value, p.label AS profile_label, p.email AS account_email, "  # noqa: S608 - `expression` comes from SORT_EXPRESSIONS
+        f"p.display_name AS account_name FROM sessions s LEFT JOIN profiles p ON p.id = s.profile_id "
+        f"WHERE {page_where} ORDER BY {expression} {direction}, s.key {direction} LIMIT ?",
+        [*page_params, limit + 1],
+    ).fetchall()
+    more = len(rows) > limit
+    rows = rows[:limit]
+    items = [
+        Listed(
+            meta=Repo._meta(row),
+            est_tokens=row["est_tokens"],
+            profile_label=row["profile_label"],
+            account_email=row["account_email"],
+            account_name=row["account_name"],
+        )
+        for row in rows
+    ]
+    next_cursor = encode_cursor(sort, descending, rows[-1]["sort_value"], rows[-1]["key"]) if more and rows else None
+    return ListPage(items=items, next_cursor=next_cursor, total=total)
+
+
+def _listed(row: sqlite3.Row) -> Listed:
+    return Listed(
+        meta=Repo._meta(row),
+        est_tokens=row["est_tokens"],
+        profile_label=row["profile_label"],
+        account_email=row["account_email"],
+        account_name=row["account_name"],
+    )
+
+
+def get_many(conn: sqlite3.Connection, keys: list[str]) -> dict[str, Listed]:
+    """The visible sessions among `keys`, with their profile details, in the order given."""
+    found: dict[str, Listed] = {}
+    for start in range(0, len(keys), 500):
+        chunk = keys[start : start + 500]
+        marks = ",".join("?" * len(chunk))
+        rows = conn.execute(
+            "SELECT s.*, p.label AS profile_label, p.email AS account_email, p.display_name AS account_name "  # noqa: S608 - placeholders only
+            "FROM sessions s LEFT JOIN profiles p ON p.id = s.profile_id "
+            f"WHERE s.hidden = 0 AND s.key IN ({marks})",
+            chunk,
+        )
+        found.update({row["key"]: _listed(row) for row in rows})
+    return {key: found[key] for key in keys if key in found}
+
+
+def get_listed(conn: sqlite3.Connection, key: str) -> Listed | None:
+    return get_many(conn, [key]).get(key)

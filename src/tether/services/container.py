@@ -14,11 +14,14 @@ from dataclasses import dataclass, field
 
 from tether.adapters import registry as adapter_registry
 from tether.adapters.registry import Registry
+from tether.adapters.versions import Gate, apply_gates
 from tether.index import db as index_db
 from tether.infra import history_db
 from tether.infra.datadir import DataDir
 from tether.infra.settings import Settings
 from tether.services.events import EventBus
+from tether.services.jobs import JobRunner
+from tether.services.reader import SessionReader
 from tether.services.scanner import Scanner
 
 
@@ -28,6 +31,14 @@ class Services:
     data: DataDir
     registry: Registry
     bus: EventBus = field(default_factory=EventBus)
+    gates: dict[str, Gate] = field(default_factory=dict)
+    """Each adapter's version check, by adapter id (NFR-COMP-01)."""
+    jobs: JobRunner = field(init=False)
+    reader: SessionReader = field(init=False)
+
+    def __post_init__(self) -> None:
+        self.jobs = JobRunner(self.bus)
+        self.reader = SessionReader(self.registry)
 
     @contextmanager
     def index(self) -> Iterator[sqlite3.Connection]:
@@ -54,6 +65,7 @@ class Services:
             index_db.open_index(self.data.index_db),
             self.registry,
             tool_output_max_chars=self.settings.index.tool_output_max_chars,
+            labels=self.settings.labels,
         )
 
 
@@ -65,4 +77,4 @@ def build_services(settings: Settings, registry: Registry | None = None) -> Serv
         disabled = [name for name, entry in settings.adapters.items() if not entry.enabled]
         home = settings.agents_home if settings.dev_home else None
         registry = adapter_registry.load(disabled=disabled, home=home)
-    return Services(settings=settings, data=data, registry=registry)
+    return Services(settings=settings, data=data, registry=registry, gates=apply_gates(registry))

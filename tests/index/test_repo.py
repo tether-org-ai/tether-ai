@@ -152,7 +152,7 @@ def test_mcp_entries_are_stored_masked_and_never_in_clear(repo: Repo) -> None:
     assert "also-secret-value" not in stored
     spec = json.loads(row["spec_masked"])
     assert spec["headers"]["Authorization"].endswith("6789")
-    assert spec["env"]["TOKEN"] == "••••"  # noqa: S105 - the mask; a short value shows no characters at all
+    assert spec["env"]["TOKEN"] == "••••"
     assert spec["extra_keys"] == ["apiKey", "timeout"]
     assert (row["transport"], row["enabled"], row["spec_hash"]) == ("http", 1, "abc")
     assert "Bearer" not in mask_spec(mcp_entry())

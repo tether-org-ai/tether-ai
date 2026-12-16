@@ -49,7 +49,7 @@ def test_configuring_twice_does_not_duplicate_lines(log_dir: Path) -> None:
     assert [r["event"] for r in lines(log_dir)].count("once") == 1
 
 
-TOKEN = "ghp_1234567890abcdefghijklmnopqrstuvwxyz"  # noqa: S105 - fake value for the test
+TOKEN = "ghp_1234567890abcdefghijklmnopqrstuvwxyz"
 
 
 def test_secret_fields_are_redacted_at_any_depth(log_dir: Path) -> None:

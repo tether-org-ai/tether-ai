@@ -1,0 +1,74 @@
+"""Full-text search over every session (SDD 7.4, FR-SES-03)."""
+
+from typing import Annotated
+
+from fastapi import APIRouter, Query
+from pydantic import BaseModel
+
+from tether.api.deps import IndexDep
+from tether.api.sessions import SessionSummary, summary_of
+from tether.index import listing
+from tether.index.query import parse
+from tether.index.search import Search
+
+router = APIRouter(tags=["search"])
+MAX_QUERY_CHARS = 500
+
+
+class Segment(BaseModel):
+    text: str
+    match: bool
+    """True for the words that matched. The text is plain: the screen decides how to draw a match."""
+
+
+class SearchHit(BaseModel):
+    message_id: str
+    role: str
+    timestamp: str
+    snippet: list[Segment]
+
+
+class SearchResult(BaseModel):
+    session: SessionSummary
+    hits: list[SearchHit]
+    title_match: bool
+    """The session was found by its title or folder, not only by message text."""
+
+
+class SearchResponse(BaseModel):
+    total: int
+    results: list[SearchResult]
+    problems: list[str]
+    """Parts of the query that were ignored, such as a filter with a bad date."""
+
+
+@router.get("/search")
+def search(
+    conn: IndexDep,
+    q: Annotated[
+        str, Query(max_length=MAX_QUERY_CHARS, description='Words, "phrases" and agent: account: project: after:')
+    ] = "",
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> SearchResponse:
+    query = parse(q)
+    page = Search(conn).run(query, limit=limit, offset=offset)
+    listed = listing.get_many(conn, [r.session.key for r in page.results])
+    results = [
+        SearchResult(
+            session=summary_of(listed[r.session.key]),
+            hits=[
+                SearchHit(
+                    message_id=h.message_id,
+                    role=h.role,
+                    timestamp=h.timestamp,
+                    snippet=[Segment(text=seg.text, match=seg.match) for seg in h.snippet],
+                )
+                for h in r.hits
+            ],
+            title_match=r.title_match,
+        )
+        for r in page.results
+        if r.session.key in listed
+    ]
+    return SearchResponse(total=page.total, results=results, problems=list(page.problems))

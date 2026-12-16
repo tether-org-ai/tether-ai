@@ -44,18 +44,18 @@ class Background:
         self.first_scan_done = threading.Event()
         self._watch = watch
         self._scan_thread: threading.Thread | None = None
-        self._watcher: Watcher | None = None
+        self.watcher: Watcher | None = None
         self._stop = threading.Event()
 
     def start(self) -> None:
         if self._watch:
-            self._watcher = Watcher(
+            self.watcher = Watcher(
                 None,
                 self.services.bus,
                 scanner_factory=self.services.new_scanner,
                 debounce_ms=1000,
             )
-            self._watcher.start()
+            self.watcher.start()
         for interval, job in self.chores:
             thread = threading.Thread(target=self._repeat, args=(interval, job), name="tether-chore", daemon=True)
             thread.start()
@@ -102,8 +102,8 @@ class Background:
 
     def stop(self) -> None:
         self._stop.set()
-        if self._watcher is not None:
-            self._watcher.stop(STOP_TIMEOUT_S)
+        if self.watcher is not None:
+            self.watcher.stop(STOP_TIMEOUT_S)
         for thread in self._chore_threads:
             thread.join(STOP_TIMEOUT_S)
         if self._scan_thread is not None:

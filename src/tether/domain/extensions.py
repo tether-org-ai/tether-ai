@@ -3,9 +3,12 @@
 import hashlib
 import hmac
 import json
+import math
+import re
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import unquote, urlsplit, urlunsplit
 
 from pydantic import Field, SecretStr
 
@@ -18,6 +21,80 @@ MASK = "••••"
 def mask_secret(value: str) -> str:
     """How a secret is shown: dots plus the last 4 characters, or only dots when the value is short (FR-MCP-03)."""
     return f"{MASK}{value[-4:]}" if len(value) > 8 else MASK
+
+
+SECRET_NAME = re.compile(r"(key|token|secret|passw(or)?d|passwd|pwd|auth|cookie|bearer|credential)", re.IGNORECASE)
+"""A name (an environment variable, a header, a flag, a query parameter) whose value is a secret."""
+_KNOWN_SECRET_SHAPES = re.compile(
+    r"(sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_\w{20,}|xox[abprs]-[\w-]{10,}|AKIA[0-9A-Z]{16}"
+    r"|AIza[\w-]{30,}|eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{5,})"
+)
+_TOKEN_LIKE = re.compile(r"[A-Za-z0-9_-]{32,}")
+
+
+def _entropy(text: str) -> float:
+    counts = {ch: text.count(ch) for ch in set(text)}
+    return -sum(n / len(text) * math.log2(n / len(text)) for n in counts.values())
+
+
+def looks_secret(value: str) -> bool:
+    """A value that is a secret by its shape: a known key format, or a long random-looking token."""
+    if _KNOWN_SECRET_SHAPES.search(value):
+        return True
+    return bool(
+        _TOKEN_LIKE.fullmatch(value)
+        and any(c.isdigit() for c in value)
+        and any(c.isalpha() for c in value)
+        and _entropy(value) >= 3.5
+    )
+
+
+def mask_args(args: list[str]) -> list[str]:
+    """Command-line arguments with secrets masked: the value after a flag such as `--token`, the value of
+    `NAME=value` or `--name=value` when the name is secret-like, and anything that is a secret by its shape."""
+    masked: list[str] = []
+    hide_next = False
+    for arg in args:
+        if hide_next:
+            masked.append(mask_secret(arg))
+            hide_next = False
+            continue
+        name, sep, value = arg.partition("=")
+        if sep and SECRET_NAME.search(name.lstrip("-")) and value:
+            masked.append(f"{name}={mask_secret(value)}")
+        elif not sep and arg.startswith("-") and SECRET_NAME.search(arg):
+            masked.append(arg)
+            hide_next = True
+        elif looks_secret(arg):
+            masked.append(mask_secret(arg))
+        else:
+            masked.append(_mask_shapes(arg))
+    return masked
+
+
+def _mask_shapes(text: str) -> str:
+    return _KNOWN_SECRET_SHAPES.sub(lambda m: mask_secret(m.group(0)), text)
+
+
+def mask_url(url: str | None) -> str | None:
+    """A URL with a password in its address and secret-like query values masked."""
+    if not url:
+        return url
+    try:
+        parts = urlsplit(url)
+        netloc = parts.netloc
+        if parts.password:
+            host = netloc.rsplit("@", 1)[1]
+            netloc = f"{parts.username or ''}:{mask_secret(parts.password)}@{host}"
+        pieces: list[str] = []
+        for piece in parts.query.split("&") if parts.query else []:
+            name, sep, value = piece.partition("=")
+            secret = sep and value and (SECRET_NAME.search(unquote(name)) or looks_secret(unquote(value)))
+            pieces.append(f"{name}={mask_secret(unquote(value))}" if secret else piece)
+        query = "&".join(pieces)
+        return _mask_shapes(urlunsplit((parts.scheme, netloc, parts.path, query, parts.fragment)))
+    except ValueError:
+        return mask_secret(url)
 
 
 class Skill(Model):
