@@ -1,0 +1,168 @@
+from datetime import UTC, datetime
+from typing import Any
+
+from fastapi.testclient import TestClient
+
+from tests.api.conftest import Api
+from tether.domain.identity import SessionRef
+from tether.domain.session import SessionMeta, SessionSource
+from tether.index.repo import Repo
+
+ALL = 6
+
+
+def listing(client: TestClient, **params: Any) -> dict[str, Any]:
+    response = client.get("/api/sessions", params=params)
+    assert response.status_code == 200, response.text
+    body: dict[str, Any] = response.json()
+    return body
+
+
+def keys(page: dict[str, Any]) -> list[str]:
+    return [item["key"] for item in page["items"]]
+
+
+def test_the_list_needs_a_session(api_over_fixtures: Api) -> None:
+    signed_out = TestClient(api_over_fixtures.client.app, base_url="http://localhost")
+    assert signed_out.get("/api/sessions").status_code == 401
+    assert signed_out.get("/api/sessions/abc").status_code == 401
+
+
+def test_every_session_is_listed_newest_first_with_what_the_screen_needs(api_over_fixtures: Api) -> None:
+    page = listing(api_over_fixtures.client)
+    assert page["total"] == ALL
+    assert page["next_cursor"] is None
+    dates = [item["updated_at"] for item in page["items"]]
+    assert dates == sorted(dates, reverse=True)
+    first = page["items"][0]
+    assert first["agent"] == "claude"
+    assert first["agent_name"] == "Claude"
+    assert first["started_in"] == "desktop"
+    assert first["account_email"] == "user4@example.com"
+    assert {"key", "title", "cwd", "message_count", "size_bytes", "models", "surfaces", "archived", "live"} <= set(
+        first
+    )
+    assert "sources" not in first, "file paths belong to the detail, not to every row"
+
+
+def test_pages_follow_the_cursor_without_repeating_or_skipping(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    everything = keys(listing(client))
+    seen: list[str] = []
+    page = listing(client, limit=2)
+    seen += keys(page)
+    pages = 1
+    while page["next_cursor"]:
+        page = listing(client, limit=2, cursor=page["next_cursor"])
+        seen += keys(page)
+        pages += 1
+    assert pages == 3
+    assert seen == everything
+    assert page["total"] == ALL, "the total counts every match, not the page"
+
+
+def test_a_session_added_while_paging_does_not_shift_the_next_page(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    first = listing(client, limit=2)
+    with api_over_fixtures.services.index() as conn:
+        meta = SessionMeta(
+            ref=SessionRef(agent="claude", profile_id="claude:~/.claude", native_id="brand-new"),
+            title="Brand new",
+            created_at=datetime(2026, 12, 16, tzinfo=UTC),
+            updated_at=datetime(2026, 12, 16, tzinfo=UTC),
+            message_count=1,
+            size_bytes=1,
+            sources=[SessionSource(role="transcript", path=api_over_fixtures.home / "x.jsonl")],
+            fingerprint="f",
+        )
+        Repo(conn).upsert_session(meta)
+    second = listing(client, limit=2, cursor=first["next_cursor"])
+    original = keys(listing(client, sort="updated", limit=100))
+    assert keys(second) == original[3:5], "the new session is at the top and the second page carries on"
+
+
+def test_sorting_by_every_column_in_both_directions(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    for sort, field in (("messages", "message_count"), ("size", "size_bytes"), ("created", "created_at")):
+        for order in ("asc", "desc"):
+            values = [item[field] for item in listing(client, sort=sort, order=order)["items"]]
+            assert values == sorted(values, reverse=order == "desc"), (sort, order)
+    titles = [item["title"].lower() for item in listing(client, sort="title", order="asc")["items"]]
+    assert titles == sorted(titles)
+
+
+def test_a_cursor_works_for_ascending_order_too(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    everything = keys(listing(client, sort="messages", order="asc"))
+    page = listing(client, sort="messages", order="asc", limit=4)
+    rest = listing(client, sort="messages", order="asc", limit=4, cursor=page["next_cursor"])
+    assert keys(page) + keys(rest) == everything
+
+
+def test_filters_narrow_the_list(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    assert listing(client, agent="claude")["total"] == ALL
+    assert listing(client, agent="codex")["total"] == 0
+    assert listing(client, project="Downloads")["total"] == 1
+    assert listing(client, project="dir9")["total"] == 2
+    assert listing(client, model="opus")["total"] == 2
+    assert listing(client, account="user4@example.com")["total"] == ALL
+    assert listing(client, account="nobody")["total"] == 0
+    assert listing(client, agent=["codex", "claude"])["total"] == ALL, "the same filter twice means either value"
+
+
+def test_the_date_range_is_inclusive_of_both_days(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    assert listing(client, after="2026-12-01")["total"] == 3
+    assert listing(client, before="2026-11-23")["total"] == 3, "a session active during 23 November is in"
+    assert listing(client, after="2026-11-22", before="2026-11-23")["total"] == 2
+    assert listing(client, after="2027-01-01")["total"] == 0
+
+
+def test_a_bad_cursor_or_parameter_is_an_error_not_a_crash(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    page = listing(client, limit=2)
+    for params in (
+        {"cursor": "not-a-cursor"},
+        {"cursor": page["next_cursor"], "sort": "size"},
+        {"cursor": page["next_cursor"], "order": "asc"},
+        {"limit": 0},
+        {"limit": 101},
+        {"sort": "colour"},
+        {"after": "yesterday"},
+    ):
+        response = client.get("/api/sessions", params=params)
+        assert response.status_code == 422, params
+        assert response.json()["code"] == "INVALID_REQUEST"
+
+
+def test_one_session_comes_with_its_resume_command_and_source_files(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    key = keys(listing(client))[-1]
+    response = client.get(f"/api/sessions/{key}")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["key"] == key
+    assert "claude" in (body["resume_command"] or "")
+    assert [s["role"] for s in body["sources"]][:1] == ["transcript"]
+
+
+def test_an_unknown_session_is_not_found(api_over_fixtures: Api) -> None:
+    response = api_over_fixtures.client.get("/api/sessions/0000000000000000")
+    assert response.status_code == 404
+    assert response.json()["code"] == "NOT_FOUND"
+
+
+def test_a_hidden_session_is_neither_listed_nor_found(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    key = keys(listing(client))[0]
+    with api_over_fixtures.services.index() as conn:
+        conn.execute("UPDATE sessions SET hidden = 1 WHERE key = ?", (key,))
+    assert key not in keys(listing(client))
+    assert client.get(f"/api/sessions/{key}").status_code == 404
+
+
+def test_the_profile_of_a_session_gives_its_label(api_over_fixtures: Api) -> None:
+    with api_over_fixtures.services.index() as conn:
+        conn.execute("UPDATE profiles SET label = 'Work'")
+    assert {i["profile_label"] for i in listing(api_over_fixtures.client)["items"]} == {"Work"}
