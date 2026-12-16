@@ -29,7 +29,7 @@ export function Page({
       <div className="flex flex-wrap items-end gap-4">
         <div className="min-w-[320px] flex-1">
           <h1 className="font-display text-page-title font-semibold">{title}</h1>
-          {subtitle === undefined ? null : <p className="mt-1 text-quiet">{subtitle}</p>}
+          {subtitle === undefined ? null : <p className="mt-1 leading-[18px] text-quiet">{subtitle}</p>}
         </div>
         {actions}
       </div>

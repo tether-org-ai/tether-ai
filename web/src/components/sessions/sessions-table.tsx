@@ -3,15 +3,18 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 
 import { agentName } from "../../lib/agents";
 import { cn } from "../../lib/cn";
-import { formatBytes, formatCount, formatMoment, projectName, relativeTime } from "../../lib/format";
+import { formatMoment, formatTokens, relativeShort, shortPath } from "../../lib/format";
 import { DEFAULT_SORT, type Order, type SessionSummary, type Sort } from "../../lib/sessions";
 import { AgentMark } from "../agent-mark";
+import { Badge } from "../ui/badge";
 import { Spinner } from "../ui/spinner";
 import { VirtualRows } from "../ui/virtual-rows";
 
-export const ROW_HEIGHT = 44;
-const COLUMNS =
-  "grid grid-cols-[minmax(12rem,3fr)_8rem_minmax(7rem,1.5fr)_minmax(8rem,2fr)_5.5rem_5rem_7.5rem] gap-3 px-3";
+/** A row is 62 px: two lines (the title and what the conversation began with), 12 px above and below, one rule. */
+export const ROW_HEIGHT = 62;
+
+// The widths the design's table settles on at 1440 px: Conversation takes 40%, Project the rest.
+const COLUMNS = "grid grid-cols-[minmax(0,40%)_195px_137px_minmax(0,1fr)_70px_114px]";
 
 interface Column {
   label: string;
@@ -20,14 +23,15 @@ interface Column {
 }
 
 const HEADERS: Column[] = [
-  { label: "Title", sort: "title" },
+  { label: "Conversation", sort: "title" },
   { label: "Agent" },
-  { label: "Project" },
   { label: "Account" },
-  { label: "Messages", sort: "messages", align: "right" },
-  { label: "Size", sort: "size", align: "right" },
-  { label: "Updated", sort: "updated" },
+  { label: "Project" },
+  { label: "Tokens", align: "right" },
+  { label: "Updated", sort: "updated", align: "right" },
 ];
+
+const SURFACE: Readonly<Record<string, string>> = { cli: "CLI", desktop: "Desktop", vscode: "VS Code" };
 
 interface SessionsTableProps {
   rows: readonly SessionSummary[];
@@ -55,15 +59,15 @@ export function SessionsTable({ rows, total, sort, order, onSort, onNearEnd, loa
       role="table"
       aria-label="Sessions"
       aria-rowcount={total + 1}
-      className="flex min-h-0 min-w-[56rem] flex-1 flex-col overflow-hidden rounded-lg border border-border bg-surface"
+      className="flex h-[calc(100vh-300px)] min-h-[360px] min-w-[980px] flex-col overflow-hidden rounded-panel border border-line bg-surface"
     >
-      <div role="row" aria-rowindex={1} className={cn(COLUMNS, "border-b border-border bg-surface-2 py-2 text-xs")}>
+      <div role="row" aria-rowindex={1} className={cn(COLUMNS, "border-b border-line py-3 text-[12px] text-quiet")}>
         {HEADERS.map(({ label, sort: key, align }) => (
           <div
             key={label}
             role="columnheader"
             aria-sort={key === undefined || key !== sort ? undefined : order === "asc" ? "ascending" : "descending"}
-            className={cn("font-semibold text-muted", align === "right" && "text-right")}
+            className={cn("px-4 font-medium", align === "right" && "text-right")}
           >
             {key === undefined ? (
               label
@@ -74,7 +78,7 @@ export function SessionsTable({ rows, total, sort, order, onSort, onNearEnd, loa
                   sortBy(key);
                 }}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded hover:text-text",
+                  "flex w-full items-center gap-1 rounded-control hover:text-ink",
                   align === "right" && "flex-row-reverse",
                 )}
               >
@@ -97,48 +101,65 @@ export function SessionsTable({ rows, total, sort, order, onSort, onNearEnd, loa
         renderRow={(index) => {
           const row = rows[index];
           if (row === undefined) return null;
+          const surface = SURFACE[row.surfaces[0] ?? ""];
           return (
             <div
               role="row"
               aria-rowindex={index + 2}
-              className={cn(COLUMNS, "h-full items-center border-b border-border text-sm hover:bg-surface-2")}
+              className={cn(COLUMNS, "h-full items-center border-b border-rule hover:bg-hover")}
             >
-              <div role="cell" className="min-w-0">
-                <Link
-                  to="/sessions/$key"
-                  params={{ key: row.key }}
-                  className="block truncate font-medium hover:underline"
-                >
-                  {row.title ?? "Untitled session"}
-                </Link>
+              <div role="cell" className="min-w-0 px-4">
+                <div className="flex items-center gap-2 leading-[18px]">
+                  <Link
+                    to="/sessions/$key"
+                    params={{ key: row.key }}
+                    className="min-w-0 truncate font-medium text-ink hover:underline"
+                  >
+                    {row.title ?? "Untitled session"}
+                  </Link>
+                  {row.live && (
+                    <span className="-my-px shrink-0 rounded-[10px] bg-success-bg px-2 py-0.5 text-[12px] leading-4 text-success-fg">
+                      In use now
+                    </span>
+                  )}
+                </div>
+                {row.preview !== null && (
+                  <div className="mt-0.5 max-w-[460px] truncate text-[13px] text-quiet">{row.preview}</div>
+                )}
               </div>
-              <div role="cell" className="flex min-w-0 items-center gap-2">
-                <AgentMark agent={row.agent} />
+              <div role="cell" className="flex min-w-0 items-center gap-2 px-4 whitespace-nowrap">
+                <AgentMark agent={row.agent} className="rounded-[3px]" />
                 <span className="truncate">
                   {agentName(row.agent) === row.agent ? row.agent_name : agentName(row.agent)}
                 </span>
+                {surface !== undefined && <Badge tag>{surface}</Badge>}
               </div>
-              <div role="cell" title={row.cwd ?? undefined} className="truncate text-muted">
-                {projectName(row.cwd)}
-              </div>
-              <div role="cell" className="truncate text-muted">
+              <div role="cell" className="truncate px-4 whitespace-nowrap">
                 {accountOf(row)}
               </div>
-              <div role="cell" className="text-right tabular-nums">
-                {formatCount(row.message_count)}
+              <div
+                role="cell"
+                title={row.cwd ?? undefined}
+                className="truncate px-4 font-mono text-code whitespace-nowrap text-body-2"
+              >
+                {shortPath(row.cwd)}
               </div>
-              <div role="cell" className="text-right text-muted tabular-nums">
-                {formatBytes(row.size_bytes)}
+              <div role="cell" className="px-4 text-right whitespace-nowrap tabular-nums">
+                {formatTokens(row.est_tokens)}
               </div>
-              <div role="cell" title={formatMoment(row.updated_at)} className="truncate text-muted">
-                {relativeTime(row.updated_at)}
+              <div
+                role="cell"
+                title={formatMoment(row.updated_at)}
+                className="truncate px-4 text-right whitespace-nowrap text-quiet"
+              >
+                {relativeShort(row.updated_at)}
               </div>
             </div>
           );
         }}
       />
       {loadingMore && (
-        <div className="border-t border-border px-3 py-2 text-sm text-muted">
+        <div className="border-t border-line px-4 py-2 text-meta text-quiet">
           <Spinner label="Loading more sessions" />
         </div>
       )}

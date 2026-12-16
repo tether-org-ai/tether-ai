@@ -19,7 +19,8 @@ export type Screen = "sessions" | "viewer" | "search" | "skills" | "mcp" | "acco
 
 /** Which board and route each screen is, in the board's own size. */
 const SCREENS: Record<Screen, { board: string; route: string }> = {
-  sessions: { board: "00-sessions.html", route: "/" },
+  // The board shows the period chip as "Last 30 days": 30 days before the fixed clock of the run.
+  sessions: { board: "00-sessions.html", route: "/?after=2026-11-16" },
   viewer: { board: "01-session-viewer-prune-mode.html", route: `/sessions/${encodeURIComponent(VIEWED_KEY)}` },
   search: { board: "05-search.html", route: `/search?q=${encodeURIComponent(SEARCH_QUERY)}` },
   skills: { board: "06-skills.html", route: "/skills/frontend-design" },
@@ -35,7 +36,7 @@ const SCREENS: Record<Screen, { board: string; route: string }> = {
  * what the app cannot show in release 1 (prune mode, the copy preview and the history rows are release 2).
  */
 export const PARITY_BUDGET: Record<Screen, number> = {
-  sessions: 1,
+  sessions: 0.017,
   viewer: 1,
   search: 1,
   skills: 1,

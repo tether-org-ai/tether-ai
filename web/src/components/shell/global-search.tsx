@@ -52,7 +52,7 @@ export function GlobalSearch({ onOpenPalette }: { onOpenPalette: () => void }) {
         onClick={onOpenPalette}
         aria-label="Go to a screen or a session (Ctrl K)"
         title="Go to… (Ctrl K or ⌘ K)"
-        className="rounded-[4px] border border-control-edge bg-surface px-1.5 py-px font-mono text-label text-ink"
+        className="rounded-[4px] border border-control-edge bg-surface px-1.5 py-px font-mono text-[12px] text-ink"
       >
         {KEY}
       </button>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { activeFilterCount, parseSessionSearch } from "./sessions";
+import { activeFilterCount, daysAgo, parseSessionSearch, rangeLabel } from "./sessions";
 
 describe("parseSessionSearch", () => {
   it("gives the defaults for a bare address", () => {
@@ -63,5 +63,30 @@ describe("activeFilterCount", () => {
     expect(
       activeFilterCount(parseSessionSearch({ agent: ["a", "b"], project: ["p"], after: "2026-01-01", sort: "size" })),
     ).toBe(4);
+  });
+});
+
+const NOW = Date.parse("2026-12-16T15:00:00Z");
+
+describe("daysAgo", () => {
+  it("is the day, in UTC, that many days before now", () => {
+    expect(daysAgo(30, NOW)).toBe("2026-11-16");
+    expect(daysAgo(7, NOW)).toBe("2026-12-09");
+    expect(daysAgo(90, NOW)).toBe("2026-09-17");
+  });
+});
+
+describe("rangeLabel", () => {
+  const base = parseSessionSearch({});
+  it("names the presets, and says any time when there is no range", () => {
+    expect(rangeLabel(base, NOW)).toBe("Any time");
+    expect(rangeLabel({ ...base, after: "2026-11-16" }, NOW)).toBe("Last 30 days");
+    expect(rangeLabel({ ...base, after: "2026-12-09" }, NOW)).toBe("Last 7 days");
+    expect(rangeLabel({ ...base, after: "2026-09-17" }, NOW)).toBe("Last 90 days");
+  });
+  it("writes any other range out as dates", () => {
+    expect(rangeLabel({ ...base, after: "2026-11-01", before: "2026-11-30" }, NOW)).toBe("Nov 1 – Nov 30, 2026");
+    expect(rangeLabel({ ...base, after: "2026-11-01" }, NOW)).toBe("From Nov 1, 2026");
+    expect(rangeLabel({ ...base, before: "2026-11-30" }, NOW)).toBe("Until Nov 30, 2026");
   });
 });

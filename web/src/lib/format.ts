@@ -40,6 +40,43 @@ export function relativeTime(iso: string, now = Date.now()): string {
   return DAY.format(then);
 }
 
+/**
+ * The short way a table says when: "12 min ago", "2 hours ago", "Yesterday", "3 days ago", "2 weeks ago"; after a month
+ * the day. `relativeTime` is the longer form, for prose.
+ */
+export function relativeShort(iso: string, now = Date.now()): string {
+  const then = new Date(iso).getTime();
+  if (Number.isNaN(then)) return "";
+  const seconds = Math.round((now - then) / 1_000);
+  if (seconds < 45) return "just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${String(Math.max(1, minutes))} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${String(hours)} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${String(days)} days ago`;
+  if (days < 30) {
+    const weeks = Math.floor(days / 7);
+    return `${String(weeks)} week${weeks === 1 ? "" : "s"} ago`;
+  }
+  return DAY.format(then);
+}
+
+/** A token count as the design writes it: 850, 88k, 1.2M. Nothing when the count is not known. */
+export function formatTokens(tokens: number | null): string {
+  if (tokens === null) return "";
+  if (tokens < 1_000) return String(tokens);
+  if (tokens < 999_500) return `${String(Math.round(tokens / 1_000))}k`;
+  return `${(tokens / 1_000_000).toFixed(1)}M`;
+}
+
+/** A folder with the home folder written as `~`, on any system: `/home/me/code/api` is `~/code/api`. */
+export function shortPath(cwd: string | null): string {
+  if (cwd === null) return "";
+  return cwd.replace(/^\/(?:home|Users)\/[^/]+(?=\/|$)/, "~").replace(/^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/, "~");
+}
+
 /** The full local date and time, for a tooltip. */
 export function formatMoment(iso: string): string {
   const then = new Date(iso);

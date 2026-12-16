@@ -39,7 +39,7 @@ export function Alerts({
             <Banner tone="caution">
               {warning.agent ? (
                 <>
-                  <AgentMark agent={warning.agent} className="mr-1 inline-block align-text-bottom" />
+                  <AgentMark agent={warning.agent} className="mr-1 -my-0.5 inline-block align-middle" />
                   <strong>{agentName(warning.agent)}: </strong>
                 </>
               ) : null}

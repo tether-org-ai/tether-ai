@@ -53,6 +53,34 @@ export function parseSessionSearch(raw: Record<string, unknown>): SessionSearch 
   };
 }
 
+/** The periods the date chip offers, in days back from today. */
+export const RANGE_PRESETS = [7, 30, 90] as const;
+
+/** The day, in UTC, that many days before `now`, as the API takes it: `2026-11-16`. */
+export function daysAgo(days: number, now = Date.now()): string {
+  return new Date(now - days * 86_400_000).toISOString().slice(0, 10);
+}
+
+const DAY_FULL = new Intl.DateTimeFormat("en", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+const DAY_SHORT = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" });
+
+/** What the date chip says: a preset by its name ("Last 30 days"), else the dates, else "Any time". */
+export function rangeLabel(search: SessionSearch, now = Date.now()): string {
+  const { after, before } = search;
+  if (after === undefined && before === undefined) return "Any time";
+  const full = (day: string) => DAY_FULL.format(Date.parse(day));
+  if (before === undefined && after !== undefined) {
+    const preset = RANGE_PRESETS.find((days) => daysAgo(days, now) === after);
+    return preset === undefined ? `From ${full(after)}` : `Last ${String(preset)} days`;
+  }
+  if (after === undefined && before !== undefined) return `Until ${full(before)}`;
+  if (after !== undefined && before !== undefined) {
+    const sameYear = after.slice(0, 4) === before.slice(0, 4);
+    return `${sameYear ? DAY_SHORT.format(Date.parse(after)) : full(after)} – ${full(before)}`;
+  }
+  return "Any time";
+}
+
 /** How many filters are on, counting each value and each end of the date range. */
 export function activeFilterCount(search: SessionSearch): number {
   return (

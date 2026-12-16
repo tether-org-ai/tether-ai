@@ -42,7 +42,7 @@ export function AgentMark({
     <span
       aria-hidden="true"
       data-agent={agent}
-      className={cn("inline-flex", mark.chip === true && "rounded-sm bg-white p-px")}
+      className={cn("inline-flex", mark.chip === true && "rounded-[3px] bg-white")}
     >
       <img src={(onDark ? mark.dark : undefined) ?? mark.light} alt="" className={cn("size-4 shrink-0", className)} />
     </span>
