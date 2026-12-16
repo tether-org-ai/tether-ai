@@ -22,12 +22,12 @@ export function Tabs({
   const first = items[0]?.value;
   return (
     <Primitive.Root defaultValue={defaultValue ?? first} onValueChange={onValueChange}>
-      <Primitive.List aria-label={label} className="inline-flex rounded-[10px] bg-track p-[3px]">
+      <Primitive.List aria-label={label} className="inline-flex rounded-[9px] bg-track p-[3px]">
         {items.map((item) => (
           <Primitive.Trigger
             key={item.value}
             value={item.value}
-            className="h-[34px] rounded-[7px] px-3.5 text-body text-quiet data-[state=active]:bg-surface data-[state=active]:font-medium data-[state=active]:text-ink"
+            className="h-[34px] rounded-[7px] px-3.5 text-body text-body-2 data-[state=active]:bg-surface data-[state=active]:font-medium data-[state=active]:text-ink"
           >
             {item.label}
           </Primitive.Trigger>

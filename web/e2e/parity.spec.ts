@@ -65,7 +65,15 @@ const SCREENS: Record<Screen, ScreenSpec> = {
     quiet: true,
     dropFromBoard: "sessions are only visible in the Old Pro account",
   },
-  history: { board: "09-history-and-trash.html", route: "/history" },
+  // The board shows a release 2 "Sent to Codex" banner and a table of changes with undo buttons: the banner is left out of the
+  // board, and the table's rows (from the first one to the bottom of the screen) are not compared.
+  history: {
+    board: "09-history-and-trash.html",
+    route: "/history",
+    quiet: true,
+    dropFromBoard: "Sent to Codex",
+    masks: [[253, 150, 1117, 570]],
+  },
   welcome: { board: "10-first-run.html", route: "/welcome" },
 };
 
@@ -81,7 +89,7 @@ export const PARITY_BUDGET: Record<Screen, number> = {
   skills: 0.03,
   mcp: 0.005,
   accounts: 0.006,
-  history: 1,
+  history: 0.004,
   welcome: 1,
 };
 
