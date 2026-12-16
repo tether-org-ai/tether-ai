@@ -12,6 +12,7 @@ from fastapi.testclient import TestClient
 from tests.api.conftest import Api, signed_in_api
 from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
 from tether.adapters.registry import LoadedAdapter, Registry
+from tether.infra.settings import HomeMap
 
 GITHUB_TOKEN = "ghp_abcdefghijklmnopqrstuvwxyz0123456789"  # gitleaks:allow
 OTHER_TOKEN = "ghp_zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"  # gitleaks:allow
@@ -237,3 +238,20 @@ def test_reveal_refuses_a_page_on_another_origin(extensions: Api) -> None:
     )
     assert response.status_code == 403
     assert GITHUB_TOKEN not in response.text
+
+
+def test_skill_and_mcp_paths_are_shown_with_host_paths(extensions: Api) -> None:
+    home = extensions.home
+    extensions.services.settings.home_map = HomeMap(host=Path("/home/me"), container=home)
+    client = extensions.client
+
+    for kind in ("skills", "mcp"):
+        matrix = client.get(f"/api/{kind}").json()
+        paths = [c["path"] for c in matrix["columns"]]
+        assert paths, kind
+        assert not any(p.startswith(str(home)) for p in paths), paths
+        assert any(p.startswith("/home/me/") for p in paths), paths
+        keys = [cell["key"] for row in matrix["rows"] for cell in row["cells"].values() if cell["key"]]
+        detail = client.get(f"/api/{kind}/{keys[0]}").json()
+        shown = detail["path"] if kind == "skills" else detail["source"]
+        assert not shown.startswith(str(home)), shown

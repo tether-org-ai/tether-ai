@@ -47,9 +47,18 @@ def server_running(settings: Settings) -> bool:
     return isinstance(body, dict) and body.get("status") == "ok" and "version" in body
 
 
+def agents_home_line(settings: Settings) -> str:
+    """Where the agents' folders are read, and which setting chose it."""
+    if settings.dev_home:
+        return f"{settings.agents_home} (TETHER_DEV_HOME)"
+    if settings.home_map:
+        return f"{settings.agents_home} (TETHER_HOME_MAP: the host's {settings.home_map.host})"
+    return str(settings.agents_home)
+
+
 def load_registry(settings: Settings) -> Registry:
     disabled = [name for name, entry in settings.adapters.items() if not entry.enabled]
-    return adapter_registry.load(disabled=disabled, home=settings.agents_home if settings.dev_home else None)
+    return adapter_registry.load(disabled=disabled, home=settings.agents_home if settings.agents_home_set else None)
 
 
 def detect_profiles(registry: Registry, settings: Settings) -> list[Profile]:
@@ -159,7 +168,7 @@ def doctor(as_json: JsonOption = False) -> None:
         ("Environment", ", ".join(overrides) if overrides else "no TETHER_* variables set"),
         ("Server", f"{server_url(settings)}/" + (" (running)" if running else " (not running)")),
         ("Watcher", "running (inside the server)" if running else "stopped: it runs while `tether serve` does"),
-        ("Agents home", str(settings.agents_home) + (" (TETHER_DEV_HOME)" if settings.dev_home else "")),
+        ("Agents home", agents_home_line(settings)),
         (
             "Index",
             "not built yet"

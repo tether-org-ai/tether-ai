@@ -1,6 +1,7 @@
 """Accounts and jobs (SDD 11.3): the profiles of every agent with who owns them, and the state of a background job."""
 
 import sqlite3
+from collections.abc import Callable
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -41,7 +42,8 @@ class AccountList(BaseModel):
     accounts: list[AccountOut]
 
 
-def accounts_of(conn: Any, only: str | None = None) -> list[AccountOut]:
+def accounts_of(conn: Any, only: str | None = None, shown: Callable[[str], str] = str) -> list[AccountOut]:
+    """Every profile (or only one), with `shown` turning a folder into the path the user should see."""
     rows = conn.execute(
         "SELECT p.*, (SELECT count(*) FROM sessions s WHERE s.hidden = 0 AND (s.profile_id = p.id "
         "OR EXISTS (SELECT 1 FROM json_each(s.listed_in) j WHERE j.value = p.id))) AS sessions "
@@ -54,7 +56,7 @@ def accounts_of(conn: Any, only: str | None = None) -> list[AccountOut]:
             agent=r["agent"],
             agent_name=AGENT_NAMES.get(r["agent"], r["agent"]),
             kind=r["kind"],
-            root=r["root"],
+            root=shown(r["root"]),
             label=r["label"],
             email=r["email"],
             display_name=r["display_name"],
@@ -69,8 +71,8 @@ def accounts_of(conn: Any, only: str | None = None) -> list[AccountOut]:
 
 
 @router.get("/accounts")
-def accounts(conn: IndexDep) -> AccountList:
-    return AccountList(accounts=accounts_of(conn))
+def accounts(conn: IndexDep, services: ServicesDep) -> AccountList:
+    return AccountList(accounts=accounts_of(conn, shown=services.settings.shown))
 
 
 Label = Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
@@ -95,7 +97,7 @@ def relabel(conn: sqlite3.Connection, settings: Settings, profile_id: str, label
         settings.labels[profile_id] = label
     conn.execute("UPDATE profiles SET label = ? WHERE id = ?", (label, profile_id))
     log.info("profile_labelled", profile=profile_id, cleared=label is None)
-    return accounts_of(conn, profile_id)[0]
+    return accounts_of(conn, profile_id, settings.shown)[0]
 
 
 @router.patch("/accounts/{profile_id:path}")
