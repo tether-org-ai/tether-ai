@@ -190,11 +190,11 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
 **Interfaces:**
 - Produces: `<SessionsScreen startRef={(el: HTMLElement | null) => void} />`. It renders the browser frame (three grey dots, the address `127.0.0.1:8765/sessions`), the picture, the figcaption "Every conversation on your computer in one list, whichever agent and account it came from.", and the start node: a 26 px `blue` circle with a 44 px `ink` stub to the frame, at `START_ROW = 0.434` of the image height, kept as a named constant in the file.
 
-- [ ] **Step 1: Write the failing test** (`tests/home.test.tsx`). The h1 reads "One cord through all your coding agents". The buttons "Read the docs" (to `href("docs")`) and "View on GitHub" are present. The image has non-empty alt text, `width="1183"`, `height="717"` and `fetchpriority="high"`.
-- [ ] **Step 2: Run it.** Expected: FAIL.
-- [ ] **Step 3: Implement** the hero grid `minmax(0,1.25fr) minmax(0,1fr)` (h1 left, text right), with the screen full width below, offset 44 px to leave room for the start node. Below 860 px, it stacks.
-- [ ] **Step 4: Run `test` and `build`.** Expected: PASS.
-- [ ] **Step 5: Commit** `docs(site): add the home hero with the Sessions screen`.
+- [x] **Step 1: Write the failing test** (`tests/home.test.tsx`). The h1 reads "One cord through all your coding agents". The buttons "Read the docs" (to `href("docs")`) and "View on GitHub" are present. The image has non-empty alt text, `width="1183"`, `height="717"` and `fetchpriority="high"`.
+- [x] **Step 2: Run it.** Expected: FAIL.
+- [x] **Step 3: Implement** the hero grid `minmax(0,1.25fr) minmax(0,1fr)` (h1 left, text right), with the screen full width below, offset 44 px to leave room for the start node. Below 860 px, it stacks.
+- [x] **Step 4: Run `test` and `build`.** Expected: PASS.
+- [x] **Step 5: Commit** `docs(site): add the home hero with the Sessions screen`.
 
 ### Task W3.2: Agent band
 
