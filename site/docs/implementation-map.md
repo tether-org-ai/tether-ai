@@ -347,13 +347,13 @@ Each task adds its pages to the registry, writes them with the W4.2 blocks, and 
 
 | ID | Task | Pages (ids) | Sources | Done when |
 |---|---|---|---|---|
-| W5.1 | [ ] Docs home and getting started | `docs`, `install` (`uvx tether-hub`, Docker, the Compose file; no download buttons), `first-run`, `tour` | `quick-start.md`, SRS FR-AUTH and FR-ACC, SDD 13.2 | the four pages built; install commands copied from `quick-start.md` |
-| W5.2 | [ ] Guides | `find-sessions`, `read-sessions`, `move-sessions`, `prune-and-fork`, `share-sessions`, `skills`, `mcp-servers`, `accounts`, `undo`, `docker`, `sign-in` | SRS FR-SES (search, viewer, transfer, prune and fork), FR-SHR, FR-SKL, FR-MCP, FR-ACC, FR-SAFE, FR-AUTH; SDD 7 to 13 | eleven pages; each names the screen and the CLI command |
-| W5.3 | [ ] Agents: fill `agents.ts`, then the overview and one page per agent | `agents`, `agent-claude` … `agent-copilot` (9) | `formats/*.md`, SDD 5.4 to 5.8 | folders for Linux, macOS and Windows filled for all nine; files never opened listed per agent |
-| W5.4 | [ ] Concepts | `safe-changes`, `one-format`, `the-index` | SDD 1.2, 6, 7, 8 | three pages |
-| W5.5 | [ ] Reference | `cli`, `configuration`, `data-folder`, `tether-file`, `uir`, `faq` | SDD 12, 14, 9.5, 6.1; `faq.md` | six pages; every CLI command of SDD 12.1 listed |
-| W5.6 | [ ] Contributing | `contributing`, `adapters`, `website` (how to add a page to the registry) | handbook, `adapter-guide.md`, this map | three pages; links to the design records on GitHub |
-| W5.7 | [ ] Privacy page | `privacy` | SRS NFR-SEC and NFR-PRIV, SDD 11.2 | the page built; it says the website itself has no analytics or cookies |
+| W5.1 | [x] Docs home and getting started | `docs`, `install` (`uvx tether-hub`, Docker, the Compose file; no download buttons), `first-run`, `tour` | `quick-start.md`, SRS FR-AUTH and FR-ACC, SDD 13.2 | the four pages built; install commands copied from `quick-start.md` |
+| W5.2 | [x] Guides | `find-sessions`, `read-sessions`, `move-sessions`, `prune-and-fork`, `share-sessions`, `skills`, `mcp-servers`, `accounts`, `undo`, `docker`, `sign-in` | SRS FR-SES (search, viewer, transfer, prune and fork), FR-SHR, FR-SKL, FR-MCP, FR-ACC, FR-SAFE, FR-AUTH; SDD 7 to 13 | eleven pages; each names the screen and the CLI command |
+| W5.3 | [x] Agents: fill `agents.ts`, then the overview and one page per agent | `agents`, `agent-claude` … `agent-copilot` (9) | `formats/*.md`, SDD 5.4 to 5.8 | folders for Linux, macOS and Windows filled for all nine; files never opened listed per agent |
+| W5.4 | [x] Concepts | `safe-changes`, `one-format`, `the-index` | SDD 1.2, 6, 7, 8 | three pages |
+| W5.5 | [x] Reference | `cli`, `configuration`, `data-folder`, `tether-file`, `uir`, `faq` | SDD 12, 14, 9.5, 6.1; `faq.md` | six pages; every CLI command of SDD 12.1 listed |
+| W5.6 | [x] Contributing | `contributing`, `adapters`, `website` (how to add a page to the registry) | handbook, `adapter-guide.md`, this map | three pages; links to the design records on GitHub |
+| W5.7 | [x] Privacy page | `privacy` | SRS NFR-SEC and NFR-PRIV, SDD 11.2 | the page built; it says the website itself has no analytics or cookies |
 | W5.8 | [ ] Content pass | all pages | the SRS | 🧑 the maintainer reads the site, and every correction is made |
 
 ## Tier W6 · Switch-over and first publish

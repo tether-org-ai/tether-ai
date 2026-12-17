@@ -1,0 +1,68 @@
+import { Link } from "react-router";
+import { Code, Path, Section } from "../../../components/docs/blocks";
+import { CodeBlock } from "../../../components/docs/CodeBlock";
+import { DocPage } from "../../../components/docs/DocPage";
+import { pageMeta } from "../../../meta";
+import { href } from "../../../site-map";
+
+export const meta = () => pageMeta("docker");
+
+export default function Docker() {
+  return (
+    <DocPage id="docker">
+      <p>
+        The container runs Tether.ai next to your agents' folders, which you mount into it. Start with the three steps
+        on <Link to={href("install", "docker")}>the install page</Link>.
+      </p>
+      <Section id="compose" title="The Compose file">
+        <CodeBlock
+          lang="yaml"
+          code={`services:
+  tether:
+    image: ghcr.io/tether-org-ai/tether-ai:latest
+    user: "\${TETHER_UID:-1000}:\${TETHER_GID:-1000}"
+    ports:
+      - "127.0.0.1:\${TETHER_PORT:-8765}:8765"
+    environment:
+      TETHER_HOME_MAP: "\${HOME}=/host-home"
+    volumes:
+      - \${HOME}/.tether:/data
+      - \${HOME}/.claude:/host-home/.claude:ro
+      - \${HOME}/.claude.json:/host-home/.claude.json:ro
+      - \${HOME}/.config/Claude:/host-home/.config/Claude:ro
+      - \${HOME}/.codex:/host-home/.codex:ro
+    restart: unless-stopped`}
+        />
+        <p>
+          Remove the mount of any agent you do not have: Docker would create the folder, owned by root. Add a mount for
+          each other agent you use; their folders are on the <Link to={href("agents")}>agents pages</Link>.
+        </p>
+      </Section>
+      <Section id="ids" title="Who owns the files">
+        <p>
+          The container runs with the user and group id you give it in <Code>TETHER_UID</Code> and{" "}
+          <Code>TETHER_GID</Code>, so what it writes belongs to you. Create <Path>~/.tether</Path> before the first
+          start.
+        </p>
+      </Section>
+      <Section id="paths" title="Paths look like your machine's">
+        <p>
+          <Code>TETHER_HOME_MAP</Code> makes folders show as they are on your machine, so a resume command works when you
+          paste it in your own terminal.
+        </p>
+      </Section>
+      <Section id="changes" title="Allow changes">
+        <p>
+          With <Code>:ro</Code>, the container can show everything and change nothing. Remove <Code>:ro</Code> from the
+          folders you want Tether.ai to be able to change.
+        </p>
+      </Section>
+      <Section id="commands" title="Run commands in the container">
+        <CodeBlock
+          code={"docker compose exec tether tether doctor\ndocker compose exec tether tether admin reset-password"}
+          lang="shell"
+        />
+      </Section>
+    </DocPage>
+  );
+}

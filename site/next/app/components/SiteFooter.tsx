@@ -28,17 +28,17 @@ export function SiteFooter() {
           <div className="grid grid-cols-3 gap-12 text-sm">
             <Column title="Product">
               <Link to={href("home", "features")} className={link}>Features</Link>
-              <Link to={href("home", "privacy")} className={link}>Privacy</Link>
+              <Link to={href("privacy")} className={link}>Privacy</Link>
               <a href={RELEASES} className={link}>Changelog</a>
             </Column>
             <Column title="Docs">
-              <Link to={href("docs")} className={link}>Getting started</Link>
-              <Link to={href("docs")} className={link}>Guides</Link>
-              <Link to={href("docs")} className={link}>Reference</Link>
+              <Link to={href("install")} className={link}>Getting started</Link>
+              <Link to={href("find-sessions")} className={link}>Guides</Link>
+              <Link to={href("cli")} className={link}>Reference</Link>
             </Column>
             <Column title="Project">
               <a href={REPO} className={link}>GitHub</a>
-              <Link to={href("docs")} className={link}>Contributing</Link>
+              <Link to={href("contributing")} className={link}>Contributing</Link>
               <a href={SECURITY} className={link}>Security</a>
             </Column>
           </div>

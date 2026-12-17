@@ -33,3 +33,14 @@ describe("agents", () => {
     expect(container.querySelector("path")!.getAttribute("fill")).toBe("#ffffff");
   });
 });
+
+describe("agent facts", () => {
+  it.each(agents.map((a) => [a.name, a] as const))("%s has its folders on all three systems and what is read, changed and never opened", (_, a) => {
+    for (const folders of [a.folders.linux, a.folders.macos, a.folders.windows]) expect(folders.length).toBeGreaterThan(0);
+    for (const list of [a.reads, a.changes, a.neverOpens, a.limits]) expect(list.length).toBeGreaterThan(0);
+  });
+
+  it("gives Windows folders as Windows paths", () => {
+    for (const a of agents) for (const folder of a.folders.windows) expect(folder, a.name).toMatch(/^%(USERPROFILE|APPDATA)%\\/);
+  });
+});

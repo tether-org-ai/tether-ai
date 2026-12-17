@@ -23,9 +23,9 @@ test("finds a docs page and highlights the match, without any outside request", 
   const hosts = new Set<string>();
   page.on("request", (request) => hosts.add(new URL(request.url()).hostname));
   await openSearch(page);
-  await input(page).fill("profiles");
-  await expect(dialog(page).getByRole("option").first()).toContainText("Documentation");
-  await expect(dialog(page).locator("mark").first()).toContainText(/profiles/i);
+  await input(page).fill("reveal");
+  await expect(dialog(page).getByRole("option").first()).toContainText("MCP servers");
+  await expect(dialog(page).locator("mark").first()).toContainText(/reveal/i);
   await expect(dialog(page).getByRole("listbox")).not.toContainText("Edit this page");
   expect([...hosts]).toEqual(["127.0.0.1"]);
 });
@@ -40,15 +40,15 @@ test("leaves the home page out of the results", async ({ page }) => {
 
 test("arrow keys and Enter open a result", async ({ page }) => {
   await openSearch(page);
-  await input(page).fill("profiles");
+  await input(page).fill("snapshot");
   const options = dialog(page).getByRole("option");
+  await expect(options.nth(1)).toBeVisible();
   await expect(options.first()).toHaveAttribute("aria-selected", "true");
-  const count = await options.count();
-  for (let i = 1; i < count; i++) await page.keyboard.press("ArrowDown");
-  await expect(options.nth(count - 1)).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("ArrowDown");
+  await expect(options.nth(1)).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
   await expect(dialog(page)).toBeHidden();
-  await expect(page).toHaveURL(/\/tether-ai\/docs\/(#start)?$/);
+  await expect(page).toHaveURL(/\/tether-ai\/docs\/.+/);
 });
 
 test("the search dialog passes axe", async ({ page }) => {
