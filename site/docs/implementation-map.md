@@ -246,15 +246,15 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
   - `logoAfter(stationsPassed: number): LogoId`, clamped to the sequence.
   - `stationsPassed(stationYs: number[], dotY: number): number` counts stations with `y <= dotY + 2`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `buildCordPath([{x:0,y:0},{x:100,y:200}])` returns `"M0.0 0.0 C0.0 100.0 100.0 100.0 100.0 200.0"`.
   - `lengthAtHeight` on a straight vertical fake path of length 1000 returns 550 ± 0.1 for `y = 550`, 0 for `y = -5` and 1000 for `y = 5000`.
   - `logoAfter(0)` is `"claude"`, `logoAfter(2)` is `"cursor"`, and `logoAfter(9)` is `"claude"`.
   - `stationsPassed([100, 300, 500], 301)` is 2.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them.** Expected: PASS.
-- [ ] **Step 5: Commit** `build(site): add the cord geometry`.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them.** Expected: PASS.
+- [x] **Step 5: Commit** `build(site): add the cord geometry`.
 
 ### Task W3.5: The scrolling cord
 
