@@ -33,7 +33,7 @@ Goal: what v0.1 left open that writing would build on.
 |---|---|---|---|
 | 9.1 | [x] Record D1 and D2 (ADR-15, ADR-16) and change the SRS | 🤖 | SRS 0.6; SDD says the same |
 | 9.2 | [x] A newer or unreadable agent version warns and keeps the write capabilities | 🤖 | version tests |
-| 9.3 | [ ] `index.db` is created with mode 0600, like the rest of the data folder | 🤖 | a permission test |
+| 9.3 | [x] `index.db` is created with mode 0600, like the rest of the data folder | 🤖 | a permission test |
 | 9.4 | [ ] Review the Dependabot alerts on `main` (3 moderate on 17 December) | 🤖 | each one fixed, or dismissed by the maintainer with a reason |
 | 9.5 | [ ] Add `Acceptance` and `Image` to the required checks on `main` (was 8.4.6 of v0.1) | 🧑 | listed in the ruleset |
 
