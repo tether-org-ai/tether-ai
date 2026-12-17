@@ -55,11 +55,11 @@ On 17 December the maintainer's Codex folder already held sessions from the desk
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 10.2.1 | [ ] Profiles: `CODEX_HOME` or `~/.codex`, `~/.codex-*`, folders from `config.toml`; `auth.json` and `shell_snapshots/` never opened | 🤖 | fixture profiles found; reading a denied file raises |
-| 10.2.2 | [ ] List sessions from the rollouts, archived ones marked, names from `session_index.jsonl` | 🤖 | expected metadata matches |
-| 10.2.3 | [ ] Read a rollout into the UIR: messages, reasoning, tool call pairs, compaction; unknown records kept; a half-written last line ignored | 🤖 | expected UIR matches, including a compacted session |
-| 10.2.4 | [ ] Surface label from `originator` (FR-SES-18), resume command `codex resume <id>` | 🤖 | desktop and CLI fixtures are labelled |
-| 10.2.5 | [ ] Skills, MCP servers from `config.toml`, account hint | 🤖 | contract tests pass; no clear secret in any output |
+| 10.2.1 | [x] Profiles: `CODEX_HOME` or `~/.codex`, `~/.codex-*`, folders from `config.toml`; `auth.json` and `shell_snapshots/` never opened | 🤖 | fixture profiles found; reading a denied file raises |
+| 10.2.2 | [x] List sessions from the rollouts, archived ones marked, names from `session_index.jsonl` | 🤖 | expected metadata matches |
+| 10.2.3 | [x] Read a rollout into the UIR: messages, reasoning, tool call pairs, compaction; unknown records kept; a half-written last line ignored | 🤖 | expected UIR matches, including a compacted session |
+| 10.2.4 | [x] Surface label from `originator` (FR-SES-18), resume command `codex resume <id>` | 🤖 | desktop and CLI fixtures are labelled |
+| 10.2.5 | [x] Skills, MCP servers from `config.toml`, account hint | 🤖 | contract tests pass; no clear secret in any output |
 | 10.2.6 | [ ] Register the adapter with its tested versions; check the web filters, marks and matrices with two agents | 🤖 | contract suite and API tests pass with Claude and Codex together |
 
 ### Phase 10.3 · Release Codex reading

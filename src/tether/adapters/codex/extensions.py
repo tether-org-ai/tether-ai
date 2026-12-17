@@ -1,0 +1,83 @@
+"""Codex skills and MCP servers (docs/formats/codex.md, SRS FR-SKL and FR-MCP).
+
+MCP servers are `[mcp_servers.<name>]` tables in `config.toml`: the home's for every folder, and a trusted project's
+`.codex/config.toml`. Skills are folders with a SKILL.md under `<home>/skills/` and `<project>/.agents/skills/`.
+Projects are the `[projects."<path>"]` tables of the home's config.
+"""
+
+import tomllib
+from pathlib import Path
+from typing import Any
+
+from tether.adapters.sdk.guard import check_readable
+from tether.adapters.sdk.mcp import entries, secrets
+from tether.adapters.sdk.skills import skills_in
+from tether.domain.extensions import McpEntry, McpServer, Skill
+from tether.domain.identity import AgentId, Profile
+
+KNOWN_KEYS = {"command", "args", "env", "url", "http_headers", "enabled"}
+
+
+def load_toml(path: Path) -> dict[str, Any]:
+    """A TOML file that may be missing, unreadable or half-written: then an empty table."""
+    try:
+        check_readable(path)
+        return tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def project_folders(config: dict[str, Any], trusted_only: bool = False) -> list[Path]:
+    projects = config.get("projects")
+    if not isinstance(projects, dict):
+        return []
+    return [
+        Path(key)
+        for key, value in projects.items()
+        if Path(key).is_absolute()
+        and Path(key).is_dir()
+        and (not trusted_only or (isinstance(value, dict) and value.get("trust_level") == "trusted"))
+    ]
+
+
+def parse_server(name: str, raw: object) -> McpServer | None:
+    """One `[mcp_servers.<name>]` table as the neutral model, or None when it names no command and no url."""
+    if not isinstance(raw, dict):
+        return None
+    command, url, args = raw.get("command"), raw.get("url"), raw.get("args")
+    if not isinstance(command, str) and not isinstance(url, str):
+        return None
+    return McpServer(
+        name=name,
+        transport="stdio" if isinstance(command, str) else "http",
+        command=command if isinstance(command, str) else None,
+        args=[str(a) for a in args] if isinstance(args, list) else [],
+        env=secrets(raw.get("env")),
+        url=url if isinstance(url, str) else None,
+        headers=secrets(raw.get("http_headers")),
+        enabled=raw.get("enabled") is not False,
+        extra={k: v for k, v in raw.items() if k not in KNOWN_KEYS},
+    )
+
+
+def read_mcp(profile: Profile, agent: AgentId, key: bytes) -> list[McpEntry]:
+    source = profile.root / "config.toml"
+    config = load_toml(source)
+    found = entries(agent, profile.id, "user", source, config.get("mcp_servers"), key, parse_server)
+    for folder in project_folders(config, trusted_only=True):
+        shared = folder / ".codex" / "config.toml"
+        if shared.is_file() and shared.resolve() != source.resolve():
+            servers = load_toml(shared).get("mcp_servers")
+            found += entries(agent, profile.id, "project", shared, servers, key, parse_server, project=folder)
+    return found
+
+
+def list_skills(profile: Profile, agent: AgentId) -> list[Skill]:
+    found = skills_in(profile.root / "skills", agent, profile.id, "global")
+    for folder in project_folders(load_toml(profile.root / "config.toml")):
+        found += skills_in(folder / ".agents" / "skills", agent, profile.id, "project", folder)
+    return found
+
+
+def config_sources(profile: Profile) -> list[Path]:
+    return [profile.root / "config.toml", profile.root / "skills"]
