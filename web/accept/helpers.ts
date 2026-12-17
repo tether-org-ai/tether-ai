@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 import { expect, type Locator, type Page } from "@playwright/test";
@@ -47,6 +47,26 @@ export function diskSessionCount(home: string): number {
     .map((name) => join(projects, name))
     .filter((path) => statSync(path).isDirectory())
     .flatMap((path) => readdirSync(path).filter((name) => name.endsWith(".jsonl"))).length;
+}
+
+/** The transcript of a Claude Code session in a home folder: `.claude/projects/<project>/<session id>.jsonl`. */
+export function transcriptPath(home: string, sessionId: string): string {
+  const projects = join(home, ".claude", "projects");
+  const found = readdirSync(projects)
+    .map((name) => join(projects, name, `${sessionId}.jsonl`))
+    .find((path) => existsSync(path));
+  if (found === undefined) throw new Error(`no transcript for session ${sessionId} under ${projects}`);
+  return found;
+}
+
+/** The key Tether.ai gives a session, found by its transcript file name among the sources the API lists. */
+export async function sessionKeyOf(page: Page, sessionId: string): Promise<string> {
+  const list = (await (await page.request.get("/api/sessions")).json()) as { items: { key: string }[] };
+  for (const { key } of list.items) {
+    const detail = (await (await page.request.get(`/api/sessions/${key}`)).json()) as { sources: { path: string }[] };
+    if (detail.sources.some((source) => source.path.endsWith(`/${sessionId}.jsonl`))) return key;
+  }
+  throw new Error(`no session lists the transcript ${sessionId}.jsonl`);
 }
 
 export interface Row {

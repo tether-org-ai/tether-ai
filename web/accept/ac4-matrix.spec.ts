@@ -1,0 +1,51 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+import { MCP_DESKTOP_ONLY, MCP_SERVER, SECRET_NAME, SECRET_VALUE, SKILL_NAME } from "./fixture-facts";
+import { signIn } from "./helpers";
+
+/**
+ * AC-4 (SRS section 13): open the skills and MCP matrix views. Every fixture skill and server appears in the right
+ * cells. Secret values are masked.
+ */
+
+/** The cell of a matrix row under the column whose header names a file ending in `file` (the header's hover text). */
+async function cell(page: Page, row: string, file: string): Promise<Locator> {
+  const table = page.getByRole("table");
+  await expect(table).toBeVisible();
+  const headers = table.getByRole("row").first().locator("> *");
+  const titles = await headers.evaluateAll((cells) => cells.map((c) => c.getAttribute("title") ?? ""));
+  const column = titles.findIndex((title) => title.endsWith(file));
+  expect(column, `a column for ${file} in ${JSON.stringify(titles)}`).toBeGreaterThan(0);
+  const line = table.getByRole("row").filter({ has: page.getByRole("rowheader", { name: new RegExp(`^${row}`) }) });
+  return line.locator("> *").nth(column);
+}
+
+async function expectNoSecret(page: Page): Promise<void> {
+  expect(SECRET_VALUE.length).toBeGreaterThan(8);
+  expect(await page.content(), "the secret is not in the page").not.toContain(SECRET_VALUE);
+}
+
+test("AC-4: skills and MCP servers sit in the right cells, and secrets stay masked", async ({ page }) => {
+  await signIn(page);
+
+  await page.goto("/skills");
+  await expect(await cell(page, SKILL_NAME, "/.claude/skills")).toHaveText("Installed");
+  await expectNoSecret(page);
+
+  await page.goto("/mcp");
+  await expect(await cell(page, MCP_SERVER, "/.claude.json")).toHaveText("Set up");
+  await expect(await cell(page, MCP_SERVER, "/claude_desktop_config.json")).toHaveText("Set up");
+  await expect(await cell(page, MCP_DESKTOP_ONLY, "/.claude.json")).toHaveText("Not set up");
+  await expect(await cell(page, MCP_DESKTOP_ONLY, "/claude_desktop_config.json")).toHaveText("Set up");
+  await expectNoSecret(page);
+
+  // The server's details: masked until Reveal, and masked again after Hide.
+  await (await cell(page, MCP_SERVER, "/.claude.json")).getByRole("link").click();
+  await expect(page.getByRole("button", { name: `Reveal ${SECRET_NAME}` })).toBeVisible();
+  await expectNoSecret(page);
+  await page.getByRole("button", { name: `Reveal ${SECRET_NAME}` }).click();
+  await expect(page.getByText(SECRET_VALUE, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: `Hide ${SECRET_NAME}` }).click();
+  await expect(page.getByRole("button", { name: `Reveal ${SECRET_NAME}` })).toBeVisible();
+  await expectNoSecret(page);
+});

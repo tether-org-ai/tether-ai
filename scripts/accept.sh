@@ -14,6 +14,7 @@
 #   TETHER_E2E_HOME, TETHER_E2E_DATA       the fixture home copy and the main server's data folder
 #   TETHER_E2E_CLI, TETHER_E2E_FRESH_CLI   a command prefix that runs `tether` against each server's data folder
 #   TETHER_E2E_MODE                        wheel, image or compose
+#   TETHER_E2E_SECRET                      the secret written into the fixture copy's MCP server
 # Whatever happens, it stops only what it started and removes its temporary folder.
 set -euo pipefail
 
@@ -67,6 +68,28 @@ data="$work/data"
 fresh="$work/fresh"
 mkdir -p "$home" "$data" "$fresh"
 cp -a "$fixture/." "$home/"
+# The fixture has no MCP server: add the ones AC-4 looks for (web/accept/fixture-overlay.json) to the copy.
+# The server's secret, made up per run so nothing secret-shaped is committed.
+secret="accept-$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
+node - "$home" "$root/web/accept/fixture-overlay.json" "$secret" <<'JS'
+const fs = require("node:fs");
+const [home, overlayFile, secret] = process.argv.slice(2);
+const overlay = JSON.parse(fs.readFileSync(overlayFile, "utf8").replaceAll("__SECRET__", secret));
+const merge = (into, from) => {
+  for (const [key, value] of Object.entries(from)) {
+    if (value && typeof value === "object" && !Array.isArray(value) && into[key] && typeof into[key] === "object") {
+      merge(into[key], value);
+    } else into[key] = value;
+  }
+  return into;
+};
+const update = (file, extra) => {
+  const data = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, "utf8")) : {};
+  fs.writeFileSync(file, JSON.stringify(merge(data, extra), null, 2));
+};
+update(`${home}/.claude.json`, overlay.claudeJson);
+update(`${home}/.config/Claude/claude_desktop_config.json`, overlay.desktopConfig);
+JS
 chmod -R u+rwX,go+rX "$home"
 
 # wait_health URL: until /api/health answers.
@@ -164,6 +187,7 @@ export TETHER_E2E_SETUP_URL="$fresh_url/setup#code=$(setup_code "$work/fresh.log
 export TETHER_E2E_USERNAME="$username"
 export TETHER_E2E_PASSWORD="$password"
 export TETHER_E2E_HOME="$home"
+export TETHER_E2E_SECRET="$secret"
 export TETHER_E2E_DATA="$data"
 export TETHER_E2E_CLI="$main_cli"
 export TETHER_E2E_FRESH_CLI="$fresh_cli"

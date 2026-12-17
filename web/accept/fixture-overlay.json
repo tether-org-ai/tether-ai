@@ -1,0 +1,29 @@
+{
+  "claudeJson": {
+    "mcpServers": {
+      "acceptance-search": {
+        "type": "stdio",
+        "command": "npx",
+        "args": ["-y", "@example/search-mcp"],
+        "env": {
+          "SEARCH_API_KEY": "__SECRET__"
+        }
+      }
+    }
+  },
+  "desktopConfig": {
+    "mcpServers": {
+      "acceptance-search": {
+        "command": "npx",
+        "args": ["-y", "@example/search-mcp"],
+        "env": {
+          "SEARCH_API_KEY": "__SECRET__"
+        }
+      },
+      "acceptance-docs": {
+        "command": "uvx",
+        "args": ["docs-mcp"]
+      }
+    }
+  }
+}
