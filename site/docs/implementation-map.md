@@ -224,11 +224,11 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
   - `<FeatureDemo kind />`: a `figure` with an `aria-label` describing it, insides `aria-hidden`, and no `button` elements.
   - On the home page, refs for the anchors `featuresTop`, `privacy` (the section), `privacyTop`, `privacyBottom` and `ring`, collected in one `anchors` object that W3.5 consumes. Its type is `type HomeAnchors = { start; featuresTop; stations: (HTMLElement|null)[]; privacy; privacyTop; privacyBottom; ring }`, defined in `app/components/cord/types.ts`.
 
-- [ ] **Step 1: Write the failing tests.** Six stations render in order, with sides right, left, right, left, right, left. Each `FeatureDemo` has an `aria-label` and no `button`. The privacy band has the h2 "Nothing leaves your machine" and three h3s. The landing has the h2 "It lands where you need it". In Playwright without JavaScript, all six station titles and the three privacy points are visible. Below 860 px, every station shows its title above its illustration.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement** the grid `minmax(0,1fr) 240px minmax(0,1fr)` and the `night` band. Below 860 px, the grid becomes a 56 px left gutter with nodes at 28 px. The demos follow the canvas's Feature illustration board, with agent logos.
-- [ ] **Step 4: Run them, and `axe` with contrast on the home page.** Expected: PASS.
-- [ ] **Step 5: Commit** `docs(site): add the stations, privacy band and landing`.
+- [x] **Step 1: Write the failing tests.** Six stations render in order, with sides right, left, right, left, right, left. Each `FeatureDemo` has an `aria-label` and no `button`. The privacy band has the h2 "Nothing leaves your machine" and three h3s. The landing has the h2 "It lands where you need it". In Playwright without JavaScript, all six station titles and the three privacy points are visible. Below 860 px, every station shows its title above its illustration.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement** the grid `minmax(0,1fr) 240px minmax(0,1fr)` and the `night` band. Below 860 px, the grid becomes a 56 px left gutter with nodes at 28 px. The demos follow the canvas's Feature illustration board, with agent logos.
+- [x] **Step 4: Run them, and `axe` with contrast on the home page.** Expected: PASS.
+- [x] **Step 5: Commit** `docs(site): add the stations, privacy band and landing`.
 
 ### Task W3.4: Cord geometry
 
