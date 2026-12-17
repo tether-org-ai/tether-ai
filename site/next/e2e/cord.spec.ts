@@ -21,13 +21,19 @@ const distances = (page: Page) =>
   page.evaluate(() => {
     const path = document.querySelector<SVGPathElement>("path[data-cord-track]")!;
     const origin = path.ownerSVGElement!.getBoundingClientRect();
-    const points: DOMPoint[] = [];
-    for (let s = 0; s <= path.getTotalLength(); s += 2) points.push(path.getPointAtLength(s));
+    // Reading a point off a path is slow, so look coarsely first and finely only around the closest.
+    const length = path.getTotalLength();
+    const coarse: { s: number; p: DOMPoint }[] = [];
+    for (let s = 0; s <= length; s += 8) coarse.push({ s, p: path.getPointAtLength(s) });
     return [...document.querySelectorAll(".cord-node")].map((node) => {
       const box = node.getBoundingClientRect();
       const x = box.x + box.width / 2 - origin.x;
       const y = box.y + box.height / 2 - origin.y;
-      return Math.min(...points.map((p) => Math.hypot(p.x - x, p.y - y)));
+      const away = (p: DOMPoint) => Math.hypot(p.x - x, p.y - y);
+      const near = coarse.reduce((best, sample) => (away(sample.p) < away(best.p) ? sample : best));
+      let closest = away(near.p);
+      for (let s = near.s - 8; s <= near.s + 8; s += 0.5) closest = Math.min(closest, away(path.getPointAtLength(s)));
+      return closest;
     });
   });
 
@@ -134,7 +140,8 @@ for (const width of [1440, 1100, 880, 390]) {
       const path = document.querySelector<SVGPathElement>("path[data-cord-track]")!;
       const origin = path.ownerSVGElement!.getBoundingClientRect();
       const points: { x: number; y: number }[] = [];
-      for (let s = 0; s <= path.getTotalLength(); s += 2) {
+      const length = path.getTotalLength();
+      for (let s = 0; s <= length; s += 6) {
         const p = path.getPointAtLength(s);
         points.push({ x: p.x + origin.x, y: p.y + origin.y });
       }
