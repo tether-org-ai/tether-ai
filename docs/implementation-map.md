@@ -343,47 +343,47 @@ Plan: [`docs/superpowers/plans/2026-12-16-tier-8-release-v0-1.md`](superpowers/p
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 8.0.1 | [ ] Fixtures follow the platform's Claude Desktop layout, so the macOS job is green | 🤖 | `test_fixture_home_puts_claude_desktop_where_the_platform_keeps_it`; the macOS job passes |
+| 8.0.1 | [x] Fixtures follow the platform's Claude Desktop layout, so the macOS job is green | 🤖 | `test_fixture_home_puts_claude_desktop_where_the_platform_keeps_it`; the macOS job passes |
 
 ### Phase 8.1 · Docker image and Compose file
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 8.1.1 | [ ] `TETHER_HOME_MAP`: folders read inside a container are shown with host paths | 🤖 | settings and API tests |
-| 8.1.2 | [ ] `docker/Dockerfile` (installs the wheel), `docker/compose.yaml` (sample), `scripts/smoke_test_image.sh` | 🤖 | `make image-test` prints "image smoke test passed" |
+| 8.1.1 | [x] `TETHER_HOME_MAP`: folders read inside a container are shown with host paths | 🤖 | settings and API tests |
+| 8.1.2 | [x] `docker/Dockerfile` (installs the wheel), `docker/compose.yaml` (sample), `scripts/smoke_test_image.sh` | 🤖 | `make image-test` prints "image smoke test passed" |
 
 ### Phase 8.2 · Docs site (Starlight)
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 8.2.1 | [ ] `site/` (Astro, Starlight, mermaid, links validator) and `sync-docs.mjs` | 🤖 | `pnpm --dir site test` and `pnpm --dir site build` pass; a broken link fails the build |
-| 8.2.2 | [ ] `docs/quick-start.md`, `docs/faq.md`, `docs/adapter-guide.md` (draft) | 🤖 | every `tether` command in them exists (`tests/test_docs.py`) |
-| 8.2.3 | [ ] `docs.yml` and the shared `build-site` action | 🤖 | workflow contract tests and actionlint pass |
+| 8.2.1 | [x] `site/` (Astro, Starlight, mermaid, links validator) and `sync-docs.mjs` | 🤖 | `pnpm --dir site test` and `pnpm --dir site build` pass; a broken link fails the build |
+| 8.2.2 | [x] `docs/quick-start.md`, `docs/faq.md`, `docs/adapter-guide.md` (draft) | 🤖 | every `tether` command in them exists (`tests/test_docs.py`) |
+| 8.2.3 | [x] `docs.yml` and the shared `build-site` action | 🤖 | workflow contract tests and actionlint pass |
 
 ### Phase 8.3 · Publish jobs (PyPI, GHCR, Pages)
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 8.3.1 | [ ] `scripts/check_release_tag.py`: tag, `pyproject.toml`, `uv.lock` and branch must agree | 🤖 | `tests/test_check_release_tag.py` |
-| 8.3.2 | [ ] `publish.yml`: build, then PyPI (your approval), then image and site; `dry_run` input | 🤖 | contract tests and actionlint pass |
+| 8.3.1 | [x] `scripts/check_release_tag.py`: tag, `pyproject.toml`, `uv.lock` and branch must agree | 🤖 | `tests/test_check_release_tag.py` |
+| 8.3.2 | [x] `publish.yml`: build, then PyPI (your approval), then image and site; `dry_run` input | 🤖 | contract tests and actionlint pass |
 | 8.3.3 | [ ] `release.yml` dispatches `publish.yml`; release-please bumps `uv.lock`; docs name `publish.yml` | 🤖 | contract tests; release PR #4 diff shows `uv.lock` at 0.1.0 |
 
 ### Phase 8.4 · Acceptance tests
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 8.4.1 | [ ] Acceptance harness (`scripts/accept.sh`, `web/accept/`) and AC-1 | 🤖 | `make accept` passes AC-1 |
-| 8.4.2 | [ ] AC-2 search, AC-3 export, AC-4 matrices | 🤖 | `make accept` |
-| 8.4.3 | [ ] AC-5 nothing written to agent folders, AC-15 sign-in rules | 🤖 | `make accept`; `hash-tree` tests |
-| 8.4.4 | [ ] AC-12 the same listing through Docker Compose | 🤖 | `make accept-compose` |
-| 8.4.5 | [ ] CI jobs `Acceptance`, `Image` and the macOS wheel smoke | 🤖 | jobs green on the phase PR |
+| 8.4.1 | [x] Acceptance harness (`scripts/accept.sh`, `web/accept/`) and AC-1 | 🤖 | `make accept` passes AC-1 |
+| 8.4.2 | [x] AC-2 search, AC-3 export, AC-4 matrices | 🤖 | `make accept` |
+| 8.4.3 | [x] AC-5 nothing written to agent folders, AC-15 sign-in rules | 🤖 | `make accept`; `hash-tree` tests |
+| 8.4.4 | [x] AC-12 the same listing through Docker Compose | 🤖 | `make accept-compose` |
+| 8.4.5 | [x] CI jobs `Acceptance`, `Image` and the macOS wheel smoke | 🤖 | jobs green on the phase PR |
 | 8.4.6 | [ ] Add `Acceptance` and `Image` to the `main` ruleset's required checks | 🧑 | listed in the ruleset |
 
 ### Phase 8.5 · Release
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 8.5.1 | [ ] README, SRS (srs-change), classifier and map say v0.1 is Claude only | 🤖 | `test_the_readme_marks_only_claude_as_read_in_v0_1` |
+| 8.5.1 | [x] README, SRS (srs-change), classifier and map say v0.1 is Claude only | 🤖 | `test_the_readme_marks_only_claude_as_read_in_v0_1` |
 | 8.5.2 | [ ] README screenshots from the fixture home (optional) | 🤖 | five PNGs under 300 KB, fixture data only |
 | 8.5.3 | [ ] Dry run of `publish.yml` on `main` | 🤖 | every job green, `pypi` skipped, nothing pushed or deployed |
 | 8.5.4 | [ ] Release: merge the release PR, approve the `pypi` deployment, make the GHCR package public | 🧑 | `tether-hub` 0.1.0 on PyPI |

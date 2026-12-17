@@ -2,7 +2,7 @@
 
 <img src="design/brand/logo/svg/tether-mark.svg" alt="Tether.ai logo" width="96">
 
-Dec 8, 2026 · @mirage_14_48 · revised Dec 10, 2026 (single-admin access control, section 8.3)
+Dec 8, 2026 · @mirage_14_48 · revised Dec 17, 2026 (v0.1 ships with Claude only, section 12)
 
 ## 1. Introduction
 
@@ -415,10 +415,10 @@ services:
 
 The MVP is R1: a read-only hub for nine agents, with the Docker image. Each release ships only when its acceptance criteria in section 13 pass. Dates are set by the maintainers at the start of each release.
 
-1. **R1 — Read-only hub (MVP).** Agents: Claude Code, Claude Desktop, Codex (CLI and desktop app), Cursor, OpenCode, Antigravity. All read-only. Where a format can't be read reliably (Cursor desktop messages are the main risk), the session is listed with its metadata and marked "content not supported yet".
+1. **R1 — Read-only hub (MVP).** v0.1 ships with Claude Code and Claude Desktop; Codex (CLI and desktop app), Cursor, OpenCode, Antigravity and Copilot follow in 0.1.x releases. All read-only. Where a format can't be read reliably (Cursor desktop messages are the main risk), the session is listed with its metadata and marked "content not supported yet".
    - Sessions: FR-SES-01 to 06 and 18. Skills: FR-SKL-01 to 03. MCP: FR-MCP-01 to 03. Accounts: FR-ACC-01 to 03.
    - Safety: FR-SAFE-01 and 09. Access control: FR-AUTH-01 to 07. Package: `uvx tether-hub`, `tether init` and the Docker image with its Compose file.
-   - Gate: AC-1 to AC-5, AC-12, AC-15 and AC-16 pass.
+   - Gate for v0.1: AC-1 to AC-5, AC-12 and AC-15 pass on Claude. Each 0.1.x release that adds an agent passes AC-16 for it.
 2. **R2 — Safe writes.** Claude Code, Claude Desktop and Codex (Cursor, OpenCode and Antigravity stay read-only).
    - Safety layer: FR-SAFE-02 to 08.
    - Sessions: FR-SES-07 to 11, 14 and 15. Raw transfer between Claude Code and Codex, both ways.
@@ -441,7 +441,7 @@ A release is accepted when its criteria pass on a test machine set up from the p
 | ID    | Release | Test                                                                                                                                                                        | Pass condition                                                                                                                                                                                                                           |
 | ----- | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | AC-1  | R1      | Run `uvx tether-hub` on the fixture machine.                                                                                                                                 | Every fixture session is listed with the right agent and account. The count matches the files on disk.                                                                                                                                   |
-| AC-2  | R1      | Search a phrase that exists in only one Codex message body.                                                                                                                 | That session is the first result, in under 500 ms, and opens at the matching message.                                                                                                                                                    |
+| AC-2  | R1      | Search a phrase that exists in only one message body.                                                                                                                 | That session is the first result, in under 500 ms, and opens at the matching message.                                                                                                                                                    |
 | AC-3  | R1      | Export three sessions to Markdown.                                                                                                                                          | Every user and assistant message is present, in order.                                                                                                                                                                                   |
 | AC-4  | R1      | Open the skills and MCP matrix views.                                                                                                                                       | Every fixture skill and server appears in the right cells. Secret values are masked.                                                                                                                                                     |
 | AC-5  | R1      | Hash all agent folders, use every screen in the UI, hash again.                                                                                                             | No hash changed.                                                                                                                                                                                                                         |
@@ -455,7 +455,7 @@ A release is accepted when its criteria pass on a test machine set up from the p
 | AC-13 | R2      | Share a fixture Claude Code session from fixture home A. Import it into fixture home B, where the same repository is cloned at a different path, and add it to Claude Code. | The package opens read-only with the right sharer, agent and commit. The clone in home B is proposed as the working directory. The new session resumes in Claude Code from that folder and shows "Shared by". Nothing in home A changed. |
 | AC-14 | R2      | Share a session that contains a planted API key, accepting the secret check's suggestion.                                                                                   | The key is listed before export, and it does not appear anywhere in the package file.                                                                                                                                                    |
 | AC-15 | R1      | Start on an empty data folder. Try setup without the code, then with it. Call the API without signing in. Sign in with a wrong password 6 times. Then run `tether admin reset-password`. | Setup without the code is refused; with it, the admin is created and the app opens. Every API route except health, setup and sign-in answers 401. The sixth failed attempt has to wait. After the reset the old password and every earlier sign-in stop working. |
-| AC-16 | R1      | Repeat AC-1 to AC-4 on the fixture machine for Cursor, Cursor CLI, OpenCode, Antigravity, Antigravity CLI, Copilot CLI and Copilot.                                                                                          | Every fixture session is listed with the right agent. Sessions whose content can't be read are marked "content not supported yet" and still show title, project and date. No credential file is read. |
+| AC-16 | R1 (0.1.x) | Repeat AC-1 to AC-4 on the fixture machine for Cursor, Cursor CLI, OpenCode, Antigravity, Antigravity CLI, Copilot CLI and Copilot.                                                                                          | Every fixture session is listed with the right agent. Sessions whose content can't be read are marked "content not supported yet" and still show title, project and date. No credential file is read. |
 | AC-17 | R3      | Repeat AC-6 to AC-9 for Cursor, OpenCode and Antigravity.                                                                                                                  | All pass.                                                                                                                                                                                                                                |
 
 ## 14. Risks, open questions and change control
@@ -485,7 +485,8 @@ The biggest risk is that agents change their internal formats without notice. Ve
 
 ### 14.3 Change control
 
-- This SRS is version **0.3 (draft)**, dated 10 December 2026.
+- This SRS is version **0.4 (draft)**, dated 17 December 2026.
+- 0.4: R1 ships first with Claude only (v0.1: Claude Code and Claude Desktop). The other R1 agents follow in 0.1.x releases; their requirements are unchanged, and AC-16 moves to 0.1.x with them (sections 12 and 13). Reason: ship a tested release now instead of waiting for every agent's fixtures.
 - 0.3 (also, 16 December): the Docker sample in 11.2 runs as `TETHER_UID`/`TETHER_GID`, keeps the data folder at `/data` and mounts the agent folders read-only (section 11.2; no requirement ID changes).
 - 0.3 (also, 14 December): the PyPI package is `tether-hub`; license MIT.
 - 0.3 (also, 15 December): added GitHub Copilot CLI and Copilot Chat in VS Code as two more read-only R1 agents (`copilot-cli`, `copilot`); R1 now covers nine agents. Copilot CLI sessions started from VS Code carry a VS Code label. The VS Code chat format is only partly known: its adapter lists sessions in v0.1 and reads messages once a real chat has been inspected (see formats/copilot.md).
