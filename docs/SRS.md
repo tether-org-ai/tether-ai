@@ -367,7 +367,7 @@ Tether.ai must be fast on a large history, safe on localhost and on a network be
 | NFR-SEC-04   | Security      | The admin password is stored only as an Argon2id hash and must be at least 12 characters and not a common password. Sign-in ids are stored only as hashes. | Must     |
 | NFR-PRIV-01  | Privacy       | No telemetry. Logs never contain message content or secrets.                                                                                | Must     |
 | NFR-REL-01   | Reliability   | Editing a session in its own agent keeps every field Tether.ai does not understand, byte for byte.                                          | Must     |
-| NFR-COMP-01  | Compatibility | Each adapter lists the agent versions it was tested on. Tether.ai warns when it finds a newer version and switches that agent to read-only. | Must     |
+| NFR-COMP-01  | Compatibility | Each adapter lists the agent versions it was tested on. When it finds a newer version, or cannot read the version, Tether.ai warns in the app, in the plan preview and in the CLI, and the user decides whether to go on. It blocks nothing for this reason. | Must     |
 | NFR-MAINT-01 | Extensibility | Adapters are plug-ins loaded through Python entry points. A new agent needs no change to the core or the UI.                                | Must     |
 | NFR-MAINT-02 | Quality       | Core test coverage is at least 80%. Every adapter has round-trip tests built from real, anonymised session files.                           | Must     |
 | NFR-USE-01   | Usability     | `uvx tether-hub` opens the browser in under 30 seconds. The only first-run step is creating the admin password on one screen; discovered data shows right after. | Must     |
@@ -460,13 +460,13 @@ A release is accepted when its criteria pass on a test machine set up from the p
 
 ## 14. Risks, open questions and change control
 
-The biggest risk is that agents change their internal formats without notice. Version checks, fixture tests and an automatic switch to read-only contain it.
+The biggest risk is that agents change their internal formats without notice. Version warnings, fixture tests and the safety layer contain it.
 
 ### 14.1 Risks
 
 | Risk                                                                                       | Impact                                          | Mitigation                                                                                                        |
 | ------------------------------------------------------------------------------------------ | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| An agent update changes its session format                                                 | Transfers or edits break; data could be damaged | NFR-COMP-01 version check with automatic read-only; round-trip fixture tests in CI; the safety layer in section 8 |
+| An agent update changes its session format                                                 | Transfers or edits break; data could be damaged | NFR-COMP-01 version warning; round-trip fixture tests in CI; the safety layer in section 8 |
 | Claude Desktop pointer files change or get checked against the account                     | FR-ACC-04 stops working                         | Test on every Desktop release before R2 ships; keep the feature behind a version check                            |
 | Provider-specific content (signed thinking, special tool types) cannot move between agents | Transferred sessions lose detail                | Drop it and list it in the transfer report; offer handoff mode (FR-SES-12)                                        |
 | MCP and skills tools already exist                                                         | Weaker reason to switch                         | Lead with sessions; MCP and skills sit on the same screen and safety layer, which no other tool offers            |
@@ -485,7 +485,8 @@ The biggest risk is that agents change their internal formats without notice. Ve
 
 ### 14.3 Change control
 
-- This SRS is version **0.5 (draft)**, dated 17 December 2026.
+- This SRS is version **0.6 (draft)**, dated 17 December 2026.
+- 0.6: a newer or unreadable agent version no longer switches that agent to read-only; Tether.ai warns and the user decides (NFR-COMP-01). Reason: agents update far more often than Tether.ai releases, so writes would usually be off. Release impact: v0.2.
 - 0.5: the GitHub Copilot app (desktop) is a third surface of the `copilot-cli` agent, because it keeps its sessions in the CLI's store (section 3 and FR-SES-18). The number of agents and the requirement IDs are unchanged. Release impact: none for v0.1; it ships with the Copilot CLI adapter in 0.1.x.
 - 0.4: R1 ships first with Claude only (v0.1: Claude Code and Claude Desktop). The other R1 agents follow in 0.1.x releases; their requirements are unchanged, and AC-16 moves to 0.1.x with them (sections 12 and 13). Reason: ship a tested release now instead of waiting for every agent's fixtures.
 - 0.3 (also, 16 December): the Docker sample in 11.2 runs as `TETHER_UID`/`TETHER_GID`, keeps the data folder at `/data` and mounts the agent folders read-only (section 11.2; no requirement ID changes).
