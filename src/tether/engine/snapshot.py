@@ -5,7 +5,6 @@ One folder per operation: `manifest.json` and private copies of the files under 
 
 import contextlib
 import hashlib
-import os
 import shutil
 import sqlite3
 from collections.abc import Sequence
