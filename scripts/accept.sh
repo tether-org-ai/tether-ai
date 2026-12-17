@@ -20,6 +20,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 fixture="$root/tests/fixtures/home/claude/2.1.339"
+codex_fixture="$root/tests/fixtures/home/codex/0.177.4"
 mode="${1:-}"
 [ $# -gt 0 ] && shift
 artefact=""
@@ -73,6 +74,7 @@ data="$work/data"
 fresh="$work/fresh"
 mkdir -p "$home" "$data" "$fresh"
 cp -a "$fixture/." "$home/"
+cp -a "$codex_fixture/." "$home/"
 # The fixture has no MCP server: add the ones AC-4 looks for (web/accept/fixture-overlay.json) to the copy.
 # The server's secret, made up per run so nothing secret-shaped is committed.
 secret="accept-$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"

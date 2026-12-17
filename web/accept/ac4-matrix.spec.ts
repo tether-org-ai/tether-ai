@@ -1,6 +1,14 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-import { MCP_DESKTOP_ONLY, MCP_SERVER, SECRET_NAME, SECRET_VALUE, SKILL_NAME } from "./fixture-facts";
+import {
+  CODEX_MCP_SERVER,
+  CODEX_SKILL_NAME,
+  MCP_DESKTOP_ONLY,
+  MCP_SERVER,
+  SECRET_NAME,
+  SECRET_VALUE,
+  SKILL_NAME,
+} from "./fixture-facts";
 import { signIn } from "./helpers";
 
 /**
@@ -30,6 +38,7 @@ test("AC-4: skills and MCP servers sit in the right cells, and secrets stay mask
 
   await page.goto("/skills");
   await expect(await cell(page, SKILL_NAME, "/.claude/skills")).toHaveText("Installed");
+  await expect(await cell(page, CODEX_SKILL_NAME, "/.codex/skills")).toHaveText("Installed");
   await expectNoSecret(page);
 
   await page.goto("/mcp");
@@ -37,6 +46,8 @@ test("AC-4: skills and MCP servers sit in the right cells, and secrets stay mask
   await expect(await cell(page, MCP_SERVER, "/claude_desktop_config.json")).toHaveText("Set up");
   await expect(await cell(page, MCP_DESKTOP_ONLY, "/.claude.json")).toHaveText("Not set up");
   await expect(await cell(page, MCP_DESKTOP_ONLY, "/claude_desktop_config.json")).toHaveText("Set up");
+  await expect(await cell(page, CODEX_MCP_SERVER, "/.codex/config.toml")).toHaveText("Set up");
+  await expect(await cell(page, MCP_SERVER, "/.codex/config.toml")).toHaveText("Not set up");
   await expectNoSecret(page);
 
   // The server's details: masked until Reveal, and masked again after Hide.

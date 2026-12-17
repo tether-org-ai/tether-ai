@@ -7,6 +7,6 @@ import { expectFixtureSessionsListed } from "./helpers";
  * account, and the count matches the files on disk. The count on disk is taken independently of the server, by
  * listing the transcript files.
  */
-test("AC-1: every Claude session on disk is listed, with its agent and account", async ({ page }) => {
+test("AC-1: every session on disk is listed, with its agent and account", async ({ page }) => {
   await expectFixtureSessionsListed(page);
 });
