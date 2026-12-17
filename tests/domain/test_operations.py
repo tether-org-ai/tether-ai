@@ -89,16 +89,29 @@ def test_a_plan_expires_ten_minutes_after_it_was_built() -> None:
     assert built.expired(NOW + PLAN_LIFETIME)
 
 
-def test_the_form_kept_in_the_journal_holds_no_file_contents() -> None:
+def test_the_form_kept_in_the_journal_holds_nothing_that_could_be_a_secret() -> None:
     secret = b"API_KEY=sk-not-a-real-key"
-    built = plan(FileAction(kind="replace", path=ROOT / "config.toml", content=secret, expected_hash=HASH))
+    built = plan(
+        FileAction(kind="replace", path=ROOT / "config.toml", content=secret, expected_hash=HASH),
+        FileAction(kind="sqlite", path=ROOT / "s.sqlite", sql=[("UPDATE t SET token = ?", ("sk-not-a-real-row",))]),
+    ).model_copy(
+        update={
+            "preview": [
+                PreviewItem(path=ROOT / "config.toml", change="change", summary="Add a server", diff="+sk-in-a-diff")
+            ]
+        }
+    )
 
     kept = built.without_content()
     text = kept.model_dump_json()
 
     assert kept.actions[0].content is None
     assert kept.actions[0].content_hash == hashlib.sha256(secret).hexdigest()
-    assert "sk-not-a-real-key" not in text
+    assert kept.actions[1].sql == [("UPDATE t SET token = ?", ())]
+    assert [(item.path, item.summary, item.diff) for item in kept.preview] == [
+        (ROOT / "config.toml", "Add a server", None)
+    ]
+    assert "sk-" not in text
     assert WritePlan.model_validate_json(text) == kept
 
 

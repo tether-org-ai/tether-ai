@@ -529,7 +529,7 @@ CREATE TABLE operations (
 CREATE INDEX operations_by_time ON operations(started_at DESC);
 ```
 
-`plan_json` leaves out file contents, which may hold secrets (FR-SAFE-09): it keeps each file's path and SHA-256. Rollback and undo read the snapshot, never the journal.
+`plan_json` leaves out whatever may hold a secret (FR-SAFE-09): file contents, SQL parameters and preview diffs. It keeps each file's path and SHA-256. Rollback and undo read the snapshot, never the journal.
 
 ### 8.6 Crash recovery
 

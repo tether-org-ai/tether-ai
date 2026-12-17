@@ -125,9 +125,20 @@ class WritePlan(Model):
         return now >= self.expires_at
 
     def without_content(self) -> "WritePlan":
-        """The plan as the journal keeps it: hashes, not file contents, which may hold secrets (FR-SAFE-09)."""
+        """The plan as the journal keeps it, without anything that could be a secret (FR-SAFE-09).
+
+        Files are kept as hashes, SQL as statements without their parameters, and previews without their diffs.
+        """
         return self.model_copy(
-            update={"actions": [action.model_copy(update={"content": None}) for action in self.actions]}
+            update={
+                "actions": [
+                    action.model_copy(
+                        update={"content": None, "sql": action.sql and [(text, ()) for text, _ in action.sql]}
+                    )
+                    for action in self.actions
+                ],
+                "preview": [item.model_copy(update={"diff": None}) for item in self.preview],
+            }
         )
 
 
