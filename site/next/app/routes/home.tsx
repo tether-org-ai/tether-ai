@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { Link } from "react-router";
 import { AgentBand } from "../components/AgentBand";
+import { Cord } from "../components/cord/Cord";
 import type { HomeAnchors } from "../components/cord/types";
 import { SessionsScreen } from "../components/SessionsScreen";
 import { Station } from "../components/Station";
@@ -52,8 +53,11 @@ export default function Home() {
     };
   }, []);
 
+  const root = useRef<HTMLDivElement>(null);
   return (
-    <>
+    <div ref={root} className="relative">
+      <div aria-hidden="true" className="cord-glow" />
+      <Cord anchors={anchors} root={root} />
       <section className="mx-auto flex max-w-[1200px] flex-col gap-16 px-5 pt-14 pb-28 md:px-10">
       <div className="relative z-2 grid items-end gap-14 min-[861px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <h1 className="m-0 text-[clamp(54px,7vw,96px)] leading-[0.95] tracking-[-0.015em]">
@@ -116,7 +120,7 @@ export default function Home() {
       </section>
 
       <section className="mx-auto flex max-w-[1200px] flex-col items-center gap-[22px] px-5 pt-40 pb-36 text-center">
-        <div ref={set.ring} aria-hidden="true" className="relative z-2 size-10 rounded-full border-[9px] border-mint bg-surface" />
+        <div ref={set.ring} data-ring aria-hidden="true" className="relative z-2 size-10 rounded-full border-[9px] border-mint bg-surface" />
         <h2 className="relative z-2 m-0 mt-7 text-[clamp(40px,5vw,64px)] leading-none">It lands where you need it</h2>
         <p className="relative z-2 m-0 max-w-[540px] text-lg leading-relaxed text-body">
           Start with the guide, then pick the agents you use. Every feature has its own page, with the exact files it reads
@@ -127,6 +131,6 @@ export default function Home() {
           <a href={REPO} className={secondary}>View on GitHub</a>
         </div>
       </section>
-    </>
+    </div>
   );
 }

@@ -177,3 +177,23 @@
     transition: none;
   }
 }
+
+.cord-dot {
+  transition: scale 0.22s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+/* Two soft glows that move as the reader goes down the cord (--q, 0 to 1, set by the cord). */
+.cord-glow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 760px at calc(12% + var(--q, 0) * 70%) 0%, rgb(79 125 243 / calc(0.24 - var(--q, 0) * 0.17)), transparent 70%),
+    radial-gradient(1000px 720px at calc(88% - var(--q, 0) * 70%) 100%, rgb(53 208 192 / calc(0.05 + var(--q, 0) * 0.22)), transparent 70%),
+    linear-gradient(180deg, #f6f7f9, #f1f4f8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cord-dot {
+    transition: none;
+  }
+}

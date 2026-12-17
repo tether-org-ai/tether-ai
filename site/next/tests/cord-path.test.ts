@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AGENT_SEQUENCE, buildCordPath, lengthAtHeight, logoAfter, stationsPassed } from "../app/components/cord/path";
-
-/** A straight drop of the given length, standing in for an SVG path. */
-const drop = (length: number) => ({
-  getTotalLength: () => length,
-  getPointAtLength: (s: number) => ({ x: 0, y: s }),
-});
+import { AGENT_SEQUENCE, atHeight, buildCordPath, logoAfter, sampleCord, stationsPassed } from "../app/components/cord/path";
 
 describe("cord geometry", () => {
   it("joins two points with a curve whose ends run straight down", () => {
@@ -21,10 +15,20 @@ describe("cord geometry", () => {
     expect(buildCordPath([{ x: 1, y: 1 }])).toBe("");
   });
 
-  it("finds how far along the cord a height is, within its ends", () => {
-    expect(lengthAtHeight(drop(1000), 550)).toBeCloseTo(550, 1);
-    expect(lengthAtHeight(drop(1000), -5)).toBe(0);
-    expect(lengthAtHeight(drop(1000), 5000)).toBe(1000);
+  it("samples the same curves, with distances along them", () => {
+    const straight = sampleCord([{ x: 0, y: 0 }, { x: 0, y: 100 }, { x: 0, y: 300 }]);
+    expect(straight[0]).toEqual({ s: 0, x: 0, y: 0 });
+    expect(straight.at(-1)!.s).toBeCloseTo(300, 0);
+    // Halfway through a swing, the curve is halfway across.
+    expect(atHeight(sampleCord([{ x: 0, y: 0 }, { x: 100, y: 200 }]), 100).x).toBeCloseTo(50, 0);
+  });
+
+  it("finds the point at a height, within the cord's ends", () => {
+    const samples = sampleCord([{ x: 0, y: 0 }, { x: 0, y: 1000 }]);
+    expect(atHeight(samples, 550).s).toBeCloseTo(550, 0);
+    expect(atHeight(samples, 550).y).toBeCloseTo(550, 6);
+    expect(atHeight(samples, -5).s).toBe(0);
+    expect(atHeight(samples, 5000).s).toBeCloseTo(1000, 0);
   });
 
   it("changes the logo at each station and ends on Claude", () => {

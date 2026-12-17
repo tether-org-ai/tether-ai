@@ -267,7 +267,7 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
 - Consumes: `HomeAnchors` (W3.3), and `buildCordPath`, `lengthAtHeight`, `stationsPassed` and `logoAfter` (W3.4).
 - Produces: `<Cord anchors={HomeAnchors} root={HTMLElement | null} />`, rendered only after mount. It exposes `data-cord-ready="true"` on its SVG once measured, and `data-logo="<LogoId>"` on the dot, for the tests.
 
-- [ ] **Step 1: Write the failing tests** (Playwright, desktop 1440×900 unless stated):
+- [x] **Step 1: Write the failing tests** (Playwright, desktop 1440×900 unless stated):
   - `cord passes through every station`: once `data-cord-ready` is set and after `document.fonts.ready`, the distance from each station node's centre to the nearest path point (sampled every 2 px with `getPointAtLength`) is under 1.5 px. *(Review Focus 1)*
   - `cord follows a resize`: resize to 1100×900 halfway down, wait two frames, and the same assertion holds. *(Review Focus 2)*
   - `dot follows the scroll`: at several scroll positions, the dot's centre y equals `scrollY + 0.55 × innerHeight` (relative to the page root) ± 2 px.
@@ -276,8 +276,8 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
   - `no scroll room`: with a 1440×8000 viewport, the dot rests on the ring and the travelled stroke's `stroke-dashoffset` is 0.
   - `reduced motion`: the dot has no `transition` during a logo change.
   - `phone`: at 390×844, every station node's centre lies within 30 px of the left edge and on the path.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement** as SDD section 6.2 says:
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement** as SDD section 6.2 says:
   - Measure the anchors' centres on mount, on `ResizeObserver(root)`, on window resize, after `document.fonts.ready` and after the screenshot's `load`.
   - Draw the track `#CDD4DE` at 2 px, then the travelled `ink` stroke at 4 px with round caps, dash-array `L L` and offset `L − s`.
   - In the privacy band, draw the clipped copies: track `#2A3548`, travelled white.
@@ -285,8 +285,8 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
   - The pop scales the dot to 1.22 for 240 ms, and is skipped under reduced motion.
   - `Glow` is a fixed, full-screen layer behind the page with the two radial gradients driven by `--q`: blue at `calc(12% + 70% * q)` 0%, opacity `0.24 − 0.17q`; mint at `calc(88% − 70% * q)` 100%, opacity `0.05 + 0.22q`. Both are 70% radius fades over `linear-gradient(#F6F7F9, #F1F4F8)`.
   - Layers: cord at `z-index: 1`; content, band and dot at 2. Both the cord and the dot are `aria-hidden`.
-- [ ] **Step 4: Run `e2e`, then check the home page's JavaScript size** in the build output. Expected: PASS, and under 150 KB compressed.
-- [ ] **Step 5: Commit** `docs(site): add the scrolling cord`.
+- [x] **Step 4: Run `e2e`, then check the home page's JavaScript size** in the build output. Expected: PASS, and under 150 KB compressed.
+- [x] **Step 5: Commit** `docs(site): add the scrolling cord`.
 
 ## Tier W4 · Docs shell
 

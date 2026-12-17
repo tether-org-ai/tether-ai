@@ -41,7 +41,7 @@ export function SessionsScreen({ startRef }: { startRef?: (element: HTMLElement 
           />
         </div>
       </div>
-      <figcaption className="mt-4 text-sm text-quiet">
+      <figcaption className="mt-4 text-sm text-quiet min-[861px]:text-right">
         Every conversation on your computer in one list, whichever agent and account it came from.
       </figcaption>
     </figure>

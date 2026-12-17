@@ -173,7 +173,7 @@ The cord is one SVG path from the start node to the ring. It is drawn over the w
 - **Anchors.** The component measures these elements' centres relative to the page root: the start node, the features heading's gutter point, the six station nodes, the top and bottom of the privacy gutter, and the ring. Each element gets a callback ref.
 - **Path.** Each pair of anchors `a`, `b` is joined by a cubic curve with vertical tangents, `C a.x (a.y+m), b.x (b.y−m), b.x b.y` with `m = (b.y − a.y) / 2`. This is a pure function, `buildCordPath(points)`, tested on its own.
 - **Strokes.** A 2 px track in `#CDD4DE` shows the whole route. The travelled part is a 4 px round-capped `ink` stroke with `stroke-dasharray: L L` and `stroke-dashoffset: L − s`, where `L` is the path length and `s` is the dot's distance along it. Inside the privacy band, a clip path (a rectangle measured from that section) draws a `#2A3548` track and a white travelled stroke instead.
-- **The dot.** A 46 px white circle with a 2 px `ink` border holds a 22 px agent logo. Its position is the point on the path whose height is 55% down the viewport. It is found by a 24-step binary search over `getPointAtLength`, which works because the path always moves downwards. If the page cannot scroll, the dot rests on the ring and the cord is drawn in full.
+- **The dot.** A 46 px white circle with a 2 px `ink` border holds a 22 px agent logo. Its position is the point on the cord whose height is 55% down the viewport. The component samples its own curves into a table once per measurement (`sampleCord`), and a binary search in that table finds the point (`atHeight`), because reading points off an SVG path costs a fraction of a millisecond each. It works because the cord always moves downwards. On a tall screen, where the ring is still below that line at full scroll, the line moves down over the last screen so the dot reaches the ring. If the page cannot scroll, the dot rests on the ring and the cord is drawn in full.
 - **Stations.** A station's node turns mint with an `ink` border once the dot has passed it. The logo changes at each station, in this order: Claude, Codex, Cursor, OpenCode, Antigravity, Copilot, then Claude again after the last station. On a change, the dot grows to 1.22 times its size for 240 ms, a short pop.
 - **Background.** Two soft glows over the `page` colour follow the reader's progress `q` (0 to 1). A blue glow starts at the top left and moves right as it fades (x from 12% to 82%, opacity 0.24 to 0.07). A mint glow grows from the bottom right towards the left (x from 88% to 18%, opacity 0.05 to 0.27). They are drawn on a fixed, full-screen layer behind the page (not `background-attachment: fixed`, which stutters on iOS), driven by one CSS variable `--q`.
 - **Layers.** Cord SVG at `z-index: 1`. Content blocks, the band and the dot at `z-index: 2`, so the cord and the dot pass under the band and behind panels. Both the cord and the dot are `aria-hidden`.
@@ -256,7 +256,7 @@ site/
 │   │   ├── AgentLogo.tsx          # inline SVG paths for the six marks, with size; always beside a name
 │   │   ├── AgentBand.tsx
 │   │   ├── cord/Cord.tsx          # overlay, measuring, rAF loop (section 6.2)
-│   │   ├── cord/path.ts           # buildCordPath, pointAtHeight (pure, unit-tested)
+│   │   ├── cord/path.ts           # buildCordPath, sampleCord, atHeight (pure, unit-tested)
 │   │   ├── Station.tsx, FeatureDemo.tsx, SessionsScreen.tsx
 │   │   └── docs/                  # DocPage, Sidebar, Toc, PrevNext, SearchDialog, the blocks of 7.3
 │   ├── routes/
@@ -284,7 +284,7 @@ site/
 
 | Command | What it checks |
 | --- | --- |
-| `pnpm test` | Vitest. `buildCordPath` and `pointAtHeight`; the registry (unique paths, every route has a file and a description, every page reachable from the sidebar, previous and next in order); every docs page renders with an "On this page" list that matches its headings; `axe` on each page component (contrast rule off in jsdom) |
+| `pnpm test` | Vitest. `buildCordPath`, `sampleCord` and `atHeight`; the registry (unique paths, every route has a file and a description, every page reachable from the sidebar, previous and next in order); every docs page renders with an "On this page" list that matches its headings; `axe` on each page component (contrast rule off in jsdom) |
 | `pnpm build` | Type check, React Router build, then `assemble.mjs` |
 | `pnpm check` | `check-dist.mjs` on `dist/`. Every internal `href` and `src` resolves to a built file. No `script`, `link`, `img`, `source` or `iframe` loads from another origin. Each HTML file has a title, a description, one h1 and `lang`. `404.html`, `sitemap.xml` and `pagefind/` exist, and the sitemap lists every page |
 | `pnpm e2e` | Playwright on `dist/` served under `/tether-ai/`. The home page renders. Scrolling moves the dot down the cord, and the logo changes at each station in order. With the page unable to scroll (a tall viewport), the dot rests on the ring. With reduced motion, the band does not move. `axe` with contrast on the home page, a guide, an agent page and the 404. The skip link and the search dialog work with the keyboard. A 390 px wide run checks the cord on the left edge |
