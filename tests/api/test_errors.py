@@ -115,12 +115,11 @@ def test_the_documented_codes_are_all_present() -> None:
         "HASH_CONFLICT",
         "PLAN_EXPIRED",
         "UNSUPPORTED",
-        "VERSION_UNTESTED",
         "READ_ONLY_MODE",
         "VERIFY_FAILED",
     }
     assert documented <= set(CODES)
-    assert (CODES["PLAN_EXPIRED"][0], CODES["VERSION_UNTESTED"][0], CODES["READ_ONLY_MODE"][0]) == (410, 423, 403)
+    assert (CODES["PLAN_EXPIRED"][0], CODES["READ_ONLY_MODE"][0]) == (410, 403)
 
 
 def test_the_web_app_route_still_serves_pages_and_its_404s_stay_html(tmp_path: Path) -> None:

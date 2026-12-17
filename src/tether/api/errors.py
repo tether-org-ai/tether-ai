@@ -25,7 +25,6 @@ CODES: dict[str, tuple[int, str]] = {
     "HASH_CONFLICT": (409, "A file changed between plan and apply"),
     "PLAN_EXPIRED": (410, "The plan is older than 10 minutes; build it again"),
     "UNSUPPORTED": (422, "This agent cannot do that"),
-    "VERSION_UNTESTED": (423, "Writes are disabled for this agent version"),
     "READ_ONLY_MODE": (403, "The server was started read-only"),
     "VERIFY_FAILED": (500, "The write was rolled back after the check"),
     "UNAUTHENTICATED": (401, "Sign in first"),
