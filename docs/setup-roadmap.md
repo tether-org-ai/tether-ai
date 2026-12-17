@@ -180,18 +180,18 @@ Claude needs real files from each agent to learn their formats (the "format spik
 
 When the last tier is merged, release-please opens a PR named `chore(main): release 0.1.0`.
 
-- [ ] On that PR, click **Approve workflows to run**. GitHub holds CI for PRs opened by the bot token.
-- [ ] Read the version and changelog, then merge with **Create a merge commit**.
-- [ ] Watch **Actions → release**: its `publish` job starts **Actions → publish** for the new tag. When that run's `pypi` job waits, click **Review deployments → Approve**. The image and the website are published only after PyPI took the wheel.
+- [x] On that PR, click **Approve workflows to run**. GitHub holds CI for PRs opened by the bot token.
+- [x] Read the version and changelog, then merge with **Create a merge commit**.
+- [x] Watch **Actions → release**: its `publish` job starts **Actions → publish** for the new tag. When that run's `pypi` job waits, click **Review deployments → Approve**. The image and the website are published only after PyPI took the wheel.
 - [ ] If a publish fails halfway (say PyPI took the wheel and the image failed), re-run the failed jobs of that **publish** run, or start **publish** again from `main` with the same tag. PyPI skips the files it already has.
-- [ ] After the first image push: org → **Packages** → the image → **Package settings**:
-  - [ ] Change visibility to **Public**.
-  - [ ] Check it is linked to the `tether-ai` repo.
-- [ ] Check from a clean environment (no Python needed on your machine):
-  - [ ] `docker run --rm ghcr.io/astral-sh/uv:python3.12-bookworm-slim uvx tether-hub doctor` installs from PyPI and runs.
-  - [ ] `docker compose up -d` with the published compose file works.
-  - [ ] The website shows v0.1.0.
-- [ ] 🔔 **Tell Claude** the result. Claude syncs `dev` with `main` and starts the next tier.
+- [x] After the first image push: org → **Packages** → the image → **Package settings**:
+  - [x] Change visibility to **Public**.
+  - [x] Check it is linked to the `tether-ai` repo.
+- [x] Check from a clean environment (no Python needed on your machine):
+  - [x] `docker run --rm ghcr.io/astral-sh/uv:python3.12-bookworm-slim uvx tether-hub doctor` installs from PyPI and runs.
+  - [x] `docker compose up -d` with the published compose file works.
+  - [x] The website shows v0.1.0.
+- [x] 🔔 **Tell Claude** the result. Claude syncs `dev` with `main` and starts the next tier.
 
 ---
 

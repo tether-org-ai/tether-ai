@@ -366,7 +366,7 @@ Plan: [`docs/superpowers/plans/2026-12-16-tier-8-release-v0-1.md`](superpowers/p
 |---|---|---|---|
 | 8.3.1 | [x] `scripts/check_release_tag.py`: tag, `pyproject.toml`, `uv.lock` and branch must agree | 🤖 | `tests/test_check_release_tag.py` |
 | 8.3.2 | [x] `publish.yml`: build, then PyPI (your approval), then image and site; `dry_run` input | 🤖 | contract tests and actionlint pass |
-| 8.3.3 | [ ] `release.yml` dispatches `publish.yml`; release-please bumps `uv.lock`; docs name `publish.yml` | 🤖 | contract tests; release PR #4 diff shows `uv.lock` at 0.1.0 |
+| 8.3.3 | [x] `release.yml` dispatches `publish.yml`; release-please bumps `uv.lock`; docs name `publish.yml` | 🤖 | contract tests; release PR #4 diff shows `uv.lock` at 0.1.0 |
 
 ### Phase 8.4 · Acceptance tests
 
@@ -385,6 +385,6 @@ Plan: [`docs/superpowers/plans/2026-12-16-tier-8-release-v0-1.md`](superpowers/p
 |---|---|---|---|
 | 8.5.1 | [x] README, SRS (srs-change), classifier and map say v0.1 is Claude only | 🤖 | `test_the_readme_marks_only_claude_as_read_in_v0_1` |
 | 8.5.2 | [ ] README screenshots from the fixture home (optional) | 🤖 | five PNGs under 300 KB, fixture data only |
-| 8.5.3 | [ ] Dry run of `publish.yml` on `main` | 🤖 | every job green, `pypi` skipped, nothing pushed or deployed |
-| 8.5.4 | [ ] Release: merge the release PR, approve the `pypi` deployment, make the GHCR package public | 🧑 | `tether-hub` 0.1.0 on PyPI |
-| 8.5.5 | [ ] Clean-machine checks, sync `dev` with `main`, tick the map and roadmap | 🤖 | `uvx tether-hub --version` prints 0.1.0; compose starts; the site shows 0.1.0 |
+| 8.5.3 | [x] Dry run of `publish.yml` on `main` | 🤖 | every job green, `pypi` skipped, nothing pushed or deployed |
+| 8.5.4 | [x] Release: merge the release PR, approve the `pypi` deployment, make the GHCR package public | 🧑 | `tether-hub` 0.1.0 on PyPI |
+| 8.5.5 | [x] Clean-machine checks, sync `dev` with `main`, tick the map and roadmap | 🤖 | `uvx tether-hub --version` prints 0.1.0; compose starts; the site shows 0.1.0 |
