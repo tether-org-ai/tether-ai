@@ -206,6 +206,73 @@ def test_a_real_rewind_stays_a_fork(isolated_home: Path) -> None:
     assert {m.id for m in session.messages} == {"u1", "a1", "a2"}, "the other branch is kept"
 
 
+def boundary(uuid: str, logical_parent: str) -> dict[str, Any]:
+    """What Claude Code writes when it compacts: no `parentUuid`, and a `logicalParentUuid` to what came before."""
+    return {
+        "type": "system",
+        "subtype": "compact_boundary",
+        "uuid": uuid,
+        "parentUuid": None,
+        "logicalParentUuid": logical_parent,
+        "timestamp": "2026-12-01T10:02:00Z",
+    }
+
+
+def summary(uuid: str, parent: str) -> dict[str, Any]:
+    text = "This session is being continued."
+    return user(uuid, parent, text, isCompactSummary=True, timestamp="2026-12-01T10:03:00Z")
+
+
+def test_a_compaction_does_not_cut_off_the_messages_before_it(isolated_home: Path) -> None:
+    session = build(
+        isolated_home,
+        [
+            user("u1", None, "first"),
+            assistant("a1", "u1", [{"type": "text", "text": "answer"}], message_id="m1"),
+            boundary("b1", "a1"),
+            summary("s1", "b1"),
+            user("u2", "s1", "second", timestamp="2026-12-01T10:04:00Z"),
+        ],
+    )
+    assert [m.id for m in active_path(session)] == ["u1", "a1", "s1", "u2"]
+    assert problems(session) == []
+
+
+def test_the_summary_of_a_compaction_is_not_a_person_typing(isolated_home: Path) -> None:
+    session = build(isolated_home, [user("u1", None, "first"), boundary("b1", "u1"), summary("s1", "b1")])
+    assert [m.role for m in session.messages] == ["user", "system"]
+
+
+def test_a_compaction_pointing_at_a_record_that_is_gone_continues_from_the_message_before_it(
+    isolated_home: Path,
+) -> None:
+    session = build(
+        isolated_home,
+        [
+            user("u1", None, "first"),
+            assistant("a1", "u1", [{"type": "text", "text": "answer"}], message_id="m1"),
+            boundary("b1", "gone"),
+            summary("s1", "b1"),
+        ],
+    )
+    assert [m.id for m in active_path(session)] == ["u1", "a1", "s1"]
+
+
+def test_a_transcript_that_starts_with_a_compaction_does_not_loop_back_on_itself(isolated_home: Path) -> None:
+    """A continued session can open with the boundary and name, as its logical parent, a message written after it."""
+    session = build(
+        isolated_home,
+        [
+            boundary("b1", "a1"),
+            summary("s1", "b1"),
+            assistant("a1", "s1", [{"type": "text", "text": "kept"}], message_id="m1"),
+            user("u2", "a1", "next", timestamp="2026-12-01T10:04:00Z"),
+        ],
+    )
+    assert [m.id for m in active_path(session)] == ["s1", "a1", "u2"]
+    assert session.messages[0].parent_id is None
+
+
 def test_system_injected_user_text_is_not_a_person_typing(isolated_home: Path) -> None:
     session = build(isolated_home, [user("u1", None, "<caveat>", isMeta=True), user("u2", "u1", "real prompt")])
     assert [m.role for m in session.messages] == ["system", "user"]

@@ -59,6 +59,7 @@
 - A session is one file `<session-id>.jsonl`, where `<session-id>` is a UUID. The folder is the working directory with every `/` and `.` replaced by `-` (for example `/home/u/code/app` becomes `-home-u-code-app`). The mapping loses information (a real `-` and a `/` look the same), so read the true `cwd` from inside the transcript, never decode the folder name.
 - Every record carries `sessionId`. Records of the conversation (`user`, `assistant`, `attachment`, `system`) also carry `uuid`, `parentUuid`, `timestamp`, `cwd`, `gitBranch`, `version`, `entrypoint`, `isSidechain` and `userType`.
 - `parentUuid` makes the conversation a tree. Rewinds and edits create branches. The active path is found by following `parentUuid` back from the leaf. `last-prompt` records give `leafUuid`.
+- **Compaction cuts that chain on purpose.** It writes a `system` record with `subtype: compact_boundary`, `parentUuid: null` and `logicalParentUuid`, the record the history continues from, then a `user` record with `isCompactSummary` that summarises the history for the model. To read the whole session, follow `logicalParentUuid` across the boundary. Two cases need care (seen in 2.1.351 and earlier): the named record can be missing from the file (continue from the last message before the boundary), and a continued session can open with a boundary that names a message written after it (following it would loop).
 - `entrypoint` tells the surface: `cli`, `claude-desktop` or `claude-vscode` were seen.
 - A session folder `<session-id>/` may sit beside the file, with `subagents/` (sub-agent transcripts, `isSidechain: true`) and `tool-results/`.
 
@@ -99,7 +100,7 @@ An adapter must treat the type list as open: unknown types are skipped and prese
 
 ### How to read one session in order
 
-Parse all lines, keep `user`, `assistant`, `attachment` and `system` records, build the tree by `parentUuid`, and follow from the leaf (`last-prompt.leafUuid`, else the last conversation record) to the root. Merge consecutive `assistant` records that share `message.id` (one API response split across blocks). Pair `tool_use` with `tool_result`. Ignore `api-request*` for display.
+Parse all lines, keep `user`, `assistant`, `attachment` and `system` records, build the tree by `parentUuid` (`logicalParentUuid` on a compaction boundary), and follow from the leaf (`last-prompt.leafUuid`, else the last conversation record) to the root. Merge consecutive `assistant` records that share `message.id` (one API response split across blocks). Pair `tool_use` with `tool_result`. Ignore `api-request*` for display.
 
 ### Deletion and archive
 

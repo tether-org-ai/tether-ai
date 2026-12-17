@@ -2,7 +2,7 @@
 
 <img src="design/brand/logo/svg/tether-mark.svg" alt="Tether.ai logo" width="96">
 
-Dec 8, 2026 · @mirage_14_48 · revised Dec 17, 2026 (v0.1 ships with Claude only, section 12)
+Dec 8, 2026 · @mirage_14_48 · revised Dec 17, 2026 (v0.1 ships with Claude only, section 12; GitHub Copilot app, section 3)
 
 ## 1. Introduction
 
@@ -38,7 +38,7 @@ Out of scope for v1.0:
 
 | Term         | Meaning                                                                                                                                                                             |
 | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Agent        | A coding assistant that stores state on disk. Tether.ai shows nine: **Claude** (Claude Code CLI and Claude Desktop), **Codex** (Codex CLI and the ChatGPT desktop app), **OpenCode** (CLI and desktop), **Cursor** (desktop), **Cursor CLI** (the `agent` command), **Antigravity** (desktop) **Antigravity CLI** (`agy`), **Copilot CLI** (the `copilot` command and the VS Code Copilot agent host) and **Copilot** (Copilot Chat in VS Code). Gemini CLI comes later. |
+| Agent        | A coding assistant that stores state on disk. Tether.ai shows nine: **Claude** (Claude Code CLI and Claude Desktop), **Codex** (Codex CLI and the ChatGPT desktop app), **OpenCode** (CLI and desktop), **Cursor** (desktop), **Cursor CLI** (the `agent` command), **Antigravity** (desktop) **Antigravity CLI** (`agy`), **Copilot CLI** (the `copilot` command, the GitHub Copilot app and the VS Code Copilot agent host) and **Copilot** (Copilot Chat in VS Code). Gemini CLI comes later. |
 | Surface      | The app a session was run in, inside one agent: for example Claude Desktop, the Claude Code CLI or VS Code. Shown as a label on each session (FR-SES-18). |
 | Session      | One conversation in one agent, with its messages, tool calls and metadata.                                                                                                          |
 | Transcript   | The native file or database rows that hold a session's messages.                                                                                                                    |
@@ -102,7 +102,7 @@ Tools for parts of this job already exist, each as a separate project: MCP confi
 
 ## 3. Supported agents and data sources
 
-**One agent per session store.** When an agent's CLI and desktop app keep their sessions in the same place, Tether.ai shows them as **one agent**, and each session gets a surface label (Desktop, CLI). When they keep sessions in separate places, they are **two agents**, even if they share their login or configuration. This gives nine agents, all read-only in R1: Claude, Codex and OpenCode (one agent each, CLI and desktop together), Cursor and Cursor CLI, Antigravity and Antigravity CLI, and Copilot CLI and Copilot (separate). Copilot CLI is one agent for two surfaces: the VS Code agent host writes its sessions into the CLI's `~/.copilot` store, so its sessions carry a CLI or VS Code label. **MCP servers and skills are shown per configuration file**: when two agents read the same file (Antigravity and Antigravity CLI share `~/.gemini/config`; Cursor and Cursor CLI share `~/.cursor/mcp.json`), a change made for one appears under both. Writes start with Claude and Codex in R2; the other agents get writes once their formats are verified (R3). Gemini CLI is planned after that and is not scheduled.
+**One agent per session store.** When an agent's CLI and desktop app keep their sessions in the same place, Tether.ai shows them as **one agent**, and each session gets a surface label (Desktop, CLI). When they keep sessions in separate places, they are **two agents**, even if they share their login or configuration. This gives nine agents, all read-only in R1: Claude, Codex and OpenCode (one agent each, CLI and desktop together), Cursor and Cursor CLI, Antigravity and Antigravity CLI, and Copilot CLI and Copilot (separate). Copilot CLI is one agent for three surfaces: the `copilot` command, the GitHub Copilot app (desktop) and the VS Code agent host write their sessions into the same `~/.copilot` store, so each session carries a CLI, Desktop or VS Code label. **MCP servers and skills are shown per configuration file**: when two agents read the same file (Antigravity and Antigravity CLI share `~/.gemini/config`; Cursor and Cursor CLI share `~/.cursor/mcp.json`), a change made for one appears under both. Writes start with Claude and Codex in R2; the other agents get writes once their formats are verified (R3). Gemini CLI is planned after that and is not scheduled.
 
 | Agent          | Sessions                                                                                                                                                                       | Skills                                                                                              | MCP config                                                                                                      | Release |
 | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------- |
@@ -113,7 +113,7 @@ Tools for parts of this job already exist, each as a separate project: MCP confi
 | Cursor (desktop and `agent` CLI) | Desktop: `~/.config/Cursor/User/globalStorage/state.vscdb` (SQLite). CLI (Grok Build): `~/.grok/agent-host/sessions/<id>/session.sqlite`. Separate stores ([report](formats/cursor.md)) | `~/.cursor/skills/` ([skills CLI](https://github.com/matrixy/skills)) | `~/.cursor/mcp.json` key `mcpServers` | R1 |
 | OpenCode | `~/.local/share/opencode/opencode.db` (SQLite), shared by CLI and desktop ([report](formats/opencode.md)) | Reads `.claude/skills` by default (TBV) | `opencode.json` key `mcp` (shape TBV); `opencode mcp add` | R1 |
 | Antigravity and Antigravity CLI | `~/.gemini/antigravity/conversations/<id>.db` (SQLite) and `brain/<id>/.system_generated/logs/transcript.jsonl`; CLI `agy` uses `~/.gemini/antigravity-cli/` ([report](formats/antigravity.md)) | `~/.gemini/config/skills/<name>/SKILL.md`, project `.agents/skills/` | `~/.gemini/config/mcp_config.json` key `mcpServers` | R1 |
-| Copilot CLI | `~/.copilot/session-state/<id>/` (`workspace.yaml` and `events.jsonl`), shared with the VS Code agent host ([report](formats/copilot.md)) | `~/.copilot/skills/`, `<project>/.github/skills/` (TBV) | `~/.copilot/mcp-config.json` key `mcpServers` | R1 |
+| Copilot CLI | `~/.copilot/session-state/<id>/` (`workspace.yaml` and `events.jsonl`), shared with the GitHub Copilot app and the VS Code agent host ([report](formats/copilot.md)) | `~/.copilot/skills/`, `<project>/.github/skills/` (TBV) | `~/.copilot/mcp-config.json` key `mcpServers` | R1 |
 | Copilot (VS Code) | `<VS Code user dir>/workspaceStorage/<hash>/chatSessions/<id>.jsonl`, a patch log; `globalStorage/emptyWindowChatSessions/` ([report](formats/copilot.md)) | VS Code settings (TBV) | `<User>/mcp.json`, `.vscode/mcp.json` (TBV) | R1 (list; messages once a real chat is inspected) |
 
 Notes:
@@ -145,7 +145,7 @@ Sessions are the core of Tether.ai. R1 is read-only: discover, search, view, exp
 | FR-SES-15 | **Rename** a session's title where the agent stores one.                                                                                                                                                                                                                                          | Should   | R2                                            |
 | FR-SES-16 | **Bulk actions.** Delete, export or transfer several sessions at once.                                                                                                                                                                                                                            | Could    | R3                                            |
 | FR-SES-17 | **Usage stats.** Tokens and models per session and per agent, read from the transcripts.                                                                                                                                                                                                          | Could    | R4                                            |
-| FR-SES-18 | **Surface label.** Show where each session was started (Claude: Desktop, CLI or VS Code; Codex: CLI or desktop app; others where the agent records it), and, when the session was continued elsewhere, every surface it was used in (for example "Started in Desktop, continued in CLI"). For Claude, also show which Desktop accounts list it in their sidebar. Sessions can be filtered by surface. | Must     | R1      |
+| FR-SES-18 | **Surface label.** Show where each session was started (Claude: Desktop, CLI or VS Code; Codex: CLI or desktop app; Copilot CLI: CLI, Desktop or VS Code; others where the agent records it), and, when the session was continued elsewhere, every surface it was used in (for example "Started in Desktop, continued in CLI"). For Claude, also show which Desktop accounts list it in their sidebar. Sessions can be filtered by surface. | Must     | R1      |
 
 ### 4.1 Sharing sessions between people
 
@@ -485,7 +485,8 @@ The biggest risk is that agents change their internal formats without notice. Ve
 
 ### 14.3 Change control
 
-- This SRS is version **0.4 (draft)**, dated 17 December 2026.
+- This SRS is version **0.5 (draft)**, dated 17 December 2026.
+- 0.5: the GitHub Copilot app (desktop) is a third surface of the `copilot-cli` agent, because it keeps its sessions in the CLI's store (section 3 and FR-SES-18). The number of agents and the requirement IDs are unchanged. Release impact: none for v0.1; it ships with the Copilot CLI adapter in 0.1.x.
 - 0.4: R1 ships first with Claude only (v0.1: Claude Code and Claude Desktop). The other R1 agents follow in 0.1.x releases; their requirements are unchanged, and AC-16 moves to 0.1.x with them (sections 12 and 13). Reason: ship a tested release now instead of waiting for every agent's fixtures.
 - 0.3 (also, 16 December): the Docker sample in 11.2 runs as `TETHER_UID`/`TETHER_GID`, keeps the data folder at `/data` and mounts the agent folders read-only (section 11.2; no requirement ID changes).
 - 0.3 (also, 14 December): the PyPI package is `tether-hub`; license MIT.
