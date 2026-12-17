@@ -1,7 +1,7 @@
-export function meta() {
-  return [{ title: "Docs | Tether.ai" }, { name: "description", content: "How to use Tether.ai." }];
-}
+import { pageMeta } from "../../meta";
+
+export const meta = () => pageMeta("docs");
 
 export default function DocsHome() {
-  return <h1>Docs</h1>;
+  return <h1>Documentation</h1>;
 }

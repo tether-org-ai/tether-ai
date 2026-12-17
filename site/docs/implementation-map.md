@@ -116,11 +116,11 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
   - `prevNext(id: string): { prev?: PageEntry; next?: PageEntry }`, following the `docsNav()` order.
 - Produces, from `meta.ts`: `pageMeta(id: string): MetaDescriptor[]`, giving the title `"<title> | Tether.ai"` (the home page is just "Tether.ai"), the description, `link rel=canonical` with the full URL, `og:title`, `og:description`, `og:url`, `og:image` (`/tether-ai/og.png`, added in W2.1) and `twitter:card` `summary_large_image`.
 
-- [ ] **Step 1: Write the failing tests.** Paths and ids are unique. Every path starts and ends with `/`. Every `file` exists under `app/`. Every description is 50 to 160 characters. Every docs page appears in `docsNav()` exactly once. `prevNext` of the first docs page has no `prev`, and of the last has no `next`. `href("install")` is `"/docs/install/"`, and `href("install", "uvx")` is `"/docs/install/#uvx"`. `pageMeta("home")` has the title "Tether.ai" and the canonical URL `https://tether-org-ai.github.io/tether-ai/`.
-- [ ] **Step 2: Run the tests.** Expected: FAIL.
-- [ ] **Step 3: Implement.** The registry starts with `home`, `docs` and `not-found` only, and each content task adds its own entries. `routes.ts` maps each entry to `route(path.slice(1), file, { id })`, with the home page as `index(file)`, then adds the catch-all from W1.2. Each route module exports `meta = () => pageMeta("<id>")`.
-- [ ] **Step 4: Run the tests, the build and the check.** Expected: PASS.
-- [ ] **Step 5: Commit** `build(site): add the route registry with links and metadata`.
+- [x] **Step 1: Write the failing tests.** Paths and ids are unique. Every path starts and ends with `/`. Every `file` exists under `app/`. Every description is 50 to 160 characters. Every docs page appears in `docsNav()` exactly once. `prevNext` of the first docs page has no `prev`, and of the last has no `next`. `href("install")` is `"/docs/install/"`, and `href("install", "uvx")` is `"/docs/install/#uvx"`. `pageMeta("home")` has the title "Tether.ai" and the canonical URL `https://tether-org-ai.github.io/tether-ai/`.
+- [x] **Step 2: Run the tests.** Expected: FAIL.
+- [x] **Step 3: Implement.** The registry starts with `home`, `docs` and `not-found` only, and each content task adds its own entries. `routes.ts` maps each entry to `route(path.slice(1), file, { id })`, with the home page as `index(file)`, then adds the catch-all from W1.2. Each route module exports `meta = () => pageMeta("<id>")`.
+- [x] **Step 4: Run the tests, the build and the check.** Expected: PASS.
+- [x] **Step 5: Commit** `build(site): add the route registry with links and metadata`.
 
 ### Task W1.5: Browser tests against the built site
 
