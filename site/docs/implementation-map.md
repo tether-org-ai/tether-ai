@@ -50,11 +50,11 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
 **Interfaces:**
 - Produces: the scripts `dev`, `build` (`react-router build`, extended in W1.2), `typecheck` (`react-router typegen && tsc --noEmit`), `test` (`vitest run`). Later tasks add `check` and `e2e`.
 
-- [ ] **Step 1: Write the failing test.** `build-output.test.ts` runs only when `build/` exists (`describe.skipIf`) and asserts that `build/client/tether-ai/index.html` and `build/client/tether-ai/docs/index.html` exist, and that each contains `<h1` and a `<script` whose `src` starts with `/tether-ai/assets/`.
-- [ ] **Step 2: Run `pnpm --dir site/next build && pnpm --dir site/next test`.** Expected: FAIL (no project yet, so the build fails).
-- [ ] **Step 3: Scaffold.** Use the dependency versions from the Tech Stack line. `react-router.config.ts` is `{ ssr: false, prerender: true, basename: "/tether-ai/" }`. `vite.config.ts` uses `base: "/tether-ai/"` with the `reactRouter()` and `@tailwindcss/vite` plugins. `routes.ts` lists `index("routes/home.tsx")` and `route("docs/", "routes/docs/index.tsx")` for now (W1.4 replaces it). Each page renders one placeholder h1.
-- [ ] **Step 4: Run the build and the test again.** Expected: PASS. If React Router writes the pages somewhere other than `build/client/tether-ai/`, stop and record the actual layout in SDD section 3.1 before W1.2.
-- [ ] **Step 5: Commit** `build(site): scaffold the React Router site in site/next`.
+- [x] **Step 1: Write the failing test.** `build-output.test.ts` runs only when `build/` exists (`describe.skipIf`) and asserts that `build/client/tether-ai/index.html` and `build/client/tether-ai/docs/index.html` exist, and that each contains `<h1` and a `<script` whose `src` starts with `/tether-ai/assets/`.
+- [x] **Step 2: Run `pnpm --dir site/next build && pnpm --dir site/next test`.** Expected: FAIL (no project yet, so the build fails).
+- [x] **Step 3: Scaffold.** Use the dependency versions from the Tech Stack line. `react-router.config.ts` is `{ ssr: false, prerender: true, basename: "/tether-ai/" }`. `vite.config.ts` uses `base: "/tether-ai/"` with the `reactRouter()` and `@tailwindcss/vite` plugins. `routes.ts` lists `index("routes/home.tsx")` and `route("docs/", "routes/docs/index.tsx")` for now (W1.4 replaces it). Each page renders one placeholder h1.
+- [x] **Step 4: Run the build and the test again.** Expected: PASS. If React Router writes the pages somewhere other than `build/client/tether-ai/`, stop and record the actual layout in SDD section 3.1 before W1.2.
+- [x] **Step 5: Commit** `build(site): scaffold the React Router site in site/next`.
 
 ### Task W1.2: Assemble `dist/` as the Pages root
 
