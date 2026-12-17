@@ -171,11 +171,11 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
   - `agents: readonly Agent[]`: nine entries in band order (Claude, Codex, Cursor, Cursor CLI, OpenCode, Antigravity, Antigravity CLI, Copilot CLI, Copilot), with slugs as in SDD section 5. Folder and fact fields may hold placeholders until W5.3 fills them from `docs/formats/`.
   - `<AgentLogo id={LogoId} size?: number (default 16) onDark?: boolean />` draws an inline `svg` with `aria-hidden="true"`. The paths, viewBoxes and colours are those of the canvas's Agent logo board (Claude `#D97757` on `0 0 100 100`, Codex `#111111` on `0 0 24 24`, Cursor on `0 0 747 851`, OpenCode `M384 416H128V96H384ZM320 160H192V352H320Z` on `64 64 384 384`, Antigravity `#3186FF` on `14 14 152 152`, Copilot on `0 0 24 24`). With `onDark`, Codex, Cursor, OpenCode and Copilot are drawn in white.
 
-- [ ] **Step 1: Write the failing tests.** Nine agents with unique slugs. Every `logo` is a `LogoId`. `AgentLogo` renders an `svg` with `aria-hidden` at the given size for each `LogoId`, and white fills with `onDark` for the four dark marks.
-- [ ] **Step 2: Run the tests.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Take the path strings from `docs/design/brand/*.svg`. They are the same marks the canvas used.
-- [ ] **Step 4: Run the tests.** Expected: PASS.
-- [ ] **Step 5: Commit** `build(site): add the agent data and logos`.
+- [x] **Step 1: Write the failing tests.** Nine agents with unique slugs. Every `logo` is a `LogoId`. `AgentLogo` renders an `svg` with `aria-hidden` at the given size for each `LogoId`, and white fills with `onDark` for the four dark marks.
+- [x] **Step 2: Run the tests.** Expected: FAIL.
+- [x] **Step 3: Implement.** Take the path strings from `docs/design/brand/*.svg`. They are the same marks the canvas used.
+- [x] **Step 4: Run the tests.** Expected: PASS.
+- [x] **Step 5: Commit** `build(site): add the agent data and logos`.
 
 ## Tier W3 · Home page
 
