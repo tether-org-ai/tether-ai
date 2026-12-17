@@ -86,17 +86,17 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
 **Interfaces:**
 - Produces: `checkDist(dir: string, opts: { basePath: string }): Promise<Problem[]>` with `type Problem = { file: string; message: string }`. Run directly, it prints each problem and exits 1 if there are any.
 
-- [ ] **Step 1: Write the failing tests**, each a fixture `dist/` with one fault and the expected message fragment:
+- [x] **Step 1: Write the failing tests**, each a fixture `dist/` with one fault and the expected message fragment:
   - `flags a broken internal link`: `href="/tether-ai/docs/nope/"` gives "no page at /tether-ai/docs/nope/".
   - `flags an internal link without the trailing slash`: `href="/tether-ai/docs"` gives "add a trailing slash". Links to files (with an extension) and bare `#hash` links are exempt.
   - `flags a resource from another origin`: `<link rel="stylesheet" href="https://fonts.googleapis.com/…">`, `<script src="https://…">` and `<img src="//cdn…">` each give "loads from another origin". `<a href="https://github.com/…">` gives nothing.
   - `flags missing metadata`: no `<title>`, no `meta name="description"`, zero or two `<h1>`, or no `lang` on `<html>`.
   - `flags missing site files`: no `404.html`, `sitemap.xml` or `pagefind/` (the last one only when `opts.requirePagefind` is true, until W4.3 makes it the default), or a page missing from the sitemap.
   - `passes a clean site`: returns `[]`.
-- [ ] **Step 2: Run the tests.** Expected: FAIL.
-- [ ] **Step 3: Implement `checkDist`.** Parse with `node-html-parser` (a dev dependency), not regular expressions. Resolve `/tether-ai/x/` to `dist/x/index.html` and `/tether-ai/x.ext` to `dist/x.ext`.
-- [ ] **Step 4: Run the tests, then `pnpm --dir site/next build && pnpm --dir site/next check`.** Expected: PASS, with no problems on the skeleton.
-- [ ] **Step 5: Commit** `test(site): check links, origins and metadata in the built site`.
+- [x] **Step 2: Run the tests.** Expected: FAIL.
+- [x] **Step 3: Implement `checkDist`.** Parse with `node-html-parser` (a dev dependency), not regular expressions. Resolve `/tether-ai/x/` to `dist/x/index.html` and `/tether-ai/x.ext` to `dist/x.ext`.
+- [x] **Step 4: Run the tests, then `pnpm --dir site/next build && pnpm --dir site/next check`.** Expected: PASS, with no problems on the skeleton.
+- [x] **Step 5: Commit** `test(site): check links, origins and metadata in the built site`.
 
 ### Task W1.4: Route registry, links and metadata
 
