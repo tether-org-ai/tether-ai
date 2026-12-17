@@ -73,3 +73,16 @@ def test_keys_that_are_data_are_scrubbed_but_structure_keys_are_kept() -> None:
     keys = list(out["projects"])
     assert not any("alice" in k or "acme" in k or SID in k for k in keys)
     assert any(k.startswith("/home/user/") for k in keys)
+
+
+def test_a_system_prompt_and_a_context_snapshot_are_emptied_not_scrambled() -> None:
+    s = TextScrubber(home=HOME, salt=b"test-salt")
+    meta = {"type": "session_meta", "payload": {"id": SID, "base_instructions": {"text": "You are a long prompt"}}}
+    world = {"type": "world_state", "payload": {"full": True, "state": {"agents_md": "private rules", "tools": [1]}}}
+    out = [
+        json.loads(line)
+        for line in scrub_jsonl_text(json.dumps(meta) + "\n" + json.dumps(world) + "\n", s).split("\n")
+        if line
+    ]
+    assert out[0]["payload"]["base_instructions"] == {}
+    assert out[1]["payload"] == {"full": True, "state": {}}

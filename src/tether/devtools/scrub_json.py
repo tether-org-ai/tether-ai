@@ -18,10 +18,24 @@ def scrub_key(key: str, scrubber: TextScrubber) -> str:
     return key
 
 
+EMPTIED = frozenset({"base_instructions"})
+"""Fields holding an agent's whole system prompt: long, and the part most likely to carry someone's own rules."""
+
+
+def _scrub_record(record: Any, scrubber: TextScrubber) -> Any:
+    """One JSONL record. A Codex `world_state` snapshot (AGENTS.md text, tool lists, skills) is emptied first."""
+    if isinstance(record, dict) and record.get("type") == "world_state" and isinstance(record.get("payload"), dict):
+        record = {**record, "payload": {**record["payload"], "state": {}}}
+    return scrub_value(record, scrubber)
+
+
 def scrub_value(value: Any, scrubber: TextScrubber, key: str = "") -> Any:
     """Scrub any JSON value. Strings that hold JSON themselves are parsed, scrubbed and re-encoded."""
     if isinstance(value, dict):
-        return {scrub_key(str(k), scrubber): scrub_value(v, scrubber, str(k)) for k, v in value.items()}
+        return {
+            scrub_key(str(k), scrubber): {} if k in EMPTIED else scrub_value(v, scrubber, str(k))
+            for k, v in value.items()
+        }
     if isinstance(value, list):
         return [scrub_value(v, scrubber, key) for v in value]
     if isinstance(value, str):
@@ -61,5 +75,5 @@ def scrub_jsonl_text(text: str, scrubber: TextScrubber) -> str:
         except ValueError:
             lines.append(scrubber.prose(body) + ending)
             continue
-        lines.append(json.dumps(scrub_value(record, scrubber), ensure_ascii=False, separators=(",", ":")) + ending)
+        lines.append(json.dumps(_scrub_record(record, scrubber), ensure_ascii=False, separators=(",", ":")) + ending)
     return "".join(lines)

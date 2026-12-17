@@ -49,7 +49,7 @@ On 17 December the maintainer's Codex folder already held sessions from the desk
 |---|---|---|---|
 | 10.1.1 | [ ] 🧑 In `~/tether-sandbox`, run prompts A, B and C of [test-sessions.md](formats/test-sessions.md) in the ChatGPT desktop app (Codex mode) and B in the CLI; archive one | 🧑 | "sessions are ready" |
 | 10.1.2 | [ ] Re-inspect and update the report: tool call and result records, `originator` and `source` values, reasoning, aborted turns, archive, compaction | 🤖 | no open item left that blocks reading |
-| 10.1.3 | [ ] Scrubbed Codex fixture home, from sandbox sessions only; `base_instructions` and `world_state` text never kept | 🤖 | the leftover check passes |
+| 10.1.3 | [x] Scrubbed Codex fixture home, from sandbox sessions only; `base_instructions` and `world_state` text never kept | 🤖 | the leftover check passes |
 
 ### Phase 10.2 · Codex adapter (`tether.adapters.codex`)
 

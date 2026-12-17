@@ -1,0 +1,11 @@
+model = "gpt-6-luna"
+
+[mcp_servers.docs]
+command = "npx"
+args = ["-y", "@example/docs-mcp"]
+
+[mcp_servers.docs.env]
+DOCS_API_KEY = "fixture-not-a-real-key-0001"  # gitleaks:allow
+
+[mcp_servers.tracker]
+url = "https://mcp.example.com/tracker"
