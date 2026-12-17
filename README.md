@@ -22,11 +22,11 @@
 ---
 
 > [!NOTE]
-> **v0.1 reads Claude Code and Claude Desktop; the other agents follow in 0.1.x releases.** It is an early release: it only reads, and never changes an agent's files.
+> **v0.1 reads Claude (Claude Code and Claude Desktop) and, from 0.1.2, Codex (the CLI and the ChatGPT desktop app); the other agents follow in 0.1.x releases.** It is an early release: it only reads, and never changes an agent's files.
 
 ## Why
 
-If you use more than one coding agent, your work is scattered: Claude Code sessions in one folder, Codex rollouts in another, Cursor chats inside a database, MCP servers and skills configured separately in each tool. Tether.ai puts them in one web app that runs locally (v0.1 starts with Claude):
+If you use more than one coding agent, your work is scattered: Claude Code sessions in one folder, Codex rollouts in another, Cursor chats inside a database, MCP servers and skills configured separately in each tool. Tether.ai puts them in one web app that runs locally (v0.1 reads Claude and Codex so far):
 
 - **Find anything.** Full-text search across every agent's sessions, with filters for agent, project, account and date.
 - **Read sessions the same way.** One viewer for every agent, with tool calls, thinking and images.
@@ -41,7 +41,7 @@ From v0.2, every change is planned, previewed, snapshotted and undoable. Nothing
 | | Agent | Surfaces | v0.1 (read) | v0.2+ (write) |
 |---|---|---|---|---|
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Claude_Symbol_0.svg" width="20" alt=""> | **Claude** | Claude Code CLI, Claude Desktop | v0.1 | Planned |
-| <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/OpenAI_Symbol_dark.svg" width="20" alt=""> | **Codex** | Codex CLI, ChatGPT desktop app | 0.1.x | Planned |
+| <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/OpenAI_Symbol_dark.svg" width="20" alt=""> | **Codex** | Codex CLI, ChatGPT desktop app | 0.1.2 | Planned |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/OpenCode_Symbol_0.svg" width="20" alt=""> | **OpenCode** | CLI, desktop app | 0.1.x | Later |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Cursor_Symbol_dark.svg" width="20" alt=""> | **Cursor** | Desktop app | 0.1.x | Later |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Cursor_Symbol_dark.svg" width="20" alt=""> | **Cursor CLI** | `agent` command | 0.1.x | Later |
@@ -97,7 +97,7 @@ The [quick start](https://github.com/tether-org-ai/tether-ai/blob/main/docs/quic
 
 | Release | Scope |
 |---|---|
-| **v0.1** | Read-only hub, Claude first and the other agents in 0.1.x: sessions, search, viewer, export, MCP and skills matrices, accounts, admin sign-in, Docker image |
+| **v0.1** | Read-only hub, Claude first, Codex in 0.1.2 and the other agents in later 0.1.x releases: sessions, search, viewer, export, MCP and skills matrices, accounts, admin sign-in, Docker image |
 | **v0.2** | Safe writes for Claude and Codex: delete, prune, fork, transfer between agents, copy between accounts, session sharing |
 | **v0.3** | Writes for the other agents, handoff summaries, sync groups for MCP servers and skills |
 | **v1.0** | Windows support and complete documentation |
