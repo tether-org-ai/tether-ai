@@ -7,6 +7,7 @@ from typing import Any
 import pytest
 
 from tests.api.conftest import Api, signed_in_api
+from tether.adapters.base import AgentAdapter
 from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
 from tether.adapters.codex.adapter import Adapter as CodexAdapter
 from tether.adapters.registry import LoadedAdapter, Registry
@@ -15,7 +16,7 @@ from tether.adapters.registry import LoadedAdapter, Registry
 @pytest.fixture
 def both(fixture_home: Callable[..., Path], tmp_path: Path) -> Iterator[Api]:
     home = fixture_home("claude/2.1.339", "codex/0.177.4")
-    adapters = [ClaudeAdapter(home=home, env={}, platform="linux"), CodexAdapter(home=home, env={})]
+    adapters: list[AgentAdapter] = [ClaudeAdapter(home=home, env={}, platform="linux"), CodexAdapter(home=home, env={})]
     registry = Registry(adapters={a.id: LoadedAdapter(a.id, a, set(a.capabilities)) for a in adapters})
     with signed_in_api(registry, tmp_path, home) as api:
         yield api
