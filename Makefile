@@ -11,7 +11,7 @@ COMPOSE := docker compose -f docker/compose.dev.yaml
 RUN     := $(COMPOSE) run --rm --no-deps tools
 
 .DEFAULT_GOAL := help
-.PHONY: help setup hooks dev dev-real stop logs shell lint test bench openapi check build image image-test accept docs clean
+.PHONY: help setup hooks dev dev-real stop logs shell lint test bench openapi check build image image-test accept accept-compose docs clean
 
 help: ## Show this list
 	@grep -hE '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -68,6 +68,9 @@ image-test: ## Smoke-test the image tether-ai:dev (run as an unknown user, on th
 
 accept: image ## Run the acceptance suite (web/accept/) against the image tether-ai:dev, in the installed Chrome
 	scripts/accept.sh image tether-ai:dev
+
+accept-compose: image ## Run AC-12: the sample docker/compose.yaml with the image tether-ai:dev
+	scripts/accept.sh compose tether-ai:dev
 
 docs: ## Start the docs site at http://localhost:4321/tether-ai/
 	$(COMPOSE) --profile docs up docs

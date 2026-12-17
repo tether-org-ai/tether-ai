@@ -117,3 +117,20 @@ export async function accountLabels(page: Page): Promise<Set<string>> {
   }
   return labels;
 }
+
+/** AC-1: every Claude transcript on disk is listed, with agent Claude and an account that `/accounts` names. */
+export async function expectFixtureSessionsListed(page: Page): Promise<void> {
+  await signIn(page);
+  const onDisk = diskSessionCount(env("TETHER_E2E_HOME"));
+  expect(onDisk).toBeGreaterThan(0);
+
+  const labels = await accountLabels(page);
+  expect(labels.size).toBeGreaterThan(0);
+
+  const rows = await listedSessions(page);
+  expect(rows).toHaveLength(onDisk);
+  for (const row of rows) {
+    expect(row.agent, `agent of "${row.title}"`).toBe("Claude");
+    expect(labels, `account "${row.account}" of "${row.title}" is on /accounts`).toContain(row.account);
+  }
+}

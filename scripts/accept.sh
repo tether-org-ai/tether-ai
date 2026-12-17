@@ -3,7 +3,7 @@
 #
 # Usage: scripts/accept.sh wheel [WHEEL]      the wheel through uvx (default: the one dist/tether_hub-*.whl; needs uv)
 #        scripts/accept.sh image [IMAGE]      the image with docker run (default: tether-ai:dev)
-#        scripts/accept.sh compose [IMAGE]    the sample docker/compose.yaml (default image: tether-ai:dev)
+#        scripts/accept.sh compose [IMAGE]    the sample docker/compose.yaml (default image: tether-ai:dev); runs AC-12
 #        ... -- ARGS                          ARGS go to playwright, e.g. `-- ac1` to run one spec
 #
 # It starts two servers: the main one on the fixture home with an admin created unattended, and a fresh one on an empty
@@ -34,6 +34,8 @@ fail() {
   exit 1
 }
 
+free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
+
 case "$mode" in
   wheel | image | compose) ;;
   *) fail "usage: scripts/accept.sh <wheel|image|compose> [WHEEL_OR_IMAGE] [-- PLAYWRIGHT_ARGS]" ;;
@@ -42,12 +44,14 @@ esac
 work="$(mktemp -d)"
 pids=()
 containers=()
+compose=()
 logs=()
 cleanup() {
   local status=$?
   for pid in "${pids[@]}"; do kill "$pid" 2>/dev/null || true; done
   for pid in "${pids[@]}"; do wait "$pid" 2>/dev/null || true; done
   for c in "${containers[@]}"; do docker rm -f "$c" >/dev/null 2>&1 || true; done
+  if [ "${#compose[@]}" -gt 0 ]; then "${compose[@]}" down -v >/dev/null 2>&1 || true; fi
   if [ "$status" -ne 0 ]; then
     for log in "${logs[@]}"; do
       [ -f "$log" ] && { echo "--- $(basename "$log")" >&2; tail -n 40 "$log" >&2; }
@@ -59,6 +63,7 @@ cleanup() {
 trap cleanup EXIT
 
 username=accept
+fresh_url=""
 password="$(head -c 32 /dev/urandom | base64 | tr -d '/+=' | head -c 24)"
 printf '%s' "$password" >"$work/admin_password"
 chmod 0644 "$work/admin_password"
@@ -122,7 +127,6 @@ case "$mode" in
     wheel="$(cd "$(dirname "$artefact")" && pwd)/$(basename "$artefact")"
     # uv keeps its cache and Pythons where it always does, while HOME is the fixture machine.
     uv_env=(UV_CACHE_DIR="$(uv cache dir)" UV_PYTHON_INSTALL_DIR="$(uv python dir)")
-    free_port() { python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
     # start_wheel DATA LOG [admin]: serve the wheel with uvx; sets `url`.
     start_wheel() {
       local port admin=()
@@ -176,21 +180,46 @@ case "$mode" in
     fresh_cli="docker exec tether-accept-fresh-$$ tether"
     ;;
   compose)
-    fail "compose mode arrives with AC-12 (task 8.4.4)"
+    # The sample docker/compose.yaml as users run it, under its own project name so a running `tether` stack is never
+    # touched. HOME is the fixture copy (the file mounts ${HOME}/...), so docker finds its config by DOCKER_CONFIG.
+    image="${artefact:-tether-ai:dev}"
+    docker image inspect "$image" >/dev/null 2>&1 || fail "no image $image (build it with: make image)"
+    port="$(free_port)"
+    data="$home/.tether"
+    mkdir -p "$data"
+    compose=(env HOME="$home" DOCKER_CONFIG="${DOCKER_CONFIG:-$HOME/.docker}" TETHER_IMAGE="$image" TETHER_PORT="$port"
+      TETHER_UID="$(id -u)" TETHER_GID="$(id -g)"
+      docker compose -p "tether-accept-$$" -f "$root/docker/compose.yaml")
+    logs+=("$work/main.log")
+    "${compose[@]}" up -d >"$work/main.log" 2>&1 || fail "docker compose up failed"
+    url="http://127.0.0.1:$port"
+    main_url="$url"
+    wait_health "$url"
+    # The sample creates the admin through the setup link in its log, as a person would.
+    "${compose[@]}" logs tether >"$work/main.log" 2>&1
+    printf '{"code":"%s","username":"%s","password":"%s"}' "$(setup_code "$work/main.log")" "$username" "$password" \
+      >"$work/setup.json"
+    curl -sf -H 'Content-Type: application/json' --data-binary "@$work/setup.json" "$url/api/auth/setup" >/dev/null ||
+      fail "the setup code from the log was refused"
+    main_cli="${compose[*]} exec -T tether tether"
     ;;
 esac
 
 export TETHER_E2E_MODE="$mode"
 export TETHER_E2E_URL="$main_url"
-export TETHER_E2E_FRESH_URL="$fresh_url"
-export TETHER_E2E_SETUP_URL="$fresh_url/setup#code=$(setup_code "$work/fresh.log")"
+# Compose mode (AC-12) has one server only; the suite's other specs run in wheel and image mode.
+if [ "$mode" != compose ]; then
+  export TETHER_E2E_FRESH_URL="$fresh_url"
+  export TETHER_E2E_SETUP_URL="$fresh_url/setup#code=$(setup_code "$work/fresh.log")"
+  export TETHER_E2E_FRESH_CLI="$fresh_cli"
+fi
 export TETHER_E2E_USERNAME="$username"
 export TETHER_E2E_PASSWORD="$password"
 export TETHER_E2E_HOME="$home"
 export TETHER_E2E_SECRET="$secret"
 export TETHER_E2E_DATA="$data"
 export TETHER_E2E_CLI="$main_cli"
-export TETHER_E2E_FRESH_CLI="$fresh_cli"
+[ "$mode" = compose ] && [ $# -eq 0 ] && set -- ac12
 
-echo "accept: $mode mode, main server $main_url, fresh server $fresh_url"
+echo "accept: $mode mode, main server $main_url${fresh_url:+, fresh server $fresh_url}"
 pnpm --dir "$root/web" exec playwright test -c playwright.accept.config.ts "$@"
