@@ -26,10 +26,12 @@ export function accountTitle(account: Account): string {
 
 /**
  * The name of an account that nothing names (no label, display name or e-mail on file, but an account uuid): the
- * same "Desktop account" and the uuid's first 8 characters the server gives it in the sessions list and its filter.
+ * same "Desktop account" (for a folder of another kind, "Account") and the uuid's first 8 characters the server gives
+ * it in the sessions list and its filter.
  */
 function unnamedAccount(account: Account): string | undefined {
-  return account.account_uuid ? `Desktop account ${account.account_uuid.slice(0, 8)}` : undefined;
+  const kind = account.kind === "desktop-account" ? "Desktop account" : "Account";
+  return account.account_uuid ? `${kind} ${account.account_uuid.slice(0, 8)}` : undefined;
 }
 
 /** The kinds of profile the API names, in words. A kind this list does not know is shown as it is. */

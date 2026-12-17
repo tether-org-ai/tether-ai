@@ -127,3 +127,15 @@ def test_an_account_with_no_name_on_file_is_named_as_the_filter_panel_names_it(c
     names = {f.value: f.name for f in facets(conn).accounts}
     assert names[f"claude:desktop/{nameless}/o3"] == "Desktop account 77ab51ba"
     assert shown(conn)["s1"] == OTHER, "a named account keeps its own name"
+
+
+def test_a_folder_that_is_not_a_desktop_account_is_not_called_one(conn: sqlite3.Connection) -> None:
+    nameless = "2de12aab-70a8-410f-a2c8-16c10b538c7d"
+    repo = Repo(conn)
+    repo.upsert_profile(profile("codex:~/.codex", "config-dir", nameless), now=T0)
+    repo.upsert_session(session("s9", nameless, []), now=T0)
+
+    (item,) = [i for i in list_sessions(conn, parse("")).items if i.meta.ref.native_id == "s9"]
+
+    assert item.account_name == "Account 2de12aab"
+    assert {f.value: f.name for f in facets(conn).accounts}["codex:~/.codex"] == "Account 2de12aab"
