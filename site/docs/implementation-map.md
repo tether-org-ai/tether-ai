@@ -301,11 +301,11 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
 - Consumes: `docsNav`, `prevNext` and `page` (W1.4).
 - Produces: `<DocPage id={string} toc={…}>{children}</DocPage>`. It renders the h1 from `page(id).title`, the main column with `data-pagefind-body`, the previous and next links, and "Edit this page on GitHub" to `https://github.com/tether-org-ai/tether-ai/blob/main/site/app/<file>`. The `toc` mechanism is the builder's choice (SDD section 12), as long as the test below holds.
 
-- [ ] **Step 1: Write the failing tests.** The sidebar lists every `docsNav()` page, and the current one has `aria-current="page"`. Previous and next match `prevNext`. `docs-toc.test.tsx` renders **every** docs page in the registry and asserts that the "On this page" entries equal its h2 and h3 ids and texts, in order. In Playwright: at 1440 px the three columns show; at 390 px, "Docs menu" opens a dialog with focus trapped, and Escape closes it; without JavaScript, the sidebar and the previous and next links are present.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Fonts get size-matched fallbacks (`size-adjust` on a local fallback face), so text doesn't shift when Plex loads. The centre column is at most `68ch`. The current page's sidebar marker is a 6 px `blue` node on a 1 px `line` rail, plus bold text.
-- [ ] **Step 4: Run them, and `axe` with contrast on `/docs/`.** Expected: PASS.
-- [ ] **Step 5: Commit** `docs(site): add the docs layout`.
+- [x] **Step 1: Write the failing tests.** The sidebar lists every `docsNav()` page, and the current one has `aria-current="page"`. Previous and next match `prevNext`. `docs-toc.test.tsx` renders **every** docs page in the registry and asserts that the "On this page" entries equal its h2 and h3 ids and texts, in order. In Playwright: at 1440 px the three columns show; at 390 px, "Docs menu" opens a dialog with focus trapped, and Escape closes it; without JavaScript, the sidebar and the previous and next links are present.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.** Fonts get size-matched fallbacks (`size-adjust` on a local fallback face), so text doesn't shift when Plex loads. The centre column is at most `68ch`. The current page's sidebar marker is a 6 px `blue` node on a 1 px `line` rail, plus bold text.
+- [x] **Step 4: Run them, and `axe` with contrast on `/docs/`.** Expected: PASS.
+- [x] **Step 5: Commit** `docs(site): add the docs layout`.
 
 ### Task W4.2: Page building blocks
 

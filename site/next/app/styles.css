@@ -6,6 +6,45 @@
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-500.css";
 
+/* Local stand-ins with the widths and line metrics of IBM Plex, so the page does not move when Plex arrives.
+   Liberation is the Linux twin of Arial. */
+@font-face {
+  font-family: "Plex Sans Fallback";
+  font-weight: 400 500;
+  src: local("Arial"), local("Liberation Sans");
+  size-adjust: 100.4%;
+  ascent-override: 102.1%;
+  descent-override: 27.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plex Sans Fallback";
+  font-weight: 600 700;
+  src: local("Arial Bold"), local("Liberation Sans Bold");
+  size-adjust: 97.5%;
+  ascent-override: 105.1%;
+  descent-override: 28.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plex Condensed Narrow Fallback";
+  font-weight: 600 700;
+  src: local("Arial Narrow Bold"), local("Liberation Sans Narrow Bold");
+  size-adjust: 106.3%;
+  ascent-override: 96.4%;
+  descent-override: 25.9%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Plex Condensed Fallback";
+  font-weight: 600 700;
+  src: local("Arial Bold"), local("Liberation Sans Bold");
+  size-adjust: 87.2%;
+  ascent-override: 117.5%;
+  descent-override: 31.5%;
+  line-gap-override: 0%;
+}
+
 @theme {
   --color-ink: #141c27;
   --color-page: #f6f7f9;
@@ -20,8 +59,9 @@
   --color-mint: #35d0c0;
   --color-focus: #3d63dd;
   --color-match: #ffe08a;
-  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
-  --font-condensed: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", "Plex Sans Fallback", system-ui, sans-serif;
+  --font-condensed:
+    "IBM Plex Sans Condensed", "Plex Condensed Narrow Fallback", "Plex Condensed Fallback", "IBM Plex Sans", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 
@@ -195,5 +235,100 @@
 @media (prefers-reduced-motion: reduce) {
   .cord-dot {
     transition: none;
+  }
+}
+
+/* Docs prose. In the components layer, so a utility on an element still wins. */
+@layer components {
+  .doc {
+    max-width: 68ch;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+  .doc h1 {
+    margin: 0 0 18px;
+    font-size: 44px;
+    line-height: 1.05;
+  }
+  .doc h2 {
+    margin: 44px 0 12px;
+    font-size: 28px;
+    line-height: 1.15;
+  }
+  .doc h3 {
+    margin: 30px 0 8px;
+    font-size: 21px;
+    line-height: 1.2;
+  }
+  .doc p,
+  .doc ul,
+  .doc ol,
+  .doc table,
+  .doc pre,
+  .doc figure,
+  .doc aside {
+    margin: 0 0 16px;
+  }
+  .doc ul {
+    list-style: disc;
+    padding-left: 22px;
+  }
+  .doc ol {
+    list-style: decimal;
+    padding-left: 22px;
+  }
+  .doc li {
+    margin: 4px 0;
+  }
+  .doc a {
+    color: var(--color-focus);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  /* A section heading links to itself; the "#" is decoration, so it stays out of names and search. */
+  .doc .anchor {
+    color: inherit;
+    text-decoration: none;
+  }
+  .doc .anchor::after {
+    content: " #";
+    color: var(--color-quiet);
+    opacity: 0;
+  }
+  .doc .anchor:hover::after,
+  .doc .anchor:focus-visible::after {
+    opacity: 1;
+  }
+  .doc :not(pre) > code,
+  .doc .path {
+    border-radius: 4px;
+    background: #ebeef2;
+    padding: 1px 5px;
+    font-family: var(--font-mono);
+    font-size: 0.88em;
+    overflow-wrap: anywhere;
+  }
+  .doc kbd {
+    border: 1px solid var(--color-track);
+    border-radius: 5px;
+    background: var(--color-surface);
+    padding: 0 6px;
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+  }
+  .doc table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 15px;
+  }
+  .doc th,
+  .doc td {
+    border-bottom: 1px solid var(--color-line);
+    padding: 9px 10px;
+    text-align: left;
+    vertical-align: top;
+  }
+  .doc th {
+    font-weight: 600;
   }
 }
