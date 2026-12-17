@@ -22,6 +22,10 @@ make dev     # API on :8765 and the web app on :5173, both reloading on save
 
 The [engineering handbook](docs/engineering-handbook.md) (chapter 6) describes the dev stack, and `make help` lists every command.
 
+### Acceptance tests
+
+`make accept` runs the acceptance criteria of the [SRS](docs/SRS.md) (section 13) against the built image, on a copy of the fixture home, and `make accept-compose` runs AC-12 through the sample `docker/compose.yaml`. Unlike the rest of the setup, they run on your machine and need Node.js 24 or later with pnpm, Google Chrome, Python 3 and `curl` (`pnpm --dir web install` once). CI runs the same suite against the wheel: `scripts/accept.sh wheel`, which also needs [uv](https://docs.astral.sh/uv/).
+
 ## Branches
 
 | Branch | Purpose |

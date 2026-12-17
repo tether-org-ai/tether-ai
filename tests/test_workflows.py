@@ -334,3 +334,40 @@ def test_the_release_config_points_at_the_one_tether_hub_entry_in_uv_lock() -> N
     assert len(entries) == 1
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     assert entries[0]["version"] == version
+
+
+# ci.yml (Task 8.4.5): the acceptance suite against the built wheel and image, and a macOS wheel smoke test.
+
+
+def ci_jobs() -> dict[str, Any]:
+    jobs: dict[str, Any] = load("ci.yml")["jobs"]
+    return jobs
+
+
+def commands_of(job: dict[str, Any]) -> str:
+    return "\n".join(s.get("run", "") for s in steps_of(job))
+
+
+def test_ci_acceptance_and_image_jobs_wait_for_the_package_job() -> None:
+    jobs = ci_jobs()
+    accept, image = jobs["accept"], jobs["image"]
+    assert accept["name"] == "Acceptance"
+    assert image["name"] == "Image"
+    for job in (accept, image):
+        assert job["needs"] in ("package", ["package"])
+        downloads = [s for s in steps_of(job) if "actions/download-artifact" in s.get("uses", "")]
+        assert [s["with"]["name"] for s in downloads] == ["dist"]
+    assert "scripts/accept.sh wheel" in commands_of(accept)
+    assert "scripts/smoke_test_image.sh" in commands_of(image)
+    assert "scripts/accept.sh compose" in commands_of(image)
+
+
+def test_the_macos_smoke_job_is_informational() -> None:
+    jobs = ci_jobs()
+    smoke = jobs["smoke-macos"]
+    assert smoke["name"] == "Wheel smoke on macOS"
+    assert smoke["runs-on"] == "macos-latest"
+    assert "scripts/smoke_test_wheel.sh" in commands_of(smoke)
+    for name, job in jobs.items():
+        needs = job.get("needs", [])
+        assert "smoke-macos" not in ([needs] if isinstance(needs, str) else needs), f"{name} must not wait for macOS"
