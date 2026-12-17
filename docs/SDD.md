@@ -477,8 +477,8 @@ Run once when the plan is built, and again just before apply:
 
 ```text
 ~/.tether/snapshots/<op-id>/
-├── manifest.json
-└── files/<sha256-of-original-path>   # byte copy, mode and mtime kept
+├── manifest.json                      # holds each path's mode and mtime
+└── files/<sha256-of-original-path>   # byte copy, readable by the owner only
 ```
 
 ```json

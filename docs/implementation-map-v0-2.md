@@ -80,7 +80,7 @@ Goal: one way to change files that ends either fully applied or byte for byte as
 |---|---|---|---|
 | 11.1.1 | [x] `tether.domain` plans and operations (`FileAction`, `WritePlan`, `Operation`, guards, verify, preview); `tether.engine` joins the import-linter layers | 🤖 | models round-trip; layer check passes |
 | 11.1.2 | [x] Journal over the `operations` table of `history.db` | 🤖 | every status change is tested |
-| 11.1.3 | [ ] Snapshots with a manifest, private permissions, SQLite backup API, credential files refused (FR-SAFE-09) | 🤖 | snapshot and refusal tests |
+| 11.1.3 | [x] Snapshots with a manifest, private permissions, SQLite backup API, credential files refused (FR-SAFE-09) | 🤖 | snapshot and refusal tests |
 
 ### Phase 11.2 · Guards, apply, verify, recover
 
