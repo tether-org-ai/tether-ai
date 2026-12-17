@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/tether-org-ai/tether-ai/compare/v0.1.0...v0.1.1) (2026-12-17)
+
+
+### Bug fixes
+
+* **claude:** read compacted sessions in full ([5d59111](https://github.com/tether-org-ai/tether-ai/commit/5d591112e01d0d56a3999401c9e434ce494112e2))
+* **claude:** read compacted sessions in full ([6e78b79](https://github.com/tether-org-ai/tether-ai/commit/6e78b797b422ed8a5bdd988e85a36e98f660628a))
+
 ## 0.1.0 (2026-12-17)
 
 
