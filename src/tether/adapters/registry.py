@@ -10,7 +10,7 @@ from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
 from typing import Any
 
-from tether.adapters.base import WRITE_CAPABILITIES, AgentAdapter
+from tether.adapters.base import AgentAdapter
 
 ENTRY_POINT_GROUP = "tether.adapters"
 
@@ -68,11 +68,3 @@ def load(
         except Exception as exc:
             registry.failures[entry.name] = f"{type(exc).__name__}: {exc}"
     return registry
-
-
-def strip_write_capabilities(loaded: LoadedAdapter, reason: str) -> None:
-    """Make an adapter read-only and say why."""
-    removed = loaded.capabilities & WRITE_CAPABILITIES
-    if removed:
-        loaded.capabilities -= WRITE_CAPABILITIES
-        loaded.warnings.append(reason)
