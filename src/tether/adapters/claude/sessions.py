@@ -8,7 +8,6 @@ import json
 import os
 import re
 import sys
-import time
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -17,14 +16,12 @@ from typing import Any
 
 from tether.adapters.claude.desktop import Pointer
 from tether.adapters.sdk.jsonl import read_jsonl
+from tether.adapters.sdk.text import any_written_recently, clean_title, parse_time
 from tether.domain.identity import SessionRef, Surface
 from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
 
 SURFACES: dict[str, Surface] = {"cli": "cli", "claude-desktop": "desktop", "claude-vscode": "vscode"}
-TITLE_LENGTH = 80
 PSEUDO_MODEL = re.compile(r"^<.*>$")  # "<synthetic>": messages Claude Code writes itself, not a model
-RECENT_SECONDS = 10.0
-"""A transcript written this recently counts as a live session even without a process record (SDD 5.4)."""
 
 
 @dataclass
@@ -44,16 +41,6 @@ class TranscriptScan:
     """The account Claude Code wrote into the file as the one running the session (`session-owner`, first record)."""
 
 
-def parse_time(value: object) -> datetime | None:
-    if not isinstance(value, str):
-        return None
-    try:
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
-    except ValueError:
-        return None
-    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
-
-
 def prompt_text(record: dict[str, Any]) -> str | None:
     """The text of a human prompt, or None for tool results and system-injected messages."""
     if record.get("isMeta"):
@@ -65,11 +52,6 @@ def prompt_text(record: dict[str, Any]) -> str | None:
         texts = [b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text"]
         return "\n".join(texts) if texts else None
     return None
-
-
-def clean_title(text: str) -> str:
-    one_line = re.sub(r"\s+", " ", text).strip()
-    return one_line if len(one_line) <= TITLE_LENGTH else one_line[: TITLE_LENGTH - 1].rstrip() + "…"
 
 
 def scan_transcript(path: Path) -> TranscriptScan:
@@ -215,5 +197,4 @@ def live_session_ids(root: Path) -> set[str]:
 
 def recently_written(root: Path, now: float | None = None) -> bool:
     """Any transcript changed within the last few seconds: something is probably writing to it."""
-    moment = time.time() if now is None else now
-    return any(moment - path.stat().st_mtime < RECENT_SECONDS for path in transcripts(root))
+    return any_written_recently(transcripts(root), now)
