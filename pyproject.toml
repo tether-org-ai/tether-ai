@@ -1,6 +1,6 @@
 [project]
 name = "tether-hub"
-version = "0.0.0"
+version = "0.1.0"
 description = "One place to see, search and manage your coding agents' sessions, MCP servers and skills."
 readme = "README.md"
 license = "MIT"
