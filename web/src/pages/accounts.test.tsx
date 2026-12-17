@@ -69,6 +69,25 @@ function server(routes: Record<string, (request: Request) => Response | Promise<
 const row = (name: RegExp | string) => screen.findByRole("listitem", { name });
 
 describe("the accounts screen", () => {
+  it("names a Desktop account with no name on file the way the sessions list does", async () => {
+    server({
+      "GET /api/accounts": () =>
+        json({
+          accounts: [
+            account({
+              id: "p-nameless",
+              kind: "desktop-account",
+              root: "/home/me/.config/Claude/claude-code-sessions/77ab51ba",
+              account_uuid: "77ab51ba-70a8-410f-a2c8-16c10b538c7d",
+            }),
+          ],
+        }),
+    });
+    renderApp("/accounts");
+    const nameless = await row("Claude: Desktop account 77ab51ba");
+    expect(within(nameless).getByText("No account name on file")).toBeInTheDocument();
+  });
+
   it("groups the profiles by agent, and by kind for an agent that has both", async () => {
     server();
     renderApp("/accounts");

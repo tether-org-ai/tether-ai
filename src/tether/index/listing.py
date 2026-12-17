@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from tether.domain.session import SessionMeta
-from tether.index.account import RESOLVED_PROFILE, label_of
+from tether.index.account import RESOLVED_PROFILE, label_of, unnamed_account
 from tether.index.query import Query
 from tether.index.repo import TIME_FORMAT, Repo
 from tether.index.search import session_filters
@@ -109,7 +109,8 @@ def list_sessions(
         page_params += [value, key]
     rows = conn.execute(
         f"SELECT s.*, {expression} AS sort_value, {label_of('p')} AS profile_label, p.email AS account_email, "  # noqa: S608 - `expression` comes from SORT_EXPRESSIONS
-        f"p.display_name AS account_name FROM sessions s LEFT JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
+        f"coalesce(p.display_name, {unnamed_account('p')}) AS account_name "
+        f"FROM sessions s LEFT JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
         f"WHERE {page_where} ORDER BY {expression} {direction}, s.key {direction} LIMIT ?",
         [*page_params, limit + 1],
     ).fetchall()
@@ -167,8 +168,7 @@ def facets(conn: sqlite3.Connection) -> Facets:
         ),
         accounts=counted(
             f"SELECT coalesce(p.email, p.display_name, {label_of('p')}, p.id) AS value, count(*) AS n, "  # noqa: S608 - fixed fragments
-            "max(CASE WHEN p.email IS NULL AND p.display_name IS NULL AND p.account_uuid IS NOT NULL "
-            f"AND {label_of('p')} IS NULL THEN 'Desktop account ' || substr(p.account_uuid, 1, 8) END) AS name "
+            f"max({unnamed_account('p')}) AS name "
             f"FROM sessions s JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
             "WHERE s.hidden = 0 GROUP BY value ORDER BY n DESC, value LIMIT ?"
         ),
@@ -202,7 +202,8 @@ def get_many(conn: sqlite3.Connection, keys: list[str]) -> dict[str, Listed]:
         marks = ",".join("?" * len(chunk))
         rows = conn.execute(
             f"SELECT s.*, {label_of('p')} AS profile_label, p.email AS account_email, "  # noqa: S608 - placeholders only
-            f"p.display_name AS account_name FROM sessions s LEFT JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
+            f"coalesce(p.display_name, {unnamed_account('p')}) AS account_name "
+            f"FROM sessions s LEFT JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
             f"WHERE s.hidden = 0 AND s.key IN ({marks})",
             chunk,
         )

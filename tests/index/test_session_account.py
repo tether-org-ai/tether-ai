@@ -115,3 +115,15 @@ def test_the_account_filter_matches_the_account_that_is_shown(conn: sqlite3.Conn
 
 def test_the_account_facet_counts_the_account_that_is_shown(conn: sqlite3.Connection) -> None:
     assert {f.value: f.count for f in facets(conn).accounts} == {"iris@example.com": 4, "School": 3}
+
+
+def test_an_account_with_no_name_on_file_is_named_as_the_filter_panel_names_it(conn: sqlite3.Connection) -> None:
+    nameless = "77ab51ba-70a8-410f-a2c8-16c10b538c7d"
+    repo = Repo(conn)
+    repo.upsert_profile(profile(f"claude:desktop/{nameless}/o3", "desktop-account", nameless), now=T0)
+    repo.upsert_session(session("s8", nameless, []), now=T0)
+    (item,) = [i for i in list_sessions(conn, parse("")).items if i.meta.ref.native_id == "s8"]
+    assert (item.account_email, item.account_name, item.profile_label) == (None, "Desktop account 77ab51ba", None)
+    names = {f.value: f.name for f in facets(conn).accounts}
+    assert names[f"claude:desktop/{nameless}/o3"] == "Desktop account 77ab51ba"
+    assert shown(conn)["s1"] == OTHER, "a named account keeps its own name"

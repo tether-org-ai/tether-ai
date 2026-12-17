@@ -148,10 +148,8 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
         </div>
       </header>
       <div className="flex min-h-0 flex-1 flex-wrap items-start gap-6 overflow-y-auto px-8 pt-6">
-        <section
-          aria-label="Conversation"
-          className="flex min-h-0 min-w-0 flex-[999_1_520px] flex-col gap-3 self-stretch"
-        >
+        {/* h-full: this row wraps, so without it the column would be as tall as every message and nothing would scroll. */}
+        <section aria-label="Conversation" className="flex h-full min-h-0 min-w-0 flex-[999_1_520px] flex-col gap-3">
           <div className="empty:hidden">{alerts}</div>
           {link.state === "missing" && (
             <p role="status" className="rounded-button border border-line bg-surface px-3 py-2 text-body">

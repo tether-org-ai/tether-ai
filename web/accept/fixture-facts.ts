@@ -1,0 +1,33 @@
+/**
+ * Facts about the fixture home (`tests/fixtures/home/claude/2.1.339`) and the overlay `scripts/accept.sh` adds to its
+ * copy (`fixture-overlay.json`), as the acceptance specs need them. How each was found:
+ *
+ * - UNIQUE_PHRASE: every word of 11 letters or more across the six transcripts was counted; "ommaldoariu" is the only
+ *   one that occurs once, in a single record, a user message on the active path
+ *   (`grep -c ommaldoariu .claude/projects/*\/*.jsonl` gives 1 for one file, 0 for the others).
+ * - EXPORT_SESSIONS: the three transcripts with the most user and assistant text, two of them with branches.
+ * - SKILL_NAME: the `name:` of the one skill, `.claude/skills/dir27/SKILL.md`.
+ * - The MCP servers and SECRET_VALUE: the fixture has none (every `mcpServers` in `.claude.json` is empty), so the
+ *   harness adds them from `fixture-overlay.json`, the same way the API tests do.
+ */
+import { env } from "./helpers";
+
+export const UNIQUE_PHRASE = "ommaldoariu";
+export const UNIQUE_SESSION = "c8d3ee27-6b93-4b4e-a7ee-8c0fe7afbfb9";
+export const UNIQUE_MESSAGE = "86de2a89-2a33-4971-acba-672c4c8c4be8";
+
+export const EXPORT_SESSIONS = [
+  "dd7f4159-a88b-4efd-aa97-b13ae13160f9",
+  "d7afa19a-b296-4261-aa15-53e5ff43b65e",
+  "2cd4a07e-aabd-4749-a76c-ff895fd69b29",
+] as const;
+
+export const SKILL_NAME = "ltordtqto-drueispn-tioriepteoaas";
+
+/** In both `.claude.json` and Claude Desktop's config, with a secret in its environment. */
+export const MCP_SERVER = "acceptance-search";
+/** In Claude Desktop's config only. */
+export const MCP_DESKTOP_ONLY = "acceptance-docs";
+export const SECRET_NAME = "SEARCH_API_KEY";
+/** Made up for each run by the harness, which writes it into the overlay's copy. */
+export const SECRET_VALUE = env("TETHER_E2E_SECRET");

@@ -9,6 +9,7 @@ runs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: 24
+        package-manager-cache: false # built from scratch: nothing to poison, nothing to restore
     - name: Enable pnpm (version from site/package.json)
       shell: bash
       run: corepack enable
