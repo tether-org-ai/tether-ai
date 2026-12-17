@@ -71,11 +71,10 @@ Versions to start from (checked Dec 17, 2026): `react-router` and `@react-router
 - `react-router.config.ts` sets `ssr: false`, `prerender: true` and `basename: "/tether-ai/"`. `vite.config.ts` sets `base: "/tether-ai/"`, so asset URLs carry the path too.
 - React Router writes rendered pages under `build/client/tether-ai/…`, while Vite's assets stay in `build/client/assets/`. That layout suits a server rooted at `/`. GitHub Pages instead serves the uploaded folder **as** `/tether-ai/`. So a post-build step, `scripts/assemble.mjs`, builds `site/dist/` as the Pages root:
   - It copies `build/client/tether-ai/**`, `build/client/assets/` and the files from `public/` into `dist/`.
-  - It writes `dist/404.html` from the rendered `/404/` page.
-  - It deletes the SPA fallback (`__spa-fallback.html`), which Pages doesn't use.
+  - It writes `dist/404.html` from React Router's SPA fallback (`build/client/index.html`), which can start the router at any address.
   - It runs Pagefind on `dist/` and writes `dist/sitemap.xml` from the route list.
   - The first task of the implementation map checks this layout on a two-page skeleton before any real page is written.
-- **The 404 page.** `routes.ts` gives the not-found component two routes: `/404/`, which is rendered, and a catch-all `*`. When Pages serves `404.html` at an unknown address, the browser's router matches `*` and hydrates the same markup, so there is no hydration mismatch.
+- **The 404 page.** A catch-all route `*` renders the not-found page. The fallback's `HydrateFallback` shows the same content, so it reads without JavaScript too. A rendered `/404/` page is not used: the router would hydrate it at an address it was not rendered for.
 - **URLs end in `/`.** Pages serves `docs/install/index.html` at `/tether-ai/docs/install/` and redirects the address without the slash. Every internal link is written with the trailing slash, so it never goes through a redirect. Links are built with a helper from the route registry, never typed by hand (section 7.2).
 
 ## 4. Brand and tokens
@@ -128,7 +127,7 @@ All routes live under `/tether-ai/`. The table lists them without that prefix.
 | `/docs/concepts/the-index/` | The index is a cache; what survives a rebuild | Docs: concept |
 | `/docs/reference/cli/`, `configuration/`, `data-folder/`, `tether-file/`, `uir/`, `faq/` | Commands, settings and environment variables, `~/.tether/`, the `.tether` format, the UIR schema, questions | Docs: reference |
 | `/docs/contributing/`, `/docs/contributing/adapters/`, `/docs/contributing/website/` | Development setup, writing an adapter, working on this site; links to the design records on GitHub | Docs: contributing |
-| `/404/` | Not found, written out as `404.html` | Standalone |
+| any other address | Not found, served from `404.html` | Standalone |
 
 **Where the facts come from.** Each page is written from the matching parts of `docs/SRS.md`, `docs/SDD.md`, `docs/formats/`, `docs/quick-start.md`, `docs/faq.md` and `docs/adapter-guide.md`, rewritten for users. The register stays plain and user-facing: "Tether.ai never opens your login files", not "credential paths are on the deny list". The agents pages share one data file (section 7.3) so paths and commands are written once.
 

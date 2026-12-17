@@ -1,4 +1,5 @@
 import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import { NotFoundContent } from "./components/NotFound";
 import "./styles.css";
 
 export function Layout({ children }: { children: React.ReactNode }) {
@@ -17,6 +18,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
       </body>
     </html>
   );
+}
+
+// Shown only by 404.html (the SPA fallback) until the router starts, and without JavaScript.
+export function HydrateFallback() {
+  return <NotFoundContent />;
 }
 
 export default function App() {

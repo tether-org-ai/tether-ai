@@ -66,16 +66,15 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
 **Interfaces:**
 - Produces: `assemble(opts: { buildDir: string; outDir: string; basename: string; siteUrl: string; paths: string[] }): Promise<void>`, exported from `assemble.mjs`. The file also runs it when executed directly. `paths` are the router paths (`"/"`, `"/docs/"`, …), and W1.4 feeds them from the registry.
 
-- [ ] **Step 1: Write the failing tests** against a fixture `build/` made in a temporary folder:
+- [x] **Step 1: Write the failing tests** against a fixture `build/` made in a temporary folder:
   - `assemble moves pages to the root`: `out/index.html` and `out/docs/index.html` exist, and `out/tether-ai/` does not.
   - `assemble keeps assets and public files`: `out/assets/<file>`, `out/favicon.svg` and `out/robots.txt` exist.
-  - `assemble writes 404.html`: it equals `out/404/index.html`.
-  - `assemble drops the SPA fallback`: there is no `__spa-fallback.html`.
+  - `assemble writes 404.html`: it equals the SPA fallback, `build/client/index.html`.
   - `assemble writes the sitemap`: `sitemap.xml` holds one `<loc>` per path, each `https://tether-org-ai.github.io/tether-ai/` plus the path without its leading `/`. `/404/` is excluded.
-- [ ] **Step 2: Run `pnpm --dir site/next test`.** Expected: FAIL, `assemble` is not defined.
-- [ ] **Step 3: Implement `assemble`, and add the not-found routes** `route("404/", "routes/not-found.tsx", { id: "not-found" })` and `route("*", "routes/not-found.tsx", { id: "catch-all" })`. The not-found page has the h1 "This page isn't here" and links to the home page and the docs. `robots.txt` allows everything and names the sitemap URL.
-- [ ] **Step 4: Run the tests, then `pnpm --dir site/next build`.** Expected: PASS, and `dist/` matches the tests.
-- [ ] **Step 5: Commit** `build(site): assemble the build into a Pages root`.
+- [x] **Step 2: Run `pnpm --dir site/next test`.** Expected: FAIL, `assemble` is not defined.
+- [x] **Step 3: Implement `assemble`, and add the not-found routes** `route("404/", "routes/not-found.tsx", { id: "not-found" })` and `route("*", "routes/not-found.tsx", { id: "catch-all" })`. The not-found page has the h1 "This page isn't here" and links to the home page and the docs. `robots.txt` allows everything and names the sitemap URL.
+- [x] **Step 4: Run the tests, then `pnpm --dir site/next build`.** Expected: PASS, and `dist/` matches the tests.
+- [x] **Step 5: Commit** `build(site): assemble the build into a Pages root`.
 
 ### Task W1.3: Check the built site
 
