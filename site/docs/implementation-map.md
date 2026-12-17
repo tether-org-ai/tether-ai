@@ -131,14 +131,14 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
 **Interfaces:**
 - Produces: `serve-dist.mjs <dir> <port>`, a static server built on Node's `http` that serves `dir` under `/tether-ai/`. It redirects an address without the trailing slash with a 301, and answers unknown paths with `404.html` and status 404, as Pages does. Playwright starts it as `webServer` on port 4321 with `baseURL` `http://127.0.0.1:4321/tether-ai/`.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - `home and docs render`: each has one visible h1.
   - `unknown address shows the not-found page without errors`: `/tether-ai/nope/` has status 404, shows "This page isn't here", and logs no console error after hydration.
   - `pages read without JavaScript`: in a context with `javaScriptEnabled: false`, the home h1 and the docs h1 are visible.
-- [ ] **Step 2: Run `pnpm --dir site/next build && pnpm --dir site/next e2e`.** Expected: FAIL (no config yet).
-- [ ] **Step 3: Implement** the server and the config, with the Chromium project only.
-- [ ] **Step 4: Run again.** Expected: PASS.
-- [ ] **Step 5: Commit** `test(site): run browser tests against the built site`.
+- [x] **Step 2: Run `pnpm --dir site/next build && pnpm --dir site/next e2e`.** Expected: FAIL (no config yet).
+- [x] **Step 3: Implement** the server and the config, with the Chromium project only.
+- [x] **Step 4: Run again.** Expected: PASS.
+- [x] **Step 5: Commit** `test(site): run browser tests against the built site`.
 
 ## Tier W2 · Brand and shell
 

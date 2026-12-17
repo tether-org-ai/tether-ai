@@ -11,7 +11,8 @@
     "build": "react-router build && node scripts/assemble.mjs",
     "typecheck": "react-router typegen && tsc --noEmit",
     "test": "vitest run",
-    "check": "node scripts/check-dist.mjs dist"
+    "check": "node scripts/check-dist.mjs dist",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@react-router/node": "^8.5.5",
@@ -21,6 +22,8 @@
     "react-router": "^8.5.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
     "@react-router/dev": "^8.5.5",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.12",
