@@ -529,6 +529,8 @@ CREATE TABLE operations (
 CREATE INDEX operations_by_time ON operations(started_at DESC);
 ```
 
+`plan_json` leaves out file contents, which may hold secrets (FR-SAFE-09): it keeps each file's path and SHA-256. Rollback and undo read the snapshot, never the journal.
+
 ### 8.6 Crash recovery
 
 At start-up, before the API opens, the engine finds every operation still `applying`. For each one it runs rollback from its snapshot, sets the status to `rolled_back` with the error "interrupted", and the UI shows a notice. If a snapshot is missing or damaged, the operation is marked `failed` and the notice lists the affected paths for manual checking.
