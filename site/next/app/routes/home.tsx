@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { AgentBand } from "../components/AgentBand";
 import { SessionsScreen } from "../components/SessionsScreen";
 import { REPO } from "../links";
 import { pageMeta } from "../meta";
@@ -11,7 +12,8 @@ const secondary = "rounded-xl border border-track bg-surface px-[23px] py-[14px]
 
 export default function Home() {
   return (
-    <section className="mx-auto flex max-w-[1200px] flex-col gap-16 px-5 pt-14 pb-28 md:px-10">
+    <>
+      <section className="mx-auto flex max-w-[1200px] flex-col gap-16 px-5 pt-14 pb-28 md:px-10">
       <div className="relative z-2 grid items-end gap-14 min-[861px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <h1 className="m-0 text-[clamp(54px,7vw,96px)] leading-[0.95] tracking-[-0.015em]">
           One cord through all your coding agents
@@ -30,5 +32,7 @@ export default function Home() {
       </div>
       <SessionsScreen />
     </section>
+      <AgentBand />
+    </>
   );
 }

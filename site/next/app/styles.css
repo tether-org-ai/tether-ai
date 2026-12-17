@@ -51,3 +51,32 @@
     scroll-behavior: auto;
   }
 }
+
+.marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 48s linear infinite;
+}
+.band:hover .marquee,
+.band:focus-within .marquee {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    width: auto;
+    animation: none;
+  }
+  .marquee ul {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 14px;
+  }
+  .marquee ul[aria-hidden] {
+    display: none;
+  }
+}

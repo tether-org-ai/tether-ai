@@ -203,11 +203,11 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
 - Modify: `site/next/app/routes/home.tsx`
 - Test: `site/next/tests/agent-band.test.tsx`, `site/next/e2e/home.spec.ts` (new)
 
-- [ ] **Step 1: Write the failing tests.** In jsdom, a `section` named "Supported agents" contains a list of nine items with the agents' names, and the duplicate copy is `aria-hidden`. In Playwright, the band's track moves over one second; with `reducedMotion: "reduce"`, it does not move and shows one copy only. On hover, it stops moving.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement** the band: `translateX(-50%)` over 48 s, linear and infinite; paused on `:hover` and `:focus-within`; white pills with a 22 px `AgentLogo` and the name. Under reduced motion, one copy wraps.
-- [ ] **Step 4: Run them.** Expected: PASS.
-- [ ] **Step 5: Commit** `docs(site): add the moving agent band`.
+- [x] **Step 1: Write the failing tests.** In jsdom, a `section` named "Supported agents" contains a list of nine items with the agents' names, and the duplicate copy is `aria-hidden`. In Playwright, the band's track moves over one second; with `reducedMotion: "reduce"`, it does not move and shows one copy only. On hover, it stops moving.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement** the band: `translateX(-50%)` over 48 s, linear and infinite; paused on `:hover` and `:focus-within`; white pills with a 22 px `AgentLogo` and the name. Under reduced motion, one copy wraps.
+- [x] **Step 4: Run them.** Expected: PASS.
+- [x] **Step 5: Commit** `docs(site): add the moving agent band`.
 
 ### Task W3.3: Stations, privacy band and landing
 
