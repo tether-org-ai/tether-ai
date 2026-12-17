@@ -1,6 +1,7 @@
 """Read one Claude Code transcript into UIR (SDD 5.4 and 6, SRS FR-SES-02, 03 and 09).
 
-`user` and `assistant` records become messages, linked by `parentUuid`. Everything else (attachments, system
+`user` and `assistant` records become messages, linked by `parentUuid` (and across a compaction by
+`logicalParentUuid`, see `_parent_of_record`). Everything else (attachments, system
 records, titles, queue operations, API bookkeeping) stays in `passthrough`, verbatim and in file order. A reply
 that Claude Code wrote as several records with the same `message.id` (a thinking block, then text, then a tool
 call) becomes one message; the extra records ride in `passthrough` too, so no native record is lost.
@@ -110,28 +111,42 @@ def _usage(message: dict[str, Any]) -> Usage | None:
     )
 
 
+def _parent_of_record(data: dict[str, Any], seen: dict[str, str | None], previous_message: str | None) -> str | None:
+    """The record this one continues from. When Claude Code compacts, the boundary record has no `parentUuid`: it
+    names the history before it in `logicalParentUuid`. That name counts only when the record is earlier in the file
+    (a continued session can open with a boundary that names a later, kept message, which would be a loop), and
+    otherwise the boundary continues from the last message before it."""
+    if data.get("type") == "system" and data.get("subtype") == "compact_boundary":
+        logical = data.get("logicalParentUuid")
+        return logical if isinstance(logical, str) and logical in seen else previous_message
+    parent = data.get("parentUuid")
+    return parent if isinstance(parent, str) else None
+
+
 def read_transcript(path: Path, session_id: str, native_id: str, account: AccountInfo | None) -> UIRSession:
     """The whole transcript as a UIR session, with the tree resolved through records that are not messages."""
     messages: list[UIRMessage] = []
     passthrough: list[RawRecord] = []
-    parent_of: dict[str, str | None] = {}  # every record's uuid -> its parentUuid, messages or not
+    parent_of: dict[str, str | None] = {}  # every record's uuid -> the record it continues from, messages or not
     alias: dict[str, str] = {}  # a merged record's uuid -> the id of the message it was merged into
     last: UIRMessage | None = None  # the assistant message just built, while its split records keep arriving
     last_message_id: object = None
     version: str | None = None
+    previous_message: str | None = None  # the uuid of the newest `user` or `assistant` record so far
     for record in read_jsonl(path):
         data = record.data
         if data is None:
             continue
         uuid = data.get("uuid") if isinstance(data.get("uuid"), str) else None
         if uuid:
-            parent_of[uuid] = data.get("parentUuid") if isinstance(data.get("parentUuid"), str) else None
+            parent_of[uuid] = _parent_of_record(data, parent_of, previous_message)
         if isinstance(data.get("version"), str):
             version = data["version"]
         kind = data.get("type")
         if kind not in {"user", "assistant"} or not isinstance(data.get("message"), dict):
             passthrough.append(RawRecord(format=FORMAT, data=data))
             continue
+        previous_message = uuid or previous_message
         message: dict[str, Any] = data["message"]
         blocks = blocks_of(message.get("content"))
         if (
@@ -149,8 +164,8 @@ def read_transcript(path: Path, session_id: str, native_id: str, account: Accoun
         role: Literal["user", "assistant", "system", "tool"]
         if kind == "assistant":
             role = "assistant"
-        elif data.get("isMeta"):
-            role = "system"  # text Claude Code injects (caveats, reminders), not something the person typed
+        elif data.get("isMeta") or data.get("isCompactSummary"):
+            role = "system"  # text Claude Code injects (caveats, compaction summaries), not something the person typed
         elif blocks and all(b.type == "tool_result" for b in blocks):
             role = "tool"
         else:

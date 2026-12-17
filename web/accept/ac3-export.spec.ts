@@ -9,13 +9,16 @@ import { env, sessionKeyOf, signIn, transcriptPath } from "./helpers";
  * AC-3 (SRS section 13): export three sessions to Markdown. Every user and assistant message is present, in order.
  *
  * The expected text comes from the transcript itself, read here without the server: the active path is the chain of
- * `parentUuid` links back from the newest user or assistant record (docs/formats/claude.md), and on it every text part
- * of a user record (not `isMeta`: that is text Claude Code injects) and of an assistant record.
+ * links back from the newest user or assistant record, `parentUuid`, or `logicalParentUuid` where a compaction cut the
+ * chain (docs/formats/claude.md). On it, every text part of a user record (not `isMeta` or `isCompactSummary`: that is
+ * text Claude Code injects) and of an assistant record.
  */
 interface Entry {
   type?: string;
   uuid?: string;
   parentUuid?: string | null;
+  logicalParentUuid?: string;
+  isCompactSummary?: boolean;
   timestamp?: string;
   isMeta?: boolean;
   message?: { content?: string | { type: string; text?: string }[] };
@@ -38,12 +41,13 @@ function expectedTexts(transcript: string): string[] {
   ).entry;
   const chain: Entry[] = [];
   const seen = new Set<string>();
-  for (let at: Entry | undefined = leaf; at?.uuid && !seen.has(at.uuid); at = byId.get(at.parentUuid ?? "")) {
+  const parentOf = (e: Entry) => byId.get(e.parentUuid ?? e.logicalParentUuid ?? "");
+  for (let at: Entry | undefined = leaf; at?.uuid && !seen.has(at.uuid); at = parentOf(at)) {
     chain.unshift(at);
     seen.add(at.uuid);
   }
   return chain
-    .filter((e) => (e.type === "user" || e.type === "assistant") && !e.isMeta)
+    .filter((e) => (e.type === "user" || e.type === "assistant") && !e.isMeta && !e.isCompactSummary)
     .flatMap((e) => {
       const content = e.message?.content;
       if (typeof content === "string") return [content];
