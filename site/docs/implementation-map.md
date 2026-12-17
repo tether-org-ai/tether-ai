@@ -152,11 +152,11 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
 **Interfaces:**
 - Produces: `<SiteHeader />` with the links Features (`/#features`), Privacy, Docs, Changelog (releases URL) and GitHub (an outlined button). `<SiteFooter />` with the columns Product, Docs and Project, and the notice: "Tether.ai is an independent project, not affiliated with or endorsed by Anthropic, OpenAI, Anysphere, Google, GitHub, Microsoft or the OpenCode project. Their names and logos identify the agents Tether.ai works with."
 
-- [ ] **Step 1: Write the failing tests.** In jsdom, header and footer render, the link texts match the list above, Changelog points to the releases URL, and `axe` finds no violations with the contrast rule off. In Playwright, Tab first reaches "Skip to content", Enter moves focus to `main`, and `axe` with contrast passes on the home page.
-- [ ] **Step 2: Run the tests.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run `test`, `build`, `check` and `e2e`.** Expected: PASS, and `check` reports no font loaded from another origin.
-- [ ] **Step 5: Commit** `build(site): add the brand tokens, fonts and page shell`.
+- [x] **Step 1: Write the failing tests.** In jsdom, header and footer render, the link texts match the list above, Changelog points to the releases URL, and `axe` finds no violations with the contrast rule off. In Playwright, Tab first reaches "Skip to content", Enter moves focus to `main`, and `axe` with contrast passes on the home page.
+- [x] **Step 2: Run the tests.** Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run `test`, `build`, `check` and `e2e`.** Expected: PASS, and `check` reports no font loaded from another origin.
+- [x] **Step 5: Commit** `build(site): add the brand tokens, fonts and page shell`.
 
 ### Task W2.2: Agent data and logos
 
