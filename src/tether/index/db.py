@@ -1,9 +1,11 @@
 """Open index.db, creating it or rebuilding it when it is missing, unreadable or from another schema version."""
 
+import os
 import sqlite3
 from pathlib import Path
 
 from tether.index.schema import PRAGMAS, SCHEMA_VERSION, TABLES
+from tether.infra.datadir import FILE_MODE
 
 
 def connect(path: Path) -> sqlite3.Connection:
@@ -48,11 +50,21 @@ def _create(conn: sqlite3.Connection) -> None:
         raise
 
 
+def _make_private(path: Path) -> None:
+    """Only the owner may read the index: it holds the text of every session. SQLite gives the WAL and shared-memory
+    files the database's own mode, so the file is created, or tightened, before SQLite opens it."""
+    os.close(os.open(path, os.O_WRONLY | os.O_CREAT, FILE_MODE))
+    for candidate in (path, Path(f"{path}-wal"), Path(f"{path}-shm")):
+        if candidate.exists():
+            candidate.chmod(FILE_MODE)
+
+
 def open_index(path: Path) -> sqlite3.Connection:
     """Open the index. A missing file is created; one from another schema version, or one that is damaged, is
     deleted and created again (SDD 7.1): the index is a cache, and a scan fills it back."""
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
+        _make_private(path)
         try:
             conn = connect(path)
             if _version(conn) == SCHEMA_VERSION:
@@ -61,6 +73,7 @@ def open_index(path: Path) -> sqlite3.Connection:
         except sqlite3.DatabaseError:
             pass
         _delete(path)
+    _make_private(path)
     conn = connect(path)
     _create(conn)
     return conn

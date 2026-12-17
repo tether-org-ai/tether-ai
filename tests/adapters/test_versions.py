@@ -41,13 +41,20 @@ def registry_with(tmp_path: Path, version: str | None) -> Registry:
     return Registry(adapters={"fake": LoadedAdapter("fake", adapter, set(adapter.capabilities))})
 
 
-def test_newer_and_unknown_versions_lose_write_capabilities(tmp_path: Path) -> None:
+def test_newer_and_unknown_versions_warn_and_block_nothing(tmp_path: Path) -> None:
     for version in ("1.9.0", None):
         registry = registry_with(tmp_path, version)
-        apply_gates(registry)
-        assert not registry.can("fake", "sessions.write")
+        gates = apply_gates(registry)
+        assert registry.can("fake", "sessions.write")
         assert registry.can("fake", "sessions.read")
-        assert registry.adapters["fake"].warnings
+        assert registry.adapters["fake"].warnings == [gates["fake"].message]
+
+
+def test_a_newer_version_says_the_user_decides() -> None:
+    message = check("1.9.0", TESTED).message or ""
+    assert "newer" in message
+    assert "changes are switched off" not in message
+    assert "nothing is switched off" in message
 
 
 def test_tested_and_older_versions_keep_everything(tmp_path: Path) -> None:
@@ -66,7 +73,8 @@ def test_a_failing_version_probe_is_contained(tmp_path: Path) -> None:
 
     gates = apply_gates(registry, boom)
     assert gates["fake"].status == "unknown"
-    assert not registry.can("fake", "sessions.write")
+    assert registry.can("fake", "sessions.write")
+    assert any("version check failed" in w for w in registry.adapters["fake"].warnings)
 
 
 def test_version_command_runs_with_a_timeout_and_is_cached() -> None:

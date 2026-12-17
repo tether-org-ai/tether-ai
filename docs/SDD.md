@@ -233,7 +233,7 @@ The protocol is the one in SRS section 9.2, with these rules:
 
 1. At start-up, `registry.load()` reads entry points, imports each adapter, and calls `detect()` to find profiles.
 2. `installed_version()` runs the agent's `--version` with a 3-second timeout, or reads a version file. A result is cached for the process lifetime.
-3. If the version is above the adapter's newest `tested_versions` entry, the registry removes every `*.write` capability for that adapter and records a warning. The UI shows a banner (NFR-COMP-01). `tether doctor` prints the same.
+3. If the version is above the adapter's newest `tested_versions` entry, or cannot be read, the registry records a warning and changes nothing else (NFR-COMP-01, ADR-15). The UI shows a banner, `tether doctor` prints the same, and every write plan for that agent carries the warning.
 4. An adapter that raises during load is disabled and reported. It never stops the app.
 
 ### 5.3 Adapter SDK
@@ -471,7 +471,7 @@ Run once when the plan is built, and again just before apply:
 - **Live check.** For every profile in `plan.guards`, the adapter's `is_live()`: agent process running, lock file present, or a touched file changed in the last `live_window_seconds` (FR-SAFE-03).
 - **Hash check.** Every `replace` and `delete` action's `expected_hash` must equal the file's current SHA-256. Any difference raises `HASH_CONFLICT`.
 - **Path check.** Every resolved path must be inside a profile root, a project folder named in the plan, or the data folder. Symlinks are resolved first.
-- **Mode check.** Read-only mode, an untested agent version, or an expired plan stops here.
+- **Mode check.** Read-only mode or an expired plan stops here. An untested agent version does not: it is a warning on the plan.
 
 ### 8.2 Snapshots (step 3)
 
@@ -834,7 +834,6 @@ Errors use RFC 9457 `application/problem+json` with a stable `code`:
 | `HASH_CONFLICT`    | 409  | A file changed between plan and apply                               |
 | `PLAN_EXPIRED`     | 410  | Plan is older than 10 minutes; build it again                       |
 | `UNSUPPORTED`      | 422  | The adapter lacks the capability, or the transport is not supported |
-| `VERSION_UNTESTED` | 423  | Writes disabled for this agent version                              |
 | `READ_ONLY_MODE`   | 403  | Server started with `--read-only`                                   |
 | `VERIFY_FAILED`    | 500  | Write rolled back after the verify step                             |
 
@@ -870,7 +869,7 @@ The CLI is a Typer app that calls the service layer in-process, so it works with
 - `--json` prints machine-readable output on every command. Human output uses `rich` tables.
 - Every write prints the plan and asks for confirmation. `--yes` skips the question; `--dry-run` prints the plan and stops.
 - Session keys can be shortened to any unique prefix of 6 or more characters.
-- Exit codes: `0` success, `1` error, `2` usage error, `3` blocked by a guard (live, read-only, untested version), `4` conflict (hash changed, name clash).
+- Exit codes: `0` success, `1` error, `2` usage error, `3` blocked by a guard (live, read-only), `4` conflict (hash changed, name clash).
 
 ## 13. Frontend design
 
@@ -1183,7 +1182,7 @@ ENTRYPOINT ["tether", "serve", "--host", "0.0.0.0", "--no-browser"]
 - Compose file: `docker/compose.yaml` (SRS section 11.2). The container runs as the host user (`user: "${TETHER_UID}:${TETHER_GID}"`), agent folders are mounted read-only under `/host-home`, the data folder `~/.tether` is mounted at `/data`, and the host port is published on `127.0.0.1` only.
 - With `TETHER_CONTAINER=1`, binding to `0.0.0.0` inside the container is allowed without the `--host` warning, because exposure is set by the port mapping. The admin login is still required. On first start the setup URL with its one-time code is printed to the container log (`docker compose logs tether`), or the admin is created unattended from `TETHER_ADMIN_USERNAME` and `TETHER_ADMIN_PASSWORD_FILE` (a Docker secret).
 - `TETHER_HOME_MAP=/home/me=/host-home` makes the adapters read the agents' folders on the container side and shows every folder (profiles, session files, skills, MCP config files, the `CLAUDE_CONFIG_DIR` of a resume command) on the host side, so resume commands work on the host. Paths the agents recorded themselves, such as a session's working folder, are host paths already.
-- The live guard cannot see host processes from inside a container. It relies on file age and lock files, and the UI shows "process check unavailable".
+- The live guard cannot see host processes from inside a container. It relies on file age and lock files, any `sessions/<pid>.json` counts as running, Claude Desktop writes are refused, and the plan preview shows "process check unavailable" (ADR-16).
 - `/api/health` needs no sign-in and returns only `ok` and the version.
 
 ## 20. Implementation plan
@@ -1249,6 +1248,8 @@ The decisions below are binding for R1 and R2. Each one becomes a file in `docs/
 | ADR-12 | Share sessions as a `.tether` zip file holding the UIR with native records; the user moves the file        | Hosted share links; commit sessions into the repository under `.tether/`                                                          | No server and works over any channel (SRS C-1); native records make same-agent imports lossless; committing to git would put private history in shared repos by default                                                 |
 | ADR-13 | Documentation site built with Astro Starlight from the Markdown files in `docs/`, deployed to GitHub Pages | MkDocs Material; Docusaurus; a docs folder inside the site                                                                        | One source of truth that reads well on GitHub and on the site; Starlight brings search (Pagefind), dark mode and accessibility; the web app and the site share the Node toolchain                                       |
 | ADR-14 | A single admin account with a password and server-side sessions protects the whole app, on localhost too   | A start-up token in the opening URL only; trust anyone who can reach `127.0.0.1`; several users with roles; OAuth or OIDC sign-in | One mental model for local, Docker and homelab use, as in Portainer; stops other local users and exposed ports; no external identity provider to run; multi-user can be added later without changing the session design |
+| ADR-15 | A newer or unreadable agent version warns and blocks nothing; the user decides (17 December 2026) | Switch that agent to read-only; block only when a record type is unknown | Agents update far more often than Tether.ai releases; every write is previewed, snapshotted, verified and can be undone |
+| ADR-16 | From a container, Claude Code and Codex writes are allowed on file age and lock files; Claude Desktop writes are refused (17 December 2026) | No writes from a container; `pid: host` in the Compose file | A container cannot see host processes, and the Desktop app leaves no lock file to check; sharing the host's process list widens what the container can do |
 
 ### 21.2 Open items
 

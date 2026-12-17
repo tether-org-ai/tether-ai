@@ -1,5 +1,9 @@
+import os
 import sqlite3
+import stat
 from pathlib import Path
+
+import pytest
 
 from tests.sqlite_helpers import query
 from tether.index.db import open_index
@@ -79,3 +83,30 @@ def test_the_full_text_table_matches_words_without_regard_to_accents(tmp_path: P
         assert query(tmp_path / "index.db", "SELECT count(*) FROM messages_fts")[0][0] == 1
     finally:
         conn.close()
+
+
+@pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
+def test_a_new_index_and_its_wal_are_private(tmp_path: Path) -> None:
+    path = tmp_path / "index.db"
+    before = os.umask(0o022)
+    try:
+        conn = open_index(path)
+        conn.execute("INSERT INTO meta (key, value) VALUES ('last_full_scan', 'now')")
+        try:
+            files = [path, Path(f"{path}-wal"), Path(f"{path}-shm")]
+            assert [stat.S_IMODE(f.stat().st_mode) for f in files] == [0o600] * 3
+        finally:
+            conn.close()
+    finally:
+        os.umask(before)
+
+
+@pytest.mark.skipif(os.name != "posix", reason="file modes are POSIX")
+def test_an_index_left_readable_by_an_earlier_version_is_tightened(tmp_path: Path) -> None:
+    path = tmp_path / "index.db"
+    open_index(path).close()
+    path.chmod(0o644)
+
+    open_index(path).close()
+
+    assert stat.S_IMODE(path.stat().st_mode) == 0o600

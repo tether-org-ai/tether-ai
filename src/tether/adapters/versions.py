@@ -1,4 +1,4 @@
-"""Version gating (SDD 5.2, NFR-COMP-01): an agent newer than the adapter's tested versions is read-only."""
+"""Version checks (SDD 5.2, NFR-COMP-01, ADR-15): an agent newer than the tested versions gets a warning, no more."""
 
 import re
 import subprocess
@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from functools import cache
 
 from tether.adapters.base import AgentAdapter
-from tether.adapters.registry import Registry, strip_write_capabilities
+from tether.adapters.registry import Registry
 
 _NUMBERS = re.compile(r"\d+")
 _FIRST_VERSION = re.compile(r"\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.]+)?")
@@ -45,14 +45,14 @@ def check(installed: str | None, tested: list[str]) -> Gate:
             "newer",
             installed,
             newest,
-            f"version {installed} is newer than the newest tested version ({newest}); reading and searching work, "
-            "changes are switched off",
+            f"version {installed} is newer than the newest tested version ({newest}); nothing is switched off, "
+            "but check that sessions and changes look right",
         )
     return Gate("older", installed, newest, f"version {installed} is older than the tested versions ({newest})")
 
 
 def apply_gates(registry: Registry, version_of: Callable[[AgentAdapter], str | None] | None = None) -> dict[str, Gate]:
-    """Check every loaded adapter. A newer or unknown version removes its write capabilities (fail closed)."""
+    """Check every loaded adapter. A newer or unreadable version adds a warning; the user decides what to do."""
     lookup = version_of or (lambda adapter: adapter.installed_version())
     gates: dict[str, Gate] = {}
     for adapter_id, loaded in registry.adapters.items():
@@ -64,7 +64,7 @@ def apply_gates(registry: Registry, version_of: Callable[[AgentAdapter], str | N
         gate = check(installed, list(loaded.adapter.tested_versions))
         gates[adapter_id] = gate
         if gate.status in {"newer", "unknown"} and gate.message:
-            strip_write_capabilities(loaded, gate.message)
+            loaded.warnings.append(gate.message)
     return gates
 
 

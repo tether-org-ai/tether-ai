@@ -5,7 +5,7 @@ from typing import Any
 import pytest
 
 from tests.adapters.fakes import FakeAdapter
-from tether.adapters.registry import load, strip_write_capabilities
+from tether.adapters.registry import load
 
 
 def entry(name: str) -> EntryPoint:
@@ -50,18 +50,10 @@ def test_settings_can_disable_an_adapter(factory: Any) -> None:
     assert load([entry("good")], disabled=["good"], factory=factory).adapters == {}
 
 
-def test_capability_checks_and_read_only_downgrade(factory: Any) -> None:
+def test_capability_checks(factory: Any) -> None:
     registry = load([entry("good")], factory=factory)
     assert registry.can("fake", "sessions.write")
     assert not registry.can("nope", "sessions.read")
-    loaded = registry.get("fake")
-    assert loaded is not None
-    strip_write_capabilities(loaded, "newer than tested")
-    assert not registry.can("fake", "sessions.write")
-    assert registry.can("fake", "sessions.read")
-    assert loaded.warnings == ["newer than tested"]
-    strip_write_capabilities(loaded, "again")  # nothing left to remove: no second warning
-    assert loaded.warnings == ["newer than tested"]
 
 
 def test_the_real_entry_point_group_loads_without_error() -> None:
