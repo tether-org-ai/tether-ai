@@ -298,7 +298,7 @@ def test_a_dry_run_publishes_main_at_its_version(released_repo: Path) -> None:
 
 # release.yml and the release-please config (Task 8.3.3).
 
-LOCK_VERSION = "$.package[?(@.name=='tether-hub')].version"
+LOCK_VERSION = "$.package[?(@.name.value=='tether-hub')].version"
 
 
 def test_release_dispatches_publish_from_main_with_the_tag() -> None:
@@ -328,10 +328,32 @@ def test_the_release_config_updates_the_lock_file_entry() -> None:
     assert {"type": "toml", "path": "uv.lock", "jsonpath": LOCK_VERSION} in release_package()["extra-files"]
 
 
+def as_release_please_reads_toml(node: Any) -> Any:
+    """release-please's TOML updater wraps every value that is not a table or an array in an object, to know where it
+    sits in the file (src/util/toml-edit.ts), so a JSONPath filter has to compare `@.name.value`, not `@.name`."""
+    if isinstance(node, dict):
+        return {key: as_release_please_reads_toml(value) for key, value in node.items()}
+    if isinstance(node, list):
+        return [as_release_please_reads_toml(value) for value in node]
+    return {"value": node}
+
+
 def test_the_release_config_points_at_the_one_tether_hub_entry_in_uv_lock() -> None:
     lock = tomllib.loads((ROOT / "uv.lock").read_text())
-    entries = [p for p in lock["package"] if p["name"] == release_package()["package-name"]]
-    assert len(entries) == 1
+    jsonpath = release_package()["extra-files"][0]["jsonpath"]
+    match = re.fullmatch(r"\$\.package\[\?\(@\.([\w.]+)=='([^']+)'\)\]\.version", jsonpath)
+    assert match, jsonpath
+    keys, wanted = match[1].split("."), match[2]
+    assert wanted == release_package()["package-name"]
+
+    def read(entry: Any) -> Any:
+        for key in keys:
+            entry = entry.get(key) if isinstance(entry, dict) else None
+        return entry
+
+    wrapped = as_release_please_reads_toml(lock)["package"]
+    entries = [p for p, seen in zip(lock["package"], wrapped, strict=True) if read(seen) == wanted]
+    assert len(entries) == 1, f"release-please would find {len(entries)} entries with {jsonpath}"
     version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]
     assert entries[0]["version"] == version
 

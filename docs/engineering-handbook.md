@@ -871,7 +871,7 @@ gitGraph
         { "type": "docs", "section": "Documentation", "hidden": true }
       ],
       "extra-files": [                       // keep the tether-hub entry in uv.lock in step (CI runs uv sync --locked)
-        { "type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name=='tether-hub')].version" }
+        { "type": "toml", "path": "uv.lock", "jsonpath": "$.package[?(@.name.value=='tether-hub')].version" }
       ]
     }
   }
