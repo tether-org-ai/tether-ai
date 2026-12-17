@@ -37,3 +37,22 @@ def test_every_tether_command_in_the_user_docs_exists(doc: str) -> None:
     for args in found:
         result = runner.invoke(app, [*args, "--help"])
         assert result.exit_code == 0, f"{doc}: `tether {' '.join(args)}` does not exist:\n{result.output}"
+
+
+def test_the_readme_marks_only_claude_as_read_in_v0_1() -> None:
+    table = (ROOT / "README.md").read_text().split("## Supported agents")[1].split("\n## ")[0]
+    rows = [[cell.strip() for cell in line.split("|")[1:-1]] for line in table.splitlines() if line.startswith("|")]
+    header, agents = rows[0], rows[2:]
+    name, read = header.index("Agent"), next(i for i, title in enumerate(header) if title.startswith("v0.1"))
+    assert len(agents) == 9
+    for row in agents:
+        expected = "v0.1" if row[name] == "**Claude**" else "0.1.x"
+        assert row[read] == expected, f"{row[name]}: {row[read]}"
+
+
+def test_the_readme_links_work_on_pypi() -> None:
+    """The README is the PyPI project page, where a relative link or image points nowhere."""
+    text = (ROOT / "README.md").read_text()
+    targets = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'(?:src|srcset|href)="([^"]+)"', text)
+    assert targets
+    assert [t for t in targets if not t.startswith(("https://", "#"))] == []

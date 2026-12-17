@@ -17,9 +17,6 @@ make setup   # build the dev image, install dependencies, enable the git hooks
 make dev     # API on :8765 and the web app on :5173, both reloading on save
 ```
 
-> [!NOTE]
-> The dev stack (`docker/compose.dev.yaml`, `Makefile`, `.githooks/`) is being added in the first development tier. Until it lands, the repository holds documentation and CI only.
-
 The [engineering handbook](docs/engineering-handbook.md) (chapter 6) describes the dev stack, and `make help` lists every command.
 
 ### Acceptance tests
