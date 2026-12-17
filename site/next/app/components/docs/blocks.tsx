@@ -29,3 +29,49 @@ export function collectSections(children: React.ReactNode): SectionEntry[] {
     return [{ id, title, level }, ...inner];
   });
 }
+
+export const Code = ({ children }: { children: React.ReactNode }) => <code>{children}</code>;
+
+export const Kbd = ({ children }: { children: React.ReactNode }) => <kbd>{children}</kbd>;
+
+export const Path = ({ children }: { children: React.ReactNode }) => <code className="path">{children}</code>;
+
+/** Numbered steps, only where the order matters. */
+export const Steps = ({ children }: { children: React.ReactNode }) => <ol>{children}</ol>;
+
+/** For something the reader must not miss. Used sparingly. */
+export const Note = ({ children }: { children: React.ReactNode }) => (
+  <aside aria-label="Note" className="rounded-xl border border-line border-l-4 border-l-blue bg-surface px-4 py-3">
+    {children}
+  </aside>
+);
+
+type TableProps = { label: string; head: React.ReactNode[]; rows: React.ReactNode[][] };
+
+export function Table({ label, head, rows }: TableProps) {
+  // Focusable, so a wide table can be scrolled with the keyboard.
+  return (
+    <div role="region" aria-label={`${label}, scrollable`} tabIndex={0} className="overflow-x-auto">
+      <table aria-label={label}>
+        <thead>
+          <tr>
+            {head.map((cell, i) => (
+              <th key={i} scope="col">
+                {cell}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              {row.map((cell, j) => (
+                <td key={j}>{cell}</td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

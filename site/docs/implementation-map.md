@@ -322,11 +322,11 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
   - `<FileTree entries={{ name: string; note?: string; children?: … }[]}>`
   - `<Screen src alt width height>`
 
-- [ ] **Step 1: Write the failing tests.** Copy writes the code to `navigator.clipboard` and shows "Copied". The anchor link points to `#id`. `Steps` is an ordered list. `axe` passes on a page that uses every block.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them.** Expected: PASS.
-- [ ] **Step 5: Commit** `docs(site): add the docs building blocks`.
+- [x] **Step 1: Write the failing tests.** Copy writes the code to `navigator.clipboard` and shows "Copied". The anchor link points to `#id`. `Steps` is an ordered list. `axe` passes on a page that uses every block.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them.** Expected: PASS.
+- [x] **Step 5: Commit** `docs(site): add the docs building blocks`.
 
 ### Task W4.3: Search
 
