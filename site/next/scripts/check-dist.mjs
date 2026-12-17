@@ -9,7 +9,7 @@ import { parse } from "node-html-parser";
 const REMOTE = /^(https?:)?\/\//i;
 const RESOURCE_RELS = ["stylesheet", "preload", "modulepreload", "icon", "apple-touch-icon", "manifest", "prefetch", "preconnect", "dns-prefetch"];
 
-export async function checkDist(dir, { basePath, requirePagefind = false }) {
+export async function checkDist(dir, { basePath }) {
   const problems = [];
   const report = (file, message) => problems.push({ file, message });
   const files = (await readdir(dir, { recursive: true, withFileTypes: true }))
@@ -70,7 +70,7 @@ export async function checkDist(dir, { basePath, requirePagefind = false }) {
   }
 
   if (!files.includes("404.html")) report("404.html", "404.html is missing");
-  if (requirePagefind && !existsSync(join(dir, "pagefind"))) report("pagefind/", "pagefind/ is missing");
+  if (!files.includes("pagefind/pagefind.js")) report("pagefind/pagefind.js", "pagefind/pagefind.js is missing");
   if (!files.includes("sitemap.xml")) {
     report("sitemap.xml", "sitemap.xml is missing");
   } else {

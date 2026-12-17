@@ -19,6 +19,7 @@ function site(files: Record<string, string | null> = {}) {
     "404.html": page(),
     "sitemap.xml": sitemap("/", "/docs/"),
     "assets/a.css": "",
+    "pagefind/pagefind.js": "",
     ...files,
   };
   for (const [file, text] of Object.entries(all)) {
@@ -29,8 +30,8 @@ function site(files: Record<string, string | null> = {}) {
   return dir;
 }
 
-async function problems(files: Record<string, string | null>, opts = {}) {
-  const found = await checkDist(site(files), { basePath: "/tether-ai/", ...opts });
+async function problems(files: Record<string, string | null>) {
+  const found = await checkDist(site(files), { basePath: "/tether-ai/" });
   return found.map((p) => `${p.file}: ${p.message}`).join("\n");
 }
 
@@ -95,6 +96,6 @@ describe("checkDist", () => {
     expect(await problems({ "404.html": null })).toContain("404.html is missing");
     expect(await problems({ "sitemap.xml": null })).toContain("sitemap.xml is missing");
     expect(await problems({ "sitemap.xml": sitemap("/") })).toContain("not in sitemap.xml");
-    expect(await problems({}, { requirePagefind: true })).toContain("pagefind/ is missing");
+    expect(await problems({ "pagefind/pagefind.js": null })).toContain("pagefind/pagefind.js is missing");
   });
 });

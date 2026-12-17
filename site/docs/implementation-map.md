@@ -335,11 +335,11 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
 - Modify: `site/next/scripts/assemble.mjs` (run Pagefind on `outDir`; add `pagefind` as a dev dependency), `site/next/scripts/check-dist.mjs` (`pagefind/` now required by default), docs header
 - Test: `site/next/e2e/search.spec.ts`
 
-- [ ] **Step 1: Write the failing tests.** `Ctrl+K` (and `Meta+K`) opens the dialog with focus in the input. Typing "flaky" or another word from a docs page lists that page, with the match highlighted in a `mark`. Arrow keys and Enter open a result. Escape closes. The home page is not in the results. No request leaves `127.0.0.1` (a `page.on("request")` assertion).
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Import `/tether-ai/pagefind/pagefind.js` dynamically on first open. In `dev`, where there is no index, show "Search works in the built site. Run pnpm build first."
-- [ ] **Step 4: Run `build`, `check` and `e2e`.** Expected: PASS.
-- [ ] **Step 5: Commit** `docs(site): add docs search`.
+- [x] **Step 1: Write the failing tests.** `Ctrl+K` (and `Meta+K`) opens the dialog with focus in the input. Typing "flaky" or another word from a docs page lists that page, with the match highlighted in a `mark`. Arrow keys and Enter open a result. Escape closes. The home page is not in the results. No request leaves `127.0.0.1` (a `page.on("request")` assertion).
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.** Import `/tether-ai/pagefind/pagefind.js` dynamically on first open. In `dev`, where there is no index, show "Search works in the built site. Run pnpm build first."
+- [x] **Step 4: Run `build`, `check` and `e2e`.** Expected: PASS.
+- [x] **Step 5: Commit** `docs(site): add docs search`.
 
 ## Tier W5 · Content
 

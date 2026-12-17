@@ -13,10 +13,13 @@ export function DocPage({ id, children }: { id: string; children: React.ReactNod
       <article data-pagefind-body className="doc min-w-0">
         <h1>{title}</h1>
         {children}
-        <PrevNext id={id} />
-        <p className="mt-6 text-sm">
-          <a href={`${REPO}/blob/main/site/app/${file}`}>Edit this page on GitHub</a>
-        </p>
+        {/* Page furniture, kept out of search excerpts. */}
+        <div data-pagefind-ignore>
+          <PrevNext id={id} />
+          <p className="mt-6 text-sm">
+            <a href={`${REPO}/blob/main/site/app/${file}`}>Edit this page on GitHub</a>
+          </p>
+        </div>
       </article>
     </div>
   );

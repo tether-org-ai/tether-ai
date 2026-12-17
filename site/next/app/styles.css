@@ -332,3 +332,9 @@
     font-weight: 600;
   }
 }
+
+mark {
+  border-radius: 2px;
+  background: var(--color-match);
+  color: inherit;
+}

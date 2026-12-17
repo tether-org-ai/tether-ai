@@ -2,6 +2,7 @@
 import { copyFile, cp, mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { close, createIndex } from "pagefind";
 
 export async function assemble({ buildDir, outDir, basename, siteUrl, paths }) {
   const client = join(buildDir, "client");
@@ -28,6 +29,18 @@ export async function assemble({ buildDir, outDir, basename, siteUrl, paths }) {
   );
 }
 
+/** The search index over the built docs pages (those with data-pagefind-body), written to outDir/pagefind/. */
+export async function buildSearchIndex(outDir) {
+  const check = ({ errors }) => {
+    if (errors.length) throw new Error(`Pagefind: ${errors.join(", ")}`);
+  };
+  const { index, errors } = await createIndex();
+  check({ errors });
+  check(await index.addDirectory({ path: outDir }));
+  check(await index.writeFiles({ outputPath: join(outDir, "pagefind") }));
+  await close();
+}
+
 /** The router paths of the built pages: "/", "/docs/", … */
 export async function pagePaths(dir, prefix = "/") {
   const entries = await readdir(dir, { withFileTypes: true });
@@ -47,5 +60,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     siteUrl: `https://tether-org-ai.github.io${basename}`,
     paths: await pagePaths(join("build/client", basename)),
   });
+  await buildSearchIndex("dist");
   console.log("dist/ is ready for GitHub Pages");
 }
