@@ -1,0 +1,69 @@
+"""Claude and Codex together behind the API (task 10.2.6): one list, filters by agent, one matrix for each kind."""
+
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.api.conftest import Api, signed_in_api
+from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
+from tether.adapters.codex.adapter import Adapter as CodexAdapter
+from tether.adapters.registry import LoadedAdapter, Registry
+
+
+@pytest.fixture
+def both(fixture_home: Callable[..., Path], tmp_path: Path) -> Iterator[Api]:
+    home = fixture_home("claude/2.1.339", "codex/0.177.4")
+    adapters = [ClaudeAdapter(home=home, env={}, platform="linux"), CodexAdapter(home=home, env={})]
+    registry = Registry(adapters={a.id: LoadedAdapter(a.id, a, set(a.capabilities)) for a in adapters})
+    with signed_in_api(registry, tmp_path, home) as api:
+        yield api
+
+
+def get(api: Api, path: str, **params: str) -> Any:
+    response = api.client.get(path, params=params)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_one_list_holds_both_agents_and_filters_by_agent(both: Api) -> None:
+    everything = get(both, "/api/sessions")
+    codex = get(both, "/api/sessions", agent="codex")
+
+    assert everything["total"] == 8
+    assert codex["total"] == 2
+    assert {s["agent"] for s in codex["items"]} == {"codex"}
+    assert {f["value"]: f["count"] for f in get(both, "/api/sessions/facets")["agents"]} == {"claude": 6, "codex": 2}
+
+
+def test_a_codex_session_opens_with_its_messages_and_resume_command(both: Api) -> None:
+    key = get(both, "/api/sessions", agent="codex")["items"][0]["key"]
+
+    detail = get(both, f"/api/sessions/{key}")
+    messages = get(both, f"/api/sessions/{key}/messages")
+
+    assert detail["resume_command"].startswith("codex resume ")
+    assert messages["items"][0]["role"] == "user"
+
+
+def test_a_codex_message_is_found_by_search(both: Api) -> None:
+    key = get(both, "/api/sessions", agent="codex")["items"][0]["key"]
+    text = get(both, f"/api/sessions/{key}/messages")["items"][0]["blocks"][0]["text"]
+    word = max(text.split(), key=len).strip(".,:;!?()<>")
+
+    hits = get(both, "/api/search", q=word)
+
+    assert key in {result["session"]["key"] for result in hits["results"]}
+
+
+def test_the_accounts_and_matrices_have_a_codex_column(both: Api) -> None:
+    accounts = {a["id"]: a for a in get(both, "/api/accounts")["accounts"]}
+    skills = get(both, "/api/skills")
+    servers = get(both, "/api/mcp")
+
+    assert accounts["codex:~/.codex"]["sessions"] == 2
+    assert "release-notes" in str(skills)
+    assert "codex:~/.codex" in str(skills["columns"])
+    assert "docs" in {row["name"] for row in servers["rows"]}
+    assert "fixture-not-a-real-key" not in str(servers)
