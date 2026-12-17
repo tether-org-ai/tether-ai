@@ -7,11 +7,14 @@ No credential file was opened and no conversation content is quoted here. Only f
 non-private values (versions, ids' shapes, enum words) are recorded. Where the data on this machine was too thin to
 tell, the text says **to be verified**.
 
+The **GitHub Copilot app** (the desktop app) was not installed on this machine. What this report says about it was
+added on 2026-12-17 from documents, not from inspection (section 2.5).
+
 ## 1. Two agents, by session store
 
 | Agent id | Surface | Session store |
 |---|---|---|
-| `copilot-cli` | The `copilot` command, and the VS Code Copilot **agent host** (CLI-style and background agent sessions started from VS Code) | `~/.copilot/session-state/<session-id>/` |
+| `copilot-cli` | The `copilot` command, the **GitHub Copilot app** (desktop), and the VS Code Copilot **agent host** (CLI-style and background agent sessions started from VS Code) | `~/.copilot/session-state/<session-id>/` |
 | `copilot` | Copilot Chat in VS Code (Ask, Edit and Agent modes in the chat panel) | `<VS Code user dir>/workspaceStorage/<hash>/chatSessions/<session-id>.jsonl`, and `globalStorage/emptyWindowChatSessions/` for windows with no folder |
 
 Following the rule "one agent per place where sessions live", these are two agents. They share a GitHub login and
@@ -20,9 +23,10 @@ nothing else on disk.
 **The surprise:** the `vscode-agent-host` sessions. All 3 session folders with data under `~/.copilot/session-state/` on this
 machine have `client_name: vscode-agent-host` in `workspace.yaml` (the other 3 folders are empty). They were
 started from VS Code, but VS Code's agent host is the Copilot CLI engine, so they live in the CLI's store. So
-**`copilot-cli` sessions carry a surface label, like Claude's**: `cli` for `client_name` `cli` (value **to be
-verified**, no pure CLI session exists on this machine, and the `copilot` binary is not on `PATH`) and `vscode` for
-`vscode-agent-host`.
+**`copilot-cli` sessions carry a surface label, like Claude's**: `cli` for `client_name` `github/cli`, `desktop` for
+`github/autopilot` (the Copilot app) and `vscode` for `vscode-agent-host`. Only the last was seen here: no CLI or app
+session exists on this machine and the `copilot` binary is not on `PATH`. The other two values come from third-party
+research (section 2.5) and are **to be verified**. Any other value is `unknown`.
 
 Whether an environment variable moves `~/.copilot` (such as `COPILOT_HOME`) is **to be verified**.
 
@@ -63,7 +67,7 @@ Flat `key: value` lines. Keys seen:
 | `repository` | `owner/name` when in a GitHub repo |
 | `host_type` | `github` seen |
 | `branch` | git branch at start |
-| `client_name` | `vscode-agent-host` seen; the surface |
+| `client_name` | the surface. `vscode-agent-host` seen; `github/cli` and `github/autopilot` reported (section 2.5) |
 | `name` | the title. `user_named: false` means it was generated from the first prompt |
 | `user_named`, `summary_count`, `fork_count` | `false`, `0`, `0` |
 | `created_at`, `updated_at` | ISO 8601 UTC with milliseconds |
@@ -131,6 +135,24 @@ skip `model.*` payloads without keeping them.
 - A folder with `workspace.yaml` and no `events.jsonl` is an empty session: skip, do not error.
 - Skip any line that is not valid JSON and count it, do not fail the session.
 
+### 2.5 The GitHub Copilot app (desktop)
+
+Not inspected. Two kinds of source, which are not equally reliable:
+
+- **GitHub's documentation.** The app runs on Windows, macOS and Linux
+  ([the app](https://docs.github.com/en/copilot/concepts/agents/github-copilot-app)). The app and Copilot CLI "store the
+  complete record of each session under `~/.copilot/session-state/`", keep a subset in `~/.copilot/session-store.db`,
+  and sync locally run sessions to the GitHub account by default
+  ([session data](https://docs.github.com/en/copilot/concepts/agents/copilot-cli/chronicle)). Deleting a session folder
+  by hand leaves its rows in `session-store.db`.
+- **Third-party research**, on app build 1.1.30
+  ([DoubleAgent](https://seanthegeek.net/doubleagent/research/copilot-cli.html)). `workspace.yaml.client_name` is
+  `github/autopilot` for the app and `github/cli` for the command. The app runs its sessions through a bundled Copilot
+  CLI, and on Windows it was seen writing its MCP servers to `~/.copilot/mcp-config.json`.
+
+Still unknown, all **to be verified**: whether the app keeps a data folder or database of its own (and whether that
+folder holds credentials), where it keeps skills, how it reopens a given session, and the behaviour on Linux and macOS.
+
 ## 3. Copilot Chat in VS Code
 
 Base folder: `~/.config/Code/User/` on Linux (`~/Library/Application Support/Code/User/` on macOS). VS Code forks
@@ -187,15 +209,16 @@ whether it ever holds chats that exist nowhere else.
   neither was opened. The adapter reads **no** credential. The account shown for a profile is **not known** in v0.1,
   except where a non-secret field says it (**to be verified**: whether `config.json` has a `logged_in_users` list of
   login names, as GitHub's docs suggest, without tokens).
-- Profile model: `copilot-cli` has one profile per `COPILOT_HOME` (default `~/.copilot`). `copilot` has one profile
+- Profile model: `copilot-cli` has one profile per `COPILOT_HOME` (default `~/.copilot`), shared by the command, the app and the agent host. `copilot` has one profile
   per VS Code user data folder (and per VS Code profile, **to be verified**).
-- Cloud sync: GitHub syncs sessions to the GitHub account by default. Tether.ai sees the local copy only.
+- Cloud sync: GitHub syncs locally run sessions to the GitHub account by default. Tether.ai sees the local copy only. A
+  later delete feature has to handle the synced copy and the rows in `session-store.db`, not only the folder.
 
 ## 5. MCP servers and skills
 
 | What | Where | Notes |
 |---|---|---|
-| CLI MCP servers | `~/.copilot/mcp-config.json` | `{"mcpServers": {name: {...}}}`. Three entries seen: two with `url`, `type` and `tools` (remote), one with `command`, `args`, `env`, `type` and `tools` (local process). **Mask `env` and any `headers` values.** The `tools` key looks like a per-server tool allow-list (values not recorded), keep it in native |
+| CLI MCP servers | `~/.copilot/mcp-config.json` | `{"mcpServers": {name: {...}}}`. Three entries seen: two with `url`, `type` and `tools` (remote), one with `command`, `args`, `env`, `type` and `tools` (local process). **Mask `env` and any `headers` values.** The `tools` key looks like a per-server tool allow-list (values not recorded), keep it in native. The Copilot app is reported to use the same file (section 2.5) |
 | VS Code MCP servers | `<User>/mcp.json`, and `.vscode/mcp.json` per project | **To be verified**, not inspected |
 | CLI skills | `~/.copilot/skills/` and `<project>/.github/skills/` | none on this machine, **to be verified** |
 | CLI plugins | `~/.copilot/installed-plugins/` | empty here |
@@ -213,6 +236,7 @@ whether it ever holds chats that exist nowhere else.
 5. The two stores overlap in meaning, not in files: a VS Code chat in Agent mode may be recorded in both. Whether a
    chat appears in `chatSessions/` and in `~/.copilot` at once is **to be verified**. If it does, the sessions are
    shown twice and need no merge in v0.1.
+6. The Copilot app is a surface of `copilot-cli`, not a third agent: same store, same reader, `desktop` label.
 
 ## 7. Test sessions still needed
 
@@ -220,6 +244,8 @@ Create these (see [test-sessions.md](test-sessions.md)), then re-inspect:
 
 - [ ] **Copilot CLI** (`copilot` in a terminal, in the sandbox folder): prompt A (read and explain), prompt B (edit and
       run), then resume with prompt C. Confirms `client_name` for a CLI session and the live and resume behaviour.
+- [ ] **GitHub Copilot app:** prompt A and prompt B in the sandbox folder, then check `client_name`, whether the app
+  created any folder or database of its own, and whether it changed `mcp-config.json` after adding an MCP server.
 - [ ] **VS Code Copilot Chat, Ask mode:** one prompt with a reply, in a folder window.
 - [ ] **VS Code Copilot Chat, Agent mode:** prompt B, which produces tool calls and a file edit.
 - [ ] **VS Code Copilot Chat in a window with no folder.**
