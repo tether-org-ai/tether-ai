@@ -9,7 +9,7 @@ import pytest
 from tether.domain.operations import FileAction, LiveStatus
 from tether.engine.guards import PlanRefused
 
-from .plans import create, plan_of
+from .plans import create, plan_of, query
 from .test_engine import Rig
 from .test_engine import replace as replace_action
 from .test_snapshot import tree, write
@@ -149,4 +149,4 @@ def test_a_database_comes_back_through_sqlite(rig: Rig) -> None:
 
     rig.engine.undo(op_id)
 
-    assert sqlite3.connect(path).execute("SELECT id FROM threads").fetchall() == [("one",)]
+    assert query(path, "SELECT id FROM threads") == [("one",)]

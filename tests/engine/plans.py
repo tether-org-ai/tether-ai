@@ -1,7 +1,10 @@
 """Small plans for the engine's tests."""
 
+import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from tether.domain.operations import FileAction, GuardSpec, PreviewItem, VerifySpec, WritePlan
 
@@ -25,3 +28,9 @@ def plan_of(*actions: FileAction, **changes: object) -> WritePlan:
 
 def create(path: Path, content: bytes = b"new\n") -> FileAction:
     return FileAction(kind="create", path=path, content=content)
+
+
+def query(path: Path, sql: str) -> list[tuple[Any, ...]]:
+    """Rows from a database, with the connection closed again."""
+    with closing(sqlite3.connect(path)) as conn:
+        return conn.execute(sql).fetchall()

@@ -12,6 +12,8 @@ from tether.engine.executor import WriteLock, WriteLockBusy, execute
 from tether.engine.files import state_of
 from tether.engine.guards import PlanRefused
 
+from .plans import query
+
 
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
@@ -109,10 +111,10 @@ def test_sql_runs_in_one_transaction(root: Path) -> None:
 
     with pytest.raises(sqlite3.Error):
         execute(FileAction(kind="sqlite", path=path, sql=[good, ("INSERT INTO nope VALUES (1)", ())]))
-    assert sqlite3.connect(path).execute("SELECT count(*) FROM t").fetchone() == (0,)
+    assert query(path, "SELECT count(*) FROM t") == [(0,)]
 
     execute(FileAction(kind="sqlite", path=path, sql=[good]))
-    assert sqlite3.connect(path).execute("SELECT count(*) FROM t").fetchone() == (1,)
+    assert query(path, "SELECT count(*) FROM t") == [(1,)]
 
 
 def test_a_database_in_use_counts_as_a_live_agent(root: Path) -> None:
