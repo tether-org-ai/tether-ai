@@ -1,15 +1,12 @@
 import { agents } from "../content/agents";
 import { AgentLogo } from "./AgentLogo";
 
-function Pills({ hidden }: { hidden?: boolean }) {
+function Items({ hidden }: { hidden?: boolean }) {
   return (
     <ul aria-hidden={hidden} className="m-0 flex list-none p-0">
       {agents.map((agent) => (
-        <li
-          key={agent.slug}
-          className="mr-3.5 flex items-center gap-2.5 rounded-full border border-line bg-surface py-2.5 pr-[18px] pl-3.5 text-[15px] font-medium whitespace-nowrap"
-        >
-          <AgentLogo id={agent.logo} size={22} />
+        <li key={agent.slug} className="mr-12 flex items-center gap-3 text-[17px] font-medium whitespace-nowrap">
+          <AgentLogo id={agent.logo} size={28} />
           {agent.name}
         </li>
       ))}
@@ -17,13 +14,22 @@ function Pills({ hidden }: { hidden?: boolean }) {
   );
 }
 
-/** The nine agents, scrolling in a loop: the list is drawn twice and moved by half its width. */
+/** The agents' logos and names, moving right to left in a loop: the list is drawn twice and moved by half its width. */
 export function AgentBand() {
   return (
-    <section aria-label="Supported agents" className="band relative z-2 overflow-hidden bg-[#ebeef2] py-[18px]">
-      <div className="marquee">
-        <Pills />
-        <Pills hidden />
+    <section aria-labelledby="band-title" className="band relative z-2 py-12">
+      <p
+        id="band-title"
+        data-on-cord
+        className="relative z-2 mx-auto mb-7 w-fit max-w-[calc(100%-40px)] rounded-full border border-line bg-surface px-5 py-2 text-center text-[15px] text-quiet"
+      >
+        Works with the most popular coding agents
+      </p>
+      <div className="marquee-mask overflow-hidden">
+        <div className="marquee">
+          <Items />
+          <Items hidden />
+        </div>
       </div>
     </section>
   );

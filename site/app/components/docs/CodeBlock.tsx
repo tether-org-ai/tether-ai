@@ -24,7 +24,7 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
   }
 
   return (
-    <div className="code-block relative mb-4 rounded-xl bg-night text-surface">
+    <div className="code-block relative mb-4 rounded-xl bg-night text-on-night">
       <pre tabIndex={0} data-lang={lang} className="m-0! overflow-x-auto px-4 py-3.5 pr-24 font-mono text-[14px] leading-relaxed">
         <code>{text}</code>
       </pre>
@@ -32,7 +32,7 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
         <button
           type="button"
           onClick={copy}
-          className="absolute top-2 right-2 rounded-lg border border-night-line bg-night px-3 py-1 text-[13px] text-surface"
+          className="absolute top-2 right-2 rounded-lg border border-night-line bg-night px-3 py-1 text-[13px] text-on-night"
         >
           {label}
         </button>

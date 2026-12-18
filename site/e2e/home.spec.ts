@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-const trackX = (page: Page) => page.getByRole("region", { name: "Supported agents" }).locator("ul").first().evaluate((el) => el.getBoundingClientRect().x);
+const trackX = (page: Page) => page.getByRole("region", { name: "Works with the most popular coding agents" }).locator("ul").first().evaluate((el) => el.getBoundingClientRect().x);
 
 async function moved(page: Page) {
   const before = await trackX(page);
@@ -11,14 +11,14 @@ async function moved(page: Page) {
 test("the agent band moves, and stops while the pointer is on it", async ({ page }) => {
   await page.goto("");
   expect(await moved(page)).toBeGreaterThan(3);
-  await page.getByRole("region", { name: "Supported agents" }).hover();
+  await page.getByRole("region", { name: "Works with the most popular coding agents" }).hover();
   expect(await moved(page)).toBeLessThan(0.5);
 });
 
 test("the agent band stands still, showing each agent once, with reduced motion", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("");
-  const band = page.getByRole("region", { name: "Supported agents" });
+  const band = page.getByRole("region", { name: "Works with the most popular coding agents" });
   await band.scrollIntoViewIfNeeded();
   expect(await moved(page)).toBeLessThan(0.5);
   await expect(band.locator('ul[aria-hidden="true"]')).toBeHidden();

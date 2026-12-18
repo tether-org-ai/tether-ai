@@ -94,6 +94,8 @@ The tokens come from the app's design system and the canvas.
 | `focus` | `#3D63DD` | Focus rings and links |
 | `match` | `#FFE08A` | Search highlights |
 
+The table is the light theme. The dark theme has the same names with these values: `ink` `#E8EDF5`, `page` `#0E141D`, `surface` `#151D29`, `line` `#243044`, `track` `#3A4860`, `quiet` `#9AA7BA`, body `#B4BFD0`, `night` `#080D14`, `blue` `#6C95FF`, `focus` `#8DB0FF`. The rotating word uses `word-a`, `word-b` and `word-c` (blue, teal and violet, lighter in dark mode). Components use only the token names, never a colour literal.
+
 - **Type.** IBM Plex Sans Condensed 600 for titles (home h1 `clamp(54px, 7vw, 96px)` at line-height 0.95; h2 `clamp(40px, 5vw, 60px)`; station titles 36 px). IBM Plex Sans 400/500/600 for text (19 px lead, 17 to 18 px body on the home page, 16 px body in docs at line-height 1.65). IBM Plex Mono for commands, paths and file names only, never for labels.
 - **Measure.** Body text stays under 72 characters a line (`max-width: 68ch` in docs, 420 to 500 px on the home page).
 - **Shape.** Radii follow hierarchy, not one value: 22 px for the large panels, 18 px for the screenshot frame, 12 px for buttons and inputs, 999 px for the agent pills. There are no shadows, as in the app.
@@ -135,13 +137,18 @@ All routes live under `/tether-ai/`. The table lists them without that prefix.
 
 The canvas "Tether.ai landing page" (boards Landing page, Feature illustration and Agent logo) is the reference. The sections, from top to bottom:
 
-1. **Header.** Lockup, then the links Features, Privacy, Docs, Changelog (to GitHub Releases) and GitHub (an outlined button). A "Skip to content" link comes first.
-2. **Hero.** The h1 "One cord through all your coding agents", the lead paragraph, the two buttons and the line "Open source under the MIT license. Runs on Linux, macOS and Windows." Below them, centred and at most 880 px wide, the real Sessions screen in a quiet browser frame with the address `127.0.0.1:8765/sessions` and the caption "Every conversation on your computer in one list, whichever agent and account it came from." The cord starts at a blue node on the middle of the screen's lower edge.
-3. **Agent band.** All nine agents as white pills, each with its logo and name, scrolling sideways in a loop.
-4. **Stations.** The heading "Follow one session down the cord", then six stations alternating right, left, right, and so on. Each station has a title, a paragraph and a live HTML illustration (`FeatureDemo`): find it in every agent, read every agent the same way, move it to another agent, keep skills and MCP servers in sync, hand it to a teammate, take any change back.
+1. **Header.** Lockup, then the links Features, Install, Privacy, Docs and Changelog (to GitHub Releases), a dark/light switch and the GitHub button with its mark and star count (top right). Below 768 px the links move into a menu button. A "Skip to content" link comes first.
+2. **Hero.** The h1 "Manage {sessions | MCPs | Skills} for the agent you like", then "in one place". The word in braces changes every two seconds, each with its own icon and colour (blue, teal, violet; lighter in dark mode), in one grid cell so the width never moves; it stops while the pointer is on the title or focus is in the hero, and stays on "sessions" under reduced motion. Beside it the lead paragraph, the buttons Install, Read the docs and View on GitHub, and the line "Open source under the MIT license. Runs on Linux, macOS and Windows." Below them, centred and at most 880 px wide, the real Sessions screen in a quiet browser frame with the address `127.0.0.1:8765/sessions` and its caption. The cord starts at a blue node on the middle of the screen's lower edge.
+3. **Agent band.** The line "Works with the most popular coding agents" on a pill that sits on the cord, then all nine agents as logos with their names, moving right to left in a loop, with no strip or pills and faded edges. It pauses on hover and focus.
+4. **Stations.** The heading "Follow one session down the cord", then six stations alternating right, left, right, and so on, each with a title, a short paragraph and a live HTML illustration (`FeatureDemo`): find any conversation, read them all the same way, continue in another agent, keep skills and MCP servers matching, share a session with a teammate, undo any change. Agent names in the text carry their logos. A station's node glows while the pointer or focus is in its row.
 5. **Privacy band** (dark). "Nothing leaves your machine", with three points: no cloud and no tracking, credentials stay closed, a snapshot before every change. The cord crosses it in white, in the centre gutter.
-6. **Landing.** The mint ring where the cord ends, "It lands where you need it", and the two buttons.
-7. **Footer.** Lockup, link columns (Product, Docs, Project) and the non-affiliation notice.
+6. **Landing.** The mint ring where the cord ends, "It lands where you need it", and two buttons.
+7. **Install** (`#install`). "Install Tether.ai": tabs for uvx and Docker and for Linux, macOS and Windows (the system is guessed from the browser), numbered steps with a copy button on each command, the MIT line and a link to the install guide.
+8. **Footer.** Lockup, link columns (Product, Docs, Project, with the MIT license) and the non-affiliation notice.
+
+**Themes.** Every colour is a CSS variable (`--c-*`), light by default and dark under `[data-theme="dark"]`. A script in the head sets the theme from the visitor's saved choice (`localStorage`, key `tether-theme`) or the system setting before the first paint, so the page never flashes. The agent marks drawn in black use the theme's ink. Axe with contrast runs in both themes.
+
+**Star count.** `scripts/fetch-stars.mjs` reads the repository's stars from GitHub when the site is built and writes `app/content/stars.json`; if GitHub cannot be reached it keeps the last count. A visitor's browser never contacts GitHub, so the site still makes no request to any other origin. The count is as of the last publish.
 
 ### 6.1 Layout
 
@@ -186,7 +193,7 @@ The cord is one SVG path from the start node to the ring. It is drawn over the w
 
 ### 6.3 Agent band
 
-A row of nine pills duplicated once and moved by `translateX(-50%)` over 48 s in a loop. The duplicate is `aria-hidden`. The band pauses on hover and on focus within it. With reduced motion, the band shows one copy and wraps. Its accessible name is "Supported agents", and each pill is a list item with the agent's name.
+Logos at 28 px with their names in a list drawn twice and moved by half its width, 48 s a loop, right to left. The edges fade out with a mask. Under `prefers-reduced-motion` it shows one wrapped static row. The caption pill carries `data-on-cord`, which the text-crossing test skips, because the cord passes behind its opaque background.
 
 ### 6.4 Feature illustrations
 
