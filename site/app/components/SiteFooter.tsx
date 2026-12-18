@@ -49,7 +49,7 @@ export function SiteFooter() {
         </div>
         <p className="m-0 border-t border-line pt-6 text-[13px] leading-relaxed text-quiet">
           Tether.ai is an independent project, not affiliated with or endorsed by Anthropic, OpenAI, Anysphere, Google,
-          GitHub, Microsoft or the OpenCode project. Their names and logos identify the agents Tether.ai works with.
+          GitHub, Microsoft or the OpenCode project. Their names and logos identify the agents Tether.ai works with. The sparkle icon in the home page title is by emiliolonardo_design, from the Noun Project.
         </p>
       </div>
     </footer>
