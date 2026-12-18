@@ -67,9 +67,10 @@ export default function Home() {
         onBlur={() => setFocusIn(false)}
         className="mx-auto flex max-w-[1200px] flex-col gap-16 px-5 pt-14 pb-28 md:px-10"
       >
-      <div className="relative z-2 grid items-end gap-14 min-[861px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div className="relative z-2 grid items-center gap-14 min-[1400px]:items-end min-[1400px]:pb-5 min-[861px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
         <RotatingTitle paused={focusIn} />
-        <div className="flex flex-col gap-6 pb-1.5">
+        {/* On wide screens the title sits at the bottom of the row and the text drops by half the height difference, so both are centred on the same line. */}
+        <div className="flex flex-col gap-6 min-[1400px]:translate-y-[35px]">
           <p className="m-0 text-[19px] leading-[1.6] text-body">
             Tether.ai puts every coding agent's conversations, skills and MCP servers in one app. Search, share, and move
             them between agents with one click.
