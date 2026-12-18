@@ -8,12 +8,20 @@ from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
-from tether.domain.operations import FileAction, GuardSpec, LiveStatus, Operation, WritePlan
+from tether.domain.operations import (
+    FileAction,
+    GuardSpec,
+    LiveStatus,
+    Operation,
+    PreviewItem,
+    VerifySpec,
+    WritePlan,
+)
 from tether.engine.executor import WriteLock, execute
 from tether.engine.files import ABSENT, state_of, written_path
 from tether.engine.guards import PlanRefused, check_plan
 from tether.engine.journal import Journal, new_id
-from tether.engine.snapshot import SnapshotError, SnapshotStore
+from tether.engine.snapshot import Manifest, SnapshotError, SnapshotStore, state_now
 
 NO_PROCESS_CHECK = "Running agents cannot be seen from here: only file age and lock files were checked."
 
@@ -88,6 +96,69 @@ class Engine:
                 self.clock(),
                 result={"paths": [str(action.path) for action in plan.actions], "notes": notes},
             )
+
+    def undo(self, op_id: str, *, force: bool = False) -> Operation:
+        """Put back what an applied operation changed (FR-SAFE-06).
+
+        Files that changed since are named and stop the undo, unless `force` says to go ahead. The undo is an
+        operation of its own, with its own snapshot, so it can be undone too.
+        """
+        with WriteLock(self.lock_path):
+            original = self.journal.get(op_id)
+            if original.status != "applied":
+                raise PlanRefused(
+                    "UNSUPPORTED", f"Only an applied change can be undone; this one is {original.status}."
+                )
+            try:
+                manifest = self.snapshots.load(op_id)
+            except SnapshotError:
+                raise PlanRefused(
+                    "NOT_FOUND", "The snapshot of this change is gone, so it can no longer be undone."
+                ) from None
+            changed = [
+                e.path for e in manifest.entries if e.sha256_after is not None and state_now(e) != e.sha256_after
+            ]
+            if changed and not force:
+                raise PlanRefused("HASH_CONFLICT", "These files changed since the change was made.", changed)
+            plan = self._undo_plan(original, manifest)
+            self.check(plan)
+            started = self.clock()
+            undo_id = new_id(started)
+            self.snapshots.take(undo_id, plan.actions, started)
+            self.journal.start(plan, started, op_id=undo_id, undo_of=op_id)
+            try:
+                self.snapshots.restore(op_id)
+                self.snapshots.record_after(undo_id)
+            except BaseException as error:
+                raise self._roll_back(undo_id, error) from error
+            done = self.journal.finish(
+                undo_id, "applied", self.clock(), result={"paths": [str(e.path) for e in manifest.entries]}
+            )
+            self.journal.mark_undone(op_id)
+            return done
+
+    def _undo_plan(self, original: Operation, manifest: Manifest) -> WritePlan:
+        """A plan that touches every path the undo will change, so that they are guarded and snapshotted."""
+        actions: list[FileAction] = []
+        for entry in manifest.entries:
+            if entry.kind == "sqlite":
+                actions.append(FileAction(kind="sqlite", path=entry.path, sql=[("SELECT 1", ())]))
+            elif entry.kind == "folder" or entry.made == "folder":
+                actions.append(FileAction(kind="mkdir", path=entry.path))
+            else:
+                actions.append(FileAction(kind="delete", path=entry.path, expected_hash=state_of(entry.path)))
+        return WritePlan(
+            id=f"undo-{original.id}",
+            kind="undo",
+            title=f"Undo: {original.plan.title}",
+            actions=actions,
+            guards=original.plan.guards,
+            verify=VerifySpec(),
+            preview=[PreviewItem(path=a.path, change="change", summary="Put back as it was") for a in actions],
+            warnings=original.plan.warnings,
+            projects=original.plan.projects,
+            created_at=self.clock(),
+        )
 
     def recover(self) -> list[Operation]:
         """At start-up, before the API opens: put back what a cut-off write changed (SDD 8.6)."""

@@ -81,7 +81,7 @@ class SnapshotStore:
     def record_after(self, op_id: str) -> Manifest:
         """Note how the write left each path, so that undo can tell whether it changed since."""
         manifest = self.load(op_id)
-        entries = [entry.model_copy(update={"sha256_after": _state_after(entry)}) for entry in manifest.entries]
+        entries = [entry.model_copy(update={"sha256_after": state_now(entry)}) for entry in manifest.entries]
         manifest = manifest.model_copy(update={"entries": entries})
         self._save(manifest)
         return manifest
@@ -207,7 +207,8 @@ def _blob_is_whole(blob: Path, entry: SnapshotEntry) -> bool:
         return False
 
 
-def _state_after(entry: SnapshotEntry) -> str | None:
+def state_now(entry: SnapshotEntry) -> str | None:
+    """How the entry's path is now, as `sha256_after` records it. None for folders: they hold other files too."""
     if entry.made == "folder" or (entry.kind == "folder" and entry.path.is_dir()):
         return None  # other files may come and go in a folder; its contents have entries of their own
     return sqlite_state(entry.path) if entry.kind == "sqlite" else state_of(entry.path)
