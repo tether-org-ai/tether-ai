@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.1.2](https://github.com/tether-org-ai/tether-ai/compare/v0.1.1...v0.1.2) (2026-12-18)
+
+
+### Features
+
+* **codex:** read Codex sessions, skills, MCP servers and accounts ([2a23aed](https://github.com/tether-org-ai/tether-ai/commit/2a23aed1346754e08fafa4e81fc4aa71cc4a2b6d))
+
+
+### Bug fixes
+
+* **accounts:** call only a Desktop account a Desktop account ([5283a4e](https://github.com/tether-org-ai/tether-ai/commit/5283a4e7cb84960ea4dbf5da57d4335afb7967a9))
+* **adapters:** warn on a newer agent version instead of switching it to read-only ([4d30cc9](https://github.com/tether-org-ai/tether-ai/commit/4d30cc9814fded563d9641701d5e6bc11920e871))
+* **build:** pin pnpm where pnpm --dir runs from ([713db24](https://github.com/tether-org-ai/tether-ai/commit/713db24238d349470b6b55194cc335c804aecb05))
+* **index:** create index.db readable by its owner only ([6bcc321](https://github.com/tether-org-ai/tether-ai/commit/6bcc321ee79a0d373dcc642e9fc8029598418b0e))
+* **settings:** hand the [[profiles]] folders to the adapters ([58c065d](https://github.com/tether-org-ai/tether-ai/commit/58c065d93db8f1c424ff532ab1a261352a543579))
+
+
+### Documentation
+
+* say that Codex is read, and mount ~/.codex in Compose ([077222c](https://github.com/tether-org-ai/tether-ai/commit/077222c3890084411887ba43488c7d440fa96496))
+
 ## [0.1.1](https://github.com/tether-org-ai/tether-ai/compare/v0.1.0...v0.1.1) (2026-12-17)
 
 
