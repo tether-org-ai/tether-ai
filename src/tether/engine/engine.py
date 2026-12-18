@@ -116,7 +116,6 @@ class Engine:
         with WriteLock(self.lock_path):
             original, manifest = self.check_undo(op_id, force=force)
             plan = self._undo_plan(original, manifest)
-            self.check(plan)
             started = self.clock()
             undo_id = new_id(started)
             self.snapshots.take(undo_id, plan.actions, started)
@@ -133,7 +132,8 @@ class Engine:
             return done
 
     def check_undo(self, op_id: str, *, force: bool = False) -> tuple[Operation, Manifest]:
-        """Why an operation cannot be undone, as PlanRefused; otherwise the operation and its snapshot."""
+        """Why an operation cannot be undone, as PlanRefused (files changed since, the agent in use, ...); otherwise the
+        operation and its snapshot."""
         try:
             original = self.journal.get(op_id)
         except JournalError:
@@ -149,6 +149,7 @@ class Engine:
         changed = [e.path for e in manifest.entries if e.sha256_after is not None and state_now(e) != e.sha256_after]
         if changed and not force:
             raise PlanRefused("HASH_CONFLICT", "These files changed since the change was made.", changed)
+        self.check(self._undo_plan(original, manifest))  # the agent must not be using the files either
         return original, manifest
 
     def _undo_plan(self, original: Operation, manifest: Manifest) -> WritePlan:

@@ -1,6 +1,8 @@
 """Delete a session and get it back (FR-SES-08, AC-6): the files return byte for byte and the session resumes."""
 
+import os
 import sqlite3
+import time
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
@@ -153,3 +155,47 @@ def test_a_codex_session_goes_with_its_name_and_its_database_row_and_comes_back(
         assert {p: b for p, b in files_of(home).items() if p != "state_5.sqlite"} == before
         assert sorted(r[0] for r in rows(state)) == sorted(sessions)
         assert api.client.get(f"/api/sessions/{item['key']}").status_code == 200
+
+
+def test_rename_changes_the_title_everywhere_and_undo_puts_the_bytes_back(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    before = tree(api.home)
+    item = a_session(api)
+
+    plan = api.client.post("/api/plans/rename", json={"session": item["key"], "title": "  A better\nname "})
+    assert plan.status_code == 200, plan.text
+    assert plan.json()["title"] == "Rename “A better name”"
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+
+    assert api.client.get(f"/api/sessions/{item['key']}").json()["title"] == "A better name"
+    (operation,) = api.client.get("/api/operations").json()["operations"]
+    assert wait(api, api.client.post(f"/api/operations/{operation['id']}/undo", json={}))["status"] == "done"
+    assert tree(api.home) == before
+    assert api.client.get(f"/api/sessions/{item['key']}").json()["title"] == item["title"]
+
+
+@pytest.mark.parametrize("title", ["", "   ", None, 7])
+def test_rename_needs_a_title(api_over_fixtures: Api, title: object) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+
+    response = api.client.post("/api/plans/rename", json={"session": a_session(api)["key"], "title": title})
+
+    assert (response.status_code, response.json()["code"]) == (422, "INVALID_REQUEST")
+
+
+def test_a_write_by_someone_else_after_ours_still_counts_as_the_agent_being_in_use(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    item = a_session(api)
+    plan = api.client.post("/api/plans/rename", json={"session": item["key"], "title": "Mine"}).json()
+    wait(api, api.client.post(f"/api/plans/{plan['id']}/apply"))
+    (operation,) = api.client.get("/api/operations").json()["operations"]
+    transcript = next(Path(p) for p in operation["paths"] if p.endswith(".jsonl"))
+    later = time.time() + 5
+    os.utime(transcript, (later, later))  # the agent wrote to it after Tether.ai did
+
+    response = api.client.post(f"/api/operations/{operation['id']}/undo", json={})
+
+    assert (response.status_code, response.json()["code"]) == (409, "LIVE_TARGET")

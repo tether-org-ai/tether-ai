@@ -4,7 +4,7 @@ import json
 import os
 import shlex
 import sqlite3
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -42,6 +42,24 @@ def _names_thread(line: bytes, native: str) -> bool:
     except ValueError:
         return False
     return isinstance(data, dict) and data.get("id") == native
+
+
+def _thread_has_name(database: Path, native: str) -> bool:
+    """Whether the thread's row has a `name` column to set (read only; anything unexpected says no)."""
+    if not database.is_file():
+        return False
+    try:
+        conn = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
+        try:
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(threads)")}
+            return (
+                "name" in columns
+                and conn.execute("SELECT 1 FROM threads WHERE id = ?", (native,)).fetchone() is not None
+            )
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False
 
 
 def _has_thread_row(database: Path, native: str) -> bool:
@@ -87,7 +105,9 @@ class Adapter:
     def is_live(self, profile: Profile) -> bool:
         return self.live_status(profile).live
 
-    def live_status(self, profile: Profile, *, in_container: bool = False, window: float = 10.0) -> LiveStatus:
+    def live_status(
+        self, profile: Profile, *, in_container: bool = False, window: float = 10.0, ignore: Collection[Path] = ()
+    ) -> LiveStatus:
         """The CLI and the desktop app share ~/.codex: the app's daemon writes its pid, and either may be running."""
         root = profile.root
         reasons: list[str] = []
@@ -105,7 +125,7 @@ class Adapter:
             *(path for path in (root / "history.jsonl",) if path.is_file()),
             *sorted(root.glob("*.sqlite-wal")),
         ]
-        if any_written_recently(recent, window=window):
+        if any_written_recently([p for p in recent if p not in ignore], window=window):
             reasons.append(f"a Codex file changed in the last {window:g} seconds")
         return LiveStatus(live=bool(reasons), reasons=reasons, process_check=running is not None)
 
@@ -168,6 +188,34 @@ class Adapter:
         if _has_thread_row(database, native):
             actions.append(
                 FileAction(kind="sqlite", path=database, sql=[("DELETE FROM threads WHERE id = ?", (native,))])
+            )
+        return actions
+
+    def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
+        """Append the new name to session_index.jsonl (the last line is the name) and set it in Codex's database too,
+        when the thread's row has a `name` (FR-SES-15)."""
+        root = next((p.root for p in self.detect() if p.id == meta.ref.profile_id), None)
+        if root is None:
+            raise KeyError(f"unknown profile {meta.ref.profile_id}")
+        index = root / "session_index.jsonl"
+        stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        record = {"id": meta.ref.native_id, "thread_name": title, "updated_at": stamp}
+        line = json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+        if index.is_file():
+            body = index.read_bytes()
+            if body and not body.endswith(b"\n"):
+                body += b"\n"
+            actions = [FileAction(kind="replace", path=index, content=body + line, expected_hash=state_of(index))]
+        else:
+            actions = [FileAction(kind="create", path=index, content=line)]
+        database = root / "state_5.sqlite"
+        if _thread_has_name(database, meta.ref.native_id):
+            actions.append(
+                FileAction(
+                    kind="sqlite",
+                    path=database,
+                    sql=[("UPDATE threads SET name = ? WHERE id = ?", (title, meta.ref.native_id))],
+                )
             )
         return actions
 

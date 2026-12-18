@@ -1,5 +1,6 @@
 """What deleting a Claude session takes away: its transcript, its sub-agent folder, and the Desktop pointers."""
 
+import json
 from collections.abc import Callable
 from pathlib import Path
 
@@ -43,3 +44,29 @@ def test_desktop_pointers_are_deleted_too(fixture_home: Callable[..., Path], tmp
     with_pointer = meta.model_copy(update={"sources": [*meta.sources, SessionSource(role="pointer", path=pointer)]})
 
     assert pointer in [a.path for a in adapter.plan_delete(with_pointer)]
+
+
+def test_rename_appends_one_record_and_keeps_every_original_byte(fixture_home: Callable[..., Path]) -> None:
+    adapter, meta = first_session(fixture_home("claude/2.1.339"))
+    transcript = meta.sources[0].path
+    original = transcript.read_bytes()
+
+    (action,) = adapter.plan_rename(meta, "A new name")
+
+    assert (action.kind, action.path) == ("replace", transcript)
+    assert action.content is not None
+    assert action.content.startswith(original)
+    added = action.content[len(original) :].decode()
+    assert json.loads(added) == {"type": "custom-title", "customTitle": "A new name", "sessionId": meta.ref.native_id}
+    assert added.endswith("\n")
+
+
+def test_rename_puts_a_missing_final_newline_before_the_record(fixture_home: Callable[..., Path]) -> None:
+    adapter, meta = first_session(fixture_home("claude/2.1.339"))
+    transcript = meta.sources[0].path
+    transcript.write_bytes(transcript.read_bytes().rstrip(b"\n"))
+
+    (action,) = adapter.plan_rename(meta, "x")
+
+    assert action.content is not None
+    assert [json.loads(line) for line in action.content.splitlines()][-1]["customTitle"] == "x"

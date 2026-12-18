@@ -245,12 +245,34 @@ class WriteService:
 
     def _live(self, guard: GuardSpec) -> LiveStatus:
         context = WriteContext(self.services)
+        window = float(self.services.settings.safety.live_window_seconds)
         return live_status_of(
             context.adapter(guard.agent),
             context.profile(guard.profile_id),
             in_container=os.environ.get("TETHER_CONTAINER") == "1",
-            window=float(self.services.settings.safety.live_window_seconds),
+            window=window,
+            ignore=self._own_recent_writes(window),
         )
+
+    def _own_recent_writes(self, window: float) -> set[Path]:
+        """Files Tether.ai wrote a moment ago and nobody has touched since: their fresh timestamp is ours, so it does
+        not mean the agent is in use. A file with a later timestamp than the end of our write was written by someone."""
+        now = self.clock()
+        mine: set[Path] = set()
+        with self._engine() as engine:
+            recent = engine.journal.history(10)
+        for operation in recent:
+            done = operation.finished_at
+            if operation.status != "applied" or done is None or (now - done).total_seconds() > window + 5:
+                continue
+            for name in operation.result.get("paths", []):
+                path = Path(name)
+                try:
+                    if path.stat().st_mtime <= done.timestamp() + 1:
+                        mine.add(path)
+                except OSError:
+                    continue
+        return mine
 
     def _verify(self, plan: WritePlan) -> list[str]:
         """Read the result back through the adapters and say what does not match the plan (FR-SAFE-05)."""
@@ -271,6 +293,8 @@ class WriteService:
                 problems.append(
                     f"session {check.ref.native_id} has {len(session.messages)} messages, not {check.messages}"
                 )
+            if check.title is not None and session.title != check.title:
+                problems.append(f"session {check.ref.native_id} is called {session.title!r}, not {check.title!r}")
             if check.block_types is not None:
                 counts: dict[str, int] = {}
                 for message in session.messages:

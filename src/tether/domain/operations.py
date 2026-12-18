@@ -94,6 +94,7 @@ class SessionCheck(Model):
     exists: bool = True
     messages: int | None = None
     block_types: dict[str, int] | None = None
+    title: str | None = None
 
 
 class VerifySpec(Model):

@@ -72,3 +72,47 @@ def test_a_database_without_the_row_or_the_table_is_left_alone(tmp_path: Path) -
         conn.commit()
 
     assert "sqlite" not in [a.kind for a in plan_for(tmp_path)]
+
+
+def rename_plan(tmp_path: Path, title: str) -> list[FileAction]:
+    adapter = adapter_for(tmp_path)
+    meta = next(m for m in adapter.list_sessions(only_profile(adapter)) if m.ref.native_id == SESSION)
+    return adapter.plan_rename(meta, title)
+
+
+def test_rename_appends_a_line_to_the_index_and_keeps_the_others(tmp_path: Path) -> None:
+    root = home_with_two(tmp_path)
+    before = (root / "session_index.jsonl").read_bytes()
+
+    (action,) = rename_plan(tmp_path, "New name")
+
+    assert (action.kind, action.path) == ("replace", root / "session_index.jsonl")
+    assert action.content is not None
+    assert action.content.startswith(before)
+    assert json.loads(action.content[len(before) :]) | {"updated_at": ""} == {
+        "id": SESSION,
+        "thread_name": "New name",
+        "updated_at": "",
+    }
+
+
+def test_rename_creates_the_index_when_there_is_none(tmp_path: Path) -> None:
+    root = home_with_two(tmp_path)
+    (root / "session_index.jsonl").unlink()
+
+    (action,) = rename_plan(tmp_path, "First")
+
+    assert (action.kind, action.path) == ("create", root / "session_index.jsonl")
+
+
+def test_rename_updates_the_name_in_codexs_database_when_the_row_has_one(tmp_path: Path) -> None:
+    root = home_with_two(tmp_path)
+    with closing(sqlite3.connect(root / "state_5.sqlite")) as conn:
+        conn.execute("CREATE TABLE threads (id TEXT PRIMARY KEY, name TEXT)")
+        conn.execute("INSERT INTO threads VALUES (?, 'old')", (SESSION,))
+        conn.commit()
+
+    actions = rename_plan(tmp_path, "New name")
+
+    (database,) = [a for a in actions if a.kind == "sqlite"]
+    assert database.sql == [("UPDATE threads SET name = ? WHERE id = ?", ("New name", SESSION))]

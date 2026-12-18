@@ -6,7 +6,7 @@ caches the result by fingerprint, so a transcript is scanned again only when its
 
 import json
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -180,9 +180,12 @@ def live_session_ids(root: Path) -> set[str]:
     return found
 
 
-def recently_written(root: Path, now: float | None = None, window: float = RECENT_SECONDS) -> bool:
-    """Any transcript changed within the last few seconds: something is probably writing to it."""
-    return any_written_recently(transcripts(root), now, window)
+def recently_written(
+    root: Path, now: float | None = None, window: float = RECENT_SECONDS, ignore: Collection[Path] = ()
+) -> bool:
+    """Any transcript changed within the last few seconds: something is probably writing to it. Transcripts in
+    `ignore` were last written by Tether.ai, so they do not count."""
+    return any_written_recently((p for p in transcripts(root) if p not in ignore), now, window)
 
 
 def claimed_pids(root: Path) -> list[int]:

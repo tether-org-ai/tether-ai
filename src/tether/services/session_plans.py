@@ -6,9 +6,10 @@ the check that runs after the write.
 """
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 
 from tether.adapters.base import SessionWriter
+from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import AGENT_NAMES
 from tether.domain.operations import FileAction, GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
 from tether.domain.session import SessionMeta
@@ -18,17 +19,17 @@ if TYPE_CHECKING:
     from tether.services.writes import PlanBuilder, WriteContext
 
 
-def _session_of(context: "WriteContext", params: dict[str, Any]) -> tuple[SessionMeta, SessionWriter]:
+def _session_of(context: "WriteContext", params: dict[str, Any], method: str) -> tuple[SessionMeta, SessionWriter]:
     key = params.get("session")
     if not isinstance(key, str) or not key:
         raise PlanRefused("INVALID_REQUEST", 'Say which session: {"session": <key>}.')
     meta = context.session(key)
     adapter = context.adapter(meta.ref.agent)
-    if not isinstance(adapter, SessionWriter):
+    if not callable(getattr(adapter, method, None)):
         raise PlanRefused(
             "UNSUPPORTED", f"{AGENT_NAMES.get(meta.ref.agent, meta.ref.agent)} sessions cannot be changed yet."
         )
-    return meta, adapter
+    return meta, cast(SessionWriter, adapter)
 
 
 def _guards(meta: SessionMeta) -> list[GuardSpec]:
@@ -54,7 +55,7 @@ def _preview(action: FileAction, retention_days: int) -> PreviewItem:
 
 
 def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
-    meta, adapter = _session_of(context, params)
+    meta, adapter = _session_of(context, params, "plan_delete")
     actions = adapter.plan_delete(meta)
     days = context.services.settings.safety.retention_days
     return WritePlan.model_validate(
@@ -71,6 +72,34 @@ def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     )
 
 
+def plan_rename(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
+    meta, adapter = _session_of(context, params, "plan_rename")
+    wanted = params.get("title")
+    title = clean_title(wanted) if isinstance(wanted, str) else ""
+    if not title:
+        raise PlanRefused("INVALID_REQUEST", 'Give the session a name: {"title": <text>}.')
+    actions = adapter.plan_rename(meta, title)
+    return WritePlan.model_validate(
+        {
+            "id": "",
+            "kind": "rename",
+            "title": f"Rename “{title}”",
+            "actions": actions,
+            "guards": _guards(meta),
+            "verify": VerifySpec(sessions=[SessionCheck(ref=meta.ref, title=title)]),
+            "preview": [
+                PreviewItem(
+                    path=a.path,
+                    change="create" if a.kind == "create" else "change",
+                    summary=f"Name the session “{title}”" if a.kind != "sqlite" else "Set the name in the agent's list",
+                )
+                for a in actions
+            ],
+            "created_at": meta.updated_at,
+        }
+    )
+
+
 def register(builders: "dict[str, PlanBuilder]") -> None:
-    table: dict[str, Callable[..., WritePlan]] = {"delete": plan_delete}
+    table: dict[str, Callable[..., WritePlan]] = {"delete": plan_delete, "rename": plan_rename}
     builders.update(table)
