@@ -80,6 +80,15 @@ class Journal:
         )
         return [_operation(row) for row in rows]
 
+    def find_ids(self, prefix: str, limit: int = 6) -> list[str]:
+        """Ids that start with `prefix` (any case), newest first."""
+        text = prefix.upper()
+        rows = self.conn.execute(
+            "SELECT id FROM operations WHERE substr(id, 1, ?) = ? ORDER BY started_at DESC, id DESC LIMIT ?",
+            (len(text), text, limit),
+        )
+        return [row[0] for row in rows]
+
     def unfinished(self) -> list[Operation]:
         rows = self.conn.execute(f"SELECT {_COLUMNS} FROM operations WHERE status = 'applying' ORDER BY id")  # noqa: S608
         return [_operation(row) for row in rows]

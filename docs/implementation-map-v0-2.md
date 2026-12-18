@@ -68,7 +68,7 @@ On 17 December the maintainer's Codex folder already held sessions from the desk
 |---|---|---|---|
 | 10.3.1 | [x] AC-1 to AC-5 on a fixture home with Claude and Codex | 🤖 | `make accept` passes |
 | 10.3.2 | [x] Compose mount for `~/.codex`, README agent table, quick start | 🤖 | `tests/test_docs.py` passes |
-| 10.3.3 | [ ] Release (D3) | 🧑 | the version is on PyPI and GHCR |
+| 10.3.3 | [x] Release (D3) | 🧑 | the version is on PyPI and GHCR |
 
 ## Tier 11 · Safety engine
 
@@ -104,9 +104,9 @@ Goal: one way to change files that ends either fully applied or byte for byte as
 
 Goal: preview, apply and undo, the same in every client (SDD 11.3, 12 and 13.4; NFR-USE-02).
 
-- 12.1 `/api/plans`, apply as a job on a queue of one, `/api/operations`, undo, the error codes, the `TETHER_ENABLE_WRITES` gate. Done when a test plan goes through preview, apply and undo over HTTP.
-- 12.2 CLI: confirmation, `--yes`, `--dry-run` (FR-SAFE-07), `history`, `undo`, exit codes 3 and 4.
-- 12.3 Web: the plan preview dialog with diffs and warnings, the History screen, the undo toast.
+- [x] 12.1 `/api/plans`, apply as a job on a queue of one, `/api/operations`, undo, the error codes, the `TETHER_ENABLE_WRITES` gate. Done when a test plan goes through preview, apply and undo over HTTP.
+- [x] 12.2 CLI: confirmation, `--yes`, `--dry-run` (FR-SAFE-07), `history`, `undo`, exit codes 3 and 4.
+- [x] 12.3 Web: the plan preview dialog with diffs and warnings, the History screen, the undo toast.
 
 ## Tier 13 · Session writes (Claude Code, Claude Desktop, Codex)
 

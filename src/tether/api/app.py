@@ -8,7 +8,7 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from tether import __version__
-from tether.api import accounts, errors, events, extensions, launch, search, security, sessions, system
+from tether.api import accounts, errors, events, extensions, launch, plans, search, security, sessions, system
 from tether.api import auth as auth_routes
 from tether.api.request_id import RequestIdMiddleware
 from tether.api.web import PACKAGED_WEB_DIST, mount_web_app
@@ -68,6 +68,10 @@ def create_app(
             given = build_services(settings)
             app.state.services = given
         history_db.migrate(given.data.history_db, __version__)
+        try:
+            given.writes.recover()  # put right any change a crash cut off (SDD 8.6)
+        except Exception as error:
+            log.error("recovery_failed", error=f"{type(error).__name__}: {error}")
         auth = AuthService(given)
         app.state.auth = auth
         home_url = display_url(given.settings.server.host, given.settings.server.port)
@@ -105,6 +109,8 @@ def create_app(
     app.include_router(search.router, prefix="/api")
     app.include_router(extensions.router, prefix="/api")
     app.include_router(accounts.router, prefix="/api")
+    app.include_router(plans.writes, prefix="/api")
+    app.include_router(plans.reads, prefix="/api")
     app.include_router(events.router, prefix="/api")
     if web_dist is not None and (web_dist / "index.html").is_file():
         mount_web_app(app, web_dist)

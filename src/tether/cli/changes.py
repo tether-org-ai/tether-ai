@@ -1,0 +1,168 @@
+"""`tether history` and `tether undo`, and the one way every writing command shows a plan and asks (SDD 12.2).
+
+A command that changes agent files builds a plan and passes it to `run_plan`. That prints the plan, stops at
+`--dry-run`, asks unless `--yes`, writes through the engine and tells how to undo. Exit codes: 3 when a guard stopped
+it (the agent is running, read-only mode, writes not switched on), 4 when a file changed since the plan was made.
+"""
+
+from typing import Annotated
+
+import typer
+
+from tether import __version__
+from tether.api.plans import operation_out, plan_out
+from tether.cli.output import (
+    EXIT_BLOCKED,
+    EXIT_CONFLICT,
+    EXIT_ERROR,
+    EXIT_USAGE,
+    JsonOption,
+    clean,
+    fail,
+    print_json,
+    print_table,
+    warn,
+)
+from tether.cli.world import open_services
+from tether.domain.operations import Operation, WritePlan
+from tether.engine.engine import WriteFailed
+from tether.engine.guards import PlanRefused
+from tether.infra import history_db
+from tether.services.container import Services
+
+CONFLICT_CODES = {"HASH_CONFLICT"}
+FAILED_CODES = {"NOT_FOUND", "UNSUPPORTED", "INTERNAL_ERROR", "VERIFY_FAILED"}
+
+Yes = Annotated[bool, typer.Option("--yes", "-y", help="Don't ask; apply it.")]
+DryRun = Annotated[bool, typer.Option("--dry-run", help="Show what would change and stop.")]
+
+
+def ready_services() -> Services:
+    """The services, with history.db at the current schema."""
+    services = open_services()
+    history_db.migrate(services.data.history_db, __version__)
+    return services
+
+
+def exit_code_for(code: str) -> int:
+    if code in CONFLICT_CODES:
+        return EXIT_CONFLICT
+    return EXIT_ERROR if code in FAILED_CODES else EXIT_BLOCKED
+
+
+def refused(error: PlanRefused, services: Services) -> None:
+    lines = [str(error), *(f"  {services.settings.shown(path)}" for path in error.paths)]
+    fail("\n".join(lines), exit_code_for(error.code))
+
+
+def require_writes(services: Services) -> None:
+    """Stop a command that changes files while writes are off (until 0.2.0) or the server is read-only."""
+    if services.settings.read_only:
+        fail("Tether.ai is in read-only mode (TETHER_READ_ONLY), so it makes no changes.", EXIT_BLOCKED)
+    if not services.settings.enable_writes:
+        fail("Changing agent files is not switched on yet. Set TETHER_ENABLE_WRITES=1 to try it.", EXIT_BLOCKED)
+
+
+def show_plan(plan: WritePlan, services: Services) -> None:
+    typer.echo(clean(plan.title))
+    out = plan_out(plan, services.settings)
+    print_table(None, ["Change", "File", "What"], [(i.change, i.path, i.summary) for i in out.preview])
+    for warning in out.warnings:
+        warn(f"Warning: {warning}")
+
+
+def run_plan(services: Services, plan: WritePlan, *, yes: bool, dry_run: bool, as_json: bool) -> Operation | None:
+    """Show `plan`, then apply it unless `--dry-run` or the person says no. Returns the operation, or None."""
+    require_writes(services)
+    if as_json and not (yes or dry_run):
+        fail("--json needs --yes or --dry-run, because a question cannot be answered in a pipe.", EXIT_USAGE)
+    try:
+        services.writes.check(plan)
+    except PlanRefused as error:
+        refused(error, services)
+    if as_json:
+        if dry_run:
+            print_json({"plan": plan_out(plan, services.settings), "applied": False})
+            return None
+    else:
+        show_plan(plan, services)
+    if dry_run:
+        typer.echo("Dry run: nothing was changed.")
+        return None
+    if not yes and not typer.confirm("Apply this change?", default=False):
+        typer.echo("Cancelled. Nothing was changed.")
+        raise typer.Exit(EXIT_ERROR)
+    try:
+        operation = services.writes.apply_now(plan)
+    except PlanRefused as error:
+        refused(error, services)
+    except WriteFailed as error:
+        fail(f"{error} Everything was put back as it was.", EXIT_ERROR)
+    if as_json:
+        print_json({"operation": operation_out(operation, True, services.settings), "applied": True})
+    else:
+        typer.echo(f"Done. To undo it: tether undo {operation.id}")
+    return operation
+
+
+def history(
+    limit: Annotated[int, typer.Option(help="How many changes to show.")] = 20, as_json: JsonOption = False
+) -> None:
+    """The changes Tether.ai made to your agents' files, newest first."""
+    services = ready_services()
+    changes = services.writes.history(max(1, min(limit, 200)), 0)
+    if as_json:
+        print_json({"operations": [operation_out(op, undoable, services.settings) for op, undoable in changes]})
+        return
+    if not changes:
+        typer.echo("No changes yet.")
+        return
+    print_table(
+        None,
+        ["Id", "When", "Status", "Change"],
+        [(op.id, op.started_at.astimezone().strftime("%Y-%m-%d %H:%M"), op.status, op.plan.title) for op, _ in changes],
+    )
+
+
+def undo(
+    change: Annotated[str, typer.Argument(help="A change id from `tether history`, the start of one, or `last`.")],
+    force: Annotated[
+        bool, typer.Option("--force", help="Undo although files changed since; they are put back.")
+    ] = False,
+    yes: Yes = False,
+    dry_run: DryRun = False,
+    as_json: JsonOption = False,
+) -> None:
+    """Put back what a change altered."""
+    services = ready_services()
+    require_writes(services)
+    if as_json and not (yes or dry_run):
+        fail("--json needs --yes or --dry-run, because a question cannot be answered in a pipe.", EXIT_USAGE)
+    try:
+        op_id = services.writes.find_operation(change)
+        original = services.writes.check_undo(op_id, force=force)
+    except PlanRefused as error:
+        refused(error, services)
+    paths = [services.settings.shown(item.path) for item in original.plan.preview]
+    if as_json and dry_run:
+        print_json({"undo": operation_out(original, True, services.settings), "applied": False})
+        return
+    if not as_json:
+        typer.echo(f"Undo: {clean(original.plan.title)}")
+        print_table(None, ["Put back"], [(path,) for path in paths])
+    if dry_run:
+        typer.echo("Dry run: nothing was changed.")
+        return
+    if not yes and not typer.confirm("Undo this change?", default=False):
+        typer.echo("Cancelled. Nothing was changed.")
+        raise typer.Exit(EXIT_ERROR)
+    try:
+        done = services.writes.undo_now(op_id, force=force)
+    except PlanRefused as error:
+        refused(error, services)
+    except WriteFailed as error:
+        fail(f"{error} Everything was put back as it was.", EXIT_ERROR)
+    if as_json:
+        print_json({"operation": operation_out(done, True, services.settings), "applied": True})
+    else:
+        typer.echo("Done. It is back as it was.")

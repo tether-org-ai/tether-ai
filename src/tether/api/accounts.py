@@ -120,6 +120,7 @@ class JobOut(BaseModel):
     message: str
     result: Any = None
     error: str | None
+    error_code: str | None = None
     created_at: datetime
     finished_at: datetime | None
 
@@ -133,6 +134,7 @@ def job_out(job: Job) -> JobOut:
         message=job.message,
         result=job.result,
         error=job.error,
+        error_code=job.error_code,
         created_at=job.created_at,
         finished_at=job.finished_at,
     )

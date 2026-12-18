@@ -839,6 +839,9 @@ Errors use RFC 9457 `application/problem+json` with a stable `code`:
 | `PLAN_EXPIRED`     | 410  | Plan is older than 10 minutes; build it again                       |
 | `UNSUPPORTED`      | 422  | The adapter lacks the capability, or the transport is not supported |
 | `READ_ONLY_MODE`   | 403  | Server started with `--read-only`                                   |
+| `WRITES_DISABLED`  | 403  | Writes are not switched on (`TETHER_ENABLE_WRITES=1`, until 0.2.0)  |
+| `PATH_NOT_ALLOWED` | 403  | The plan touches a file outside the agents' folders and the data folder |
+| `WRITE_LOCK_BUSY`  | 409  | Another change is being written (the server's or the CLI's)         |
 | `VERIFY_FAILED`    | 500  | Write rolled back after the verify step                             |
 
 ## 12. CLI design

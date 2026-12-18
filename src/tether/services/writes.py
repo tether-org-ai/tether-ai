@@ -1,0 +1,263 @@
+"""Plans and changes (SDD 8, 11.3): build a plan, keep it for ten minutes, apply it as a job, list and undo changes.
+
+Adapters and the features of Tiers 13 to 17 register a *builder* per kind of plan. A builder turns the request into a
+WritePlan and writes nothing. Everything after that is the same for every kind: the guards, the snapshot, the write,
+the check and the journal all live in the engine, which is the only code that changes an agent's files.
+"""
+
+import os
+import re
+import threading
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from tether.adapters.base import AgentAdapter, live_status_of
+from tether.domain.identity import AGENT_NAMES, Profile
+from tether.domain.operations import GuardSpec, LiveStatus, Operation, WritePlan
+from tether.engine.engine import Engine
+from tether.engine.executor import WriteLockBusy
+from tether.engine.guards import PlanRefused
+from tether.engine.journal import Journal, new_id
+from tether.engine.snapshot import SnapshotStore
+from tether.services.jobs import Job, JobContext
+
+if TYPE_CHECKING:
+    from tether.services.container import Services
+
+STALE_AFTER_S = 3600
+"""A plan nobody applied is forgotten an hour after it was made (it stops being usable after ten minutes)."""
+
+
+class WriteContext:
+    """What a plan builder may look at: the profiles on this machine and the adapters that serve them."""
+
+    def __init__(self, services: "Services") -> None:
+        self.services = services
+
+    def adapter(self, agent: str) -> AgentAdapter:
+        loaded = self.services.registry.get(agent)
+        if loaded is None:
+            raise PlanRefused("UNSUPPORTED", f"{AGENT_NAMES.get(agent, agent)} is not available here.")
+        return loaded.adapter
+
+    def profiles(self) -> list[Profile]:
+        found: list[Profile] = []
+        for loaded in self.services.registry.adapters.values():
+            found.extend(loaded.adapter.detect())
+        return found
+
+    def profile(self, profile_id: str) -> Profile:
+        for profile in self.profiles():
+            if profile.id == profile_id:
+                return profile
+        raise PlanRefused("NOT_FOUND", f"There is no profile {profile_id!r}.")
+
+    def root_of(self, profile_id: str) -> Path:
+        return self.profile(profile_id).root
+
+
+PlanBuilder = Callable[[WriteContext, dict[str, Any]], WritePlan]
+
+
+class WriteService:
+    def __init__(self, services: "Services", clock: Callable[[], datetime] = lambda: datetime.now(UTC)) -> None:
+        self.services = services
+        self.clock = clock
+        self.builders: dict[str, PlanBuilder] = {}
+        self._plans: dict[str, WritePlan] = {}
+        self._lock = threading.Lock()
+
+    # --- plans -----------------------------------------------------------------------------------
+
+    def build(self, kind: str, params: dict[str, Any]) -> WritePlan:
+        """A plan for the request, checked and kept for ten minutes. Nothing is written."""
+        builder = self.builders.get(kind)
+        if builder is None:
+            raise PlanRefused("UNSUPPORTED", f"Tether.ai cannot plan a {kind!r} change.")
+        now = self.clock()
+        plan = builder(WriteContext(self.services), params).model_copy(update={"id": new_id(now), "created_at": now})
+        plan = plan.with_warnings(*self._version_warnings(plan))
+        try:
+            with self._engine() as engine:
+                plan = plan.with_warnings(*engine.check(plan))
+        except PlanRefused as refused:
+            if refused.code != "LIVE_TARGET":
+                raise
+            plan = plan.with_warnings(f"{refused} Close it before you apply this.")
+        with self._lock:
+            self._forget_stale(now)
+            self._plans[plan.id] = plan
+        return plan
+
+    def plan(self, plan_id: str) -> WritePlan:
+        with self._lock:
+            found = self._plans.get(plan_id)
+        if found is None:
+            raise PlanRefused("NOT_FOUND", "There is no plan with this id. Plans are forgotten after a while.")
+        if found.expired(self.clock()):
+            raise PlanRefused("PLAN_EXPIRED", "This plan is older than 10 minutes. Build it again.")
+        return found
+
+    def _forget_stale(self, now: datetime) -> None:
+        for plan_id in [i for i, p in self._plans.items() if (now - p.created_at).total_seconds() > STALE_AFTER_S]:
+            del self._plans[plan_id]
+
+    def _version_warnings(self, plan: WritePlan) -> list[str]:
+        """A newer, older or unreadable agent version warns and blocks nothing; the user decides (D1, ADR-15)."""
+        warnings: list[str] = []
+        for agent in dict.fromkeys(guard.agent for guard in plan.guards):
+            gate = self.services.gates.get(agent)
+            if gate is not None and gate.status != "tested" and gate.message:
+                warnings.append(f"{AGENT_NAMES.get(agent, agent)}: {gate.message}")
+        return warnings
+
+    # --- apply and undo --------------------------------------------------------------------------
+
+    def apply(self, plan_id: str) -> Job:
+        """Check the plan now, so a refusal answers the request, then write it on the queue of one."""
+        plan = self.plan(plan_id)
+        with self._engine() as engine:
+            engine.check(plan)
+
+        def run(_context: JobContext) -> dict[str, Any]:
+            operation = self.apply_now(plan)
+            return {"operation_id": operation.id, "status": operation.status}
+
+        return self.services.jobs.submit("apply", run, write=True)
+
+    def check(self, plan: WritePlan) -> None:
+        """Run the guards now. Raises PlanRefused."""
+        with self._engine() as engine:
+            engine.check(plan)
+
+    def apply_now(self, plan: WritePlan) -> Operation:
+        """Write the plan in this thread (the job and the CLI both end up here)."""
+        with self._engine() as engine:
+            try:
+                operation = engine.apply(plan)
+            except WriteLockBusy as busy:
+                raise PlanRefused("WRITE_LOCK_BUSY", str(busy)) from None
+        with self._lock:
+            self._plans.pop(plan.id, None)
+        return operation
+
+    def undo_now(self, op_id: str, *, force: bool = False) -> Operation:
+        with self._engine() as engine:
+            try:
+                return engine.undo(op_id, force=force)
+            except WriteLockBusy as busy:
+                raise PlanRefused("WRITE_LOCK_BUSY", str(busy)) from None
+
+    def find_operation(self, text: str) -> str:
+        """A full id from `last` (the newest change that is still applied) or from the start of an id."""
+        with self._engine() as engine:
+            if text.strip().lower() == "last":
+                for operation in engine.journal.history(200):
+                    if operation.status == "applied":
+                        return operation.id
+                raise PlanRefused("NOT_FOUND", "There is no change to undo.")
+            if not re.fullmatch(r"[0-9A-Za-z]{6,26}", text.strip()):
+                raise PlanRefused("NOT_FOUND", f"{text!r} is not a change id: use `last` or 6 or more of its letters.")
+            found = engine.journal.find_ids(text.strip())
+        if not found:
+            raise PlanRefused("NOT_FOUND", f"No change starts with {text!r}.")
+        if len(found) > 1:
+            raise PlanRefused("UNSUPPORTED", f"{text!r} matches more than one change. Give more characters.")
+        return found[0]
+
+    def check_undo(self, op_id: str, *, force: bool = False) -> Operation:
+        """The operation, if it can be undone now; otherwise PlanRefused says why (and which files changed)."""
+        with self._engine() as engine:
+            original, _manifest = engine.check_undo(op_id, force=force)
+        return original
+
+    def undo(self, op_id: str, *, force: bool = False) -> Job:
+        self.check_undo(op_id, force=force)
+
+        def run(_context: JobContext) -> dict[str, Any]:
+            operation = self.undo_now(op_id, force=force)
+            return {"operation_id": operation.id, "status": operation.status}
+
+        return self.services.jobs.submit("undo", run, write=True)
+
+    def history(self, limit: int = 50, offset: int = 0) -> list[tuple[Operation, bool]]:
+        """Changes, newest first, each with whether it can still be undone (it is applied and its snapshot is kept)."""
+        snapshots = SnapshotStore(self.services.data.snapshots)
+        with self._engine() as engine:
+            return [
+                (op, op.status == "applied" and snapshots.folder(op.id).is_dir())
+                for op in engine.journal.history(limit, offset)
+            ]
+
+    def recover(self) -> list[Operation]:
+        """Put right any change a crash cut off (SDD 8.6). Run at start-up."""
+        with self._engine() as engine:
+            return engine.recover()
+
+    # --- the engine ------------------------------------------------------------------------------
+
+    @contextmanager
+    def _engine(self) -> Iterator[Engine]:
+        with self.services.history() as conn:
+            data = self.services.data
+            roots = [profile.root for profile in WriteContext(self.services).profiles()]
+            yield Engine(
+                journal=Journal(conn),
+                snapshots=SnapshotStore(data.snapshots),
+                lock_path=data.root / "run" / "write.lock",
+                roots=[*roots, data.root],
+                live=self._live,
+                verify=self._verify,
+                read_only=self.services.settings.read_only,
+                clock=self.clock,
+            )
+
+    def _live(self, guard: GuardSpec) -> LiveStatus:
+        context = WriteContext(self.services)
+        return live_status_of(
+            context.adapter(guard.agent),
+            context.profile(guard.profile_id),
+            in_container=os.environ.get("TETHER_CONTAINER") == "1",
+            window=float(self.services.settings.safety.live_window_seconds),
+        )
+
+    def _verify(self, plan: WritePlan) -> list[str]:
+        """Read the result back through the adapters and say what does not match the plan (FR-SAFE-05)."""
+        context = WriteContext(self.services)
+        problems: list[str] = []
+        for check in plan.verify.sessions:
+            adapter = context.adapter(check.ref.agent)
+            try:
+                session = adapter.read_session(check.ref)
+            except Exception as error:
+                if check.exists:
+                    problems.append(f"session {check.ref.native_id} cannot be read ({type(error).__name__})")
+                continue
+            if not check.exists:
+                problems.append(f"session {check.ref.native_id} is still there")
+                continue
+            if check.messages is not None and len(session.messages) != check.messages:
+                problems.append(
+                    f"session {check.ref.native_id} has {len(session.messages)} messages, not {check.messages}"
+                )
+            if check.block_types is not None:
+                counts: dict[str, int] = {}
+                for message in session.messages:
+                    for block in message.blocks:
+                        counts[block.type] = counts.get(block.type, 0) + 1
+                if counts != check.block_types:
+                    problems.append(f"session {check.ref.native_id} has other kinds of content than planned")
+        for guard in plan.verify.configs:
+            adapter = context.adapter(guard.agent)
+            profile = context.profile(guard.profile_id)
+            try:
+                adapter.list_skills(profile)
+                adapter.read_mcp(profile)
+            except Exception as error:
+                problems.append(
+                    f"{guard.profile_id} no longer reads its skills and MCP servers ({type(error).__name__})"
+                )
+        return problems

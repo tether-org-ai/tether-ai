@@ -2,8 +2,14 @@ import { createContext, useContext } from "react";
 
 export type Tone = "info" | "error";
 
+/** A button on a toast, such as "Undo". The toast stays longer, so there is time to press it. */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
+}
+
 export interface Toasts {
-  show: (text: string, tone?: Tone) => void;
+  show: (text: string, tone?: Tone, action?: ToastAction) => void;
 }
 
 export const ToastContext = createContext<Toasts | null>(null);

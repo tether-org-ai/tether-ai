@@ -44,6 +44,15 @@ describe("toApiError", () => {
     expect(toApiError(500, {}).fieldErrors).toEqual({});
   });
 
+  it("reads the files a refused change names, and ignores anything else in errors", () => {
+    const error = toApiError(409, {
+      code: "HASH_CONFLICT",
+      errors: [{ path: "/a/one" }, { loc: ["body", "x"], message: "no" }, null, { path: 7 }, { path: "/a/two" }],
+    });
+    expect(error.files).toEqual(["/a/one", "/a/two"]);
+    expect(toApiError(500, "nope").files).toEqual([]);
+  });
+
   it("ignores a Retry-After that is not a positive number", () => {
     expect(toApiError(429, {}, new Response(null, { headers: { "retry-after": "soon" } })).retryAfter).toBeUndefined();
     expect(toApiError(429, {}, new Response(null, { headers: { "retry-after": "0" } })).retryAfter).toBeUndefined();

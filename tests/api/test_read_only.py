@@ -8,7 +8,8 @@ from fastapi.testclient import TestClient
 from tether.adapters.registry import Registry
 from tether.api.app import create_app
 from tether.api.errors import PROBLEM_JSON
-from tether.api.readonly import write_looking_routes, write_router
+from tether.api.readonly import write_looking_routes
+from tether.infra import history_db
 from tether.infra.settings import Settings
 from tether.services.container import build_services
 
@@ -16,33 +17,36 @@ pytestmark = pytest.mark.usefixtures("gate_open")
 
 
 def make_app(tmp_path: Path, *, read_only: bool) -> TestClient:
-    settings = Settings(home=tmp_path / "h", read_only=read_only)
-    app = create_app(web_dist=None, services=build_services(settings, Registry()), start_background=False)
-    writes = write_router()
-    writes.add_api_route("/plans/{kind}", lambda kind: {"planned": kind}, methods=["POST"])
-    writes.add_api_route("/plans/{plan_id}/apply", lambda plan_id: {"applied": plan_id}, methods=["POST"])
-    writes.add_api_route("/operations/{op}/undo", lambda op: {"undone": op}, methods=["POST"])
+    settings = Settings(home=tmp_path / "h", read_only=read_only, enable_writes=True)
+    services = build_services(settings, Registry())
+    history_db.migrate(services.data.history_db, "0.0.0")
+    app = create_app(web_dist=None, services=services, start_background=False)
     reads = APIRouter()
     reads.add_api_route("/probe-read", lambda: {"read": True}, methods=["GET"])
-    app.include_router(writes, prefix="/api")
     app.include_router(reads, prefix="/api")
     return TestClient(app, base_url="http://localhost")
 
 
-WRITES = [("/api/plans/delete", "planned"), ("/api/plans/p1/apply", "applied"), ("/api/operations/o1/undo", "undone")]
+WRITES = [
+    ("/api/plans/delete", "UNSUPPORTED"),
+    ("/api/plans/p1/apply", "NOT_FOUND"),
+    ("/api/operations/o1/undo", "NOT_FOUND"),
+]
 
 
-@pytest.mark.parametrize(("path", "key"), WRITES)
-def test_write_routes_answer_403_in_read_only_mode(tmp_path: Path, path: str, key: str) -> None:
+@pytest.mark.parametrize(("path", "_answer"), WRITES)
+def test_write_routes_answer_403_in_read_only_mode(tmp_path: Path, path: str, _answer: str) -> None:
     response = make_app(tmp_path, read_only=True).post(path)
     assert response.status_code == 403
     assert response.headers["content-type"].startswith(PROBLEM_JSON)
     assert response.json()["code"] == "READ_ONLY_MODE"
 
 
-@pytest.mark.parametrize(("path", "key"), WRITES)
-def test_write_routes_work_when_the_server_is_not_read_only(tmp_path: Path, path: str, key: str) -> None:
-    assert key in make_app(tmp_path, read_only=False).post(path).json()
+@pytest.mark.parametrize(("path", "answer"), WRITES)
+def test_write_routes_reach_their_handler_when_the_server_is_not_read_only(
+    tmp_path: Path, path: str, answer: str
+) -> None:
+    assert make_app(tmp_path, read_only=False).post(path).json()["code"] == answer
 
 
 def test_reads_work_in_read_only_mode(tmp_path: Path) -> None:
@@ -66,7 +70,8 @@ def not_blocked(client: TestClient) -> list[str]:
 def test_every_write_looking_route_in_the_route_table_is_blocked(tmp_path: Path) -> None:
     client = make_app(tmp_path, read_only=True)
     assert write_looking_routes(client.app) == [  # type: ignore[arg-type]
-        ("POST", "/api/operations/{op}/undo"),
+        ("GET", "/api/plans/{plan_id}"),
+        ("POST", "/api/operations/{operation_id}/undo"),
         ("POST", "/api/plans/{kind}"),
         ("POST", "/api/plans/{plan_id}/apply"),
     ]
@@ -88,9 +93,3 @@ def test_the_check_catches_a_write_route_declared_on_a_plain_router(tmp_path: Pa
         "POST /api/plans/{kind}/preview",
         "POST /api/sessions/{key}/share",
     ]
-
-
-def test_the_real_app_has_no_write_routes_in_this_release(tmp_path: Path) -> None:
-    settings = Settings(home=tmp_path / "h", read_only=True)
-    app = create_app(web_dist=None, services=build_services(settings, Registry()), start_background=False)
-    assert write_looking_routes(app) == []
