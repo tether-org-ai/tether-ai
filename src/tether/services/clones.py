@@ -4,6 +4,7 @@ Tether.ai only reads the repository: remotes from `.git/config`, and `git cat-fi
 commits. It never runs fetch, checkout or anything else that changes it; the screen shows the command to run."""
 
 import re
+import shlex
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -108,16 +109,16 @@ def commit_state(folder: Path, repo: RepoInfo) -> CloneState:
     dirty = bool(_git(folder, "status", "--porcelain"))
     base: dict[str, Any] = {"path": folder, "branch": branch, "head": head, "dirty": dirty}
     if _git(folder, "cat-file", "-e", f"{repo.commit}^{{commit}}") is None:
-        short = repo.commit[:10]
-        return CloneState(
-            **base, state="missing", command=f"git -C {folder} fetch origin && git -C {folder} checkout {short}"
-        )
+        fetch = shlex.join(["git", "-C", str(folder), "fetch", "origin"])
+        checkout = shlex.join(["git", "-C", str(folder), "checkout", repo.commit[:10]])
+        return CloneState(**base, state="missing", command=f"{fetch} && {checkout}")
     if head == repo.commit:
         return CloneState(**base, state="same")
     shared_is_ancestor = _git(folder, "merge-base", "--is-ancestor", repo.commit, head) is not None
     head_is_ancestor = _git(folder, "merge-base", "--is-ancestor", head, repo.commit) is not None
     state: CommitState = "ahead" if shared_is_ancestor else "behind" if head_is_ancestor else "diverged"
-    return CloneState(**base, state=state, command=f"git -C {folder} checkout {repo.commit[:10]}")
+    checkout = shlex.join(["git", "-C", str(folder), "checkout", repo.commit[:10]])
+    return CloneState(**base, state=state, command=checkout)
 
 
 def _swap(value: Any, pattern: re.Pattern[str], new: str) -> Any:

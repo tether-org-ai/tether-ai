@@ -107,3 +107,37 @@ def test_paths_move_to_the_local_clone_without_touching_a_longer_name() -> None:
     assert block.text == "edited /work/api/src/x.py and /home/dana/api2/y.py, see ~/home/dana/api"
     assert moved.messages[0].native is not None
     assert moved.messages[0].native.data == {"cwd": "/work/api", "other": "/home/dana/api2/x"}
+
+
+def test_the_commands_shown_to_the_person_are_quoted_for_a_folder_with_odd_characters(tmp_path: Path) -> None:
+    sharer = make_repo(tmp_path / "sharer", "https://github.com/acme/x.git")
+    shared = repo_info(sharer)
+    assert shared is not None
+    odd = tmp_path / "my work; touch pwned"
+    subprocess.run(["git", "clone", "-q", str(sharer), str(odd)], check=True)  # noqa: S603, S607
+    git(sharer, "commit", "-q", "--allow-empty", "-m", "newer")
+    newer = repo_info(sharer)
+    assert newer is not None
+
+    state = clones.commit_state(odd, newer)
+
+    assert state.command is not None
+    assert f"'{odd}'" in state.command
+
+
+def test_a_repository_cannot_run_a_program_through_its_own_config(tmp_path: Path) -> None:
+    repo = make_repo(tmp_path / "evil", "https://github.com/acme/x.git")
+    marker = tmp_path / "ran"
+    git(repo, "config", "core.fsmonitor", f"touch {marker}")
+    shared = repo_info(repo)
+
+    assert shared is not None
+    assert not marker.exists()
+
+
+def test_a_commit_that_is_not_a_hash_is_refused_when_the_manifest_is_read() -> None:
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError):
+        RepoInfo(remote_url="u", remote_key="k", commit="--upload-pack=touch x")

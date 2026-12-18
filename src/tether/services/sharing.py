@@ -66,10 +66,26 @@ def strip_credentials(url: str) -> str:
 
 
 def _git(cwd: Path, *args: str) -> str | None:
-    """One read-only git command; None when it fails. Never prompts, never takes the repository's lock."""
+    """One read-only git command; None when it fails. Never prompts, never takes the repository's lock, and never
+    runs a program a repository's own config names: the folder may be a clone someone else made, and `core.fsmonitor`,
+    hooks and the pager would run code from it."""
     try:
         done = subprocess.run(  # noqa: S603 - fixed arguments, no shell
-            ["git", "--no-optional-locks", "-C", str(cwd), *args],  # noqa: S607
+            [  # noqa: S607
+                "git",
+                "--no-optional-locks",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "core.pager=cat",
+                "-c",
+                "protocol.ext.allow=never",
+                "-C",
+                str(cwd),
+                *args,
+            ],
             capture_output=True,
             text=True,
             timeout=GIT_TIMEOUT,

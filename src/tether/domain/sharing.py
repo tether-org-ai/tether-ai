@@ -3,6 +3,8 @@
 from datetime import datetime
 from typing import Literal
 
+from pydantic import Field
+
 from tether.domain.base import Model
 from tether.domain.uir import UIRSource
 
@@ -18,7 +20,8 @@ class RepoInfo(Model):
     remote_key: str
     """Normalised: `github.com/acme/billing-api`."""
     branch: str | None = None
-    commit: str
+    commit: str = Field(pattern=r"^[0-9a-f]{40}([0-9a-f]{24})?$")
+    """A full SHA-1 or SHA-256 hash. A package is a file from outside, and this value ends up in git commands."""
     dirty: bool = False
 
 
