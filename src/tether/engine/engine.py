@@ -1,0 +1,143 @@
+"""The write engine (SDD 8): guards, snapshot, apply, verify, and either a journaled result or a restored disk.
+
+It is the only code that changes an agent's files. A guard failure stops it before anything is touched. A failure
+while applying or checking restores every file from the snapshot. A crash is recovered at the next start.
+"""
+
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+
+from tether.domain.operations import FileAction, GuardSpec, LiveStatus, Operation, WritePlan
+from tether.engine.executor import WriteLock, execute
+from tether.engine.files import ABSENT, state_of, written_path
+from tether.engine.guards import PlanRefused, check_plan
+from tether.engine.journal import Journal, new_id
+from tether.engine.snapshot import SnapshotError, SnapshotStore
+
+NO_PROCESS_CHECK = "Running agents cannot be seen from here: only file age and lock files were checked."
+
+
+class WriteFailed(RuntimeError):
+    """A write failed after it started. Every file was put back, unless the operation says it is `failed`."""
+
+    def __init__(self, code: str, message: str, operation: Operation | None = None) -> None:
+        super().__init__(message)
+        self.code = code
+        self.operation = operation
+
+
+class _CheckFailed(RuntimeError):
+    """The result did not read back as the plan expected."""
+
+
+class Engine:
+    def __init__(
+        self,
+        *,
+        journal: Journal,
+        snapshots: SnapshotStore,
+        lock_path: Path,
+        roots: Sequence[Path],
+        live: Callable[[GuardSpec], LiveStatus],
+        verify: Callable[[WritePlan], list[str]],
+        read_only: bool = False,
+        clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+    ) -> None:
+        self.journal = journal
+        self.snapshots = snapshots
+        self.lock_path = lock_path
+        self.roots = list(roots)
+        self.live = live
+        self.verify = verify
+        """Reads the result back through the adapters and returns what does not match the plan."""
+        self.read_only = read_only
+        self.clock = clock
+
+    def check(self, plan: WritePlan) -> list[str]:
+        """Run every guard. Raises PlanRefused; otherwise returns notes for the preview."""
+        check_plan(plan, roots=self.roots, read_only=self.read_only, now=self.clock())
+        notes: list[str] = []
+        for guard in plan.guards:
+            status = self.live(guard)
+            if status.live:
+                raise PlanRefused("LIVE_TARGET", f"{guard.agent} is in use: {'; '.join(status.reasons)}")
+            if not status.process_check and NO_PROCESS_CHECK not in notes:
+                notes.append(NO_PROCESS_CHECK)
+        return notes
+
+    def apply(self, plan: WritePlan, *, undo_of: str | None = None) -> Operation:
+        with WriteLock(self.lock_path):
+            notes = self.check(plan)  # again, now that no other writer can run
+            started = self.clock()
+            op_id = new_id(started)
+            self.snapshots.take(op_id, plan.actions, started)
+            self.journal.start(plan, started, op_id=op_id, undo_of=undo_of)
+            try:
+                for action in plan.actions:
+                    execute(action)
+                self.snapshots.record_after(op_id)
+                problems = [*_not_as_planned(plan.actions), *self.verify(plan)]
+                if problems:
+                    raise _CheckFailed("; ".join(problems))
+            except BaseException as error:
+                raise self._roll_back(op_id, error) from error
+            return self.journal.finish(
+                op_id,
+                "applied",
+                self.clock(),
+                result={"paths": [str(action.path) for action in plan.actions], "notes": notes},
+            )
+
+    def recover(self) -> list[Operation]:
+        """At start-up, before the API opens: put back what a cut-off write changed (SDD 8.6)."""
+        recovered: list[Operation] = []
+        with WriteLock(self.lock_path):
+            for op in self.journal.unfinished():
+                try:
+                    self.snapshots.restore(op.id)
+                except SnapshotError as error:
+                    paths = ", ".join(str(action.path) for action in op.plan.actions)
+                    message = f"interrupted; the snapshot could not be used ({error}). Check by hand: {paths}"
+                    recovered.append(self.journal.finish(op.id, "failed", self.clock(), error=message))
+                else:
+                    recovered.append(self.journal.finish(op.id, "rolled_back", self.clock(), error="interrupted"))
+        return recovered
+
+    def _roll_back(self, op_id: str, error: BaseException) -> BaseException:
+        """Restore the snapshot and say how the write ended. Returns what to raise."""
+        try:
+            self.snapshots.restore(op_id)
+        except SnapshotError as failure:
+            message = f"{error}; and the files could not be put back: {failure}"
+            operation = self.journal.finish(op_id, "failed", self.clock(), error=message)
+            return WriteFailed("INTERNAL_ERROR", message, operation)
+        operation = self.journal.finish(op_id, "rolled_back", self.clock(), error=str(error))
+        if isinstance(error, _CheckFailed):
+            return WriteFailed("VERIFY_FAILED", str(error), operation)
+        if isinstance(error, PlanRefused):
+            return error
+        if isinstance(error, Exception):
+            return WriteFailed("INTERNAL_ERROR", f"The write failed and was rolled back: {error}", operation)
+        return error
+
+
+def _not_as_planned(actions: Sequence[FileAction]) -> list[str]:
+    """What is on disk after the actions, against what each one set out to do."""
+    problems: list[str] = []
+    for action in actions:
+        path = written_path(action)
+        match action.kind:
+            case "create" | "replace":
+                ok = state_of(path) == action.content_hash
+            case "delete":
+                ok = state_of(action.path) == ABSENT
+            case "mkdir" | "copytree":
+                ok = path.is_dir()
+            case "symlink":
+                ok = path.is_symlink() and path.readlink() == action.target
+            case "sqlite":
+                ok = path.is_file()
+        if not ok:
+            problems.append(f"{action.path} is not as planned")
+    return problems
