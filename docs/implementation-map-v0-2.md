@@ -121,7 +121,7 @@ One feature per phase: adapter plan, service, API, CLI, screen.
 ## Tier 14 · MCP and skills writes
 
 - [x] 14.1 Surgical JSON and TOML writers that keep every other key, the order and the comments (FR-MCP-07).
-- 14.2 MCP edit, copy, delete and disable, with the transport check (FR-MCP-04 to 08). Done when AC-9 passes.
+- [x] 14.2 MCP edit, copy, delete and disable, with the transport check (FR-MCP-04 to 08). Done when AC-9 passes. API (`mcp_edit`, `mcp_copy`, `mcp_delete`, `mcp_enable`), `tether mcp copy|delete|enable|disable|edit` and buttons on the MCP page. AC-9 is a test over a Claude and a Codex home. Claude Code has no switch for user and local servers, so those refuse to switch off; a shared `.mcp.json` server is switched off in the project state.
 - 14.3 Skill copy (real copy or symlink), compatibility warnings, delete (FR-SKL-04 to 06).
 
 ## Tier 15 · Accounts

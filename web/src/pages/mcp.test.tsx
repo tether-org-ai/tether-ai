@@ -313,4 +313,95 @@ describe("an MCP server's settings", () => {
     expect(await screen.findByText(/There is no MCP server with this name/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Back to MCP servers" })).toHaveAttribute("href", "/mcp");
   });
+
+  it("has its change buttons off, with the reason, while changes are not switched on", async () => {
+    server();
+    renderApp("/mcp/github?place=m1");
+    const edit = await screen.findByRole("button", { name: "Edit" });
+    expect(edit).toBeDisabled();
+    expect(edit).toHaveAttribute("title", "Changing servers is not switched on yet");
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+  });
+
+  it("deletes after a preview and offers Undo", async () => {
+    const calls: string[] = [];
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "POST /api/plans/mcp_delete": async (request) => {
+        calls.push(JSON.stringify(await request.json()));
+        return json({
+          id: "p1",
+          kind: "mcp_delete",
+          title: "Delete github (Claude)",
+          preview: [{ path: "/home/me/.claude.json", change: "change", summary: "Delete github", diff: "- gone" }],
+          warnings: [],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+      "POST /api/plans/p1/apply": () => json({ job_id: "j1" }, 202),
+      "/api/jobs/j1": () =>
+        json({ id: "j1", status: "done", result: { operation_id: "op-1" }, error: null, error_code: null }),
+    });
+    renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete github (Claude)" });
+    expect(calls).toEqual(['{"keys":["s-github-1"]}']);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(await screen.findByText("Server deleted")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+  });
+
+  it("copies to the places chosen and shows what was left out", async () => {
+    const calls: string[] = [];
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "POST /api/plans/mcp_copy": async (request) => {
+        calls.push(JSON.stringify(await request.json()));
+        return json({
+          id: "p2",
+          kind: "mcp_copy",
+          title: "Copy github",
+          preview: [{ path: "/home/me/.cursor/mcp.json", change: "change", summary: "Copy github", diff: null }],
+          warnings: ["“remote” is a remote server (http); Codex cannot run it, so it was not copied."],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+    });
+    renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Copy to…" }));
+    const choose = await screen.findByRole("dialog", { name: "Copy github" });
+    expect(within(choose).getByRole("button", { name: "Preview" })).toBeDisabled();
+    await userEvent.click(within(choose).getByRole("checkbox", { name: "Cursor · global" }));
+    await userEvent.click(within(choose).getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText(/Codex cannot run it/)).toBeInTheDocument();
+    expect(JSON.parse(calls[0] ?? "{}") as object).toMatchObject({
+      keys: ["s-github-1"],
+      targets: [{ scope: "global" }],
+    });
+  });
+
+  it("edits as JSON and previews", async () => {
+    const calls: string[] = [];
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "POST /api/plans/mcp_edit": async (request) => {
+        calls.push(JSON.stringify(await request.json()));
+        return json({
+          id: "p3",
+          kind: "mcp_edit",
+          title: "Edit github in Claude",
+          preview: [{ path: "/home/me/.claude.json", change: "change", summary: "Edit", diff: null }],
+          warnings: [],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+    });
+    renderApp("/mcp/github?place=m1");
+    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const field = await screen.findByRole("textbox", { name: "Settings" });
+    expect((field as HTMLTextAreaElement).value).toContain("••••efgh");
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await screen.findByRole("dialog", { name: "Edit github in Claude" });
+    expect(JSON.parse(calls[0] ?? "{}") as object).toMatchObject({ key: "s-github-1", server: { command: "npx" } });
+  });
 });
