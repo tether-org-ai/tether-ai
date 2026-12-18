@@ -393,3 +393,16 @@ def test_the_macos_smoke_job_is_informational() -> None:
     for name, job in jobs.items():
         needs = job.get("needs", [])
         assert "smoke-macos" not in ([needs] if isinstance(needs, str) else needs), f"{name} must not wait for macOS"
+
+
+def test_pnpm_has_one_version_wherever_it_runs_from() -> None:
+    """`pnpm --dir web` runs from the repository root, where corepack takes pnpm's version from the root package.json.
+
+    Without that pin corepack fetches the newest pnpm, which refuses to run in a project that pins an older one.
+    """
+    root = Path(__file__).resolve().parents[1]
+    pins = {
+        folder: json.loads((root / folder / "package.json").read_text())["packageManager"]
+        for folder in (".", "web", "site")
+    }
+    assert len(set(pins.values())) == 1, pins
