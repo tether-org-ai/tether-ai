@@ -545,6 +545,8 @@ At start-up, before the API opens, the engine finds every operation still `apply
 
 When the variable `TETHER_FAULT` is set (tests only, ignored in release builds unless `TETHER_DEV=1`), the engine raises or exits at a named point, such as `after_snapshot`, `after_action:2` or `before_commit`. The fault suite runs every point and checks that the disk ends either fully applied or byte-identical to the start (AC-10).
 
+The points, in order: `after_snapshot`, `after_start`, `after_action:N` (after each action), `after_record`, `before_commit`, and `in_rollback`. A `:exit` suffix ends the process at once, as a crash would; `:raise` (the default) raises an error the engine must survive.
+
 ## 9. Transfer engine
 
 A transfer is a plan like any other write. `TransferService` builds the plan from the source session, and the write engine applies it. Both modes, raw and handoff, end with a new native session in the target agent that the user resumes there.

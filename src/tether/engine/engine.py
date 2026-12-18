@@ -17,6 +17,7 @@ from tether.domain.operations import (
     VerifySpec,
     WritePlan,
 )
+from tether.engine import faults
 from tether.engine.executor import WriteLock, execute
 from tether.engine.files import ABSENT, state_of, written_path
 from tether.engine.guards import PlanRefused, check_plan
@@ -80,14 +81,23 @@ class Engine:
             started = self.clock()
             op_id = new_id(started)
             self.snapshots.take(op_id, plan.actions, started)
-            self.journal.start(plan, started, op_id=op_id, undo_of=undo_of)
             try:
-                for action in plan.actions:
+                faults.hit("after_snapshot")
+                self.journal.start(plan, started, op_id=op_id, undo_of=undo_of)
+            except BaseException:
+                self.snapshots.delete(op_id)  # nothing was changed yet
+                raise
+            try:
+                faults.hit("after_start")
+                for number, action in enumerate(plan.actions, start=1):
                     execute(action)
+                    faults.hit(f"after_action:{number}")
                 self.snapshots.record_after(op_id)
+                faults.hit("after_record")
                 problems = [*_not_as_planned(plan.actions), *self.verify(plan)]
                 if problems:
                     raise _CheckFailed("; ".join(problems))
+                faults.hit("before_commit")
             except BaseException as error:
                 raise self._roll_back(op_id, error) from error
             return self.journal.finish(
@@ -178,6 +188,7 @@ class Engine:
     def _roll_back(self, op_id: str, error: BaseException) -> BaseException:
         """Restore the snapshot and say how the write ended. Returns what to raise."""
         try:
+            faults.hit("in_rollback")
             self.snapshots.restore(op_id)
         except SnapshotError as failure:
             message = f"{error}; and the files could not be put back: {failure}"

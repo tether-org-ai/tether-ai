@@ -98,7 +98,7 @@ Goal: one way to change files that ends either fully applied or byte for byte as
 |---|---|---|---|
 | 11.3.1 | [x] Undo from the snapshot, naming files that changed since, with a forced undo | 🤖 | apply then undo leaves identical bytes |
 | 11.3.2 | [x] Retention (30 days or 2 GB) and `tether gc` | 🤖 | never deletes a snapshot of an unfinished or failed operation |
-| 11.3.3 | [ ] `TETHER_FAULT` hook and the fault suite | 🤖 | a crash at every point ends applied or restored |
+| 11.3.3 | [x] `TETHER_FAULT` hook and the fault suite | 🤖 | a crash at every point ends applied or restored |
 
 ## Tier 12 · Plans API, CLI and history
 
