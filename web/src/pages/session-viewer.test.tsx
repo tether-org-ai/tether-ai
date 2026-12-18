@@ -620,4 +620,67 @@ describe("deep links", () => {
     expect(copied.pathname).toBe("/sessions/abc123");
     expect(copied.searchParams.get("m")).toContain("m1");
   });
+
+  it("has the other-account button off when the session is in no Desktop account, and when changes are off", async () => {
+    server();
+    renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    const button = await screen.findByRole("button", { name: "Other account…" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("title", "Changing sessions is not switched on yet");
+  });
+
+  it("moves a Desktop session to another account after a preview", async () => {
+    const calls: string[] = [];
+    const account = (id: string, email: string) => ({
+      id,
+      agent: "claude",
+      kind: "desktop-account",
+      root: `/home/me/${id}`,
+      label: null,
+      email,
+      display_name: null,
+      account_uuid: null,
+      org_uuid: null,
+      agent_version: null,
+      sessions: 1,
+      writable: false,
+    });
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "/api/sessions/abc123": () => json({ ...DETAIL, listed_in: ["acct-a"] }),
+      "/api/accounts": () =>
+        json({ accounts: [account("acct-a", "a@example.com"), account("acct-b", "b@example.com")] }),
+      "POST /api/plans/account_move": async (request) => {
+        calls.push(JSON.stringify(await request.json()));
+        return json({
+          id: "p9",
+          kind: "account_move",
+          title: "Move “Fix the login bug” to b@example.com",
+          preview: [{ path: "/home/me/acct-b/local_x.json", change: "create", summary: "Appears", diff: null }],
+          warnings: [],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+      "POST /api/plans/p9/apply": () => json({ job_id: "j9" }, 202),
+      "/api/jobs/j9": () =>
+        json({ id: "j9", status: "done", result: { operation_id: "op-9" }, error: null, error_code: null }),
+    });
+    renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    const open = await screen.findByRole("button", { name: "Other account…" });
+    await waitFor(() => {
+      expect(open).toBeEnabled();
+    });
+    await userEvent.click(open);
+    const choose = await screen.findByRole("dialog", { name: "Put this session in another account" });
+    expect(within(choose).getByRole("button", { name: "Preview" })).toBeDisabled();
+    expect(within(choose).queryByRole("option", { name: "a@example.com" })).not.toBeInTheDocument();
+    await userEvent.selectOptions(within(choose).getByRole("combobox", { name: "To" }), "acct-b");
+    await userEvent.click(within(choose).getByRole("button", { name: "Preview" }));
+    const dialog = await screen.findByRole("dialog", { name: "Move “Fix the login bug” to b@example.com" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(await screen.findByText("Session moved")).toBeInTheDocument();
+    expect(calls).toEqual(['{"session":"abc123","target":"acct-b"}']);
+  });
 });

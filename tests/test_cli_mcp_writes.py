@@ -2,6 +2,7 @@
 
 import json
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -117,3 +118,35 @@ def test_skills_copy_and_delete(home: Path) -> None:
 
     gone = runner.invoke(cli, ["skills", "delete", "review", "--yes"])
     assert gone.exit_code == 1  # the name is in two places now: it must be told which
+
+
+def agent_files(home: Path) -> list[Path]:
+    """Every file the agents own: all but Tether.ai's own data folder."""
+    return sorted(p for p in home.rglob("*") if p.is_file() and ".tether" not in p.parts)
+
+
+def test_accounts_copy_dry_run_shows_the_plan_and_changes_nothing(
+    fixture_home: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = fixture_home("claude/2.1.339")
+    monkeypatch.setenv("TETHER_ENABLE_WRITES", "1")
+    from tether.domain.identity import session_key
+
+    key = session_key("claude", "claude:~/.claude", "2cd4a07e-aabd-4749-a76c-ff895fd69b29")
+    before = agent_files(home)
+
+    dry = runner.invoke(
+        cli,
+        [
+            "accounts",
+            "copy",
+            key,
+            "--to",
+            "claude:desktop/77ab51ba-70a8-410f-a2c8-16c10b538c7d/a8ffa4fc-fb02-4909-a4a7-f924de796c64",
+            "--dry-run",
+        ],
+    )
+
+    assert dry.exit_code == 0, dry.output
+    assert "separate session" in dry.output
+    assert agent_files(home) == before

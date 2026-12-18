@@ -1,5 +1,5 @@
-"""`tether mcp copy|delete|enable|disable|edit` and `tether skills copy|delete`: the commands that change files
-(SDD 12.1, FR-MCP-04 to 08, FR-SKL-04 to 06).
+"""The commands that change MCP servers, skills and accounts (SDD 12.1): `tether mcp copy|delete|enable|disable|edit`,
+`tether skills copy|delete` and `tether accounts move|copy` (FR-MCP-04 to 08, FR-SKL-04 to 06, FR-ACC-04, FR-ACC-07).
 
 Each builds a plan and hands it to `run_plan`, so the preview (secrets masked), the question, `--dry-run` and `--json`
 work as they do for sessions."""
@@ -10,8 +10,8 @@ from typing import Annotated
 import typer
 
 from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan
-from tether.cli.extensions import Table, entry_key, mcp_app, skills_app
-from tether.cli.output import EXIT_USAGE, JsonOption, fail
+from tether.cli.extensions import Table, accounts_app, entry_key, mcp_app, skills_app
+from tether.cli.output import EXIT_USAGE, JsonOption, fail, resolve_key
 from tether.cli.sessions import NoScan
 from tether.cli.world import refresh_index
 from tether.engine.guards import PlanRefused
@@ -166,3 +166,38 @@ def skills_delete(
     if not no_scan:
         refresh_index(services)
     _build(services, "skill_delete", {"keys": _keys(services, names, "skills")}, yes, dry_run, as_json)
+
+
+def _account_plan(kind: str, key: str, to: str, source: str | None, yes: bool, dry_run: bool, as_json: bool) -> None:
+    services = ready_services()
+    require_writes(services)
+    refresh_index(services)
+    with services.index() as conn:
+        full = resolve_key(conn, key)
+    params: dict[str, object] = {"session": full, "target": to}
+    if source is not None:
+        params["from"] = source
+    _build(services, kind, params, yes, dry_run, as_json)
+
+
+Key = Annotated[str, typer.Argument(help="A session key from `tether list`, or the start of one (6 or more).")]
+To = Annotated[
+    str, typer.Option("--to", help="The Claude Desktop account to put it in: a profile id from `tether accounts list`.")
+]
+From = Annotated[str | None, typer.Option("--from", help="The account to take it from, when more than one lists it.")]
+
+
+@accounts_app.command("move")
+def accounts_move(
+    key: Key, to: To, source: From = None, yes: Yes = False, dry_run: DryRun = False, as_json: JsonOption = False
+) -> None:
+    """Move a Claude Desktop session to another account. Nothing in the conversation changes; undo moves it back."""
+    _account_plan("account_move", key, to, source, yes, dry_run, as_json)
+
+
+@accounts_app.command("copy")
+def accounts_copy(
+    key: Key, to: To, source: From = None, yes: Yes = False, dry_run: DryRun = False, as_json: JsonOption = False
+) -> None:
+    """Copy a Claude Desktop session to another account as its own session. The first one stays as it is."""
+    _account_plan("account_copy", key, to, source, yes, dry_run, as_json)

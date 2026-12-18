@@ -169,3 +169,44 @@ def test_the_fixture_merges_pointers_into_its_transcripts(fixture_home: Callable
             assert meta.listed_in == [desktop.id]
             assert meta.account_uuid == desktop.account.account_uuid if desktop.account else False
             assert adapter.read_session(meta.ref).account == desktop.account
+
+
+def test_a_copy_names_new_ids_for_every_transcript_the_pointer_covers(tmp_path: Path) -> None:
+    import json
+
+    from tether.adapters.claude.accounts import copy_actions
+
+    store, account, target = tmp_path / "projects" / "p", tmp_path / "a", tmp_path / "b"
+    store.mkdir(parents=True)
+    account.mkdir()
+    target.mkdir()
+    for name in ("cur", "old"):
+        (store / f"{name}.jsonl").write_text(json.dumps({"type": "user", "sessionId": name, "uuid": name}) + "\n")
+    pointer = account / "local_x.json"
+    pointer.write_text(
+        json.dumps(
+            {
+                "sessionId": "local_x",
+                "cliSessionId": "cur",
+                "priorCliSessionIds": ["old"],
+                "lastAssistantCliSessionId": "cur",
+                "prs": [1],
+                "title": "t",
+            }
+        )
+    )
+
+    draft = copy_actions(pointer, target, {"cur": store / "cur.jsonl", "old": store / "old.jsonl"})
+
+    made = json.loads(next(a.content or b"" for a in draft.actions if a.path.suffix == ".json"))
+    assert made["sessionId"] == draft.new_local_id != "local_x"
+    assert made["cliSessionId"] == draft.new_cli_id not in {"cur", "old"}
+    assert made["lastAssistantCliSessionId"] == draft.new_cli_id
+    assert made["priorCliSessionIds"][0] not in {"cur", "old"}
+    assert "prs" not in made
+    assert made["title"] == "t"
+    transcripts = [a for a in draft.actions if a.path.suffix == ".jsonl"]
+    assert {json.loads(a.content or b"")["sessionId"] for a in transcripts} == {
+        made["cliSessionId"],
+        made["priorCliSessionIds"][0],
+    }
