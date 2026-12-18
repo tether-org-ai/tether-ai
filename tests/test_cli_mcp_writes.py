@@ -1,0 +1,119 @@
+"""`tether mcp copy|delete|disable|edit` over a home with a Claude and a Codex profile."""
+
+import json
+import tomllib
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from tether.cli import app as cli
+
+runner = CliRunner()
+SECRET = "sk-abcdefghijklmnop1234"  # gitleaks:allow
+CLAUDE_JSON = (
+    json.dumps(
+        {
+            "mcpServers": {
+                "files": {
+                    "type": "stdio",
+                    "command": "npx",
+                    "args": ["-y", "files"],
+                    "env": {"API_KEY": SECRET},
+                },
+                "remote": {"type": "http", "url": "https://mcp.example.com/x"},
+            }
+        },
+        indent=2,
+    )
+    + "\n"
+)
+CODEX = '# c\nmodel = "x"  # d\n\n[mcp_servers.old]\ncommand = "old"\n'
+
+
+@pytest.fixture
+def home(isolated_home: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    (isolated_home / ".claude").mkdir(parents=True)
+    (isolated_home / ".claude.json").write_text(CLAUDE_JSON)
+    (isolated_home / ".codex").mkdir()
+    (isolated_home / ".codex" / "config.toml").write_text(CODEX)
+    monkeypatch.setenv("TETHER_ENABLE_WRITES", "1")
+    return isolated_home
+
+
+def tree(home: Path) -> dict[str, str]:
+    """The agents' config files, which is all these commands may change."""
+    names = [".claude.json", ".codex/config.toml"]
+    return {name: (home / name).read_text() for name in names}
+
+
+def test_copy_dry_run_masks_the_secret_and_changes_nothing(home: Path) -> None:
+    before = tree(home)
+
+    result = runner.invoke(cli, ["mcp", "copy", "files", "--to", "codex", "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "files" in result.output
+    assert SECRET not in result.output
+    assert tree(home) == before
+
+
+def test_copy_then_undo_restores_the_codex_file(home: Path) -> None:
+    before = tree(home)
+
+    result = runner.invoke(cli, ["mcp", "copy", "files", "--to", "codex", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    text = (home / ".codex" / "config.toml").read_text()
+    assert tomllib.loads(text)["mcp_servers"]["files"]["command"] == "npx"
+    assert "# c" in text
+    assert runner.invoke(cli, ["undo", "last", "--yes"]).exit_code == 0
+    assert tree(home) == before
+
+
+def test_copying_a_remote_server_to_codex_is_refused_with_the_reason(home: Path) -> None:
+    result = runner.invoke(cli, ["mcp", "copy", "remote", "--to", "codex", "--yes"])
+
+    assert result.exit_code == 1
+    assert "cannot run it" in result.output
+
+
+def test_delete_and_disable(home: Path) -> None:
+    off = runner.invoke(cli, ["mcp", "disable", "old", "--yes"])
+    assert off.exit_code == 0, off.output
+    assert tomllib.loads((home / ".codex" / "config.toml").read_text())["mcp_servers"]["old"]["enabled"] is False
+
+    gone = runner.invoke(cli, ["mcp", "delete", "files", "--yes"])
+    assert gone.exit_code == 0, gone.output
+    assert "files" not in json.loads((home / ".claude.json").read_text())["mcpServers"]
+
+
+def test_edit_changes_only_the_keys_given(home: Path) -> None:
+    result = runner.invoke(cli, ["mcp", "edit", "files", "--server", '{"args": ["-y", "files2"]}', "--yes"])
+
+    assert result.exit_code == 0, result.output
+    saved = json.loads((home / ".claude.json").read_text())["mcpServers"]["files"]
+    assert saved["args"] == ["-y", "files2"]
+    assert saved["env"] == {"API_KEY": SECRET}
+
+
+def test_edit_with_bad_json_is_a_usage_error(home: Path) -> None:
+    assert runner.invoke(cli, ["mcp", "edit", "files", "--server", "{nope", "--yes"]).exit_code == 2
+
+
+def test_skills_copy_and_delete(home: Path) -> None:
+    skill = home / ".claude" / "skills" / "review"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("---\nname: review\ndescription: d\nallowed-tools: Read\n---\nbody\n")
+
+    dry = runner.invoke(cli, ["skills", "copy", "review", "--to", "codex", "--dry-run"])
+    assert dry.exit_code == 0, dry.output
+    assert "does not read `allowed-tools`" in dry.output
+    assert not (home / ".codex" / "skills").exists()
+
+    done = runner.invoke(cli, ["skills", "copy", "review", "--to", "codex", "--link", "--yes"])
+    assert done.exit_code == 0, done.output
+    assert (home / ".codex" / "skills" / "review").is_symlink()
+
+    gone = runner.invoke(cli, ["skills", "delete", "review", "--yes"])
+    assert gone.exit_code == 1  # the name is in two places now: it must be told which

@@ -15,6 +15,7 @@ from tether.adapters.codex.rollout import is_subagent, native_id, read_rollout, 
 from tether.adapters.sdk.forking import ForkDraft
 from tether.adapters.sdk.jsonl import read_jsonl
 from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
+from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.sdk.text import any_written_recently, clean_title
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
@@ -290,6 +291,16 @@ class Adapter:
 
     def read_mcp(self, profile: Profile) -> list[McpEntry]:
         return extensions.read_mcp(profile, self.id, self.mcp_key)
+
+    mcp_transports = extensions.TRANSPORTS
+    skill_fields = extensions.SKILL_FIELDS
+
+    def skills_dir(self, profile: Profile, scope: str, project: Path | None) -> Path | None:
+        return extensions.skills_dir(profile, scope, project)
+
+    def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
+        """The file changes that set or delete servers in this profile's config (FR-MCP-04 to 08)."""
+        return extensions.plan_mcp(profile, changes)
 
     def config_sources(self, profile: Profile) -> list[Path]:
         return extensions.config_sources(profile)

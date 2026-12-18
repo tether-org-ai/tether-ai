@@ -22,11 +22,14 @@ class PlanRefused(RuntimeError):
         self.paths = list(paths)
 
 
-def check_plan(plan: WritePlan, *, roots: Sequence[Path], read_only: bool, now: datetime) -> None:
+def check_plan(
+    plan: WritePlan, *, roots: Sequence[Path], read_only: bool, now: datetime, files: Sequence[Path] = ()
+) -> None:
     """Raise PlanRefused if the plan must not run. The live check is separate (engine/live.py).
 
     `roots` are the folders a plan may write in: the profile roots and the data folder. The plan adds its project
-    folders. An agent version Tether.ai was not tested on is not checked here: it is a warning on the plan (ADR-15).
+    folders. `files` are single files that may be written too, such as an agent's state file in the home folder.
+    An agent version Tether.ai was not tested on is not checked here: it is a warning on the plan (ADR-15).
     """
     if read_only:
         raise PlanRefused("READ_ONLY_MODE", "The server was started read-only, so nothing is written.")
@@ -38,10 +41,17 @@ def check_plan(plan: WritePlan, *, roots: Sequence[Path], read_only: bool, now: 
             "UNSUPPORTED", "This plan was stored without its file contents and cannot be applied.", stripped
         )
     allowed = [root.resolve() for root in (*roots, *plan.projects)]
-    outside = [a.path for a in plan.actions if not _inside(_real_path(a), allowed)]
+    single = {f.resolve() for f in files}
+    outside = [a.path for a in plan.actions if not (_inside(_real_path(a), allowed) or _real_path(a) in single)]
     if outside:
         raise PlanRefused("PATH_NOT_ALLOWED", "The plan writes outside the folders Tether.ai may change.", outside)
-    changed = [a.path for a in plan.actions if _changed_since_planned(a)]
+    changed: list[Path] = []
+    cleared: set[Path] = set()
+    for action in plan.actions:
+        if _changed_since_planned(action, cleared):
+            changed.append(action.path)
+        if action.kind == "delete":
+            cleared.add(action.path)
     if changed:
         raise PlanRefused("HASH_CONFLICT", "A file changed after the plan was built. Build it again.", changed)
 
@@ -57,10 +67,13 @@ def _inside(path: Path, roots: Sequence[Path]) -> bool:
     return path.name not in ("", "..", ".") and any(path != root and path.is_relative_to(root) for root in roots)
 
 
-def _changed_since_planned(action: FileAction) -> bool:
+def _changed_since_planned(action: FileAction, cleared: set[Path]) -> bool:
+    """`cleared`: paths an earlier action of the plan deletes. Putting something there is how a replace is made."""
     if action.kind == "sqlite":
         return False  # a database changes all the time; its statements run in one transaction
     current = state_of(written_path(action))
     if action.kind in _MAKES_ITS_PATH:
+        if action.path in cleared:
+            return False
         return current != ABSENT and not (action.kind == "mkdir" and Path(action.path).is_dir())
     return current != action.expected_hash

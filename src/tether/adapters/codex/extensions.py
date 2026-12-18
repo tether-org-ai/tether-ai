@@ -11,9 +11,11 @@ from typing import Any
 
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.mcp import entries, secrets
+from tether.adapters.sdk.mcp_write import McpChange, Place, UnsupportedChange, plan_changes, secret_values
 from tether.adapters.sdk.skills import skills_in
 from tether.domain.extensions import McpEntry, McpServer, Skill
 from tether.domain.identity import AgentId, Profile
+from tether.domain.operations import FileAction
 
 KNOWN_KEYS = {"command", "args", "env", "url", "http_headers", "enabled"}
 
@@ -81,3 +83,51 @@ def list_skills(profile: Profile, agent: AgentId) -> list[Skill]:
 
 def config_sources(profile: Profile) -> list[Path]:
     return [profile.root / "config.toml", profile.root / "skills"]
+
+
+# --- writing skills ------------------------------------------------------------------------------
+
+SKILL_FIELDS = frozenset({"name", "description", "license", "metadata"})
+"""Front-matter fields Codex reads. `allowed-tools`, `model` and the other Claude Code ones mean nothing to it."""
+
+
+def skills_dir(profile: Profile, scope: str, project: Path | None) -> Path | None:
+    if scope == "global":
+        return profile.root / "skills"
+    return project / ".agents" / "skills" if project is not None else None
+
+
+# --- writing MCP ---------------------------------------------------------------------------------
+
+TRANSPORTS = frozenset({"stdio"})
+"""Codex runs local servers; the rule of FR-MCP-06 is that a remote one is not copied to it."""
+
+
+def native_server(server: McpServer) -> dict[str, Any]:
+    """A server as a Codex `[mcp_servers.<name>]` table."""
+    out: dict[str, Any] = {}
+    if server.transport == "stdio":
+        out["command"] = server.command
+        if server.args:
+            out["args"] = list(server.args)
+        if server.env:
+            out["env"] = secret_values(server.env)
+    else:
+        out["url"] = server.url
+        if server.headers:
+            out["http_headers"] = secret_values(server.headers)
+    if not server.enabled:
+        out["enabled"] = False
+    out.update(server.extra)
+    return out
+
+
+def plan_mcp(profile: Profile, changes: list[McpChange]) -> list[FileAction]:
+    def place(change: McpChange) -> Place:
+        if change.scope == "user":
+            return Place(profile.root / "config.toml", "toml", ("mcp_servers",))
+        if change.scope == "project" and change.project is not None:
+            return Place(change.project / ".codex" / "config.toml", "toml", ("mcp_servers",))
+        raise UnsupportedChange("Codex has user servers and project servers only.")
+
+    return plan_changes(changes, place, native_server)

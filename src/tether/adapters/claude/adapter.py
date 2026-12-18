@@ -14,6 +14,7 @@ from tether.adapters.claude.reader import read_transcript
 from tether.adapters.claude.sessions import claimed_pids, live_session_ids, meta_for, recently_written, transcripts
 from tether.adapters.sdk.forking import ForkDraft
 from tether.adapters.sdk.live import pid_alive
+from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
@@ -188,6 +189,16 @@ class Adapter:
     def read_mcp(self, profile: Profile) -> list[McpEntry]:
         data_dir = desktop_data_dir(self.home, self.platform)
         return extensions.read_mcp(profile, self.home, data_dir, self.id, self.mcp_key)
+
+    mcp_transports = extensions.TRANSPORTS
+    skill_fields = extensions.SKILL_FIELDS
+
+    def skills_dir(self, profile: Profile, scope: str, project: Path | None) -> Path | None:
+        return extensions.skills_dir(profile, scope, project)
+
+    def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
+        """The file changes that set or delete servers in this profile's config (FR-MCP-04 to 08)."""
+        return extensions.plan_mcp(profile, self.home, desktop_data_dir(self.home, self.platform), changes)
 
     def config_sources(self, profile: Profile) -> list[Path]:
         return extensions.config_sources(profile, self.home, desktop_data_dir(self.home, self.platform))

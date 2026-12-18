@@ -97,10 +97,24 @@ class SessionCheck(Model):
     title: str | None = None
 
 
+class McpCheck(Model):
+    """A server that must be there (or gone) when the profile's config is read back."""
+
+    agent: AgentId
+    profile_id: str
+    scope: Literal["user", "project", "local"]
+    project: Path | None = None
+    name: str
+    exists: bool = True
+    transport: str | None = None
+    enabled: bool | None = None
+
+
 class VerifySpec(Model):
     """What the adapters re-read after apply (FR-SAFE-05). File hashes are always checked."""
 
     sessions: list[SessionCheck] = Field(default_factory=list)
+    mcp: list[McpCheck] = Field(default_factory=list)
     configs: list[GuardSpec] = Field(default_factory=list)
     """Profiles whose MCP servers and skills must still parse."""
 

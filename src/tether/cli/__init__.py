@@ -17,7 +17,17 @@ import uvicorn
 import tether
 from tether import __version__
 from tether.api import launch
-from tether.cli import admin, changes, dev, extensions, gc, inspect, session_writes, sessions
+from tether.cli import (
+    admin,
+    changes,
+    dev,
+    extension_writes,  # noqa: F401 - importing it adds its commands to the mcp group
+    extensions,
+    gc,
+    inspect,
+    session_writes,
+    sessions,
+)
 from tether.infra.settings import load_settings
 
 DEFAULT_HOST = "127.0.0.1"

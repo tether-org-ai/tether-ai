@@ -3,6 +3,7 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Aside } from "../components/extensions/aside";
+import { McpActions } from "../components/extensions/mcp-actions";
 import { MatrixTable } from "../components/extensions/matrix-table";
 import { MCP_WORDS } from "../components/extensions/state-cell";
 import { SecretValue, type SecretState } from "../components/extensions/secret-value";
@@ -158,7 +159,7 @@ function McpForm({ server, secrets }: { server: McpDetail; secrets: ReturnType<t
   );
 }
 
-function McpBody({ serverKey }: { serverKey: string }) {
+function McpBody({ serverKey, matrix }: { serverKey: string; matrix: Matrix }) {
   const server = useQuery(mcpServerQuery(serverKey));
   const secrets = useReveal(serverKey);
   if (server.isPending) return <Spinner label="Opening the server" />;
@@ -181,9 +182,10 @@ function McpBody({ serverKey }: { serverKey: string }) {
           {s.source}
         </p>
       </div>
+      <McpActions serverKey={serverKey} server={s} matrix={matrix} />
       <p className="text-[13px] text-quiet">
-        Read-only. Secrets are masked; <em>Reveal</em> reads one from the config file and hides it again after{" "}
-        {REVEAL_SECONDS} seconds.
+        Secrets are masked; <em>Reveal</em> reads one from the config file and hides it again after {REVEAL_SECONDS}{" "}
+        seconds.
       </p>
       <Tabs
         label="How to view the server"
@@ -234,7 +236,7 @@ function McpAside({ matrix, name, place }: { matrix: Matrix; name: string; place
         <>
           <h2 className="pr-8 font-mono text-[17px] font-medium">{name}</h2>
           {/* Keyed by the server, so a secret shown for one place is gone when another is chosen. */}
-          <McpBody key={key} serverKey={key} />
+          <McpBody key={key} serverKey={key} matrix={matrix} />
         </>
       )}
     </Aside>

@@ -131,6 +131,22 @@ def test_a_deleted_folder_comes_back_as_it_was(store: SnapshotStore, agent: Path
     assert tree(agent) == before
 
 
+def test_a_folder_replaced_by_a_copy_comes_back_without_what_the_copy_brought(
+    store: SnapshotStore, agent: Path
+) -> None:
+    write(agent / "skill" / "SKILL.md", b"old\n")
+    before = tree(agent)
+
+    store.take(OP, [delete(agent / "skill"), FileAction(kind="copytree", path=agent / "skill", target=agent)], NOW)
+    for path in sorted((agent / "skill").rglob("*"), reverse=True):
+        path.rmdir() if path.is_dir() and not path.is_symlink() else path.unlink()
+    write(agent / "skill" / "SKILL.md", b"new\n")
+    write(agent / "skill" / "scripts" / "run.sh", b"echo\n")
+    store.restore(OP)
+
+    assert tree(agent) == before
+
+
 def test_a_write_through_a_link_keeps_the_link(store: SnapshotStore, agent: Path, tmp_path: Path) -> None:
     real = write(tmp_path / "dotfiles" / "claude.json")
     link = agent / ".claude.json"

@@ -25,7 +25,7 @@ from tether.engine.journal import Journal, new_id
 from tether.engine.snapshot import SnapshotStore
 from tether.index.repo import Repo
 from tether.infra.logs import get_logger
-from tether.services import session_plans
+from tether.services import mcp_plans, session_plans, skill_plans
 from tether.services.jobs import Job, JobContext
 
 if TYPE_CHECKING:
@@ -81,6 +81,8 @@ class WriteService:
         self.clock = clock
         self.builders: dict[str, PlanBuilder] = {}
         session_plans.register(self.builders)
+        mcp_plans.register(self.builders)
+        skill_plans.register(self.builders)
         self._plans: dict[str, WritePlan] = {}
         self._lock = threading.Lock()
 
@@ -231,17 +233,27 @@ class WriteService:
     def _engine(self) -> Iterator[Engine]:
         with self.services.history() as conn:
             data = self.services.data
-            roots = [profile.root for profile in WriteContext(self.services).profiles()]
+            context = WriteContext(self.services)
+            roots = [profile.root for profile in context.profiles()]
             yield Engine(
                 journal=Journal(conn),
                 snapshots=SnapshotStore(data.snapshots),
                 lock_path=data.root / "run" / "write.lock",
                 roots=[*roots, data.root],
+                files=self._config_files(context),
                 live=self._live,
                 verify=self._verify,
                 read_only=self.services.settings.read_only,
                 clock=self.clock,
             )
+
+    def _config_files(self, context: "WriteContext") -> list[Path]:
+        """The agents' own JSON and TOML config files that sit outside their folders, such as `~/.claude.json`."""
+        found: list[Path] = []
+        for profile in context.profiles():
+            adapter = context.adapter(profile.agent)
+            found += [p for p in adapter.config_sources(profile) if p.suffix in {".json", ".toml"}]
+        return found
 
     def _live(self, guard: GuardSpec) -> LiveStatus:
         context = WriteContext(self.services)
@@ -302,6 +314,27 @@ class WriteService:
                         counts[block.type] = counts.get(block.type, 0) + 1
                 if counts != check.block_types:
                     problems.append(f"session {check.ref.native_id} has other kinds of content than planned")
+        for expected in plan.verify.mcp:
+            adapter = context.adapter(expected.agent)
+            profile = context.profile(expected.profile_id)
+            try:
+                found = next(
+                    (
+                        e
+                        for e in adapter.read_mcp(profile)
+                        if (e.server.name, e.scope, e.project) == (expected.name, expected.scope, expected.project)
+                    ),
+                    None,
+                )
+            except Exception as error:
+                problems.append(f"{expected.profile_id} no longer reads its MCP servers ({type(error).__name__})")
+                continue
+            if (found is not None) != expected.exists:
+                problems.append(f"MCP server {expected.name} is {'missing' if expected.exists else 'still there'}")
+            elif found is not None and expected.transport not in (None, found.server.transport):
+                problems.append(f"MCP server {expected.name} reads back as {found.server.transport}")
+            elif found is not None and expected.enabled not in (None, found.server.enabled):
+                problems.append(f"MCP server {expected.name} reads back as {'on' if found.server.enabled else 'off'}")
         for guard in plan.verify.configs:
             adapter = context.adapter(guard.agent)
             profile = context.profile(guard.profile_id)
