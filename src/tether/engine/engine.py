@@ -21,7 +21,7 @@ from tether.engine import faults
 from tether.engine.executor import WriteLock, execute
 from tether.engine.files import ABSENT, state_of, written_path
 from tether.engine.guards import PlanRefused, check_plan
-from tether.engine.journal import Journal, new_id
+from tether.engine.journal import Journal, JournalError, new_id
 from tether.engine.snapshot import Manifest, SnapshotError, SnapshotStore, state_now
 
 NO_PROCESS_CHECK = "Running agents cannot be seen from here: only file age and lock files were checked."
@@ -114,22 +114,7 @@ class Engine:
         operation of its own, with its own snapshot, so it can be undone too.
         """
         with WriteLock(self.lock_path):
-            original = self.journal.get(op_id)
-            if original.status != "applied":
-                raise PlanRefused(
-                    "UNSUPPORTED", f"Only an applied change can be undone; this one is {original.status}."
-                )
-            try:
-                manifest = self.snapshots.load(op_id)
-            except SnapshotError:
-                raise PlanRefused(
-                    "NOT_FOUND", "The snapshot of this change is gone, so it can no longer be undone."
-                ) from None
-            changed = [
-                e.path for e in manifest.entries if e.sha256_after is not None and state_now(e) != e.sha256_after
-            ]
-            if changed and not force:
-                raise PlanRefused("HASH_CONFLICT", "These files changed since the change was made.", changed)
+            original, manifest = self.check_undo(op_id, force=force)
             plan = self._undo_plan(original, manifest)
             self.check(plan)
             started = self.clock()
@@ -146,6 +131,25 @@ class Engine:
             )
             self.journal.mark_undone(op_id)
             return done
+
+    def check_undo(self, op_id: str, *, force: bool = False) -> tuple[Operation, Manifest]:
+        """Why an operation cannot be undone, as PlanRefused; otherwise the operation and its snapshot."""
+        try:
+            original = self.journal.get(op_id)
+        except JournalError:
+            raise PlanRefused("NOT_FOUND", "There is no change with this id.") from None
+        if original.status != "applied":
+            raise PlanRefused("UNSUPPORTED", f"Only an applied change can be undone; this one is {original.status}.")
+        try:
+            manifest = self.snapshots.load(op_id)
+        except SnapshotError:
+            raise PlanRefused(
+                "NOT_FOUND", "The snapshot of this change is gone, so it can no longer be undone."
+            ) from None
+        changed = [e.path for e in manifest.entries if e.sha256_after is not None and state_now(e) != e.sha256_after]
+        if changed and not force:
+            raise PlanRefused("HASH_CONFLICT", "These files changed since the change was made.", changed)
+        return original, manifest
 
     def _undo_plan(self, original: Operation, manifest: Manifest) -> WritePlan:
         """A plan that touches every path the undo will change, so that they are guarded and snapshotted."""

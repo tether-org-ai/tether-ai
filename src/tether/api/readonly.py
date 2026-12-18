@@ -16,6 +16,10 @@ def writes_allowed(request: Request) -> None:
     services: Services = request.app.state.services
     if services.settings.read_only:
         raise ApiError("READ_ONLY_MODE", "The server was started with --read-only, so it makes no changes.")
+    if not services.settings.enable_writes:
+        raise ApiError(
+            "WRITES_DISABLED", "Changing agent files is not switched on yet. Set TETHER_ENABLE_WRITES=1 to try it."
+        )
 
 
 def write_router(**kwargs: object) -> APIRouter:

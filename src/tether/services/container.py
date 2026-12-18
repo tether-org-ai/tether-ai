@@ -23,6 +23,7 @@ from tether.services.events import EventBus
 from tether.services.jobs import JobRunner
 from tether.services.reader import SessionReader
 from tether.services.scanner import Scanner
+from tether.services.writes import WriteService
 
 
 @dataclass
@@ -35,10 +36,12 @@ class Services:
     """Each adapter's version check, by adapter id (NFR-COMP-01)."""
     jobs: JobRunner = field(init=False)
     reader: SessionReader = field(init=False)
+    writes: WriteService = field(init=False)
 
     def __post_init__(self) -> None:
         self.jobs = JobRunner(self.bus)
         self.reader = SessionReader(self.registry)
+        self.writes = WriteService(self)
 
     @contextmanager
     def index(self) -> Iterator[sqlite3.Connection]:

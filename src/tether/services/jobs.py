@@ -36,6 +36,8 @@ class Job:
     message: str = ""
     result: Any = None
     error: str | None = None
+    error_code: str | None = None
+    """A stable code when the failure has one (PlanRefused, WriteFailed), so clients branch on it, not on wording."""
     created_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     finished_at: datetime | None = None
 
@@ -114,7 +116,10 @@ class JobRunner:
         except Exception as exc:
             log.error("job_failed", job=job.id, kind=job.kind, error=f"{type(exc).__name__}: {exc}")
             with self._lock:
-                job.status, job.error = "failed", f"{type(exc).__name__}: {exc}"
+                code = getattr(exc, "code", None)
+                job.error_code = code if isinstance(code, str) else None
+                job.status = "failed"
+                job.error = str(exc) if job.error_code else f"{type(exc).__name__}: {exc}"
                 job.finished_at = datetime.now(UTC)
         else:
             with self._lock:
