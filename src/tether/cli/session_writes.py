@@ -1,5 +1,5 @@
-"""`tether delete <key>`: the session commands that change files (SDD 12.1). Each builds a plan and hands it to
-`run_plan`, so the preview, the question, `--dry-run` and `--json` work the same everywhere."""
+"""`tether delete` and `tether rename`: the session commands that change files (SDD 12.1). Each builds a plan and
+hands it to `run_plan`, so the preview, the question, `--dry-run` and `--json` work the same everywhere."""
 
 from typing import Annotated
 
@@ -25,6 +25,26 @@ def delete(
         full = resolve_key(conn, key)
     try:
         plan = services.writes.build("delete", {"session": full})
+    except PlanRefused as error:
+        refused(error, services)
+    run_plan(services, plan, yes=yes, dry_run=dry_run, as_json=as_json)
+
+
+def rename(
+    key: Annotated[str, typer.Argument(help="A session key from `tether list`, or the start of one (6 or more).")],
+    title: Annotated[str, typer.Argument(help="The new name.")],
+    yes: Yes = False,
+    dry_run: DryRun = False,
+    as_json: JsonOption = False,
+) -> None:
+    """Give a session a new name. `tether undo` puts the old one back."""
+    services = ready_services()
+    require_writes(services)
+    refresh_index(services)
+    with services.index() as conn:
+        full = resolve_key(conn, key)
+    try:
+        plan = services.writes.build("rename", {"session": full, "title": title})
     except PlanRefused as error:
         refused(error, services)
     run_plan(services, plan, yes=yes, dry_run=dry_run, as_json=as_json)

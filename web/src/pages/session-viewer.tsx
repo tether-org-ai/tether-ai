@@ -9,6 +9,8 @@ import { Timeline } from "../components/sessions/timeline";
 import { AlertsSlot } from "../components/shell/alerts-slot";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { Dialog } from "../components/ui/dialog";
+import { Field } from "../components/ui/field";
 import { CopyButton } from "../components/ui/copy-button";
 import { Panel } from "../components/ui/panel";
 import { useToast } from "../components/ui/use-toast";
@@ -45,11 +47,17 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   const canWrite = status.data?.writes_enabled === true;
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planning, setPlanning] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [lastTitle, setLastTitle] = useState("");
+  const [applied, setApplied] = useState<"delete" | "rename">("delete");
 
-  async function planDelete() {
+  async function planChange(kind: "delete" | "rename", params: Record<string, unknown> = {}) {
     setPlanning(true);
     try {
-      setPlan(await buildPlan("delete", { session: sessionKey }));
+      setApplied(kind);
+      if (typeof params.title === "string") setLastTitle(params.title);
+      setPlan(await buildPlan(kind, { session: sessionKey, ...params }));
+      setRenaming(null);
     } catch (error) {
       toast.show(describeError(error), "error");
     } finally {
@@ -57,15 +65,16 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
     }
   }
 
-  function deleted(operationId: string) {
-    toast.show("Session deleted", "info", {
+  function changed(operationId: string) {
+    const rename = applied === "rename";
+    toast.show(rename ? "Session renamed" : "Session deleted", "info", {
       label: "Undo",
       onClick: () => {
         undoNow(operationId)
           .then(() => queryClient.invalidateQueries())
           .then(
             () => {
-              toast.show("Session restored");
+              toast.show(rename ? "Name restored" : "Session restored");
             },
             (error: unknown) => {
               toast.show(describeError(error), "error");
@@ -74,7 +83,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
       },
     });
     void queryClient.invalidateQueries();
-    void router.navigate({ to: "/" });
+    if (!rename) void router.navigate({ to: "/" });
   }
 
   function copyLink(id: string) {
@@ -171,6 +180,16 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
           </div>
           <div className="flex flex-wrap gap-2">
             <ExportMenu sessionKey={sessionKey} />
+            <Button
+              size="viewer"
+              disabled={!canWrite}
+              title={canWrite ? undefined : "Changing sessions is not switched on yet"}
+              onClick={() => {
+                setRenaming(s.title ?? "");
+              }}
+            >
+              Rename
+            </Button>
             <Button size="viewer" releaseTwo>
               Share
             </Button>
@@ -183,7 +202,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
               disabled={!canWrite}
               busy={planning}
               title={canWrite ? undefined : "Changing sessions is not switched on yet"}
-              onClick={() => void planDelete()}
+              onClick={() => void planChange("delete")}
             >
               Delete
             </Button>
@@ -262,13 +281,48 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
           </Panel>
         </aside>
       </div>
+      <Dialog
+        open={renaming !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenaming(null);
+        }}
+        title="Rename this session"
+        footer={
+          <>
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setRenaming(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              busy={planning}
+              disabled={(renaming ?? "").trim() === ""}
+              onClick={() => void planChange("rename", { title: renaming })}
+            >
+              Preview
+            </Button>
+          </>
+        }
+      >
+        <Field
+          label="Name"
+          value={renaming ?? ""}
+          onChange={(event) => {
+            setRenaming(event.target.value);
+          }}
+        />
+      </Dialog>
       <PlanPreviewDialog
         plan={plan}
         onClose={() => {
           setPlan(null);
         }}
-        onRebuild={() => void planDelete()}
-        onApplied={deleted}
+        onRebuild={() => void planChange(applied, applied === "rename" ? { title: lastTitle } : {})}
+        onApplied={changed}
       />
     </div>
   );

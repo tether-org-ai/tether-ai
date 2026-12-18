@@ -70,3 +70,23 @@ def test_writes_that_are_off_exit_3(home: Path, monkeypatch: pytest.MonkeyPatch)
     monkeypatch.delenv("TETHER_ENABLE_WRITES")
 
     assert runner.invoke(cli, ["delete", "abcdef", "--yes"]).exit_code == 3
+
+
+def test_rename_changes_the_title_and_undo_puts_it_back(home: Path) -> None:
+    before = tree(home)
+    key = a_key()
+
+    renamed = runner.invoke(cli, ["rename", key, "A fresh name", "--yes"])
+
+    assert renamed.exit_code == 0, renamed.output
+    assert "A fresh name" in runner.invoke(cli, ["show", key]).output
+    undone = runner.invoke(cli, ["undo", "last", "--yes"])
+    assert undone.exit_code == 0, undone.output
+    assert tree(home) == before
+
+
+def test_rename_with_a_blank_name_is_refused_with_exit_3(home: Path) -> None:
+    result = runner.invoke(cli, ["rename", a_key(), "   ", "--yes"])
+
+    assert result.exit_code == 3
+    assert "name" in result.output.lower()

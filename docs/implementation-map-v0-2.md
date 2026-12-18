@@ -114,7 +114,7 @@ One feature per phase: adapter plan, service, API, CLI, screen.
 
 - 13.0 Write contract: an unchanged write is byte identical (NFR-REL-01), and UIR records keep their file order and original text. Find out whether Codex lists a new rollout file by itself or needs a row in its database.
 - [x] 13.1 Delete to trash and restore (FR-SES-08). Done when AC-6 passes. Done for Claude Code and Codex; Claude Desktop pointers go with the transcript. Codex's database row is removed only when the table and row are there (unverified against a real Codex).
-- 13.2 Rename (FR-SES-15).
+- [x] 13.2 Rename (FR-SES-15). Claude Code appends a `custom-title` record; Codex appends to `session_index.jsonl` and sets the database name when the row has one. Claude Desktop keeps its pointer title.
 - 13.3 Fork and prune, with token counts and tool call pairing (FR-SES-09, FR-SES-10). Done when AC-7 passes.
 - 13.4 Edit message text (FR-SES-14).
 
