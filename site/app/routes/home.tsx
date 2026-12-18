@@ -71,8 +71,8 @@ export default function Home() {
         <RotatingTitle paused={focusIn} />
         <div className="flex flex-col gap-6 pb-1.5">
           <p className="m-0 text-[19px] leading-[1.6] text-body">
-            Tether.ai finds the conversations, skills and MCP servers your coding agents keep on your computer, shows them
-            side by side, and lets you move, share and undo changes. Nothing leaves your machine.
+            Tether.ai puts every coding agent's conversations, skills and MCP servers in one app. Search, share, and move
+            them between agents with one click.
           </p>
           <div className="flex flex-wrap gap-3">
             <a href="#install" className={primary}>Install</a>

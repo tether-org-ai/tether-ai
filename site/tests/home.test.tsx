@@ -19,6 +19,10 @@ describe("home hero", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Manage sessions, MCPs and skills for the agent you like in one place" })).toBeTruthy();
   });
 
+  it("says in one sentence what the app does", () => {
+    expect(screen.getByText(/puts every coding agent's conversations, skills and MCP servers in one app/)).toBeTruthy();
+  });
+
   it("offers the install, the docs and GitHub, and says it is MIT licensed", () => {
     expect(screen.getAllByRole("link", { name: "Install" }).some((a) => a.getAttribute("href") === "#install")).toBe(true);
     expect(screen.getAllByRole("link", { name: "Read the docs" })[0]!.getAttribute("href")).toBe("/tether-ai/docs/");
