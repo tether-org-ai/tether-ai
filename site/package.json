@@ -3,18 +3,46 @@
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
+  "engines": {
+    "node": ">=22.22"
+  },
   "scripts": {
-    "sync": "node scripts/sync-docs.mjs",
-    "dev": "node scripts/sync-docs.mjs && astro dev",
-    "build": "node scripts/sync-docs.mjs && astro build",
-    "preview": "astro preview",
-    "test": "node --test \"scripts/**/*.test.mjs\""
+    "dev": "react-router dev",
+    "build": "pnpm typecheck && react-router build && node scripts/assemble.mjs",
+    "typecheck": "react-router typegen && tsc --noEmit",
+    "test": "vitest run",
+    "check": "node scripts/check-dist.mjs dist",
+    "e2e": "playwright test"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.43.3",
-    "astro": "^7.5.2",
-    "astro-mermaid": "^2.2.2",
-    "mermaid": "^12.4.1",
-    "starlight-links-validator": "^0.27.2"
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
+    "@fontsource/ibm-plex-sans-condensed": "^5.3.1",
+    "@radix-ui/react-dialog": "^1.3.5",
+    "@react-router/node": "^8.5.5",
+    "isbot": "^5.2.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
+    "@react-router/dev": "^8.5.5",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "axe-core": "^4.14.1",
+    "jsdom": "^31.3.0",
+    "node-html-parser": "^9.0.22",
+    "pagefind": "^1.6.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.4",
+    "vitest": "^5.1.2"
   }
 }

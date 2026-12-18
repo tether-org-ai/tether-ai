@@ -1,15 +1,15 @@
 name: publish
 
-# Publishes one release: the wheel to PyPI, then the image to GHCR and the docs site to GitHub Pages
+# Publishes one release: the wheel to PyPI, then the image to GHCR
 # (docs/engineering-handbook.md section 10.2, docs/SDD.md section 18.2).
 #
 # release.yml dispatches it with `gh workflow run publish.yml --ref main -f tag=vX.Y.Z` once release-please has made
 # the release. It is a top-level workflow because PyPI refuses a reusable workflow as a trusted publisher (registered:
 # workflow publish.yml, environment pypi), and it is dispatched because events made with GITHUB_TOKEN start no other
-# workflow, workflow_dispatch excepted. It always runs on main (the pypi and github-pages environments deploy only
+# workflow, workflow_dispatch excepted. It always runs on main (the pypi environment deploys only
 # from main) and builds the tag's commit, which the guard has checked is on main.
 #
-# Order: guard -> build -> pypi (waits for the maintainer's approval) -> image + site. Nothing else is published for
+# Order: guard -> build -> pypi (waits for the maintainer's approval) -> image. Nothing else is published for
 # a version PyPI did not take. A re-run after a partial failure is safe: PyPI skips files it already has.
 #
 # A dry run (dry_run: true) builds and smoke-tests everything from main and publishes nothing.
@@ -189,32 +189,3 @@ jobs:
           subject-name: ${{ env.IMAGE }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
-
-  site:
-    name: Build the docs site
-    needs: [guard, build, pypi]
-    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.pypi.result == 'success' || inputs.dry_run) }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ needs.guard.outputs.sha }}
-          persist-credentials: false
-      - uses: ./.github/actions/build-site
-
-  pages:
-    name: Publish the docs site
-    needs: site
-    if: ${{ !inputs.dry_run }}
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

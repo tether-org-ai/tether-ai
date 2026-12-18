@@ -295,7 +295,7 @@ These replace the current `node --test` sync test and `starlight-links-validator
 
 ### 11.1 Building beside the old site
 
-The new site is built in `site/next/` while `site/` still holds the Starlight site, so a merge into `main` in the meantime never publishes a half-built site. In the switch commit, `site/next/*` moves up to `site/`, and the Astro files, `scripts/sync-docs.mjs` and its test are deleted. The CI changes below go in the same commit, so the first publish of the new site is the merge of that commit.
+The new site is built in `site/` while `site/` still holds the Starlight site, so a merge into `main` in the meantime never publishes a half-built site. In the switch commit, `site/*` moves up to `site/`, and the Astro files, `scripts/sync-docs.mjs` and its test are deleted. The CI changes below go in the same commit, so the first publish of the new site is the merge of that commit.
 
 ### 11.2 CI changes (outside `site/`, each needs the maintainer's approval)
 

@@ -4,5 +4,6 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   base: "/tether-ai/",
+  server: { port: 4321, strictPort: true }, // the port `make docs` publishes
   plugins: [tailwindcss(), reactRouter()],
 });
