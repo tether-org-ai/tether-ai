@@ -241,16 +241,20 @@
   background: var(--c-surface);
   transition:
     background-color 0.3s,
+    border-color 0.3s;
+}
+/* A station's card lights up while the pointer or keyboard focus is anywhere in its row. */
+.station-card {
+  transition:
     border-color 0.3s,
     box-shadow 0.3s;
 }
-/* A station lights up while the pointer or keyboard focus is anywhere in its row. */
-.cord-row[data-station]:hover .cord-node,
-.cord-row[data-station]:focus-within .cord-node {
+.cord-row[data-station]:hover .station-card,
+.cord-row[data-station]:focus-within .station-card {
   border-color: var(--c-blue);
   box-shadow:
-    0 0 0 6px rgb(var(--glow-a) / 0.22),
-    0 0 26px 6px rgb(var(--glow-b) / 0.55);
+    0 0 0 4px rgb(var(--glow-a) / calc(0.2 * var(--glow-strength))),
+    0 0 36px 4px rgb(var(--glow-b) / calc(0.45 * var(--glow-strength)));
 }
 .cord-row[data-side="right"] .cord-node {
   left: 216px;
@@ -297,7 +301,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .cord-node {
+  .cord-node,
+  .station-card {
     transition: none;
   }
 }

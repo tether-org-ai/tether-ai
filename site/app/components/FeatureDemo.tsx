@@ -207,7 +207,7 @@ export function FeatureDemo({ kind }: { kind: Station["kind"] }) {
   const Demo = DEMOS[kind];
   return (
     <figure aria-label={LABELS[kind]} className="m-0 w-full max-w-[500px]">
-      <div aria-hidden="true" className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-5 text-sm">
+      <div aria-hidden="true" className="station-card flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-5 text-sm">
         <Demo />
       </div>
     </figure>

@@ -54,15 +54,16 @@ test("the title keeps its width while the word changes", async ({ page }) => {
   expect(Math.abs((await width()) - before)).toBeLessThan(1);
 });
 
-test("a station glows while the pointer is on it", async ({ page }) => {
+test("a station's card glows while the pointer is on it, and its dot does not", async ({ page }) => {
   await page.goto("");
   const row = page.locator("[data-station=move]");
   await row.scrollIntoViewIfNeeded();
-  const shadow = () => row.locator(".cord-node").evaluate((el) => getComputedStyle(el).boxShadow);
+  const shadow = (selector: string) => row.locator(selector).evaluate((el) => getComputedStyle(el).boxShadow);
   await page.mouse.move(2, 2);
-  expect(await shadow()).toBe("none");
+  expect(await shadow(".station-card")).toBe("none");
   await row.locator("h3").hover();
-  await expect.poll(shadow).not.toBe("none");
+  await expect.poll(() => shadow(".station-card")).not.toBe("none");
+  expect(await shadow(".cord-node")).toBe("none");
 });
 
 test("the install panel follows the tabs", async ({ page }) => {
