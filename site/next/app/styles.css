@@ -1,0 +1,199 @@
+@import "tailwindcss";
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-sans-condensed/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+
+@theme {
+  --color-ink: #141c27;
+  --color-page: #f6f7f9;
+  --color-surface: #ffffff;
+  --color-line: #dce1e8;
+  --color-track: #cdd4de;
+  --color-quiet: #566070;
+  --color-body: #4a5567;
+  --color-night: #101722;
+  --color-night-line: #2a3548;
+  --color-blue: #4f7df3;
+  --color-mint: #35d0c0;
+  --color-focus: #3d63dd;
+  --color-match: #ffe08a;
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-condensed: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-condensed);
+    font-weight: 600;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.marquee {
+  display: flex;
+  width: max-content;
+  animation: marquee 48s linear infinite;
+}
+.band:hover .marquee,
+.band:focus-within .marquee {
+  animation-play-state: paused;
+}
+@keyframes marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .marquee {
+    width: auto;
+    animation: none;
+  }
+  .marquee ul {
+    flex-wrap: wrap;
+    justify-content: center;
+    row-gap: 14px;
+  }
+  .marquee ul[aria-hidden] {
+    display: none;
+  }
+}
+
+/* The home page's three columns: text or illustration, the gutter the cord runs in, and the other one. */
+.cord-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px minmax(0, 1fr);
+  align-items: center;
+}
+.cord-row > .cord-gutter {
+  grid-column: 2;
+  grid-row: 1;
+  position: relative;
+  align-self: stretch;
+  min-height: 140px;
+}
+.cord-row > .cord-text,
+.cord-row > .cord-demo {
+  grid-row: 1;
+}
+.cord-row[data-side="right"] > .cord-text {
+  grid-column: 1;
+  align-items: flex-end;
+  text-align: right;
+}
+.cord-row[data-side="right"] > .cord-demo {
+  grid-column: 3;
+}
+.cord-row[data-side="left"] > .cord-text {
+  grid-column: 3;
+}
+.cord-row[data-side="left"] > .cord-demo {
+  grid-column: 1;
+  justify-content: flex-end;
+}
+.cord-node {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  margin: -11px 0 0 -11px;
+  border: 4px solid var(--color-track);
+  border-radius: 50%;
+  background: var(--color-surface);
+  transition:
+    background-color 0.3s,
+    border-color 0.3s;
+}
+.cord-row[data-side="right"] .cord-node {
+  left: 216px;
+}
+.cord-row[data-side="left"] .cord-node {
+  left: 24px;
+}
+.cord-node[data-passed] {
+  border-color: var(--color-ink);
+  background: var(--color-mint);
+}
+.cord-anchor {
+  position: absolute;
+  left: 50%;
+  width: 2px;
+  height: 2px;
+}
+
+/* Narrow: the cord runs down a gutter on the left, and everything else sits in one column beside it. */
+@media (max-width: 860px) {
+  .cord-row {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+  .cord-row > .cord-gutter {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .cord-row[data-side] > .cord-text {
+    grid-column: 2;
+    grid-row: 1;
+    align-items: flex-start;
+    padding-bottom: 24px;
+    text-align: left;
+  }
+  .cord-row[data-side] > .cord-demo {
+    grid-column: 2;
+    grid-row: 2;
+    justify-content: flex-start;
+    padding-top: 0;
+  }
+  .cord-row[data-side] .cord-node,
+  .cord-anchor {
+    left: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cord-node {
+    transition: none;
+  }
+}
+
+.cord-dot {
+  transition: scale 0.22s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+/* Two soft glows that move as the reader goes down the cord (--q, 0 to 1, set by the cord). */
+.cord-glow {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1100px 760px at calc(12% + var(--q, 0) * 70%) 0%, rgb(79 125 243 / calc(0.24 - var(--q, 0) * 0.17)), transparent 70%),
+    radial-gradient(1000px 720px at calc(88% - var(--q, 0) * 70%) 100%, rgb(53 208 192 / calc(0.05 + var(--q, 0) * 0.22)), transparent 70%),
+    linear-gradient(180deg, #f6f7f9, #f1f4f8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cord-dot {
+    transition: none;
+  }
+}

@@ -75,6 +75,12 @@ KEEP_SEGMENTS = {
 }  # fmt: skip
 LOREM = "loremipsumdolorsitametconsecteturadipiscingelitseddoeiusmodtemporincididuntutlaboreetdoloremagnaaliqua"
 REDACTED = "REDACTED"
+# The markers Codex puts around the text it adds to a conversation. Adapters tell it from typed text by them, so they
+# stay readable while everything between them is scrambled.
+MARKERS = re.compile(
+    r"(</?(?:environment_context|user_instructions|turn_aborted|user_action|subagent_notification|skill)>"
+    r"|# AGENTS\.md instructions)"
+)
 
 
 @dataclass
@@ -145,7 +151,13 @@ class TextScrubber:
         return "-home-user-" + self._digest(rest).hex()[:10] if rest else "-home-user"
 
     def prose(self, value: str) -> str:
-        seed = self._digest(value)
+        parts = MARKERS.split(value)  # captured markers sit at the odd positions
+        if len(parts) == 1:
+            return self._scramble(value)
+        return self._avoiding("".join(p if n % 2 else self._scramble(p, value) for n, p in enumerate(parts)))
+
+    def _scramble(self, value: str, whole: str | None = None) -> str:
+        seed = self._digest(whole or value)
         out = []
         for i, ch in enumerate(value):
             if ch.isalpha():

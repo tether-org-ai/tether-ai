@@ -11,8 +11,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from tether.adapters.claude.sessions import parse_time, scan_transcript
+from tether.adapters.claude.sessions import scan_transcript
 from tether.adapters.sdk.jsonl import read_jsonl
+from tether.adapters.sdk.text import parse_time
 from tether.domain.identity import AccountInfo, Surface
 from tether.domain.uir import (
     Block,

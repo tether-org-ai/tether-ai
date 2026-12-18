@@ -12,6 +12,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from tether.adapters.sdk.text import short_path
 from tether.domain.identity import AccountInfo, Profile
 
 AGENT = "claude"
@@ -24,14 +25,6 @@ def desktop_data_dir(home: Path, platform: str | None = None) -> Path:
     if (platform or sys.platform) == "darwin":
         return home / "Library" / "Application Support" / "Claude"
     return home / ".config" / "Claude"
-
-
-def short_path(path: Path, home: Path) -> str:
-    """~/.claude-work for paths under the home folder, the full path for others."""
-    try:
-        return "~/" + path.relative_to(home).as_posix()
-    except ValueError:
-        return str(path)
 
 
 def claude_json_path(root: Path, home: Path) -> Path:

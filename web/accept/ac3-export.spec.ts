@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { EXPORT_SESSIONS } from "./fixture-facts";
-import { env, sessionKeyOf, signIn, transcriptPath } from "./helpers";
+import { CODEX_SESSION, EXPORT_SESSIONS } from "./fixture-facts";
+import { env, rolloutPath, sessionKeyOf, signIn, transcriptPath } from "./helpers";
 
 /**
  * AC-3 (SRS section 13): export three sessions to Markdown. Every user and assistant message is present, in order.
@@ -57,6 +57,24 @@ function expectedTexts(transcript: string): string[] {
     .filter((text) => text.trim() !== "");
 }
 
+/** The typed prompts and the replies of a Codex rollout, read here without the server (docs/formats/codex.md). */
+function expectedCodexTexts(rollout: string): string[] {
+  interface Line {
+    type: string;
+    metadata?: { user_input_order?: number };
+    payload?: { type?: string; role?: string; content?: { text?: string }[] };
+  }
+  return readFileSync(rollout, "utf8")
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => JSON.parse(line) as Line)
+    .filter(({ type, payload }) => type === "response_item" && payload?.type === "message")
+    .filter(({ payload, metadata }) => payload?.role === "assistant" || metadata?.user_input_order !== undefined)
+    .flatMap(({ payload }) => (payload?.content ?? []).map((part) => part.text ?? ""))
+    .map((text) => text.replace(/^\n+|\n+$/g, ""))
+    .filter((text) => text.trim() !== "");
+}
+
 async function exportMarkdown(page: Page, key: string): Promise<string> {
   await page.goto(`/sessions/${key}`);
   await page.getByRole("button", { name: "Export" }).click();
@@ -81,5 +99,18 @@ test("AC-3: three sessions exported to Markdown keep every user and assistant me
       ).toBeGreaterThanOrEqual(0);
       from = at + text.length;
     }
+  }
+});
+
+test("AC-3: a Codex session exports with its prompts and replies, in order", async ({ page }) => {
+  await signIn(page);
+  const expected = expectedCodexTexts(rolloutPath(env("TETHER_E2E_HOME"), CODEX_SESSION));
+  expect(expected.length, "the rollout has text to export").toBeGreaterThan(1);
+  const markdown = await exportMarkdown(page, await sessionKeyOf(page, CODEX_SESSION));
+  let from = 0;
+  for (const [index, text] of expected.entries()) {
+    const at = markdown.indexOf(text, from);
+    expect(at, `part ${String(index + 1)} of ${String(expected.length)} is there`).toBeGreaterThanOrEqual(0);
+    from = at + text.length;
   }
 });

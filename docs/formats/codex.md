@@ -218,6 +218,31 @@ Other DBs:
 6. Gate on `cli_version` and `history_mode`; warn on unknown `state_N`.
 7. Do not call `codex archive/delete/migrate-rollouts/login`; do not write any file.
 
+## Checked on 17 December (six sessions: three desktop, three CLI; read-only)
+
+What the first inspection marked TBV, now seen in real rollouts (Codex CLI 0.178.0, rollouts written by 0.177.4 and 0.178.0-alpha.5):
+
+| Question | Answer |
+|---|---|
+| Desktop `originator` / `source` | `Codex Desktop` and `codex_work_desktop`, both with `source: "vscode"`. The CLI writes `codex-tui` with `source: "cli"` (older) or `"vscode"` (0.177.4, started from a terminal inside the desktop app's sandbox). The adapter labels by `originator` and keeps unknown values as they are. |
+| Same store | Yes: desktop and CLI sessions sit side by side under `sessions/`. |
+| `ordinal` | Starts at 0 on `session_meta`. |
+| Which `user` messages were typed | A `response_item` message with `role: "user"` and envelope `metadata.user_input_order` was typed. The others (`<environment_context>`, `# AGENTS.md instructions ...`) are Codex's own and have no `user_input_order`. The adapter keeps a message as typed when it has `user_input_order` or does not start with one of those wrappers, so a later version that drops the field does not hide the conversation. `developer` messages are always Codex's. |
+| Reasoning | `response_item` `reasoning`: `content[{type: "reasoning_text", text}]`, `summary[]`, `encrypted_content`. `event_msg` `item_completed` carries the same as a `Reasoning` item (`summary_text`, `raw_content`). |
+| Account | `creator_account_id` and `creator_user_id` in every `session_meta`; no name or email anywhere in the rollouts. |
+| Other `session_meta` values | `thread_source` is `user`; `git` is an object inside a repository and null outside; `cwd` is the project folder. |
+| Archive | None of the six is archived; `archived_sessions/` is still unverified. |
+
+Record shapes the adapter reads but that **no rollout on this machine contains yet**, taken from Codex's own protocol crate (`codex-rs/protocol/src/models.rs`):
+
+- `function_call`: `{name, namespace?, arguments (a JSON string), call_id}`; `function_call_output`: `{call_id, output}`, where `output` is a string or a list of content items.
+- `custom_tool_call`: `{name, input (free text), call_id}` with `custom_tool_call_output`; `local_shell_call`: `{call_id, action{type: "exec", command[]}, status}`.
+- `web_search_call` and `image_generation_call` have no `call_id` and no output item, so they stay in `passthrough`.
+- `compacted`: `{message, replacement_history?, ...}`. The adapter shows `message` as a system message and keeps the earlier messages, which stay in the file.
+- `thread_rolled_back` (`num_turns`) appears only in legacy rollouts; paginated threads revert another way. The adapter turns it into a branch.
+
+These stay marked TBV until the maintainer's tool-call sessions (task 10.1.1) exist.
+
 ## Unverified (TBV) and open questions
 
 1. Desktop-created sessions: `originator`/`source` values, and whether CLI lists them (no sample; the desktop was only just installed and has made no local thread).

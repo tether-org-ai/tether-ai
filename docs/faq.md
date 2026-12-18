@@ -10,7 +10,7 @@ Not in version 0.1. Version 0.1 only reads: it opens transcripts and config file
 
 ## Which agents does it read?
 
-Version 0.1 reads Claude Code and Claude Desktop. Codex, Cursor and Cursor CLI, OpenCode, Antigravity and Antigravity CLI, and GitHub Copilot follow in 0.1.x releases, each as soon as its format is documented and tested. How each agent stores its data is in [the agent formats](formats/README.md).
+Version 0.1 reads Claude Code and Claude Desktop, and from 0.1.2 Codex. Cursor and Cursor CLI, OpenCode, Antigravity and Antigravity CLI, and GitHub Copilot follow in 0.1.x releases, each as soon as its format is documented and tested. How each agent stores its data is in [the agent formats](formats/README.md).
 
 ## Which systems does it run on?
 
@@ -60,7 +60,7 @@ tether doctor
 tether list --agent claude
 ```
 
-`tether doctor` lists the profiles it found and where it looked. Claude Code folders are found at `~/.claude`, any `~/.claude-*` folder with Claude content, and the folder in `CLAUDE_CONFIG_DIR`. Claude Desktop is read from `~/.config/Claude` on Linux and `~/Library/Application Support/Claude` on macOS. New and changed sessions appear by themselves within a few seconds while the server runs.
+`tether doctor` lists the profiles it found and where it looked. Claude Code folders are found at `~/.claude`, any `~/.claude-*` folder with Claude content, and the folder in `CLAUDE_CONFIG_DIR`. Claude Desktop is read from `~/.config/Claude` on Linux and `~/Library/Application Support/Claude` on macOS. Codex, the CLI and the ChatGPT desktop app alike, is read from `~/.codex`, any `~/.codex-*` folder with Codex content, and the folder in `CODEX_HOME`. New and changed sessions appear by themselves within a few seconds while the server runs.
 
 ## Docker: who owns the files, and why `TETHER_UID`?
 

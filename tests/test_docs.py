@@ -39,14 +39,14 @@ def test_every_tether_command_in_the_user_docs_exists(doc: str) -> None:
         assert result.exit_code == 0, f"{doc}: `tether {' '.join(args)}` does not exist:\n{result.output}"
 
 
-def test_the_readme_marks_only_claude_as_read_in_v0_1() -> None:
+def test_the_readme_says_which_release_reads_each_agent() -> None:
     table = (ROOT / "README.md").read_text().split("## Supported agents")[1].split("\n## ")[0]
     rows = [[cell.strip() for cell in line.split("|")[1:-1]] for line in table.splitlines() if line.startswith("|")]
     header, agents = rows[0], rows[2:]
     name, read = header.index("Agent"), next(i for i, title in enumerate(header) if title.startswith("v0.1"))
     assert len(agents) == 9
     for row in agents:
-        expected = "v0.1" if row[name] == "**Claude**" else "0.1.x"
+        expected = {"**Claude**": "v0.1", "**Codex**": "0.1.2"}.get(row[name], "0.1.x")
         assert row[read] == expected, f"{row[name]}: {row[read]}"
 
 

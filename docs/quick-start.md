@@ -1,6 +1,6 @@
 # Quick start
 
-Tether.ai puts the sessions, skills and MCP servers of your AI coding agents in one place, on your own machine. Version 0.1 reads **Claude Code and Claude Desktop**. The other agents (Codex, Cursor, OpenCode, Antigravity, GitHub Copilot) follow in 0.1.x releases. Version 0.1 only reads: it never changes an agent's files.
+Tether.ai puts the sessions, skills and MCP servers of your AI coding agents in one place, on your own machine. Version 0.1 reads **Claude Code and Claude Desktop**, and from 0.1.2 **Codex** (the CLI and the ChatGPT desktop app). The other agents (Cursor, OpenCode, Antigravity, GitHub Copilot) follow in 0.1.x releases. Version 0.1 only reads: it never changes an agent's files.
 
 You need Linux or macOS. For the first three ways you also need [uv](https://docs.astral.sh/uv/) (or pipx); for the last one, Docker.
 
@@ -35,7 +35,7 @@ The browser opens on the setup page. Type the code, choose a username and a pass
 
 ## 4. What you see
 
-- **Sessions**: every Claude Code and Claude Desktop session on this machine, newest first, with its project, account, model and where it ran (CLI, Desktop or VS Code). Filter by agent, account, project, date and model.
+- **Sessions**: every Claude Code, Claude Desktop and Codex session on this machine, newest first, with its project, account, model and where it ran (CLI, Desktop or VS Code). Filter by agent, account, project, date and model.
 - **A session**: the conversation along its active path, tool calls and thinking folded, the command that resumes it (`claude --resume …`), and Markdown or JSON export.
 - **Search**: full text over every session. Use `"exact phrases"` and the filters `agent:`, `account:`, `project:`, `after:` and `role:`.
 - **Skills** and **MCP**: one matrix each, with a row per skill or server and a column per config file, so you can see what is the same, what differs and what is missing. Secrets are masked; you can reveal one value at a time.

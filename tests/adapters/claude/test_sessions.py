@@ -8,7 +8,8 @@ from pathlib import Path
 from typing import Any
 
 from tether.adapters.claude.adapter import Adapter
-from tether.adapters.claude.sessions import clean_title, live_session_ids, prompt_text, recently_written
+from tether.adapters.claude.sessions import live_session_ids, prompt_text, recently_written
+from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import Profile
 from tether.domain.session import SessionMeta
 

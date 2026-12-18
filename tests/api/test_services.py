@@ -37,7 +37,7 @@ def test_building_services_makes_the_data_folder_and_an_index(tmp_path: Path) ->
 def test_a_dev_home_reaches_the_adapters_and_disabled_adapters_are_skipped(tmp_path: Path, monkeypatch: Any) -> None:
     calls: list[tuple[list[str], Path | None]] = []
 
-    def fake_load(*, disabled: list[str], home: Path | None) -> Registry:
+    def fake_load(*, disabled: list[str], home: Path | None, extra: Any) -> Registry:
         calls.append((disabled, home))
         return Registry()
 

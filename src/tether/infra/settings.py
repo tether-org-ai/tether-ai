@@ -154,6 +154,19 @@ class Settings(BaseSettings):
             return HomeMap.parse(value) if value else None
         return value
 
+    def extra_profiles(self) -> dict[str, list[tuple[Path, str | None]]]:
+        """The folders under [[profiles]], by agent. `~` is the home the agents are read from, and a host path is turned
+        into the path the container sees."""
+        found: dict[str, list[tuple[Path, str | None]]] = {}
+        for entry in self.profiles:
+            path = entry.path
+            if path.parts[:1] == ("~",):
+                path = self.agents_home.joinpath(*path.parts[1:])
+            elif self.home_map:
+                path = self.home_map.to_container(path)
+            found.setdefault(entry.agent, []).append((path, entry.label))
+        return found
+
     def shown(self, path: str | Path) -> str:
         """A path the app read, as the user should see it: host-side when running in a container."""
         return str(self.home_map.to_host(Path(path))) if self.home_map else str(path)

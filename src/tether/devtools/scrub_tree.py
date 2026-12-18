@@ -51,9 +51,13 @@ UUID_NAME = re.compile(
 )
 
 
+DATE_PART = re.compile(r"(19|20)\d\d|0[1-9]|[12]\d|3[01]")
+"""A year, month or day folder, as Codex files its sessions (sessions/2026/12/13/)."""
+
+
 def _target_name(scrubber: TextScrubber, name: str) -> str:
     """Keep the file and folder names adapters look for; replace ids, project folders and private names."""
-    if name in {".", ".."} or name in KEEP_NAMES:
+    if name in {".", ".."} or name in KEEP_NAMES or DATE_PART.fullmatch(name):
         return name
     encoded_home = scrubber.home.rstrip("/").replace("/", "-").replace(".", "-")
     if name.startswith(encoded_home):

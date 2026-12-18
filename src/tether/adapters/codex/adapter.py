@@ -1,0 +1,119 @@
+"""The Codex adapter: sessions, accounts, skills and MCP servers of one or more Codex homes."""
+
+import os
+import shlex
+from collections.abc import Iterator, Mapping
+from datetime import UTC, datetime
+from pathlib import Path
+
+from tether.adapters.codex import extensions
+from tether.adapters.codex.profiles import AGENT, find_profiles
+from tether.adapters.codex.rollout import is_subagent, native_id, read_rollout, rollouts, scan_rollout, surface_of
+from tether.adapters.sdk.jsonl import read_jsonl
+from tether.adapters.sdk.text import any_written_recently, clean_title
+from tether.adapters.versions import run_version_command
+from tether.domain.extensions import McpEntry, Skill
+from tether.domain.identity import AccountInfo, Profile, SessionRef
+from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
+from tether.domain.uir import UIRSession
+
+
+def thread_names(root: Path) -> dict[str, str]:
+    """The names in session_index.jsonl; the last line for a thread is its current name."""
+    path = root / "session_index.jsonl"
+    names: dict[str, str] = {}
+    if path.is_file():
+        for record in read_jsonl(path):
+            data = record.data or {}
+            thread, name = data.get("id"), data.get("thread_name")
+            if isinstance(thread, str) and isinstance(name, str) and name.strip():
+                names[thread] = name
+    return names
+
+
+class Adapter:
+    id = AGENT
+    tested_versions = ["0.177.4", "0.178.0"]  # noqa: RUF012 - the protocol declares a plain list attribute
+    capabilities = {"sessions.read", "skills.read", "mcp.read", "accounts"}  # noqa: RUF012
+
+    def __init__(
+        self,
+        home: Path | None = None,
+        env: Mapping[str, str] | None = None,
+        extra_profiles: list[tuple[Path, str | None]] | None = None,
+        mcp_key: bytes = b"",
+    ) -> None:
+        self.home = home or Path.home()
+        self.env = os.environ if env is None else env
+        self.extra_profiles = extra_profiles or []
+        self.mcp_key = mcp_key
+
+    def detect(self) -> list[Profile]:
+        return find_profiles(self.home, self.env, self.extra_profiles)
+
+    def account(self, profile: Profile) -> AccountInfo | None:
+        return profile.account
+
+    def installed_version(self) -> str | None:
+        return run_version_command(("codex", "--version"))
+
+    def is_live(self, profile: Profile) -> bool:
+        return any_written_recently(path for path, archived in rollouts(profile.root) if not archived)
+
+    def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
+        names = thread_names(profile.root)
+        for path, archived in rollouts(profile.root):
+            scan = scan_rollout(path)
+            if scan.meta is None or scan.records == 0 or is_subagent(scan.meta):
+                continue
+            stat = path.stat()
+            stamp = datetime.fromtimestamp(stat.st_mtime, tz=UTC)
+            created = scan.created or stamp
+            title = names.get(native_id(path)) or scan.first_prompt
+            cwd, account = scan.meta.get("cwd"), scan.meta.get("creator_account_id")
+            yield SessionMeta(
+                ref=SessionRef(agent=self.id, profile_id=profile.id, native_id=native_id(path)),
+                title=clean_title(title) if title else None,
+                cwd=Path(cwd) if isinstance(cwd, str) and cwd else None,
+                created_at=created,
+                updated_at=max(scan.updated or stamp, created),
+                message_count=scan.messages,
+                size_bytes=stat.st_size,
+                models=scan.models,
+                surfaces=[surface_of(scan.meta)],
+                account_uuid=account if isinstance(account, str) and account else None,
+                archived=archived,
+                sources=[SessionSource(role="transcript", path=path)],
+                fingerprint=fingerprint([FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns)]),
+                live=not archived and any_written_recently([path]),
+            )
+
+    def _locate(self, ref: SessionRef) -> tuple[Profile, Path]:
+        owner = next((p for p in self.detect() if p.id == ref.profile_id), None)
+        if owner is None:
+            raise KeyError(f"unknown profile {ref.profile_id}")
+        for path, _ in rollouts(owner.root):
+            if native_id(path) == ref.native_id:
+                return owner, path
+        raise FileNotFoundError(f"no rollout for session {ref.native_id}")
+
+    def read_session(self, ref: SessionRef) -> UIRSession:
+        profile, path = self._locate(ref)
+        name = thread_names(profile.root).get(ref.native_id)
+        return read_rollout(path, ref.key, clean_title(name) if name else None)
+
+    def resume_command(self, ref: SessionRef) -> str:
+        profile, _ = self._locate(ref)
+        base = f"codex resume {ref.native_id}"
+        if profile.root != self.home / ".codex":
+            return f"CODEX_HOME={shlex.quote(str(profile.root))} {base}"
+        return base
+
+    def list_skills(self, profile: Profile) -> list[Skill]:
+        return extensions.list_skills(profile, self.id)
+
+    def read_mcp(self, profile: Profile) -> list[McpEntry]:
+        return extensions.read_mcp(profile, self.id, self.mcp_key)
+
+    def config_sources(self, profile: Profile) -> list[Path]:
+        return extensions.config_sources(profile)

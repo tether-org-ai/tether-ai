@@ -10,8 +10,8 @@ from tether.adapters.claude.profiles import (
     claude_json_path,
     config_dirs,
     desktop_data_dir,
-    short_path,
 )
+from tether.adapters.sdk.text import short_path
 
 FIXTURE = "claude/2.1.339"
 # The scrubber picks new ids on every run, so the CLI account is read from the fixture instead of being hard-coded.

@@ -1,5 +1,5 @@
 /**
- * Facts about the fixture home (`tests/fixtures/home/claude/2.1.339`) and the overlay `scripts/accept.sh` adds to its
+ * Facts about the fixture home (`tests/fixtures/home/claude/2.1.339` and `codex/0.177.4` in one folder) and the overlay `scripts/accept.sh` adds to its
  * copy (`fixture-overlay.json`), as the acceptance specs need them. How each was found:
  *
  * - UNIQUE_PHRASE: every word of 11 letters or more across the six transcripts was counted; "ommaldoariu" is the only
@@ -31,3 +31,9 @@ export const MCP_DESKTOP_ONLY = "acceptance-docs";
 export const SECRET_NAME = "SEARCH_API_KEY";
 /** Made up for each run by the harness, which writes it into the overlay's copy. */
 export const SECRET_VALUE = env("TETHER_E2E_SECRET");
+
+/** The Codex session with a reply (the other ends at its prompt), by the id in its rollout's name. */
+export const CODEX_SESSION = "df788154-dfb4-4390-ada7-a1908d86f60e";
+/** In `.codex/config.toml`, and the one skill under `.codex/skills`. */
+export const CODEX_MCP_SERVER = "docs";
+export const CODEX_SKILL_NAME = "release-notes";

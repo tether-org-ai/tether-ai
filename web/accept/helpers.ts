@@ -38,15 +38,32 @@ export async function waitForScan(page: Page): Promise<void> {
 }
 
 /**
- * The Claude Code sessions in a home folder, counted without the server: one transcript per session, at
- * `.claude/projects/<project>/<session>.jsonl` (subagent transcripts sit deeper and are not sessions).
+ * The sessions in a home folder, counted without the server: one Claude Code transcript per session, at
+ * `.claude/projects/<project>/<session>.jsonl` (subagent transcripts sit deeper and are not sessions), and one Codex
+ * rollout per session under `.codex/sessions`.
  */
 export function diskSessionCount(home: string): number {
   const projects = join(home, ".claude", "projects");
-  return readdirSync(projects)
+  const claude = readdirSync(projects)
     .map((name) => join(projects, name))
     .filter((path) => statSync(path).isDirectory())
-    .flatMap((path) => readdirSync(path).filter((name) => name.endsWith(".jsonl"))).length;
+    .flatMap((path) => readdirSync(path).filter((name) => name.endsWith(".jsonl")));
+  return claude.length + rollouts(home).length;
+}
+
+/** The Codex rollouts of a home folder, at `.codex/sessions/<year>/<month>/<day>/rollout-<time>-<session id>.jsonl`. */
+function rollouts(home: string): string[] {
+  const sessions = join(home, ".codex", "sessions");
+  return readdirSync(sessions, { recursive: true, encoding: "utf8" })
+    .filter((name) => name.endsWith(".jsonl"))
+    .map((name) => join(sessions, name));
+}
+
+/** The rollout of a Codex session in a home folder. */
+export function rolloutPath(home: string, sessionId: string): string {
+  const found = rollouts(home).find((path) => path.endsWith(`-${sessionId}.jsonl`));
+  if (found === undefined) throw new Error(`no rollout for session ${sessionId} under ${home}`);
+  return found;
 }
 
 /** The transcript of a Claude Code session in a home folder: `.claude/projects/<project>/<session id>.jsonl`. */
@@ -64,7 +81,8 @@ export async function sessionKeyOf(page: Page, sessionId: string): Promise<strin
   const list = (await (await page.request.get("/api/sessions")).json()) as { items: { key: string }[] };
   for (const { key } of list.items) {
     const detail = (await (await page.request.get(`/api/sessions/${key}`)).json()) as { sources: { path: string }[] };
-    if (detail.sources.some((source) => source.path.endsWith(`/${sessionId}.jsonl`))) return key;
+    const named = (path: string) => path.endsWith(`/${sessionId}.jsonl`) || path.endsWith(`-${sessionId}.jsonl`);
+    if (detail.sources.some((source) => named(source.path))) return key;
   }
   throw new Error(`no session lists the transcript ${sessionId}.jsonl`);
 }
@@ -118,7 +136,7 @@ export async function accountLabels(page: Page): Promise<Set<string>> {
   return labels;
 }
 
-/** AC-1: every Claude transcript on disk is listed, with agent Claude and an account that `/accounts` names. */
+/** AC-1: every session on disk is listed, with its agent (Claude or Codex) and an account that `/accounts` names. */
 export async function expectFixtureSessionsListed(page: Page): Promise<void> {
   await signIn(page);
   const onDisk = diskSessionCount(env("TETHER_E2E_HOME"));
@@ -129,8 +147,9 @@ export async function expectFixtureSessionsListed(page: Page): Promise<void> {
 
   const rows = await listedSessions(page);
   expect(rows).toHaveLength(onDisk);
+  expect(rows.filter((row) => row.agent === "Codex")).toHaveLength(2);
   for (const row of rows) {
-    expect(row.agent, `agent of "${row.title}"`).toBe("Claude");
+    expect(["Claude", "Codex"], `agent of "${row.title}"`).toContain(row.agent);
     expect(labels, `account "${row.account}" of "${row.title}" is on /accounts`).toContain(row.account);
   }
 }

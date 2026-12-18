@@ -58,7 +58,8 @@ def agents_home_line(settings: Settings) -> str:
 
 def load_registry(settings: Settings) -> Registry:
     disabled = [name for name, entry in settings.adapters.items() if not entry.enabled]
-    return adapter_registry.load(disabled=disabled, home=settings.agents_home if settings.agents_home_set else None)
+    home = settings.agents_home if settings.agents_home_set else None
+    return adapter_registry.load(disabled=disabled, home=home, extra=settings.extra_profiles())
 
 
 def detect_profiles(registry: Registry, settings: Settings) -> list[Profile]:

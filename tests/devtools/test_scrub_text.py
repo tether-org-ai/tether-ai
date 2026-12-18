@@ -1,4 +1,7 @@
+from pathlib import Path
+
 from tether.devtools.scrub_text import REDACTED, TextScrubber
+from tether.devtools.scrub_tree import scrub_tree
 
 HOME = "/home/alice"
 
@@ -171,3 +174,25 @@ def test_api_ids_keep_their_prefix_and_pair_up_after_scrubbing() -> None:
     assert "01A09q90qw90lq917835lq9" not in call
     assert s.text("toolu_01A09q90qw90lq917835lq9x", "id") != call
     assert s.text("msg_01XFDUDYJgAACzvnptvVoYEL", "id").startswith("msg_")
+
+
+def test_the_tags_codex_wraps_its_own_messages_in_survive_the_scramble() -> None:
+    s = TextScrubber(home="/home/alice", salt=b"test-salt")
+    out = s.prose("<environment_context>\n  <cwd>/work</cwd>\n</environment_context>")
+    assert out.startswith("<environment_context>\n")
+    assert out.endswith("</environment_context>")
+    assert "/work" not in out
+    heading = s.prose("# AGENTS.md instructions for /home/alice/code\n\nBe brief.")
+    assert heading.startswith("# AGENTS.md instructions ")
+    assert "alice" not in heading
+    assert "Be brief" not in heading
+
+
+def test_date_folders_keep_their_names(tmp_path: Path) -> None:
+    source, target = tmp_path / "src", tmp_path / "out"
+    (source / "sessions" / "2026" / "12" / "03").mkdir(parents=True)
+    (source / "sessions" / "2026" / "12" / "03" / "notes.txt").write_text("private words", encoding="utf-8")
+
+    scrub_tree(source, target, TextScrubber(home="/home/alice", salt=b"test-salt"))
+
+    assert [p.relative_to(target).as_posix() for p in target.rglob("*.txt")] == ["sessions/2026/12/03/dir1.txt"]

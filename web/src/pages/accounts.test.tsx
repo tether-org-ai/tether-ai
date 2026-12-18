@@ -88,6 +88,25 @@ describe("the accounts screen", () => {
     expect(within(nameless).getByText("No account name on file")).toBeInTheDocument();
   });
 
+  it("does not call a config folder with no name on file a Desktop account", async () => {
+    server({
+      "GET /api/accounts": () =>
+        json({
+          accounts: [
+            account({
+              id: "p-codex",
+              agent: "codex",
+              agent_name: "Codex",
+              root: "/home/me/.codex",
+              account_uuid: "2de12aab-70a8-410f-a2c8-16c10b538c7d",
+            }),
+          ],
+        }),
+    });
+    renderApp("/accounts");
+    expect(await row("Codex: Account 2de12aab")).toBeInTheDocument();
+  });
+
   it("groups the profiles by agent, and by kind for an agent that has both", async () => {
     server();
     renderApp("/accounts");

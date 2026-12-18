@@ -4,7 +4,7 @@ Adapters are plug-ins in the `tether.adapters` entry-point group. One that fails
 disabled and reported; it never stops the app (NFR-MAINT-01).
 """
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
@@ -46,15 +46,20 @@ def load(
     disabled: Iterable[str] = (),
     factory: Callable[[EntryPoint], Callable[..., Any]] = _factory,
     home: Path | None = None,
+    extra: Mapping[str, list[tuple[Path, str | None]]] | None = None,
 ) -> Registry:
     """Load every adapter entry point. `disabled` holds adapter ids switched off in the settings. `home` makes the
-    adapters look for the agents' folders under that folder instead of the user's home (TETHER_DEV_HOME)."""
+    adapters look for the agents' folders under that folder instead of the user's home (TETHER_DEV_HOME). `extra` holds
+    more profile folders, with their labels, by entry point name (`[[profiles]]` in the settings)."""
     registry = Registry()
     off = set(disabled)
     for entry in entries if entries is not None else entry_points(group=ENTRY_POINT_GROUP):
         try:
             make = factory(entry)
-            instance = make(home=home) if home is not None else make()
+            options: dict[str, Any] = {} if home is None else {"home": home}
+            if extra and extra.get(entry.name):
+                options["extra_profiles"] = extra[entry.name]
+            instance = make(**options)
             if not isinstance(instance, AgentAdapter):
                 raise TypeError(f"{entry.value} does not implement the adapter contract")
             adapter_id = instance.id
