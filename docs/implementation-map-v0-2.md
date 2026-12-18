@@ -120,7 +120,7 @@ One feature per phase: adapter plan, service, API, CLI, screen.
 
 ## Tier 14 · MCP and skills writes
 
-- 14.1 Surgical JSON and TOML writers that keep every other key, the order and the comments (FR-MCP-07).
+- [x] 14.1 Surgical JSON and TOML writers that keep every other key, the order and the comments (FR-MCP-07).
 - 14.2 MCP edit, copy, delete and disable, with the transport check (FR-MCP-04 to 08). Done when AC-9 passes.
 - 14.3 Skill copy (real copy or symlink), compatibility warnings, delete (FR-SKL-04 to 06).
 
