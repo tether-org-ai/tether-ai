@@ -12,7 +12,8 @@ import { useToast } from "../ui/use-toast";
  * The Undo button of a history row and its question. Files that changed since the change was made are named, and the
  * person can undo anyway: they are put back as they were when the change was made (FR-SAFE-06).
  */
-export function UndoControl({ operation }: { operation: Operation }) {
+export function UndoControl({ operation, restore = false }: { operation: Operation; restore?: boolean }) {
+  const verb = restore ? "Restore" : "Undo";
   const queryClient = useQueryClient();
   const toast = useToast();
   const [open, setOpen] = useState(false);
@@ -26,7 +27,7 @@ export function UndoControl({ operation }: { operation: Operation }) {
     try {
       await finishJob(await startUndo(operation.id, force));
       await queryClient.invalidateQueries({ queryKey: ["operations"] });
-      toast.show(`Undone: ${operation.title}`);
+      toast.show(restore ? `Restored: ${operation.title}` : `Undone: ${operation.title}`);
       setOpen(false);
     } catch (caught) {
       setError(caught);
@@ -44,14 +45,14 @@ export function UndoControl({ operation }: { operation: Operation }) {
           setOpen(true);
         }}
       >
-        Undo
+        {verb}
       </Button>
       <Dialog
         open={open}
         onOpenChange={(next) => {
           if (!busy) setOpen(next);
         }}
-        title="Undo this change?"
+        title={restore ? "Restore this session?" : "Undo this change?"}
         description={operation.title}
         footer={
           <>
@@ -66,11 +67,11 @@ export function UndoControl({ operation }: { operation: Operation }) {
             </Button>
             {conflict === null ? (
               <Button variant="primary" busy={busy} onClick={() => void run(false)}>
-                Undo
+                {verb}
               </Button>
             ) : (
               <Button variant="danger" busy={busy} onClick={() => void run(true)}>
-                Undo anyway
+                {verb} anyway
               </Button>
             )}
           </>

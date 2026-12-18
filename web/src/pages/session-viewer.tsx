@@ -1,8 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { useContext, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 
 import { AgentMark } from "../components/agent-mark";
+import { PlanPreviewDialog } from "../components/changes/plan-preview-dialog";
 import { ExportMenu } from "../components/sessions/export-menu";
 import { Timeline } from "../components/sessions/timeline";
 import { AlertsSlot } from "../components/shell/alerts-slot";
@@ -13,6 +14,8 @@ import { Panel } from "../components/ui/panel";
 import { useToast } from "../components/ui/use-toast";
 import { Spinner } from "../components/ui/spinner";
 import { agentName } from "../lib/agents";
+import { systemStatusQuery } from "../lib/auth";
+import { buildPlan, undoNow, type Plan } from "../lib/changes";
 import { formatCount, formatStarted, shortPath } from "../lib/format";
 import { sessionQuery, useDeepLink, useMessages } from "../lib/messages";
 import { ApiError, describeError } from "../lib/problem";
@@ -37,6 +40,42 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   const messages = useMessages(sessionKey);
   const link = useDeepLink(sessionKey, messageId);
   const alerts = useContext(AlertsSlot);
+  const queryClient = useQueryClient();
+  const status = useQuery(systemStatusQuery);
+  const canWrite = status.data?.writes_enabled === true;
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [planning, setPlanning] = useState(false);
+
+  async function planDelete() {
+    setPlanning(true);
+    try {
+      setPlan(await buildPlan("delete", { session: sessionKey }));
+    } catch (error) {
+      toast.show(describeError(error), "error");
+    } finally {
+      setPlanning(false);
+    }
+  }
+
+  function deleted(operationId: string) {
+    toast.show("Session deleted", "info", {
+      label: "Undo",
+      onClick: () => {
+        undoNow(operationId)
+          .then(() => queryClient.invalidateQueries())
+          .then(
+            () => {
+              toast.show("Session restored");
+            },
+            (error: unknown) => {
+              toast.show(describeError(error), "error");
+            },
+          );
+      },
+    });
+    void queryClient.invalidateQueries();
+    void router.navigate({ to: "/" });
+  }
 
   function copyLink(id: string) {
     const { href } = router.buildLocation({ to: "/sessions/$key", params: { key: sessionKey }, search: { m: id } });
@@ -138,7 +177,14 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             <Button size="viewer" releaseTwo>
               Fork
             </Button>
-            <Button size="viewer" variant="danger" releaseTwo>
+            <Button
+              size="viewer"
+              variant="danger"
+              disabled={!canWrite}
+              busy={planning}
+              title={canWrite ? undefined : "Changing sessions is not switched on yet"}
+              onClick={() => void planDelete()}
+            >
               Delete
             </Button>
             <Button size="viewer" variant="primary" releaseTwo>
@@ -216,6 +262,14 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
           </Panel>
         </aside>
       </div>
+      <PlanPreviewDialog
+        plan={plan}
+        onClose={() => {
+          setPlan(null);
+        }}
+        onRebuild={() => void planDelete()}
+        onApplied={deleted}
+      />
     </div>
   );
 }

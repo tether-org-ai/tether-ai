@@ -141,6 +141,20 @@ describe("the history screen", () => {
     expect(bodies).toEqual([{ force: false }, { force: true }]);
   });
 
+  it("lists deleted sessions on the other tab with Restore", async () => {
+    open([
+      { ...CHANGE, id: "d1", kind: "delete", title: "Delete “Fix the login bug”" },
+      { ...CHANGE, id: "r1", kind: "rename", title: "Rename a session" },
+    ]);
+    await userEvent.click(await screen.findByRole("tab", { name: "Deleted items" }));
+    const table = await screen.findByRole("table", { name: "Deleted items" });
+    const rows = await within(table).findAllByRole("row");
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toHaveTextContent("Delete “Fix the login bug”");
+    expect(within(table).getByRole("button", { name: "Restore" })).toBeInTheDocument();
+    expect(within(table).queryByText("Rename a session")).not.toBeInTheDocument();
+  });
+
   it("shows the deleted items on the other tab, empty too", async () => {
     open();
     await userEvent.click(await screen.findByRole("tab", { name: "Deleted items" }));

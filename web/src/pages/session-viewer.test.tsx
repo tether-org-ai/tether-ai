@@ -117,10 +117,71 @@ describe("the session viewer", () => {
     renderApp("/sessions/abc123");
     await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
     expect(screen.getByRole("button", { name: "Export" })).toBeEnabled();
-    for (const name of ["Share", "Fork", "Delete", "Send to another agent"]) {
+    for (const name of ["Share", "Fork", "Send to another agent"]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();
       expect(screen.getByRole("button", { name })).toHaveAttribute("title", "Comes in release 2");
     }
+  });
+
+  it("has Delete switched off, with the reason, while changes are not switched on", async () => {
+    server();
+    renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveAttribute(
+      "title",
+      "Changing sessions is not switched on yet",
+    );
+  });
+
+  it("deletes after a preview, offers Undo in a toast and undoes it", async () => {
+    const calls: string[] = [];
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "POST /api/plans/delete": async (request) => {
+        calls.push(`plan ${JSON.stringify(await request.json())}`);
+        return json({
+          id: "p1",
+          kind: "delete",
+          title: "Delete “Fix the login bug”",
+          preview: [
+            {
+              path: "/home/me/.claude/projects/-work-tether/abc123.jsonl",
+              change: "delete",
+              summary: "Moved to the trash, kept for 30 days. Restore it from History.",
+              diff: null,
+            },
+          ],
+          warnings: [],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+      "POST /api/plans/p1/apply": () => {
+        calls.push("apply");
+        return json({ job_id: "j1" }, 202);
+      },
+      "POST /api/operations/op-1/undo": () => {
+        calls.push("undo");
+        return json({ job_id: "j2" }, 202);
+      },
+      "/api/jobs/j1": () =>
+        json({ id: "j1", status: "done", result: { operation_id: "op-1" }, error: null, error_code: null }),
+      "/api/jobs/j2": () => json({ id: "j2", status: "done", result: {}, error: null, error_code: null }),
+    });
+    const { router } = renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByRole("dialog", { name: "Delete “Fix the login bug”" });
+    expect(within(dialog).getByText(/kept for 30 days/)).toBeInTheDocument();
+    expect(calls).toEqual(['plan {"session":"abc123"}']);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(await screen.findByText("Session deleted")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(await screen.findByText("Session restored")).toBeInTheDocument();
+    expect(calls).toEqual(['plan {"session":"abc123"}', "apply", "undo"]);
   });
 
   it("lists the details beside the messages: account with its email, the model and where it is stored", async () => {

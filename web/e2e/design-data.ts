@@ -47,6 +47,7 @@ const CODEX_WARNING =
 export const STATUS = {
   version: "1.0.0",
   read_only: false,
+  writes_enabled: false,
   adapters: AGENTS.map((a): S["AdapterStatus"] => ({
     id: a.id,
     name: a.name,

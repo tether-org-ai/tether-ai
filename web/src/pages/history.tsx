@@ -34,6 +34,9 @@ export function HistoryPage() {
   const [view, setView] = useState<string>("all");
   const history = useQuery(operationsQuery);
   const operations = history.data ?? [];
+  /** The changes a tab lists: all of them, or the deleted sessions that can still be restored. */
+  const shown = (tab: string) =>
+    tab === "deleted" ? operations.filter((o) => o.kind === "delete" && o.undoable) : operations;
   return (
     <Tabs.Root value={view} onValueChange={setView}>
       <Page
@@ -74,8 +77,8 @@ export function HistoryPage() {
                 </tr>
               </thead>
               <tbody>
-                {value === "all" && operations.length > 0 ? (
-                  operations.map((operation) => (
+                {shown(value).length > 0 ? (
+                  shown(value).map((operation) => (
                     <Tr key={operation.id}>
                       <Td className="px-[18px] whitespace-nowrap">{formatMoment(operation.started_at)}</Td>
                       <Td className="px-[18px]">{operation.title}</Td>
@@ -85,14 +88,16 @@ export function HistoryPage() {
                         {operation.error ? <span className="block text-meta text-quiet">{operation.error}</span> : null}
                       </Td>
                       <Td className="px-[18px] text-right">
-                        {operation.undoable ? <UndoControl operation={operation} /> : null}
+                        {operation.undoable ? (
+                          <UndoControl operation={operation} restore={value === "deleted"} />
+                        ) : null}
                       </Td>
                     </Tr>
                   ))
                 ) : (
                   <Tr>
                     <Td colSpan={5} className="border-b-0 px-[18px] py-10 text-center text-quiet">
-                      {value === "all" && history.isError ? describeError(history.error) : empty}
+                      {history.isError ? describeError(history.error) : empty}
                     </Td>
                   </Tr>
                 )}

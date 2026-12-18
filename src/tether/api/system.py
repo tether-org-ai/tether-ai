@@ -75,6 +75,8 @@ class IndexStatus(BaseModel):
 class SystemStatus(BaseModel):
     version: str
     read_only: bool
+    writes_enabled: bool = False
+    """Whether changes to agent files can be made at all: switched on, and the server not read-only."""
     adapters: list[AdapterStatus]
     warnings: list[StatusWarning]
     index: IndexStatus
@@ -151,6 +153,7 @@ def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> Sy
     return SystemStatus(
         version=__version__,
         read_only=services.settings.read_only,
+        writes_enabled=services.settings.enable_writes and not services.settings.read_only,
         adapters=adapters,
         warnings=warnings,
         index=IndexStatus(
