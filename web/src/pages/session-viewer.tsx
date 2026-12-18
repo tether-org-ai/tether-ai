@@ -49,9 +49,9 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   const [planning, setPlanning] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [lastTitle, setLastTitle] = useState("");
-  const [applied, setApplied] = useState<"delete" | "rename">("delete");
+  const [applied, setApplied] = useState<"delete" | "rename" | "fork">("delete");
 
-  async function planChange(kind: "delete" | "rename", params: Record<string, unknown> = {}) {
+  async function planChange(kind: "delete" | "rename" | "fork", params: Record<string, unknown> = {}) {
     setPlanning(true);
     try {
       setApplied(kind);
@@ -67,14 +67,15 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
 
   function changed(operationId: string) {
     const rename = applied === "rename";
-    toast.show(rename ? "Session renamed" : "Session deleted", "info", {
+    const copy = applied === "fork";
+    toast.show(rename ? "Session renamed" : copy ? "Session forked" : "Session deleted", "info", {
       label: "Undo",
       onClick: () => {
         undoNow(operationId)
           .then(() => queryClient.invalidateQueries())
           .then(
             () => {
-              toast.show(rename ? "Name restored" : "Session restored");
+              toast.show(rename ? "Name restored" : copy ? "Fork removed" : "Session restored");
             },
             (error: unknown) => {
               toast.show(describeError(error), "error");
@@ -83,7 +84,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
       },
     });
     void queryClient.invalidateQueries();
-    if (!rename) void router.navigate({ to: "/" });
+    if (!rename && !copy) void router.navigate({ to: "/" });
   }
 
   function copyLink(id: string) {
@@ -193,7 +194,12 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             <Button size="viewer" releaseTwo>
               Share
             </Button>
-            <Button size="viewer" releaseTwo>
+            <Button
+              size="viewer"
+              disabled={!canWrite}
+              title={canWrite ? undefined : "Changing sessions is not switched on yet"}
+              onClick={() => void planChange("fork")}
+            >
               Fork
             </Button>
             <Button

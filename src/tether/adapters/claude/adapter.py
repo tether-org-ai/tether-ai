@@ -8,9 +8,11 @@ from pathlib import Path
 
 from tether.adapters.claude import extensions
 from tether.adapters.claude.desktop import Pointer, read_pointers
+from tether.adapters.claude.fork import fork_transcript
 from tether.adapters.claude.profiles import AGENT, desktop_data_dir, find_profiles
 from tether.adapters.claude.reader import read_transcript
 from tether.adapters.claude.sessions import claimed_pids, live_session_ids, meta_for, recently_written, transcripts
+from tether.adapters.sdk.forking import ForkDraft
 from tether.adapters.sdk.live import pid_alive
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
@@ -150,6 +152,23 @@ class Adapter:
         record = {"type": "custom-title", "customTitle": title, "sessionId": meta.ref.native_id}
         line = json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
         return [FileAction(kind="replace", path=transcript, content=body + line, expected_hash=state_of(transcript))]
+
+    def plan_fork(
+        self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
+    ) -> ForkDraft:
+        """A new transcript next to the original, under `new_id` (FR-SES-09, FR-SES-10). Side folders (sub-agent notes,
+        saved tool outputs) are not copied, and Claude Desktop gets no pointer for it: Claude Code lists it."""
+        transcript = next(s.path for s in meta.sources if s.role == "transcript")
+        forked = fork_transcript(transcript, new_id, remove, trim, title)
+        return ForkDraft(
+            native_id=new_id,
+            actions=[FileAction(kind="create", path=transcript.with_name(f"{new_id}.jsonl"), content=forked.content)],
+            removed_messages=forked.removed_messages,
+            trimmed_outputs=forked.trimmed_outputs,
+            tokens_before=forked.tokens_before,
+            tokens_after=forked.tokens_after,
+            notes=["Sub-agent notes and saved tool outputs of the original are not copied."],
+        )
 
     def resume_command(self, ref: SessionRef) -> str:
         profile, _ = self._locate(ref)

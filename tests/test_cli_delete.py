@@ -90,3 +90,33 @@ def test_rename_with_a_blank_name_is_refused_with_exit_3(home: Path) -> None:
 
     assert result.exit_code == 3
     assert "name" in result.output.lower()
+
+
+def test_fork_dry_run_shows_the_new_session_and_changes_nothing(home: Path) -> None:
+    before = tree(home)
+
+    result = runner.invoke(cli, ["fork", a_key(), "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "(fork)" in result.output
+    assert tree(home) == before
+
+
+def test_fork_adds_one_file_and_undo_removes_it(home: Path) -> None:
+    before = tree(home)
+
+    result = runner.invoke(cli, ["fork", a_key(), "--title", "My copy", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    after = tree(home)
+    assert len(set(after) - set(before)) == 1
+    assert all(after[p] == before[p] for p in before)
+    assert runner.invoke(cli, ["undo", "last", "--yes"]).exit_code == 0
+    assert tree(home) == before
+
+
+def test_fork_with_an_unknown_message_is_refused(home: Path) -> None:
+    result = runner.invoke(cli, ["fork", a_key(), "--remove", "nope", "--yes"])
+
+    assert result.exit_code == 3
+    assert "nope" in result.output

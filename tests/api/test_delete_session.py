@@ -199,3 +199,49 @@ def test_a_write_by_someone_else_after_ours_still_counts_as_the_agent_being_in_u
     response = api.client.post(f"/api/operations/{operation['id']}/undo", json={})
 
     assert (response.status_code, response.json()["code"]) == (409, "LIVE_TARGET")
+
+
+def a_session_with_a_tool_result(api: Api) -> tuple[dict[str, Any], str]:
+    """A session of the fixtures that has a tool result, and the call id of its first one."""
+    for item in api.client.get("/api/sessions").json()["items"]:
+        body = api.client.get(f"/api/sessions/{item['key']}/messages", params={"limit": 200}).json()
+        for message in body["items"]:
+            for block in message["blocks"]:
+                if block["type"] == "tool_result":
+                    return item, str(block["call_id"])
+    raise AssertionError("no session with a tool result in the fixtures")
+
+
+def test_fork_with_a_shortened_output_adds_a_session_and_leaves_the_original_alone(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    item, call_id = a_session_with_a_tool_result(api)
+    before = tree(api.home)
+
+    plan = api.client.post("/api/plans/fork", json={"session": item["key"], "trim_outputs": [call_id]})
+    assert plan.status_code == 200, plan.text
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+
+    after = tree(api.home)
+    added = sorted(set(after) - set(before))
+    assert len(added) == 1  # one new transcript; every file that was there is unchanged
+    assert all(after[p] == before[p] for p in before)
+    forks = [i for i in api.client.get("/api/sessions").json()["items"] if i["title"] == f"{item['title']} (fork)"]
+    assert len(forks) == 1
+    messages = api.client.get(f"/api/sessions/{forks[0]['key']}/messages", params={"limit": 200}).json()["items"]
+    outputs = [b for m in messages for b in m["blocks"] if b["type"] == "tool_result" and b["call_id"] == call_id]
+    assert [b["output"] for b in outputs] == ["[Output removed with Tether.ai to make this session smaller.]"]
+
+    (operation,) = api.client.get("/api/operations").json()["operations"]
+    assert wait(api, api.client.post(f"/api/operations/{operation['id']}/undo", json={}))["status"] == "done"
+    assert tree(api.home) == before
+
+
+def test_fork_names_ids_that_are_not_in_the_session(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+
+    response = api.client.post("/api/plans/fork", json={"session": a_session(api)["key"], "remove": ["nope"]})
+
+    assert (response.status_code, response.json()["code"]) == (422, "INVALID_REQUEST")
+    assert "nope" in response.json()["detail"]

@@ -5,10 +5,12 @@ module adds what every plan needs: the guards on the profiles that hold the sess
 the check that runs after the write.
 """
 
+import uuid
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, cast
 
 from tether.adapters.base import SessionWriter
+from tether.adapters.sdk.forking import UnknownSelection
 from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import AGENT_NAMES
 from tether.domain.operations import FileAction, GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
@@ -100,6 +102,62 @@ def plan_rename(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     )
 
 
+def _ids(params: dict[str, Any], key: str) -> set[str]:
+    value = params.get(key, [])
+    if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
+        raise PlanRefused("INVALID_REQUEST", f"`{key}` is a list of ids.")
+    return set(value)
+
+
+def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
+    """A copy of the session as a new one, with messages removed and tool outputs shortened if asked (FR-SES-09,
+    FR-SES-10). The original is not in the plan's actions: it is never changed."""
+    meta, adapter = _session_of(context, params, "plan_fork")
+    remove, trim = _ids(params, "remove"), _ids(params, "trim_outputs")
+    wanted = params.get("title")
+    title = (
+        clean_title(wanted)
+        if isinstance(wanted, str) and wanted.strip()
+        else f"{meta.title or meta.ref.native_id} (fork)"
+    )
+    new_id = str(uuid.uuid4())
+    try:
+        draft = adapter.plan_fork(meta, new_id, remove, trim, title)
+    except UnknownSelection as error:
+        raise PlanRefused("INVALID_REQUEST", f"Not in this session: {', '.join(error.ids)}.") from error
+    saved = max(draft.tokens_before - draft.tokens_after, 0)
+    summary = f"New session “{title}”: about {draft.tokens_after:,} tokens (estimated), was {draft.tokens_before:,}"
+    if draft.removed_messages or draft.trimmed_outputs:
+        summary += (
+            f"; {draft.removed_messages} messages removed, {draft.trimmed_outputs} outputs shortened,"
+            f" {saved:,} tokens saved"
+        )
+    preview = [
+        PreviewItem(
+            path=a.path,
+            change="create" if a.kind == "create" else "change",
+            summary=summary if i == 0 else "Add the fork to the agent's list",
+        )
+        for i, a in enumerate(draft.actions)
+    ]
+    plan = WritePlan.model_validate(
+        {
+            "id": "",
+            "kind": "fork",
+            "title": f"Fork “{meta.title or meta.ref.native_id}”",
+            "actions": draft.actions,
+            "guards": _guards(meta),
+            "verify": VerifySpec(
+                sessions=[SessionCheck(ref=meta.ref.model_copy(update={"native_id": new_id}), title=title)]
+            ),
+            "preview": preview,
+            "warnings": draft.notes,
+            "created_at": meta.updated_at,
+        }
+    )
+    return plan
+
+
 def register(builders: "dict[str, PlanBuilder]") -> None:
-    table: dict[str, Callable[..., WritePlan]] = {"delete": plan_delete, "rename": plan_rename}
+    table: dict[str, Callable[..., WritePlan]] = {"delete": plan_delete, "rename": plan_rename, "fork": plan_fork}
     builders.update(table)

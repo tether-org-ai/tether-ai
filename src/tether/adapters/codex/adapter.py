@@ -9,8 +9,10 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tether.adapters.codex import extensions
+from tether.adapters.codex.fork import fork_rollout
 from tether.adapters.codex.profiles import AGENT, find_profiles
 from tether.adapters.codex.rollout import is_subagent, native_id, read_rollout, rollouts, scan_rollout, surface_of
+from tether.adapters.sdk.forking import ForkDraft
 from tether.adapters.sdk.jsonl import read_jsonl
 from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
 from tether.adapters.sdk.text import any_written_recently, clean_title
@@ -218,6 +220,44 @@ class Adapter:
                 )
             )
         return actions
+
+    def plan_fork(
+        self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
+    ) -> ForkDraft:
+        """A new rollout next to the original, named for `new_id`, and a line for it in session_index.jsonl
+        (FR-SES-09, FR-SES-10). Codex's own database is not written: Codex adds the thread when it lists sessions."""
+        root = next((p.root for p in self.detect() if p.id == meta.ref.profile_id), None)
+        rollout = next(s.path for s in meta.sources if s.role == "transcript")
+        if root is None:
+            raise KeyError(f"unknown profile {meta.ref.profile_id}")
+        forked = fork_rollout(rollout, new_id, remove, trim)
+        name = rollout.name.replace(meta.ref.native_id, new_id)
+        actions = [FileAction(kind="create", path=rollout.with_name(name), content=forked.content)]
+        if title:
+            index = root / "session_index.jsonl"
+            stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+            line = json.dumps(
+                {"id": new_id, "thread_name": title, "updated_at": stamp}, ensure_ascii=False, separators=(",", ":")
+            )
+            if index.is_file():
+                body = index.read_bytes()
+                body += b"" if not body or body.endswith(b"\n") else b"\n"
+                actions.append(
+                    FileAction(
+                        kind="replace", path=index, content=body + line.encode() + b"\n", expected_hash=state_of(index)
+                    )
+                )
+            else:
+                actions.append(FileAction(kind="create", path=index, content=line.encode() + b"\n"))
+        return ForkDraft(
+            native_id=new_id,
+            actions=actions,
+            removed_messages=forked.removed_messages,
+            trimmed_outputs=forked.trimmed_outputs,
+            tokens_before=forked.tokens_before,
+            tokens_after=forked.tokens_after,
+            notes=["Codex's own thread database is not changed; Codex picks the fork up from its rollout file."],
+        )
 
     def _locate(self, ref: SessionRef) -> tuple[Profile, Path]:
         owner = next((p for p in self.detect() if p.id == ref.profile_id), None)

@@ -117,7 +117,7 @@ describe("the session viewer", () => {
     renderApp("/sessions/abc123");
     await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
     expect(screen.getByRole("button", { name: "Export" })).toBeEnabled();
-    for (const name of ["Share", "Fork", "Send to another agent"]) {
+    for (const name of ["Share", "Send to another agent"]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();
       expect(screen.getByRole("button", { name })).toHaveAttribute("title", "Comes in release 2");
     }
@@ -182,6 +182,42 @@ describe("the session viewer", () => {
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(await screen.findByText("Session restored")).toBeInTheDocument();
     expect(calls).toEqual(['plan {"session":"abc123"}', "apply", "undo"]);
+  });
+
+  it("forks after a preview, stays on the session and offers Undo", async () => {
+    const calls: string[] = [];
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "POST /api/plans/fork": async (request) => {
+        calls.push(`plan ${JSON.stringify(await request.json())}`);
+        return json({
+          id: "p3",
+          kind: "fork",
+          title: "Fork “Fix the login bug”",
+          preview: [
+            {
+              path: "/home/me/.claude/projects/-work-tether/new.jsonl",
+              change: "create",
+              summary: "New session",
+              diff: null,
+            },
+          ],
+          warnings: [],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+      "POST /api/plans/p3/apply": () => json({ job_id: "j1" }, 202),
+      "/api/jobs/j1": () =>
+        json({ id: "j1", status: "done", result: { operation_id: "op-3" }, error: null, error_code: null }),
+    });
+    const { router } = renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    await userEvent.click(await screen.findByRole("button", { name: "Fork" }));
+    const dialog = await screen.findByRole("dialog", { name: "Fork “Fix the login bug”" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(await screen.findByText("Session forked")).toBeInTheDocument();
+    expect(calls).toEqual(['plan {"session":"abc123"}']);
+    expect(router.state.location.pathname).toBe("/sessions/abc123");
   });
 
   it("renames after a preview and offers Undo", async () => {

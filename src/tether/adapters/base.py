@@ -9,6 +9,7 @@ from collections.abc import Collection, Iterator
 from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
+from tether.adapters.sdk.forking import ForkDraft
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
 from tether.domain.operations import FileAction, LiveStatus
@@ -92,6 +93,14 @@ class SessionWriter(Protocol):
 
     def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
         """Give the session a new title where the agent stores one, keeping every other byte of its files."""
+        ...
+
+    def plan_fork(
+        self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
+    ) -> ForkDraft:
+        """A new session with the same history, minus the messages in `remove` (with the calls and results that go
+        with them) and with the tool outputs in `trim` replaced by a short note. The original is not touched. Raises
+        `UnknownSelection` for ids that name nothing."""
         ...
 
 
