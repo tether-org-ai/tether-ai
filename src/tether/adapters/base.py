@@ -95,6 +95,11 @@ class SessionWriter(Protocol):
         """Give the session a new title where the agent stores one, keeping every other byte of its files."""
         ...
 
+    def plan_edit(self, meta: SessionMeta, message: str, text: str, block: int) -> tuple[list[FileAction], str]:
+        """Replace one text block of one message in place, keeping every other byte. Answers with the actions and the
+        message's role. Raises `UnknownSelection` for an unknown message and `ValueError` when it has no such block."""
+        ...
+
     def plan_fork(
         self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
     ) -> ForkDraft:

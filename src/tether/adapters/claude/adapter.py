@@ -8,7 +8,7 @@ from pathlib import Path
 
 from tether.adapters.claude import extensions
 from tether.adapters.claude.desktop import Pointer, read_pointers
-from tether.adapters.claude.fork import fork_transcript
+from tether.adapters.claude.fork import edit_text, fork_transcript
 from tether.adapters.claude.profiles import AGENT, desktop_data_dir, find_profiles
 from tether.adapters.claude.reader import read_transcript
 from tether.adapters.claude.sessions import claimed_pids, live_session_ids, meta_for, recently_written, transcripts
@@ -152,6 +152,11 @@ class Adapter:
         record = {"type": "custom-title", "customTitle": title, "sessionId": meta.ref.native_id}
         line = json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
         return [FileAction(kind="replace", path=transcript, content=body + line, expected_hash=state_of(transcript))]
+
+    def plan_edit(self, meta: SessionMeta, message: str, text: str, block: int) -> tuple[list[FileAction], str]:
+        transcript = next(s.path for s in meta.sources if s.role == "transcript")
+        content, role = edit_text(transcript, message, text, block)
+        return [FileAction(kind="replace", path=transcript, content=content, expected_hash=state_of(transcript))], role
 
     def plan_fork(
         self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None

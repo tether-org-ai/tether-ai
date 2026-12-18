@@ -1,4 +1,4 @@
-import { ChevronRight, GitBranch, Link2 } from "lucide-react";
+import { ChevronRight, GitBranch, Link2, Pencil } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
@@ -111,11 +111,14 @@ export function MessageView({
   speaker,
   highlighted = false,
   onCopyLink,
+  onEdit,
 }: {
   message: Message;
   speaker?: string | undefined;
   highlighted?: boolean;
   onCopyLink?: ((messageId: string) => void) | undefined;
+  /** Change this message's words. Only offered for a message that has text, and when changes are allowed. */
+  onEdit?: ((message: Message) => void) | undefined;
 }) {
   const label = message.role === "assistant" && speaker !== undefined ? speaker : roleLabel(message);
   const clock = message.timestamp === null ? "" : formatClock(message.timestamp);
@@ -152,6 +155,21 @@ export function MessageView({
             <Link2 aria-hidden="true" className="size-3.5" />
           </button>
         )}
+        {onEdit !== undefined &&
+          (message.role === "user" || message.role === "assistant") &&
+          message.blocks.some((block) => block.type === "text") && (
+            <button
+              type="button"
+              aria-label="Edit this message"
+              title="Edit this message"
+              onClick={() => {
+                onEdit(message);
+              }}
+              className="rounded-control p-0.5 hover:bg-hover hover:text-ink"
+            >
+              <Pencil aria-hidden="true" className="size-3.5" />
+            </button>
+          )}
         {message.usage && (message.usage.input_tokens != null || message.usage.output_tokens != null) && (
           <span className="ml-auto tabular-nums">
             {message.usage.estimated ? "about " : ""}

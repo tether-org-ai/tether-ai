@@ -103,3 +103,33 @@ def test_ids_that_name_nothing_are_refused(rollout: Path) -> None:
         fork_rollout(rollout, NEW, {"zzz"}, {"c9"})
 
     assert caught.value.ids == ["c9", "zzz"]
+
+
+def test_edit_replaces_one_text_block_and_keeps_every_other_byte(rollout: Path) -> None:
+    from tether.adapters.codex.fork import edit_text
+
+    original = rollout.read_bytes().splitlines(keepends=True)
+
+    content, role = edit_text(rollout, "m1", "list folders", 0)
+
+    changed = content.splitlines(keepends=True)
+    assert role == "user"
+    assert [i for i, (a, b) in enumerate(zip(changed, original, strict=True)) if a != b] == [1]
+    assert json.loads(changed[1])["payload"]["content"][0]["text"] == "list folders"
+
+
+def test_edit_refuses_a_message_that_is_not_there(rollout: Path) -> None:
+    from tether.adapters.codex.fork import edit_text
+
+    with pytest.raises(UnknownSelection):
+        edit_text(rollout, "zzz", "x", 0)
+    with pytest.raises(ValueError, match="1 text blocks"):
+        edit_text(rollout, "m1", "x", 1)
+
+
+def test_an_edit_that_changes_nothing_writes_the_same_bytes(rollout: Path) -> None:
+    from tether.adapters.codex.fork import edit_text
+
+    content, _ = edit_text(rollout, "m1", "list files", 0)
+
+    assert content == rollout.read_bytes()

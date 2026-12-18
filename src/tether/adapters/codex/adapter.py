@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tether.adapters.codex import extensions
-from tether.adapters.codex.fork import fork_rollout
+from tether.adapters.codex.fork import edit_text, fork_rollout
 from tether.adapters.codex.profiles import AGENT, find_profiles
 from tether.adapters.codex.rollout import is_subagent, native_id, read_rollout, rollouts, scan_rollout, surface_of
 from tether.adapters.sdk.forking import ForkDraft
@@ -220,6 +220,11 @@ class Adapter:
                 )
             )
         return actions
+
+    def plan_edit(self, meta: SessionMeta, message: str, text: str, block: int) -> tuple[list[FileAction], str]:
+        rollout = next(s.path for s in meta.sources if s.role == "transcript")
+        content, role = edit_text(rollout, message, text, block)
+        return [FileAction(kind="replace", path=rollout, content=content, expected_hash=state_of(rollout))], role
 
     def plan_fork(
         self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None

@@ -220,6 +220,54 @@ describe("the session viewer", () => {
     expect(router.state.location.pathname).toBe("/sessions/abc123");
   });
 
+  it("edits a message after a preview and offers Undo", async () => {
+    const calls: string[] = [];
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "POST /api/plans/edit": async (request) => {
+        calls.push(`plan ${JSON.stringify(await request.json())}`);
+        return json({
+          id: "p4",
+          kind: "edit",
+          title: "Edit a message in “Fix the login bug”",
+          preview: [
+            {
+              path: "/home/me/.claude/projects/-work-tether/abc123.jsonl",
+              change: "change",
+              summary: "Change the text of a user message",
+              diff: null,
+            },
+          ],
+          warnings: [],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+      "POST /api/plans/p4/apply": () => json({ job_id: "j1" }, 202),
+      "/api/jobs/j1": () =>
+        json({ id: "j1", status: "done", result: { operation_id: "op-4" }, error: null, error_code: null }),
+    });
+    renderApp("/sessions/abc123");
+    await screen.findByText("Message number 0");
+    const first = screen.getAllByRole("article")[0];
+    await userEvent.click(within(must(first)).getByRole("button", { name: "Edit this message" }));
+    const field = await screen.findByRole("textbox", { name: "Text" });
+    expect(field).toHaveValue("Message number 0");
+    await userEvent.clear(field);
+    await userEvent.type(field, "Changed words");
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    const dialog = await screen.findByRole("dialog", { name: "Edit a message in “Fix the login bug”" });
+    expect(calls).toEqual(['plan {"session":"abc123","message":"m0","text":"Changed words"}']);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(await screen.findByText("Message changed")).toBeInTheDocument();
+  });
+
+  it("has no Edit on messages while changes are not switched on", async () => {
+    server();
+    renderApp("/sessions/abc123");
+    await screen.findByText("Message number 0");
+    expect(screen.queryByRole("button", { name: "Edit this message" })).not.toBeInTheDocument();
+  });
+
   it("renames after a preview and offers Undo", async () => {
     const calls: string[] = [];
     server({

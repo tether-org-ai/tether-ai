@@ -162,3 +162,43 @@ def test_a_reply_written_as_several_records_is_one_message(tmp_path: Path) -> No
 
     assert [r["uuid"] for r in rows(forked.content)] == ["u1"]
     assert forked.removed_messages == 1
+
+
+def test_edit_replaces_one_text_block_and_keeps_every_other_byte(transcript: Path) -> None:
+    from tether.adapters.claude.fork import edit_text
+
+    original = transcript.read_bytes().splitlines(keepends=True)
+
+    content, role = edit_text(transcript, "u1", "list the folders", 0)
+
+    changed = content.splitlines(keepends=True)
+    assert role == "user"
+    assert changed[1:] == original[1:]
+    assert json.loads(changed[0])["message"]["content"] == "list the folders"
+    assert json.loads(changed[0])["uuid"] == "u1"
+
+
+def test_edit_reaches_the_text_of_a_reply_and_says_it_is_the_assistant(transcript: Path) -> None:
+    from tether.adapters.claude.fork import edit_text
+
+    content, role = edit_text(transcript, "a1", "Checking.", 0)
+
+    assert role == "assistant"
+    assert json.loads(content.splitlines()[1])["message"]["content"][0]["text"] == "Checking."
+
+
+def test_edit_refuses_a_message_that_is_not_there_and_a_block_that_is_not_there(transcript: Path) -> None:
+    from tether.adapters.claude.fork import edit_text
+
+    with pytest.raises(UnknownSelection):
+        edit_text(transcript, "nope", "x", 0)
+    with pytest.raises(ValueError, match="1 text blocks"):
+        edit_text(transcript, "u1", "x", 1)
+
+
+def test_an_edit_that_changes_nothing_writes_the_same_bytes(transcript: Path) -> None:
+    from tether.adapters.claude.fork import edit_text
+
+    content, _ = edit_text(transcript, "u1", "list the files", 0)
+
+    assert content == transcript.read_bytes()

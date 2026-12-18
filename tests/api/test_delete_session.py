@@ -245,3 +245,59 @@ def test_fork_names_ids_that_are_not_in_the_session(api_over_fixtures: Api) -> N
 
     assert (response.status_code, response.json()["code"]) == (422, "INVALID_REQUEST")
     assert "nope" in response.json()["detail"]
+
+
+def a_user_message(api: Api) -> tuple[dict[str, Any], str, str]:
+    for item in api.client.get("/api/sessions").json()["items"]:
+        for message in api.client.get(f"/api/sessions/{item['key']}/messages", params={"limit": 200}).json()["items"]:
+            if message["role"] == "user" and any(b["type"] == "text" for b in message["blocks"]):
+                return item, str(message["id"]), "user"
+    raise AssertionError("no user message in the fixtures")
+
+
+def test_edit_changes_the_words_and_undo_puts_the_bytes_back(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    item, message, _ = a_user_message(api)
+    before = tree(api.home)
+
+    plan = api.client.post("/api/plans/edit", json={"session": item["key"], "message": message, "text": "New words"})
+    assert plan.status_code == 200, plan.text
+    assert not any("assistant" in w for w in plan.json()["warnings"])
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+
+    shown = api.client.get(f"/api/sessions/{item['key']}/messages", params={"limit": 200}).json()["items"]
+    edited = next(m for m in shown if m["id"] == message)
+    assert next(b["text"] for b in edited["blocks"] if b["type"] == "text") == "New words"
+    changed = [p for p, content in tree(api.home).items() if before.get(p) != content]
+    assert len(changed) == 1
+
+    (operation,) = api.client.get("/api/operations").json()["operations"]
+    assert wait(api, api.client.post(f"/api/operations/{operation['id']}/undo", json={}))["status"] == "done"
+    assert tree(api.home) == before
+
+
+def test_edit_of_an_unknown_message_is_not_found(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+
+    response = api.client.post(
+        "/api/plans/edit", json={"session": a_session(api)["key"], "message": "nope", "text": "x"}
+    )
+
+    assert (response.status_code, response.json()["code"]) == (404, "NOT_FOUND")
+
+
+def test_editing_an_assistant_message_warns_that_it_will_be_read_as_the_assistants_own(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    for item in api.client.get("/api/sessions").json()["items"]:
+        for message in api.client.get(f"/api/sessions/{item['key']}/messages", params={"limit": 200}).json()["items"]:
+            if message["role"] == "assistant" and any(b["type"] == "text" for b in message["blocks"]):
+                plan = api.client.post(
+                    "/api/plans/edit", json={"session": item["key"], "message": message["id"], "text": "Changed"}
+                )
+                assert plan.status_code == 200, plan.text
+                assert any("assistant" in w for w in plan.json()["warnings"])
+                return
+    raise AssertionError("no assistant message in the fixtures")

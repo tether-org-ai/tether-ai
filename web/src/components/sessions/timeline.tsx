@@ -1,7 +1,7 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef } from "react";
 
-import type { Slot } from "../../lib/messages";
+import type { Message, Slot } from "../../lib/messages";
 import { describeError } from "../../lib/problem";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
@@ -22,13 +22,14 @@ interface TimelineProps {
   scrollTo?: number | undefined;
   /** Copy the address of a message (the "link to this message" button). */
   onCopyLink?: ((messageId: string) => void) | undefined;
+  onEdit?: ((message: Message) => void) | undefined;
 }
 
 /**
  * The messages of the active path as a virtual list: only the ones in view are rendered, and each is measured, since
  * messages differ in height. A message whose page has not arrived yet shows as a placeholder of the same flow.
  */
-export function Timeline({ total, at, want, speaker, highlightId, scrollTo, onCopyLink }: TimelineProps) {
+export function Timeline({ total, at, want, speaker, highlightId, scrollTo, onCopyLink, onEdit }: TimelineProps) {
   const scroller = useRef<HTMLDivElement>(null);
   // The React Compiler cannot memoize this hook's functions, so it skips this component: that is the safe outcome.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -82,6 +83,7 @@ export function Timeline({ total, at, want, speaker, highlightId, scrollTo, onCo
                   speaker={speaker}
                   highlighted={slot.message.id === highlightId}
                   onCopyLink={onCopyLink}
+                  onEdit={onEdit}
                 />
               ) : slot.state === "failed" ? (
                 <div

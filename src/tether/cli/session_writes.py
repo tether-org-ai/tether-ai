@@ -1,5 +1,5 @@
-"""`tether delete`, `rename` and `fork`: the session commands that change files (SDD 12.1). Each builds a plan and
-hands it to `run_plan`, so the preview, the question, `--dry-run` and `--json` work the same everywhere."""
+"""`tether delete`, `rename`, `fork` and `edit`: the session commands that change files (SDD 12.1). Each builds a
+plan and hands it to `run_plan`, so the preview, the question, `--dry-run` and `--json` work the same everywhere."""
 
 from typing import Annotated
 
@@ -77,6 +77,28 @@ def fork(
         params["title"] = title
     try:
         plan = services.writes.build("fork", params)
+    except PlanRefused as error:
+        refused(error, services)
+    run_plan(services, plan, yes=yes, dry_run=dry_run, as_json=as_json)
+
+
+def edit(
+    key: Annotated[str, typer.Argument(help="A session key from `tether list`, or the start of one (6 or more).")],
+    message: Annotated[str, typer.Argument(help="The message id, as `tether show <key> --json` prints it.")],
+    text: Annotated[str, typer.Argument(help="The new words.")],
+    block: Annotated[int, typer.Option("--block", help="Which text block of the message, counted from 0.")] = 0,
+    yes: Yes = False,
+    dry_run: DryRun = False,
+    as_json: JsonOption = False,
+) -> None:
+    """Change the words of one message. `tether undo` puts the old words back."""
+    services = ready_services()
+    require_writes(services)
+    refresh_index(services)
+    with services.index() as conn:
+        full = resolve_key(conn, key)
+    try:
+        plan = services.writes.build("edit", {"session": full, "message": message, "text": text, "block": block})
     except PlanRefused as error:
         refused(error, services)
     run_plan(services, plan, yes=yes, dry_run=dry_run, as_json=as_json)

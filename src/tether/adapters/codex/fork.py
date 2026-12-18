@@ -79,3 +79,29 @@ def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> F
         out.append(data)
     text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in out)
     return Forked(text.encode(), len(removed), trimmed, estimate_tokens(before), estimate_tokens(after))
+
+
+def edit_text(path: Path, message: str, text: str, block: int) -> tuple[bytes, str]:
+    """The rollout with one text block of one message replaced, and that message's role. Every other line keeps its
+    bytes. Raises UnknownSelection for an unknown message and ValueError when it has no such text block."""
+    lines: dict[str, list[int]] = {}
+    session = read_rollout(path, "", None, lines)
+    if message not in lines:
+        raise UnknownSelection([message])
+    role = next(m.role for m in session.messages if m.id == message)
+    raws = path.read_bytes().splitlines(keepends=True)
+    seen = 0
+    for number in lines[message]:
+        data = json.loads(raws[number - 1])
+        payload = data.get("payload")
+        content = payload.get("content") if isinstance(payload, dict) else None
+        for item in content if isinstance(content, list) else []:
+            if isinstance(item, dict) and item.get("type") in {"input_text", "output_text"} and "text" in item:
+                if seen == block:
+                    if item["text"] != text:
+                        item["text"] = text
+                        line = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+                        raws[number - 1] = line + (b"\n" if raws[number - 1].endswith(b"\n") else b"")
+                    return b"".join(raws), role
+                seen += 1
+    raise ValueError(f"the message has {seen} text blocks, not {block + 1}")

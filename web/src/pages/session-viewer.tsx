@@ -19,7 +19,7 @@ import { agentName } from "../lib/agents";
 import { systemStatusQuery } from "../lib/auth";
 import { buildPlan, undoNow, type Plan } from "../lib/changes";
 import { formatCount, formatStarted, shortPath } from "../lib/format";
-import { sessionQuery, useDeepLink, useMessages } from "../lib/messages";
+import { sessionQuery, useDeepLink, useMessages, type Message } from "../lib/messages";
 import { ApiError, describeError } from "../lib/problem";
 
 const SURFACE: Readonly<Record<string, string>> = { cli: "CLI", desktop: "Desktop", vscode: "VS Code" };
@@ -48,16 +48,21 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planning, setPlanning] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string; assistant: boolean } | null>(null);
+  const [lastEdit, setLastEdit] = useState<{ id: string; text: string } | null>(null);
   const [lastTitle, setLastTitle] = useState("");
-  const [applied, setApplied] = useState<"delete" | "rename" | "fork">("delete");
+  const [applied, setApplied] = useState<"delete" | "rename" | "fork" | "edit">("delete");
 
-  async function planChange(kind: "delete" | "rename" | "fork", params: Record<string, unknown> = {}) {
+  async function planChange(kind: "delete" | "rename" | "fork" | "edit", params: Record<string, unknown> = {}) {
     setPlanning(true);
     try {
       setApplied(kind);
       if (typeof params.title === "string") setLastTitle(params.title);
+      if (kind === "edit") setLastEdit({ id: String(params.message), text: String(params.text) });
       setPlan(await buildPlan(kind, { session: sessionKey, ...params }));
       setRenaming(null);
+      setEditing(null);
+      setEditing(null);
     } catch (error) {
       toast.show(describeError(error), "error");
     } finally {
@@ -66,16 +71,20 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   }
 
   function changed(operationId: string) {
-    const rename = applied === "rename";
-    const copy = applied === "fork";
-    toast.show(rename ? "Session renamed" : copy ? "Session forked" : "Session deleted", "info", {
+    const label = {
+      delete: ["Session deleted", "Session restored"],
+      rename: ["Session renamed", "Name restored"],
+      fork: ["Session forked", "Fork removed"],
+      edit: ["Message changed", "Message restored"],
+    }[applied];
+    toast.show(label[0] ?? "", "info", {
       label: "Undo",
       onClick: () => {
         undoNow(operationId)
           .then(() => queryClient.invalidateQueries())
           .then(
             () => {
-              toast.show(rename ? "Name restored" : copy ? "Fork removed" : "Session restored");
+              toast.show(label[1] ?? "");
             },
             (error: unknown) => {
               toast.show(describeError(error), "error");
@@ -84,7 +93,12 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
       },
     });
     void queryClient.invalidateQueries();
-    if (!rename && !copy) void router.navigate({ to: "/" });
+    if (applied === "delete") void router.navigate({ to: "/" });
+  }
+
+  function startEdit(message: Message) {
+    const text = message.blocks.flatMap((block) => (block.type === "text" ? [block.text] : []))[0] ?? "";
+    setEditing({ id: message.id, text, assistant: message.role === "assistant" });
   }
 
   function copyLink(id: string) {
@@ -249,6 +263,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
               highlightId={link.state === "found" ? messageId : undefined}
               scrollTo={link.state === "found" ? link.index : undefined}
               onCopyLink={copyLink}
+              onEdit={canWrite ? startEdit : undefined}
             />
           )}
         </section>
@@ -322,12 +337,65 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
           }}
         />
       </Dialog>
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null);
+        }}
+        title="Edit this message"
+        description={
+          editing?.assistant === true
+            ? "This is something the assistant said. It will read the new words as its own."
+            : "Only the words change. You will see what is written before it is."
+        }
+        footer={
+          <>
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setEditing(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              busy={planning}
+              disabled={(editing?.text ?? "").trim() === ""}
+              onClick={() => void planChange("edit", { message: editing?.id, text: editing?.text })}
+            >
+              Preview
+            </Button>
+          </>
+        }
+      >
+        <label className="flex flex-col gap-1 text-meta font-medium">
+          Text
+          <textarea
+            value={editing?.text ?? ""}
+            rows={8}
+            onChange={(event) => {
+              setEditing((current) => (current === null ? null : { ...current, text: event.target.value }));
+            }}
+            className="rounded-button border border-control-edge bg-surface p-3 text-panel font-normal"
+          />
+        </label>
+      </Dialog>
       <PlanPreviewDialog
         plan={plan}
         onClose={() => {
           setPlan(null);
         }}
-        onRebuild={() => void planChange(applied, applied === "rename" ? { title: lastTitle } : {})}
+        onRebuild={() =>
+          void planChange(
+            applied,
+            applied === "rename"
+              ? { title: lastTitle }
+              : applied === "edit" && lastEdit !== null
+                ? { message: lastEdit.id, text: lastEdit.text }
+                : {},
+          )
+        }
         onApplied={changed}
       />
     </div>

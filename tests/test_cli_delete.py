@@ -120,3 +120,27 @@ def test_fork_with_an_unknown_message_is_refused(home: Path) -> None:
 
     assert result.exit_code == 3
     assert "nope" in result.output
+
+
+def a_user_message_id(key: str) -> str:
+    shown = json.loads(runner.invoke(cli, ["show", key, "--json"]).output)
+    messages = shown.get("messages", shown) if isinstance(shown, dict) else shown
+    return str(next(m["id"] for m in messages if m["role"] == "user" and any(b["type"] == "text" for b in m["blocks"])))
+
+
+def test_edit_changes_the_words_and_undo_puts_them_back(home: Path) -> None:
+    before = tree(home)
+    key = a_key()
+
+    result = runner.invoke(cli, ["edit", key, a_user_message_id(key), "New words", "--yes"])
+
+    assert result.exit_code == 0, result.output
+    assert tree(home) != before
+    assert runner.invoke(cli, ["undo", "last", "--yes"]).exit_code == 0
+    assert tree(home) == before
+
+
+def test_edit_of_an_unknown_message_is_refused(home: Path) -> None:
+    result = runner.invoke(cli, ["edit", a_key(), "nope", "x", "--yes"])
+
+    assert result.exit_code == 1

@@ -158,6 +158,51 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     return plan
 
 
+def plan_edit(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
+    """Change the words of one message (FR-SES-14). A user message is yours to change; an assistant message can be
+    changed too, with a warning, because the agent will read the changed words as its own."""
+    meta, adapter = _session_of(context, params, "plan_edit")
+    message, text, block = params.get("message"), params.get("text"), params.get("block", 0)
+    if not isinstance(message, str) or not message:
+        raise PlanRefused("INVALID_REQUEST", 'Say which message: {"message": <id>}.')
+    if not isinstance(text, str) or not text.strip():
+        raise PlanRefused("INVALID_REQUEST", 'Give the new words: {"text": <text>}.')
+    if not isinstance(block, int) or isinstance(block, bool) or block < 0:
+        raise PlanRefused("INVALID_REQUEST", "`block` counts the message's text blocks from 0.")
+    try:
+        actions, role = adapter.plan_edit(meta, message, text, block)
+    except UnknownSelection as error:
+        raise PlanRefused("NOT_FOUND", f"No message {message} in this session.") from error
+    except ValueError as error:
+        raise PlanRefused("INVALID_REQUEST", str(error)) from error
+    if role not in {"user", "assistant"}:
+        raise PlanRefused("INVALID_REQUEST", "Only what you typed or what the assistant said can be changed.")
+    warnings = (
+        ["This is something the assistant said. It will read the new words as its own."] if role == "assistant" else []
+    )
+    return WritePlan.model_validate(
+        {
+            "id": "",
+            "kind": "edit",
+            "title": f"Edit a message in “{meta.title or meta.ref.native_id}”",
+            "actions": actions,
+            "guards": _guards(meta),
+            "verify": VerifySpec(sessions=[SessionCheck(ref=meta.ref)]),
+            "preview": [
+                PreviewItem(path=a.path, change="change", summary=f"Change the text of a {role} message")
+                for a in actions
+            ],
+            "warnings": warnings,
+            "created_at": meta.updated_at,
+        }
+    )
+
+
 def register(builders: "dict[str, PlanBuilder]") -> None:
-    table: dict[str, Callable[..., WritePlan]] = {"delete": plan_delete, "rename": plan_rename, "fork": plan_fork}
+    table: dict[str, Callable[..., WritePlan]] = {
+        "delete": plan_delete,
+        "rename": plan_rename,
+        "fork": plan_fork,
+        "edit": plan_edit,
+    }
     builders.update(table)
