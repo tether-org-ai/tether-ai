@@ -145,9 +145,9 @@ for (const width of [1440, 1100, 880, 390]) {
         const p = path.getPointAtLength(s);
         points.push({ x: p.x + origin.x, y: p.y + origin.y });
       }
-      // Text the cord could show behind: headings, paragraphs and captions outside the (opaque) illustrations.
+      // Text the cord could show behind: headings, paragraphs and captions outside the (opaque) illustrations. Text hidden for sighted readers (sr-only) is not shown, so it cannot be crossed.
       return [...document.querySelectorAll("main :is(h1, h2, h3, p, figcaption)")]
-        .filter((el) => !el.closest("figure[aria-label], [data-on-cord]"))
+        .filter((el) => !el.closest("figure[aria-label], [data-on-cord], .sr-only"))
         .filter((el) => {
           const range = document.createRange();
           range.selectNodeContents(el);
