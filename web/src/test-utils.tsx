@@ -31,6 +31,7 @@ export function json(body: unknown, status = 200, headers: Record<string, string
 export const STATUS = {
   version: "1.0.0",
   read_only: false,
+  writes_enabled: false,
   adapters: [],
   warnings: [],
   index: { sessions: 6, profiles: 3, last_full_scan: null, scan: null, watcher: "running" },

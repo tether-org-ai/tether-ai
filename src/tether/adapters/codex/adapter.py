@@ -1,23 +1,28 @@
 """The Codex adapter: sessions, accounts, skills and MCP servers of one or more Codex homes."""
 
+import json
 import os
 import shlex
-from collections.abc import Iterator, Mapping
+import sqlite3
+from collections.abc import Collection, Iterator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
 from tether.adapters.codex import extensions
+from tether.adapters.codex.fork import edit_text, fork_rollout
 from tether.adapters.codex.profiles import AGENT, find_profiles
 from tether.adapters.codex.rollout import is_subagent, native_id, read_rollout, rollouts, scan_rollout, surface_of
+from tether.adapters.sdk.forking import ForkDraft
 from tether.adapters.sdk.jsonl import read_jsonl
 from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
 from tether.adapters.sdk.text import any_written_recently, clean_title
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
-from tether.domain.operations import LiveStatus
+from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
 from tether.domain.uir import UIRSession
+from tether.infra.fingerprint import state_of
 
 
 def thread_names(root: Path) -> dict[str, str]:
@@ -31,6 +36,46 @@ def thread_names(root: Path) -> dict[str, str]:
             if isinstance(thread, str) and isinstance(name, str) and name.strip():
                 names[thread] = name
     return names
+
+
+def _names_thread(line: bytes, native: str) -> bool:
+    try:
+        data = json.loads(line)
+    except ValueError:
+        return False
+    return isinstance(data, dict) and data.get("id") == native
+
+
+def _thread_has_name(database: Path, native: str) -> bool:
+    """Whether the thread's row has a `name` column to set (read only; anything unexpected says no)."""
+    if not database.is_file():
+        return False
+    try:
+        conn = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
+        try:
+            columns = {row[1] for row in conn.execute("PRAGMA table_info(threads)")}
+            return (
+                "name" in columns
+                and conn.execute("SELECT 1 FROM threads WHERE id = ?", (native,)).fetchone() is not None
+            )
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False
+
+
+def _has_thread_row(database: Path, native: str) -> bool:
+    """Whether Codex's database has a `threads` row for this session (read only; a missing or odd database says no)."""
+    if not database.is_file():
+        return False
+    try:
+        conn = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
+        try:
+            return conn.execute("SELECT 1 FROM threads WHERE id = ?", (native,)).fetchone() is not None
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return False
 
 
 class Adapter:
@@ -62,7 +107,9 @@ class Adapter:
     def is_live(self, profile: Profile) -> bool:
         return self.live_status(profile).live
 
-    def live_status(self, profile: Profile, *, in_container: bool = False, window: float = 10.0) -> LiveStatus:
+    def live_status(
+        self, profile: Profile, *, in_container: bool = False, window: float = 10.0, ignore: Collection[Path] = ()
+    ) -> LiveStatus:
         """The CLI and the desktop app share ~/.codex: the app's daemon writes its pid, and either may be running."""
         root = profile.root
         reasons: list[str] = []
@@ -80,7 +127,7 @@ class Adapter:
             *(path for path in (root / "history.jsonl",) if path.is_file()),
             *sorted(root.glob("*.sqlite-wal")),
         ]
-        if any_written_recently(recent, window=window):
+        if any_written_recently([p for p in recent if p not in ignore], window=window):
             reasons.append(f"a Codex file changed in the last {window:g} seconds")
         return LiveStatus(live=bool(reasons), reasons=reasons, process_check=running is not None)
 
@@ -111,6 +158,111 @@ class Adapter:
                 fingerprint=fingerprint([FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns)]),
                 live=not archived and any_written_recently([path]),
             )
+
+    def plan_delete(self, meta: SessionMeta) -> list[FileAction]:
+        """The rollout, the thread's name in session_index.jsonl and its row in Codex's `state_5.sqlite` (FR-SES-08).
+
+        Other sessions' lines in the index are kept byte for byte. The database row is only removed when the table and
+        the row are there; Codex rebuilds that index from the rollouts, which is why it is safe to touch.
+        """
+        native = meta.ref.native_id
+        actions = [
+            FileAction(kind="delete", path=s.path, expected_hash=state_of(s.path))
+            for s in meta.sources
+            if s.role == "transcript"
+        ]
+        root = next((p.root for p in self.detect() if p.id == meta.ref.profile_id), None)
+        if root is None:
+            return actions
+        index = root / "session_index.jsonl"
+        if index.is_file():
+            kept, found = [], False
+            for line in index.read_bytes().splitlines(keepends=True):
+                if _names_thread(line, native):
+                    found = True
+                else:
+                    kept.append(line)
+            if found:
+                actions.append(
+                    FileAction(kind="replace", path=index, content=b"".join(kept), expected_hash=state_of(index))
+                )
+        database = root / "state_5.sqlite"
+        if _has_thread_row(database, native):
+            actions.append(
+                FileAction(kind="sqlite", path=database, sql=[("DELETE FROM threads WHERE id = ?", (native,))])
+            )
+        return actions
+
+    def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
+        """Append the new name to session_index.jsonl (the last line is the name) and set it in Codex's database too,
+        when the thread's row has a `name` (FR-SES-15)."""
+        root = next((p.root for p in self.detect() if p.id == meta.ref.profile_id), None)
+        if root is None:
+            raise KeyError(f"unknown profile {meta.ref.profile_id}")
+        index = root / "session_index.jsonl"
+        stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+        record = {"id": meta.ref.native_id, "thread_name": title, "updated_at": stamp}
+        line = json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+        if index.is_file():
+            body = index.read_bytes()
+            if body and not body.endswith(b"\n"):
+                body += b"\n"
+            actions = [FileAction(kind="replace", path=index, content=body + line, expected_hash=state_of(index))]
+        else:
+            actions = [FileAction(kind="create", path=index, content=line)]
+        database = root / "state_5.sqlite"
+        if _thread_has_name(database, meta.ref.native_id):
+            actions.append(
+                FileAction(
+                    kind="sqlite",
+                    path=database,
+                    sql=[("UPDATE threads SET name = ? WHERE id = ?", (title, meta.ref.native_id))],
+                )
+            )
+        return actions
+
+    def plan_edit(self, meta: SessionMeta, message: str, text: str, block: int) -> tuple[list[FileAction], str]:
+        rollout = next(s.path for s in meta.sources if s.role == "transcript")
+        content, role = edit_text(rollout, message, text, block)
+        return [FileAction(kind="replace", path=rollout, content=content, expected_hash=state_of(rollout))], role
+
+    def plan_fork(
+        self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
+    ) -> ForkDraft:
+        """A new rollout next to the original, named for `new_id`, and a line for it in session_index.jsonl
+        (FR-SES-09, FR-SES-10). Codex's own database is not written: Codex adds the thread when it lists sessions."""
+        root = next((p.root for p in self.detect() if p.id == meta.ref.profile_id), None)
+        rollout = next(s.path for s in meta.sources if s.role == "transcript")
+        if root is None:
+            raise KeyError(f"unknown profile {meta.ref.profile_id}")
+        forked = fork_rollout(rollout, new_id, remove, trim)
+        name = rollout.name.replace(meta.ref.native_id, new_id)
+        actions = [FileAction(kind="create", path=rollout.with_name(name), content=forked.content)]
+        if title:
+            index = root / "session_index.jsonl"
+            stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+            line = json.dumps(
+                {"id": new_id, "thread_name": title, "updated_at": stamp}, ensure_ascii=False, separators=(",", ":")
+            )
+            if index.is_file():
+                body = index.read_bytes()
+                body += b"" if not body or body.endswith(b"\n") else b"\n"
+                actions.append(
+                    FileAction(
+                        kind="replace", path=index, content=body + line.encode() + b"\n", expected_hash=state_of(index)
+                    )
+                )
+            else:
+                actions.append(FileAction(kind="create", path=index, content=line.encode() + b"\n"))
+        return ForkDraft(
+            native_id=new_id,
+            actions=actions,
+            removed_messages=forked.removed_messages,
+            trimmed_outputs=forked.trimmed_outputs,
+            tokens_before=forked.tokens_before,
+            tokens_after=forked.tokens_after,
+            notes=["Codex's own thread database is not changed; Codex picks the fork up from its rollout file."],
+        )
 
     def _locate(self, ref: SessionRef) -> tuple[Profile, Path]:
         owner = next((p for p in self.detect() if p.id == ref.profile_id), None)

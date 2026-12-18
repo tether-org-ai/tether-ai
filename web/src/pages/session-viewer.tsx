@@ -1,20 +1,25 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useRouter } from "@tanstack/react-router";
-import { useContext, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 
 import { AgentMark } from "../components/agent-mark";
+import { PlanPreviewDialog } from "../components/changes/plan-preview-dialog";
 import { ExportMenu } from "../components/sessions/export-menu";
 import { Timeline } from "../components/sessions/timeline";
 import { AlertsSlot } from "../components/shell/alerts-slot";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { Dialog } from "../components/ui/dialog";
+import { Field } from "../components/ui/field";
 import { CopyButton } from "../components/ui/copy-button";
 import { Panel } from "../components/ui/panel";
 import { useToast } from "../components/ui/use-toast";
 import { Spinner } from "../components/ui/spinner";
 import { agentName } from "../lib/agents";
+import { systemStatusQuery } from "../lib/auth";
+import { buildPlan, undoNow, type Plan } from "../lib/changes";
 import { formatCount, formatStarted, shortPath } from "../lib/format";
-import { sessionQuery, useDeepLink, useMessages } from "../lib/messages";
+import { sessionQuery, useDeepLink, useMessages, type Message } from "../lib/messages";
 import { ApiError, describeError } from "../lib/problem";
 
 const SURFACE: Readonly<Record<string, string>> = { cli: "CLI", desktop: "Desktop", vscode: "VS Code" };
@@ -37,6 +42,64 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   const messages = useMessages(sessionKey);
   const link = useDeepLink(sessionKey, messageId);
   const alerts = useContext(AlertsSlot);
+  const queryClient = useQueryClient();
+  const status = useQuery(systemStatusQuery);
+  const canWrite = status.data?.writes_enabled === true;
+  const [plan, setPlan] = useState<Plan | null>(null);
+  const [planning, setPlanning] = useState(false);
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const [editing, setEditing] = useState<{ id: string; text: string; assistant: boolean } | null>(null);
+  const [lastEdit, setLastEdit] = useState<{ id: string; text: string } | null>(null);
+  const [lastTitle, setLastTitle] = useState("");
+  const [applied, setApplied] = useState<"delete" | "rename" | "fork" | "edit">("delete");
+
+  async function planChange(kind: "delete" | "rename" | "fork" | "edit", params: Record<string, unknown> = {}) {
+    setPlanning(true);
+    try {
+      setApplied(kind);
+      if (typeof params.title === "string") setLastTitle(params.title);
+      if (kind === "edit") setLastEdit({ id: String(params.message), text: String(params.text) });
+      setPlan(await buildPlan(kind, { session: sessionKey, ...params }));
+      setRenaming(null);
+      setEditing(null);
+      setEditing(null);
+    } catch (error) {
+      toast.show(describeError(error), "error");
+    } finally {
+      setPlanning(false);
+    }
+  }
+
+  function changed(operationId: string) {
+    const label = {
+      delete: ["Session deleted", "Session restored"],
+      rename: ["Session renamed", "Name restored"],
+      fork: ["Session forked", "Fork removed"],
+      edit: ["Message changed", "Message restored"],
+    }[applied];
+    toast.show(label[0] ?? "", "info", {
+      label: "Undo",
+      onClick: () => {
+        undoNow(operationId)
+          .then(() => queryClient.invalidateQueries())
+          .then(
+            () => {
+              toast.show(label[1] ?? "");
+            },
+            (error: unknown) => {
+              toast.show(describeError(error), "error");
+            },
+          );
+      },
+    });
+    void queryClient.invalidateQueries();
+    if (applied === "delete") void router.navigate({ to: "/" });
+  }
+
+  function startEdit(message: Message) {
+    const text = message.blocks.flatMap((block) => (block.type === "text" ? [block.text] : []))[0] ?? "";
+    setEditing({ id: message.id, text, assistant: message.role === "assistant" });
+  }
 
   function copyLink(id: string) {
     const { href } = router.buildLocation({ to: "/sessions/$key", params: { key: sessionKey }, search: { m: id } });
@@ -132,13 +195,35 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
           </div>
           <div className="flex flex-wrap gap-2">
             <ExportMenu sessionKey={sessionKey} />
+            <Button
+              size="viewer"
+              disabled={!canWrite}
+              title={canWrite ? undefined : "Changing sessions is not switched on yet"}
+              onClick={() => {
+                setRenaming(s.title ?? "");
+              }}
+            >
+              Rename
+            </Button>
             <Button size="viewer" releaseTwo>
               Share
             </Button>
-            <Button size="viewer" releaseTwo>
+            <Button
+              size="viewer"
+              disabled={!canWrite}
+              title={canWrite ? undefined : "Changing sessions is not switched on yet"}
+              onClick={() => void planChange("fork")}
+            >
               Fork
             </Button>
-            <Button size="viewer" variant="danger" releaseTwo>
+            <Button
+              size="viewer"
+              variant="danger"
+              disabled={!canWrite}
+              busy={planning}
+              title={canWrite ? undefined : "Changing sessions is not switched on yet"}
+              onClick={() => void planChange("delete")}
+            >
               Delete
             </Button>
             <Button size="viewer" variant="primary" releaseTwo>
@@ -178,6 +263,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
               highlightId={link.state === "found" ? messageId : undefined}
               scrollTo={link.state === "found" ? link.index : undefined}
               onCopyLink={copyLink}
+              onEdit={canWrite ? startEdit : undefined}
             />
           )}
         </section>
@@ -216,6 +302,102 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
           </Panel>
         </aside>
       </div>
+      <Dialog
+        open={renaming !== null}
+        onOpenChange={(open) => {
+          if (!open) setRenaming(null);
+        }}
+        title="Rename this session"
+        footer={
+          <>
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setRenaming(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              busy={planning}
+              disabled={(renaming ?? "").trim() === ""}
+              onClick={() => void planChange("rename", { title: renaming })}
+            >
+              Preview
+            </Button>
+          </>
+        }
+      >
+        <Field
+          label="Name"
+          value={renaming ?? ""}
+          onChange={(event) => {
+            setRenaming(event.target.value);
+          }}
+        />
+      </Dialog>
+      <Dialog
+        open={editing !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null);
+        }}
+        title="Edit this message"
+        description={
+          editing?.assistant === true
+            ? "This is something the assistant said. It will read the new words as its own."
+            : "Only the words change. You will see what is written before it is."
+        }
+        footer={
+          <>
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setEditing(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              busy={planning}
+              disabled={(editing?.text ?? "").trim() === ""}
+              onClick={() => void planChange("edit", { message: editing?.id, text: editing?.text })}
+            >
+              Preview
+            </Button>
+          </>
+        }
+      >
+        <label className="flex flex-col gap-1 text-meta font-medium">
+          Text
+          <textarea
+            value={editing?.text ?? ""}
+            rows={8}
+            onChange={(event) => {
+              setEditing((current) => (current === null ? null : { ...current, text: event.target.value }));
+            }}
+            className="rounded-button border border-control-edge bg-surface p-3 text-panel font-normal"
+          />
+        </label>
+      </Dialog>
+      <PlanPreviewDialog
+        plan={plan}
+        onClose={() => {
+          setPlan(null);
+        }}
+        onRebuild={() =>
+          void planChange(
+            applied,
+            applied === "rename"
+              ? { title: lastTitle }
+              : applied === "edit" && lastEdit !== null
+                ? { message: lastEdit.id, text: lastEdit.text }
+                : {},
+          )
+        }
+        onApplied={changed}
+      />
     </div>
   );
 }

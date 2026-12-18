@@ -4,13 +4,15 @@ Adapters read native files into domain models. They never write: from v0.2 they 
 for the safe-write engine, which is the only code that changes an agent's files.
 """
 
-from collections.abc import Iterator
+import inspect
+from collections.abc import Collection, Iterator
 from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
+from tether.adapters.sdk.forking import ForkDraft
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
-from tether.domain.operations import LiveStatus
+from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession
 
@@ -81,19 +83,56 @@ class AgentAdapter(Protocol):
 
 
 @runtime_checkable
+class SessionWriter(Protocol):
+    """An adapter that can say which files a session write touches. It returns actions and never writes (ADR-3);
+    the engine snapshots, applies, checks and journals them."""
+
+    def plan_delete(self, meta: SessionMeta) -> list[FileAction]:
+        """Everything that makes up the session: the transcript, its pointers and side folders, its index entries."""
+        ...
+
+    def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
+        """Give the session a new title where the agent stores one, keeping every other byte of its files."""
+        ...
+
+    def plan_edit(self, meta: SessionMeta, message: str, text: str, block: int) -> tuple[list[FileAction], str]:
+        """Replace one text block of one message in place, keeping every other byte. Answers with the actions and the
+        message's role. Raises `UnknownSelection` for an unknown message and `ValueError` when it has no such block."""
+        ...
+
+    def plan_fork(
+        self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
+    ) -> ForkDraft:
+        """A new session with the same history, minus the messages in `remove` (with the calls and results that go
+        with them) and with the tool outputs in `trim` replaced by a short note. The original is not touched. Raises
+        `UnknownSelection` for ids that name nothing."""
+        ...
+
+
+@runtime_checkable
 class LiveReporter(Protocol):
     """An adapter that can say why an agent is in use, not only whether (optional: `is_live` is the fallback)."""
 
-    def live_status(self, profile: Profile, *, in_container: bool = False, window: float = 10.0) -> LiveStatus:
+    def live_status(
+        self, profile: Profile, *, in_container: bool = False, window: float = 10.0, ignore: Collection[Path] = ()
+    ) -> LiveStatus:
         """A process, a pid or lock file, or a file changed in the last `window` seconds. From a container the
-        processes of the host cannot be seen (ADR-16)."""
+        processes of the host cannot be seen (ADR-16). Files in `ignore` were last written by Tether.ai itself, so
+        their fresh timestamp does not mean the agent is in use."""
         ...
 
 
 def live_status_of(
-    adapter: AgentAdapter, profile: Profile, *, in_container: bool = False, window: float = 10.0
+    adapter: AgentAdapter,
+    profile: Profile,
+    *,
+    in_container: bool = False,
+    window: float = 10.0,
+    ignore: Collection[Path] = (),
 ) -> LiveStatus:
     """The adapter's live status, or one built from `is_live` when it cannot say more."""
     if isinstance(adapter, LiveReporter):
+        if "ignore" in inspect.signature(adapter.live_status).parameters:
+            return adapter.live_status(profile, in_container=in_container, window=window, ignore=ignore)
         return adapter.live_status(profile, in_container=in_container, window=window)
     return LiveStatus(live=adapter.is_live(profile), process_check=not in_container)

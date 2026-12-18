@@ -52,6 +52,11 @@ export async function finishJob(jobId: string, intervalMs = 250): Promise<{ oper
   }
 }
 
+/** Undo a change and wait for it, for a button that has no dialog of its own (the toast's "Undo"). */
+export async function undoNow(operationId: string): Promise<void> {
+  await finishJob(await startUndo(operationId, false));
+}
+
 /** How a change ended, in words. */
 export function statusText(status: string): string {
   switch (status) {

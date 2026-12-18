@@ -285,8 +285,11 @@ def scan_rollout(path: Path) -> Scan:
     return scan
 
 
-def read_rollout(path: Path, session_id: str, title: str | None) -> UIRSession:
-    """The whole rollout as a UIR session. A rollback leaves the dropped turns in place as a branch."""
+def read_rollout(
+    path: Path, session_id: str, title: str | None, lines: dict[str, list[int]] | None = None
+) -> UIRSession:
+    """The whole rollout as a UIR session. A rollback leaves the dropped turns in place as a branch. When `lines` is
+    given it is filled with the file lines each message was built from, for a fork to cut them out."""
     messages: list[UIRMessage] = []
     passthrough: list[RawRecord] = []
     used: set[str] = set()
@@ -330,10 +333,14 @@ def read_rollout(path: Path, session_id: str, title: str | None) -> UIRSession:
             current = messages[open_turn]
             messages[open_turn] = current.model_copy(update={"blocks": [*current.blocks, *blocks]})
             passthrough.append(raw)
+            if lines is not None:
+                lines[current.id].append(record.line_no)
             continue
         native = payload.get("id")
         message_id = native if isinstance(native, str) and native and native not in used else f"line-{record.line_no}"
         used.add(message_id)
+        if lines is not None:
+            lines[message_id] = [record.line_no]
         messages.append(
             UIRMessage(
                 id=message_id,

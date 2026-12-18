@@ -25,7 +25,7 @@ def test_status_needs_a_session(api_over_fixtures: Api) -> None:
 
 def test_status_lists_the_adapters_the_index_and_no_secrets(api_over_fixtures: Api) -> None:
     body = get_status(api_over_fixtures.client)
-    assert set(body) == {"version", "read_only", "adapters", "warnings", "index"}
+    assert set(body) == {"version", "read_only", "writes_enabled", "adapters", "warnings", "index"}
     assert body["read_only"] is False
     claude = next(a for a in body["adapters"] if a["id"] == "claude")
     assert claude["name"] == "Claude"
@@ -95,3 +95,15 @@ def test_the_index_says_when_it_last_changed(api_over_fixtures: Api) -> None:
     assert last_change is not None
     assert newest is not None
     assert datetime.fromisoformat(last_change) == datetime.fromisoformat(newest).replace(tzinfo=UTC)
+
+
+def test_status_says_whether_changes_can_be_made(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+
+    assert api.client.get("/api/system/status").json()["writes_enabled"] is False
+
+    api.services.settings.enable_writes = True
+    assert api.client.get("/api/system/status").json()["writes_enabled"] is True
+
+    api.services.settings.read_only = True
+    assert api.client.get("/api/system/status").json()["writes_enabled"] is False

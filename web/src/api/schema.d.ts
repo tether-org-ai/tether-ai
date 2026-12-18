@@ -1294,6 +1294,11 @@ export interface components {
             version: string;
             /** Warnings */
             warnings: components["schemas"]["StatusWarning"][];
+            /**
+             * Writes Enabled
+             * @default false
+             */
+            writes_enabled: boolean;
         };
         /** TextBlock */
         TextBlock: {
@@ -1850,6 +1855,7 @@ export interface operations {
             query?: {
                 limit?: number;
                 offset?: number;
+                kind?: string | null;
             };
             header?: never;
             path?: never;

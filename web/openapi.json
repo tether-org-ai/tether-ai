@@ -2356,6 +2356,11 @@
             },
             "title": "Warnings",
             "type": "array"
+          },
+          "writes_enabled": {
+            "default": false,
+            "title": "Writes Enabled",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3190,6 +3195,22 @@
               "default": 0,
               "title": "Offset",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Kind"
             }
           }
         ],

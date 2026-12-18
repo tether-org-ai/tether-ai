@@ -72,11 +72,12 @@ class Journal:
             raise JournalError(f"no operation {op_id}")
         return _operation(row)
 
-    def history(self, limit: int = 100, offset: int = 0) -> list[Operation]:
-        """Newest first."""
+    def history(self, limit: int = 100, offset: int = 0, kind: str | None = None) -> list[Operation]:
+        """Newest first; with `kind`, only the changes of that kind of plan (`delete`, `rename`...)."""
         rows = self.conn.execute(
-            f"SELECT {_COLUMNS} FROM operations ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?",  # noqa: S608
-            (limit, offset),
+            f"SELECT {_COLUMNS} FROM operations WHERE (? IS NULL OR json_extract(plan_json, '$.kind') = ?) "  # noqa: S608
+            "ORDER BY started_at DESC, id DESC LIMIT ? OFFSET ?",
+            (kind, kind, limit, offset),
         )
         return [_operation(row) for row in rows]
 

@@ -1,22 +1,26 @@
 """The Claude adapter: Claude Code and Claude Desktop sessions, accounts, skills and MCP servers."""
 
+import json
 import os
 import shlex
-from collections.abc import Iterator, Mapping
+from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 
 from tether.adapters.claude import extensions
 from tether.adapters.claude.desktop import Pointer, read_pointers
+from tether.adapters.claude.fork import edit_text, fork_transcript
 from tether.adapters.claude.profiles import AGENT, desktop_data_dir, find_profiles
 from tether.adapters.claude.reader import read_transcript
 from tether.adapters.claude.sessions import claimed_pids, live_session_ids, meta_for, recently_written, transcripts
+from tether.adapters.sdk.forking import ForkDraft
 from tether.adapters.sdk.live import pid_alive
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
-from tether.domain.operations import LiveStatus
+from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession
+from tether.infra.fingerprint import state_of
 
 
 class Adapter:
@@ -51,7 +55,9 @@ class Adapter:
     def is_live(self, profile: Profile) -> bool:
         return self.live_status(profile).live
 
-    def live_status(self, profile: Profile, *, in_container: bool = False, window: float = 10.0) -> LiveStatus:
+    def live_status(
+        self, profile: Profile, *, in_container: bool = False, window: float = 10.0, ignore: Collection[Path] = ()
+    ) -> LiveStatus:
         if profile.kind != "config-dir":
             # Desktop accounts share the transcript store of the config folder. The Desktop app leaves no lock file,
             # so a container, which cannot see its process, does not write for it (ADR-16).
@@ -67,7 +73,7 @@ class Adapter:
             for pid in claimed_pids(profile.root)
             if in_container or pid_alive(pid)
         ]
-        if recently_written(profile.root, window=window):
+        if recently_written(profile.root, window=window, ignore=ignore):
             reasons.append(f"a transcript changed in the last {window:g} seconds")
         return LiveStatus(live=bool(reasons), reasons=reasons, process_check=not in_container)
 
@@ -125,6 +131,49 @@ class Adapter:
     def read_session(self, ref: SessionRef) -> UIRSession:
         profile, path = self._locate(ref)
         return read_transcript(path, ref.key, ref.native_id, profile.account)
+
+    def plan_delete(self, meta: SessionMeta) -> list[FileAction]:
+        """The transcript, the Desktop pointers that name it, and the sub-agent folder beside it (FR-SES-08)."""
+        paths = [source.path for source in meta.sources]
+        transcript = next((s.path for s in meta.sources if s.role == "transcript"), None)
+        if transcript is not None and (sidecar := transcript.with_suffix("")).is_dir():
+            paths.append(sidecar)
+        return [FileAction(kind="delete", path=path, expected_hash=state_of(path)) for path in paths]
+
+    def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
+        """Append a `custom-title` record to the transcript, as Claude Code does; the latest is the title (FR-SES-15).
+
+        Every original byte stays. Claude Desktop's pointer file keeps its old name; only Desktop's own list shows it.
+        """
+        transcript = next(s.path for s in meta.sources if s.role == "transcript")
+        body = transcript.read_bytes()
+        if body and not body.endswith(b"\n"):
+            body += b"\n"
+        record = {"type": "custom-title", "customTitle": title, "sessionId": meta.ref.native_id}
+        line = json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+        return [FileAction(kind="replace", path=transcript, content=body + line, expected_hash=state_of(transcript))]
+
+    def plan_edit(self, meta: SessionMeta, message: str, text: str, block: int) -> tuple[list[FileAction], str]:
+        transcript = next(s.path for s in meta.sources if s.role == "transcript")
+        content, role = edit_text(transcript, message, text, block)
+        return [FileAction(kind="replace", path=transcript, content=content, expected_hash=state_of(transcript))], role
+
+    def plan_fork(
+        self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
+    ) -> ForkDraft:
+        """A new transcript next to the original, under `new_id` (FR-SES-09, FR-SES-10). Side folders (sub-agent notes,
+        saved tool outputs) are not copied, and Claude Desktop gets no pointer for it: Claude Code lists it."""
+        transcript = next(s.path for s in meta.sources if s.role == "transcript")
+        forked = fork_transcript(transcript, new_id, remove, trim, title)
+        return ForkDraft(
+            native_id=new_id,
+            actions=[FileAction(kind="create", path=transcript.with_name(f"{new_id}.jsonl"), content=forked.content)],
+            removed_messages=forked.removed_messages,
+            trimmed_outputs=forked.trimmed_outputs,
+            tokens_before=forked.tokens_before,
+            tokens_after=forked.tokens_after,
+            notes=["Sub-agent notes and saved tool outputs of the original are not copied."],
+        )
 
     def resume_command(self, ref: SessionRef) -> str:
         profile, _ = self._locate(ref)
