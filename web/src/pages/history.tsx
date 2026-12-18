@@ -1,28 +1,39 @@
 import * as Tabs from "@radix-ui/react-tabs";
+import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
+import { UndoControl } from "../components/changes/undo-control";
 import { Page } from "../components/shell/page";
 import { Table, Td, Th, Tr } from "../components/ui/table";
+import { operationsQuery, statusText, type Operation } from "../lib/changes";
+import { formatMoment } from "../lib/format";
+import { describeError } from "../lib/problem";
 
 const VIEWS = [
   {
     value: "all",
     label: "All changes",
-    empty: "Nothing has been changed yet. Changes you make in release 2 will show here.",
+    empty: "Nothing has been changed yet. Changes Tether.ai makes will show here.",
   },
   {
     value: "deleted",
     label: "Deleted items",
-    empty: "Nothing has been deleted yet. Sessions you delete in release 2 will show here, to restore for 30 days.",
+    empty: "Nothing has been deleted yet. Sessions you delete will show here, to restore for 30 days.",
   },
 ] as const;
 
-/**
- * `/history`: every change Tether.ai made to agent files, with undo (SDD 13.2). Release 1 only reads, so the table has
- * its columns and one empty row; the rows, and the Undo and Restore buttons, come with release 2.
- */
+/** Where a change happened: its file, or how many files it touched. */
+function whereText(operation: Operation): string {
+  const [first] = operation.paths;
+  if (first === undefined) return "";
+  return operation.paths.length === 1 ? first : `${first} and ${String(operation.paths.length - 1)} more`;
+}
+
+/** `/history`: every change Tether.ai made to agent files, newest first, each with Undo while its copy is kept (SDD 13.2). */
 export function HistoryPage() {
   const [view, setView] = useState<string>("all");
+  const history = useQuery(operationsQuery);
+  const operations = history.data ?? [];
   return (
     <Tabs.Root value={view} onValueChange={setView}>
       <Page
@@ -63,11 +74,28 @@ export function HistoryPage() {
                 </tr>
               </thead>
               <tbody>
-                <Tr>
-                  <Td colSpan={5} className="border-b-0 px-[18px] py-10 text-center text-quiet">
-                    {empty}
-                  </Td>
-                </Tr>
+                {value === "all" && operations.length > 0 ? (
+                  operations.map((operation) => (
+                    <Tr key={operation.id}>
+                      <Td className="px-[18px] whitespace-nowrap">{formatMoment(operation.started_at)}</Td>
+                      <Td className="px-[18px]">{operation.title}</Td>
+                      <Td className="px-[18px] font-mono text-meta break-all">{whereText(operation)}</Td>
+                      <Td className="px-[18px]">
+                        {statusText(operation.status)}
+                        {operation.error ? <span className="block text-meta text-quiet">{operation.error}</span> : null}
+                      </Td>
+                      <Td className="px-[18px] text-right">
+                        {operation.undoable ? <UndoControl operation={operation} /> : null}
+                      </Td>
+                    </Tr>
+                  ))
+                ) : (
+                  <Tr>
+                    <Td colSpan={5} className="border-b-0 px-[18px] py-10 text-center text-quiet">
+                      {value === "all" && history.isError ? describeError(history.error) : empty}
+                    </Td>
+                  </Tr>
+                )}
               </tbody>
             </Table>
           </Tabs.Content>

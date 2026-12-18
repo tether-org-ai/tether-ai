@@ -104,6 +104,19 @@ const adapter = (id: string, name: string, profiles: number) => ({
   warnings: [],
 });
 
+const OPERATION = {
+  id: "01KC0000000000000000000001",
+  kind: "rename",
+  title: "Rename a session",
+  status: "applied",
+  started_at: "2026-12-17T12:00:00Z",
+  finished_at: "2026-12-17T12:00:01Z",
+  undo_of: null,
+  undoable: true,
+  error: null,
+  paths: ["/home/me/.claude/projects/p/s.jsonl"],
+};
+
 /** Every route the app can ask for, answered from one small, realistic world. */
 function world(signedIn = true, setupRequired = false, extra: Record<string, () => Response> = {}) {
   stubApi({
@@ -117,6 +130,7 @@ function world(signedIn = true, setupRequired = false, extra: Record<string, () 
         adapters: [adapter("claude", "Claude", 1), adapter("codex", "Codex", 1), adapter("opencode", "OpenCode", 0)],
       }),
     "/api/sessions": () => json({ items: [session], total: 1, next_cursor: null }),
+    "/api/operations": () => json({ operations: [OPERATION] }),
     "/api/sessions/facets": () =>
       json({
         agents: [{ value: "claude", count: 1, name: "Claude" }],

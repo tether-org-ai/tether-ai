@@ -201,6 +201,33 @@ describe("Toasts", () => {
     expect(screen.queryByText("Broken")).not.toBeInTheDocument();
   });
 
+  it("with a button stay for 30 seconds and run it, once, when it is pressed", async () => {
+    const undo = vi.fn();
+    function Offer() {
+      const toast = useToast();
+      return (
+        <Button
+          onClick={() => {
+            toast.show("Renamed", "info", { label: "Undo", onClick: undo });
+          }}
+        >
+          Offer
+        </Button>
+      );
+    }
+    render(
+      <ToastProvider>
+        <Offer />
+      </ToastProvider>,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Offer" }));
+    vi.advanceTimersByTime(10_000);
+    expect(screen.getByText("Renamed")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Undo" }));
+    expect(undo).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText("Renamed")).not.toBeInTheDocument();
+  });
+
   it("need their provider", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(() => render(<Shouter />)).toThrow(/ToastProvider/);

@@ -1,27 +1,39 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
-import { ToastContext, type Tone } from "./use-toast";
+import { ToastContext, type ToastAction, type Tone } from "./use-toast";
 
 interface ToastItem {
   id: number;
   tone: Tone;
   text: string;
+  action?: ToastAction;
 }
 
 const LIFETIME_MS = 6_000;
+/** A toast with a button stays 30 seconds: the time the undo offer lasts (SDD 13.4). */
+const ACTION_LIFETIME_MS = 30_000;
 
 /** Short messages that fade after a few seconds. They sit in a polite live region, so they are read out too. */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<ToastItem[]>([]);
   const next = useRef(1);
-  const show = useCallback((text: string, tone: Tone = "info") => {
-    const id = next.current++;
-    setItems((current) => [...current, { id, tone, text }]);
-    setTimeout(() => {
-      setItems((current) => current.filter((item) => item.id !== id));
-    }, LIFETIME_MS);
+  const dismiss = useCallback((id: number) => {
+    setItems((current) => current.filter((item) => item.id !== id));
   }, []);
+  const show = useCallback(
+    (text: string, tone: Tone = "info", action?: ToastAction) => {
+      const id = next.current++;
+      setItems((current) => [...current, { id, tone, text, ...(action === undefined ? {} : { action }) }]);
+      setTimeout(
+        () => {
+          dismiss(id);
+        },
+        action === undefined ? LIFETIME_MS : ACTION_LIFETIME_MS,
+      );
+    },
+    [dismiss],
+  );
   const value = useMemo(() => ({ show }), [show]);
   return (
     <ToastContext.Provider value={value}>
@@ -31,11 +43,27 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={item.id}
             className={cn(
-              "rounded-button px-4 py-3 text-body text-white",
+              "flex items-center gap-3 rounded-button px-4 py-3 text-body text-white",
               item.tone === "error" ? "bg-danger" : "bg-ink",
             )}
           >
-            {item.text}
+            {item.action === undefined ? (
+              item.text
+            ) : (
+              <>
+                <span>{item.text}</span>
+                <button
+                  type="button"
+                  className="rounded-button border border-white/40 px-2.5 py-1 font-medium hover:bg-white/10"
+                  onClick={() => {
+                    item.action?.onClick();
+                    dismiss(item.id);
+                  }}
+                >
+                  {item.action.label}
+                </button>
+              </>
+            )}
           </div>
         ))}
       </div>

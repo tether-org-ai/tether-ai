@@ -10,6 +10,8 @@ export class ApiError extends Error {
   readonly retryAfter: number | undefined;
   /** What was wrong with each field of a request, by field name (`password`, `username`...). */
   readonly fieldErrors: Readonly<Record<string, string>>;
+  /** The files a refused change names (`errors: [{path}]`): the ones that changed since, for a conflict. */
+  readonly files: readonly string[];
 
   constructor(init: {
     status: number;
@@ -18,6 +20,7 @@ export class ApiError extends Error {
     requestId?: string;
     retryAfter?: number;
     fieldErrors?: Record<string, string>;
+    files?: string[];
   }) {
     super(init.message);
     this.name = "ApiError";
@@ -26,6 +29,7 @@ export class ApiError extends Error {
     this.requestId = init.requestId;
     this.retryAfter = init.retryAfter;
     this.fieldErrors = init.fieldErrors ?? {};
+    this.files = init.files ?? [];
   }
 }
 
@@ -47,6 +51,15 @@ function fieldErrorsOf(problem: Record<string, unknown>): Record<string, string>
   return out;
 }
 
+/** `errors: [{path}]` of a problem document: the files a refused change names. */
+function filesOf(problem: Record<string, unknown>): string[] {
+  if (!Array.isArray(problem.errors)) return [];
+  return (problem.errors as unknown[]).flatMap((item) => {
+    const path = typeof item === "object" && item !== null ? (item as { path?: unknown }).path : undefined;
+    return typeof path === "string" ? [path] : [];
+  });
+}
+
 /** Make an `ApiError` from whatever the server sent: a problem document, some other body, or nothing. */
 export function toApiError(status: number, body: unknown, response?: Response): ApiError {
   const problem = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
@@ -58,6 +71,7 @@ export function toApiError(status: number, body: unknown, response?: Response): 
     requestId: text(problem.request_id),
     retryAfter: Number.isFinite(retry) && retry > 0 ? retry : undefined,
     fieldErrors: fieldErrorsOf(problem),
+    files: filesOf(problem),
   });
 }
 
