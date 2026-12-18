@@ -8,7 +8,7 @@ export function SessionsScreen({ startRef }: { startRef?: (element: HTMLElement 
       <div className="relative rounded-[18px] border border-track bg-surface">
         <div
           aria-hidden="true"
-          className="flex h-11 items-center gap-2 rounded-t-[17px] border-b border-line bg-[#ebeef2] px-4"
+          className="flex h-11 items-center gap-2 rounded-t-[17px] border-b border-line bg-chip px-4"
         >
           <span className="size-[11px] rounded-full bg-track" />
           <span className="size-[11px] rounded-full bg-track" />

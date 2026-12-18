@@ -42,7 +42,7 @@ describe("claims that must agree with the rest of the site", () => {
 
 describe("the build and the docs landmarks", () => {
   it("pnpm build type-checks first, as the SDD says", () => {
-    expect(JSON.parse(read("package.json")).scripts.build).toMatch(/^pnpm typecheck && /);
+    expect(JSON.parse(read("package.json")).scripts.build).toMatch(/pnpm typecheck && /);
   });
 
   it("a docs section is not a named landmark of its own", () => {

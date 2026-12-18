@@ -13,13 +13,13 @@ const LABELS: Record<Station["kind"], string> = {
 };
 
 const row = "flex justify-between gap-3";
-const good = "font-medium text-[#0f6e56]";
+const good = "font-medium text-good";
 const pill = "inline-flex items-center gap-1.5 rounded-full bg-page px-2.5 py-1 text-ink";
 const button = "rounded-[10px] border border-track bg-surface px-3.5 py-2 font-medium whitespace-nowrap text-ink";
 
 function Hit({ logo, meta, children }: { logo: LogoId; meta: string; children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-3 border-b border-[#e3e7ed] px-3.5 py-3 last:border-0">
+    <div className="flex items-center gap-3 border-b border-hair px-3.5 py-3 last:border-0">
       <AgentLogo id={logo} size={20} />
       <div className="min-w-0">
         <div className="font-medium">{children}</div>
@@ -35,7 +35,7 @@ function Search() {
   return (
     <>
       <div className="flex items-center gap-2.5 rounded-xl border-2 border-focus px-3.5 py-2.5">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#566070" strokeWidth="2">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="stroke-quiet" strokeWidth="2">
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-4-4" />
         </svg>
@@ -60,7 +60,7 @@ function Search() {
 function Read() {
   return (
     <>
-      <div className="flex items-center gap-2.5 border-b border-[#e3e7ed] pb-3">
+      <div className="flex items-center gap-2.5 border-b border-hair pb-3">
         <AgentLogo id="claude" size={20} />
         <span className="font-semibold">Fix flaky auth test</span>
         <span className="ml-auto text-xs text-quiet">Claude Code</span>
@@ -69,12 +69,12 @@ function Read() {
         Why does the auth test only fail in CI?
       </div>
       <div className="flex items-center gap-2 text-[13px] text-quiet">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#566070" strokeWidth="2">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="stroke-quiet" strokeWidth="2">
           <path d="M9 6l6 6-6 6" />
         </svg>
         Thinking, 6 seconds
       </div>
-      <div className="flex flex-col gap-1.5 rounded-xl bg-ink px-3.5 py-3 font-mono text-[13px] text-surface">
+      <div className="flex flex-col gap-1.5 rounded-xl bg-night px-3.5 py-3 font-mono text-[13px] text-on-night">
         <div className="text-[#9fe8df]">bash</div>
         <div>pytest tests/auth -k token</div>
         <div className="text-[#c3cbd9]">1 failed, 23 passed in 4.1s</div>
@@ -100,9 +100,9 @@ function Move() {
       <div className="grid grid-cols-[minmax(0,1fr)_76px_minmax(0,1fr)] items-center">
         <Tile logo="claude" name="Claude Code" note="work account" />
         <svg viewBox="0 0 76 24" width="76" height="24">
-          <path d="M10 12H64" stroke="#141c27" strokeWidth="4" />
-          <circle cx="10" cy="12" r="8" fill="#4f7df3" />
-          <circle cx="64" cy="12" r="6" fill="#fff" stroke="#35d0c0" strokeWidth="4" />
+          <path d="M10 12H64" className="stroke-ink" strokeWidth="4" />
+          <circle cx="10" cy="12" r="8" className="fill-blue" />
+          <circle cx="64" cy="12" r="6" className="fill-surface stroke-mint" strokeWidth="4" />
         </svg>
         <Tile logo="codex" name="Codex" note="same project" />
       </div>
@@ -111,19 +111,19 @@ function Move() {
         <div className={row}><span>Tool calls</span><span className={good}>12 mapped</span></div>
         <div className={row}><span>Snapshot</span><span className="text-quiet">saved first</span></div>
       </div>
-      <div className="rounded-[10px] bg-ink px-3.5 py-2.5 font-mono text-[13px] text-surface">codex resume 7f3a91</div>
+      <div className="rounded-[10px] bg-night px-3.5 py-2.5 font-mono text-[13px] text-on-night">codex resume 7f3a91</div>
     </>
   );
 }
 
 const matrix = "grid grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))] items-center gap-2 text-center";
-const yes = <span className="text-[#0f6e56]">Yes</span>;
+const yes = <span className="text-good">Yes</span>;
 
 function Sync() {
   const agents: [LogoId, string][] = [["claude", "Claude"], ["codex", "Codex"], ["cursor", "Cursor"]];
   return (
     <>
-      <div className={`${matrix} border-b border-[#e3e7ed] pb-2.5 text-xs text-quiet`}>
+      <div className={`${matrix} border-b border-hair pb-2.5 text-xs text-quiet`}>
         <span className="text-left">MCP server</span>
         {agents.map(([logo, name]) => (
           <span key={logo} className="flex flex-col items-center gap-1">
@@ -135,11 +135,11 @@ function Sync() {
       <div className={`${matrix} py-1`}><span className="text-left font-mono text-[13px]">github</span>{yes}{yes}{yes}</div>
       <div className={`${matrix} py-1`}>
         <span className="text-left font-mono text-[13px]">postgres</span>
-        {yes}<span className="font-semibold text-[#a32d2d]">Missing</span>{yes}
+        {yes}<span className="font-semibold text-bad">Missing</span>{yes}
       </div>
       <div className={`${matrix} py-1`}>
         <span className="text-left font-mono text-[13px]">playwright</span>
-        {yes}{yes}<span className="font-semibold text-[#854f0b]">Differs</span>
+        {yes}{yes}<span className="font-semibold text-warn">Differs</span>
       </div>
       <span className="mt-1 self-start rounded-[10px] bg-ink px-4 py-2.5 font-medium text-surface">Add postgres to Codex</span>
     </>
@@ -151,10 +151,10 @@ function Share() {
     <>
       <div className="flex items-center gap-3.5 rounded-[14px] bg-page p-4">
         <svg width="40" height="48" viewBox="0 0 40 48">
-          <path d="M4 2h22l10 10v34H4z" fill="#fff" stroke="#141c27" strokeWidth="2" />
-          <circle cx="14" cy="32" r="4" fill="#4f7df3" />
-          <path d="M18 32C24 32 20 22 26 22" fill="none" stroke="#141c27" strokeWidth="2" />
-          <circle cx="28" cy="22" r="2.5" fill="none" stroke="#35d0c0" strokeWidth="2" />
+          <path d="M4 2h22l10 10v34H4z" className="fill-surface stroke-ink" strokeWidth="2" />
+          <circle cx="14" cy="32" r="4" className="fill-blue" />
+          <path d="M18 32C24 32 20 22 26 22" fill="none" className="stroke-ink" strokeWidth="2" />
+          <circle cx="28" cy="22" r="2.5" fill="none" className="stroke-mint" strokeWidth="2" />
         </svg>
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="font-mono text-sm font-medium break-all">fix-flaky-auth-test.tether</div>
@@ -176,7 +176,7 @@ function Share() {
 
 function Change({ logos, title, when }: { logos: LogoId[]; title: string; when: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 border-b border-[#e3e7ed] pt-1 pb-3 last:border-0 last:pb-1">
+    <div className="flex items-center justify-between gap-3 border-b border-hair pt-1 pb-3 last:border-0 last:pb-1">
       <div className="flex min-w-0 items-center gap-3">
         <span className="inline-flex items-center gap-1">
           {logos.map((logo) => <AgentLogo key={logo} id={logo} size={16} />)}
@@ -207,7 +207,7 @@ export function FeatureDemo({ kind }: { kind: Station["kind"] }) {
   const Demo = DEMOS[kind];
   return (
     <figure aria-label={LABELS[kind]} className="m-0 w-full max-w-[500px]">
-      <div aria-hidden="true" className="flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-5 text-sm">
+      <div aria-hidden="true" className="station-card flex flex-col gap-3 rounded-[20px] border border-line bg-surface p-5 text-sm">
         <Demo />
       </div>
     </figure>

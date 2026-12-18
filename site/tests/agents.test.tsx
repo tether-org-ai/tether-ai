@@ -30,7 +30,12 @@ describe("agents", () => {
 
   it.each(DARK)("draws %s in white on dark surfaces", (id) => {
     const { container } = render(<AgentLogo id={id} onDark />);
-    expect(container.querySelector("path")!.getAttribute("fill")).toBe("#ffffff");
+    expect(container.querySelector("path")!.style.fill).toBe("rgb(255, 255, 255)");
+  });
+
+  it.each(DARK)("draws %s in the theme's ink by default, so it shows in both themes", (id) => {
+    const { container } = render(<AgentLogo id={id} />);
+    expect(container.querySelector("path")!.style.fill).toBe("var(--c-ink)");
   });
 });
 

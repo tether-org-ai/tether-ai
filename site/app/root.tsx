@@ -3,14 +3,17 @@ import type { Route } from "./+types/root";
 import { NotFoundContent } from "./components/NotFound";
 import { SiteFooter } from "./components/SiteFooter";
 import { SiteHeader } from "./components/SiteHeader";
+import { PRE_PAINT } from "./theme";
 import "./styles.css";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="color-scheme" content="light dark" />
+        <script dangerouslySetInnerHTML={{ __html: PRE_PAINT }} />
         <Meta />
         <Links />
       </head>

@@ -1,12 +1,15 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { AgentBand } from "../components/AgentBand";
+import { GitHubMark } from "../components/GitHubMark";
+import { InstallSection } from "../components/InstallSection";
+import { RotatingTitle } from "../components/RotatingTitle";
 import { Cord } from "../components/cord/Cord";
 import type { HomeAnchors } from "../components/cord/types";
 import { SessionsScreen } from "../components/SessionsScreen";
 import { Station } from "../components/Station";
 import { stations } from "../content/stations";
-import { REPO } from "../links";
+import { LICENSE, REPO } from "../links";
 import { pageMeta } from "../meta";
 import { href } from "../site-map";
 
@@ -19,7 +22,7 @@ function privacyPoint(title: string, body: string) {
   return (
     <div className="flex flex-col gap-2 border-t border-night-line pt-5">
       <h3 className="m-0 font-sans text-[19px] font-semibold">{title}</h3>
-      <p className="m-0 leading-relaxed text-[#b8c1cf]">{body}</p>
+      <p className="m-0 leading-relaxed text-night-quiet">{body}</p>
     </div>
   );
 }
@@ -54,25 +57,42 @@ export default function Home() {
   }, []);
 
   const root = useRef<HTMLDivElement>(null);
+  const [focusIn, setFocusIn] = useState(false);
   return (
     <div ref={root} className="relative">
       <div aria-hidden="true" className="cord-glow" />
       <Cord anchors={anchors} root={root} />
-      <section className="mx-auto flex max-w-[1200px] flex-col gap-16 px-5 pt-14 pb-28 md:px-10">
-      <div className="relative z-2 grid items-end gap-14 min-[861px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <h1 className="m-0 text-[clamp(54px,7vw,96px)] leading-[0.95] tracking-[-0.015em]">
-          One cord through all your coding agents
-        </h1>
-        <div className="flex flex-col gap-6 pb-1.5">
+      <section
+        onFocus={() => setFocusIn(true)}
+        onBlur={() => setFocusIn(false)}
+        className="mx-auto flex max-w-[1200px] flex-col gap-16 px-5 pt-14 pb-28 md:px-10"
+      >
+      <div className="relative z-2 grid items-center gap-14 min-[1400px]:items-end min-[1400px]:pb-5 min-[861px]:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <RotatingTitle paused={focusIn} />
+        {/* On wide screens the title sits at the bottom of the row and the text drops by half the height difference, so both are centred on the same line. */}
+        <div className="flex flex-col gap-6 min-[1400px]:translate-y-[35px]">
           <p className="m-0 text-[19px] leading-[1.6] text-body">
-            Tether.ai gathers the sessions, skills and MCP servers of every coding agent you use into one place on your
-            own machine. Find any conversation, read it the same way, and carry it to the agent you need next.
+            Tether.ai puts every coding agent's conversations, skills and MCP servers in one app. Search, share, and move
+            them between agents with one click.
           </p>
           <div className="flex flex-wrap gap-3">
-            <Link to={href("docs")} className={primary}>Read the docs</Link>
-            <a href={REPO} className={secondary}>View on GitHub</a>
+            <a href="#install" className={primary}>Install</a>
+            <Link to={href("docs")} className={secondary}>Read the docs</Link>
+            <a href={REPO} className={`${secondary} inline-flex items-center gap-2`}>
+              <GitHubMark size={17} />
+              View on GitHub
+            </a>
           </div>
-          <p className="m-0 text-sm text-quiet">Open source under the MIT license. Runs on Linux, macOS and Windows.</p>
+          <p className="m-0 flex items-center gap-2 text-sm text-quiet">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M12 3l8 3v6c0 4.5-3.2 7.9-8 9-4.8-1.1-8-4.5-8-9V6z" />
+              <path d="M9 12l2 2 4-4" />
+            </svg>
+            <span>
+              Open source under the <a href={LICENSE} className="text-ink underline underline-offset-2">MIT license</a>.
+              Runs on Linux, macOS and Windows.
+            </span>
+          </p>
         </div>
       </div>
       <SessionsScreen startRef={set.start} />
@@ -96,12 +116,12 @@ export default function Home() {
         ))}
       </section>
 
-      <section id="privacy" ref={set.privacy} aria-labelledby="privacy-title" className="bg-night text-surface">
+      <section id="privacy" ref={set.privacy} aria-labelledby="privacy-title" className="bg-night text-on-night">
         <div className="mx-auto max-w-[1200px] px-5 py-28 md:px-10">
           <div className="cord-row !items-stretch" data-side="right">
             <div className="cord-text relative z-2 flex flex-col justify-center gap-5">
               <h2 id="privacy-title" className={`${h2} max-w-[460px]`}>Nothing leaves your machine</h2>
-              <p className="m-0 max-w-[440px] text-lg leading-relaxed text-[#b8c1cf]">
+              <p className="m-0 max-w-[440px] text-lg leading-relaxed text-night-quiet">
                 The cord stays on your computer. Tether.ai reads the files your agents already keep and runs on your own
                 machine, opening in your browser. The one exception is a handoff you choose to have a model write.
               </p>
@@ -131,6 +151,7 @@ export default function Home() {
           <a href={REPO} className={secondary}>View on GitHub</a>
         </div>
       </section>
+      <InstallSection />
     </div>
   );
 }

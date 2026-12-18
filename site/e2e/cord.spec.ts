@@ -147,7 +147,7 @@ for (const width of [1440, 1100, 880, 390]) {
       }
       // Text the cord could show behind: headings, paragraphs and captions outside the (opaque) illustrations.
       return [...document.querySelectorAll("main :is(h1, h2, h3, p, figcaption)")]
-        .filter((el) => !el.closest("figure[aria-label]"))
+        .filter((el) => !el.closest("figure[aria-label], [data-on-cord]"))
         .filter((el) => {
           const range = document.createRange();
           range.selectNodeContents(el);

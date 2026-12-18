@@ -146,7 +146,7 @@ function CordOverlay({ anchors, root }: Props) {
         <path data-cord-travelled {...stroke} className="stroke-ink" strokeWidth="4" />
         <g clipPath="url(#cord-night)">
           <path {...stroke} className="stroke-night-line" strokeWidth="2" />
-          <path data-cord-travelled {...stroke} className="stroke-surface" strokeWidth="4" />
+          <path data-cord-travelled {...stroke} className="stroke-on-night" strokeWidth="4" />
         </g>
       </svg>
       <div ref={dot} data-cord-dot data-logo={logo} aria-hidden="true" className="pointer-events-none absolute top-0 left-0 z-2">

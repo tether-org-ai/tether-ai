@@ -23,8 +23,9 @@ describe("site shell", () => {
     renderShell();
     const nav = screen.getByRole("navigation", { name: "Main" });
     const links = within(nav).getAllByRole("link");
-    expect(links.map((a) => a.textContent)).toEqual(["Features", "Privacy", "Docs", "Changelog", "GitHub"]);
-    expect(links[3]!.getAttribute("href")).toBe(RELEASES);
+    expect(links.map((a) => a.textContent)).toEqual(["Features", "Install", "Privacy", "Docs", "Changelog"]);
+    expect(links[4]!.getAttribute("href")).toBe(RELEASES);
+    expect(links[1]!.getAttribute("href")).toBe("/tether-ai/#install");
     expect(links[0]!.getAttribute("href")).toBe("/tether-ai/#features");
     expect(screen.getByRole("link", { name: "Tether.ai home" }).getAttribute("href")).toBe("/tether-ai/");
   });

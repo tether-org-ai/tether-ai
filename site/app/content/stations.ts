@@ -7,32 +7,32 @@ export type Station = {
 export const stations: readonly Station[] = [
   {
     kind: "search",
-    title: "Find it in every agent",
-    body: "One search runs across all your agents, accounts and projects at once. Filter by agent, folder or date, and jump straight to the message that matched.",
+    title: "Find any conversation",
+    body: "Search the messages of every agent and account in one box. Narrow by agent, project or date, then open the exact message that matched.",
   },
   {
     kind: "read",
-    title: "Read every agent the same way",
-    body: "Each agent keeps its history in its own format. Tether.ai shows them all in one viewer, with tool calls, thinking and images in their place.",
+    title: "Read them all the same way",
+    body: "Every agent stores sessions in its own way. Tether.ai opens them in one viewer, so questions, answers, commands and images look the same whichever agent wrote them.",
   },
   {
     kind: "move",
-    title: "Move it to another agent",
-    body: "Send a session from Claude Code to Codex, or to another account, and resume it there with its context intact. The original stays where it was.",
+    title: "Continue in another agent",
+    body: "Start in Claude, finish in Codex. Move a session to another agent or account and pick up where you left off. The original stays untouched.",
   },
   {
     kind: "sync",
-    title: "Keep skills and MCP servers in sync",
-    body: "A matrix shows which agent has which skill and MCP server, what differs and what is missing. Copy one across in a click.",
+    title: "Keep skills and MCP servers matching",
+    body: "See which agent has which skill and MCP server, and which are missing or different. Copy one to another agent in a click.",
   },
   {
     kind: "share",
-    title: "Hand it to a teammate",
-    body: "Export a session as a single .tether file, with secrets masked. Your teammate opens it in the agent they use.",
+    title: "Share a session with a teammate",
+    body: "Export a session as one .tether file with its secrets hidden. Your teammate opens it in Claude, Codex or whichever agent they use.",
   },
   {
     kind: "undo",
-    title: "Take any change back",
-    body: "Every move, edit and delete is listed with an Undo button. Tether.ai keeps a snapshot of each file it touches, for 30 days by default.",
+    title: "Undo any change",
+    body: "Tether.ai saves a copy of each file before it changes it, and keeps the copy for 30 days. Every move, edit and delete can be undone from History.",
   },
 ];
