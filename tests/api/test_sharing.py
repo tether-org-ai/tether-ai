@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import zipfile
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -135,3 +136,59 @@ def test_repo_info_reads_a_repository_and_changes_nothing(tmp_path: Path) -> Non
     assert "secret" not in info.remote_url
     assert len(info.commit) == 40
     assert repo_info(tmp_path) is None
+
+
+def test_a_path_in_a_session_cannot_pull_in_a_file_that_is_not_a_picture(tmp_path: Path) -> None:
+    from tether.domain.uir import Block, ImageBlock, UIRMessage, UIRSession, UIRSource
+    from tether.services.sharing import build_package, media_paths
+
+    secret = tmp_path / "notes.txt"
+    secret.write_text("password hunter2")
+    credentials = tmp_path / ".credentials.json"
+    credentials.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 20)
+    link = tmp_path / "pretty.png"
+    link.symlink_to(secret)
+    picture = tmp_path / "ok.png"
+    picture.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 20)
+    now = datetime(2026, 12, 18, tzinfo=UTC)
+    blocks: list[Block] = [
+        ImageBlock(media_type="image/png", path=str(p)) for p in (secret, credentials, link, picture)
+    ]
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="claude", native_id="n"),
+        created_at=now,
+        updated_at=now,
+        messages=[UIRMessage(id="m", role="user", blocks=blocks)],
+    )
+
+    assert media_paths(session) == [str(picture.resolve())]
+    package = build_package(session, shared_by="Dana", now=now)
+    with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
+        assert len([n for n in archive.namelist() if n.startswith("media/")]) == 1
+        assert b"hunter2" not in b"".join(archive.read(n) for n in archive.namelist())
+
+
+def test_a_secret_that_only_the_agents_own_record_holds_is_found_and_hidden() -> None:
+    from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource
+    from tether.services.sharing import build_package, find_secrets
+
+    now = datetime(2026, 12, 18, tzinfo=UTC)
+    record = RawRecord(format="claude-jsonl", data={"toolUseResult": {"stdout": f"TOKEN={PLANTED}"}})
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="claude", native_id="n"),
+        title=f"about {PLANTED}",
+        created_at=now,
+        updated_at=now,
+        messages=[UIRMessage(id="m", role="user", blocks=[TextBlock(text="hi")], native=record)],
+        passthrough=[RawRecord(format="claude-jsonl", data={"env": {"X": PLANTED}})],
+    )
+
+    hits, values = find_secrets(session)
+    package = build_package(session, shared_by="Dana", hide=list(values.values()), now=now)
+
+    assert len(hits) == 1
+    assert hits[0].where == "record"
+    with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
+        assert PLANTED.encode() not in b"".join(archive.read(n) for n in archive.namelist())

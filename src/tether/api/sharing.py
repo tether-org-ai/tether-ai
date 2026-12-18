@@ -27,6 +27,8 @@ class ShareCheck(BaseModel):
     """The name the package will carry: the setting, else `git config user.name`, else the account's user name."""
     cwd: str | None
     repo: RepoInfo | None
+    media: list[str]
+    """The picture files that would be put in the package."""
     hits: list[SecretHit]
     """Values that look like secrets. Hiding them is the default; the person can keep any of them."""
 
@@ -57,7 +59,13 @@ def check(key: str, conn: IndexDep, services: ServicesDep) -> ShareCheck:
     _, session = _session(key, conn, services)
     cwd = Path(session.cwd) if session.cwd else None
     hits, _ = sharing.find_secrets(session)
-    return ShareCheck(shared_by=_name(services, cwd), cwd=session.cwd, repo=sharing.repo_info(cwd), hits=hits)
+    return ShareCheck(
+        shared_by=_name(services, cwd),
+        cwd=session.cwd,
+        repo=sharing.repo_info(cwd),
+        media=sharing.media_paths(session),
+        hits=hits,
+    )
 
 
 @downloads.post(

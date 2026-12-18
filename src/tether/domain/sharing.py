@@ -48,7 +48,7 @@ class SecretHit(Model):
     """A short hash of the value: hiding it hides every place it appears."""
     message_id: str
     """The first message it appears in."""
-    where: Literal["text", "tool input", "tool output", "thinking"]
+    where: Literal["text", "tool input", "tool output", "thinking", "record"]
     occurrences: int
     shown: str
     """The value as the sharer sees it: masked."""

@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
+from tether.domain.credentials import is_denied
 from tether.domain.extensions import find_secret_values, mask_secret
 from tether.domain.sharing import HIDDEN, MANIFEST, SESSION_FILE, PackageManifest, RepoInfo, SecretHit
 from tether.domain.uir import (
@@ -29,6 +30,8 @@ from tether.engine.journal import new_id
 
 GIT_TIMEOUT = 5
 MAX_MEDIA_BYTES = 20 * 1024 * 1024
+_IMAGE_MAGIC = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"GIF87a", b"GIF89a", b"RIFF")
+"""How a PNG, a JPEG, a GIF and a WebP begin. Only a file that begins like one is put in a package."""
 _SCP = re.compile(r"^(?:(?P<user>[^@/\s]+)@)?(?P<host>[^:/\s]+):(?P<path>(?!//).+)$")
 
 
@@ -110,21 +113,50 @@ def _strings(value: Any) -> list[str]:
     return []
 
 
+def media_file(path_text: str) -> tuple[Path, bytes] | None:
+    """The image an `ImageBlock.path` names, when it is safe to put in a package: the path as it really is (links
+    followed) is not a credential file, the file is of a size a picture has, and its first bytes are an image's. A
+    path in a session is data from the session, not something to trust: it may name any file on the computer."""
+    try:
+        path = Path(path_text).resolve()
+        if not path.is_file() or is_denied(path) or path.stat().st_size > MAX_MEDIA_BYTES:
+            return None
+        data = path.read_bytes()
+    except (OSError, ValueError, RuntimeError):
+        return None
+    if not data.startswith(_IMAGE_MAGIC) or (data.startswith(b"RIFF") and data[8:12] != b"WEBP"):
+        return None
+    return path, data
+
+
+def media_paths(session: UIRSession) -> list[str]:
+    """The files the package would embed, for the share dialog to list."""
+    found = [
+        str(found[0])
+        for block in (b for m in session.messages for b in m.blocks)
+        if isinstance(block, ImageBlock) and block.path and (found := media_file(block.path))
+    ]
+    return list(dict.fromkeys(found))
+
+
 def _hit_id(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()[:12]
 
 
 def find_secrets(session: UIRSession) -> tuple[list[SecretHit], dict[str, str]]:
-    """What looks like a secret in the session's text, thinking, tool inputs and tool outputs (FR-SHR-07), and each
-    value by its hit id so that hiding can find it. The values are not part of the hits."""
+    """What looks like a secret anywhere in what the package would carry (FR-SHR-07): the text, thinking, tool inputs
+    and tool outputs first, then the agent's own records, the title and the folder, which carry more than the blocks
+    show. Each value is returned by its hit id so that hiding can find it; the values are not part of the hits."""
     hits: dict[str, SecretHit] = {}
     values: dict[str, str] = {}
 
-    def note(text: str, message_id: str, where: Any) -> None:
+    def note(text: str, message_id: str, where: Any, *, only_new: bool = False) -> None:
         for value in find_secret_values(text):
             key = _hit_id(value)
-            values[key] = value
             seen = hits.get(key)
+            if seen and only_new:
+                continue
+            values[key] = value
             hits[key] = (
                 seen.model_copy(update={"occurrences": seen.occurrences + 1})
                 if seen
@@ -145,6 +177,15 @@ def find_secrets(session: UIRSession) -> tuple[list[SecretHit], dict[str, str]]:
                 texts = [output] if isinstance(output, str) else [b.text for b in output if isinstance(b, TextBlock)]
                 for text in texts:
                     note(text, message.id, "tool output")
+    for message in session.messages:
+        if message.native is not None:
+            for text in _strings(message.native.data):
+                note(text, message.id, "record", only_new=True)
+    for record in session.passthrough:
+        for text in _strings(record.data):
+            note(text, "", "record", only_new=True)
+    for text in (session.title or "", session.cwd or ""):
+        note(text, "", "record", only_new=True)
     return list(hits.values()), values
 
 
@@ -196,13 +237,11 @@ def build_package(
     for message in document["messages"]:
         for block in message["blocks"]:
             if block.get("type") == "image" and block.get("path"):
-                path = Path(block["path"])
-                try:
-                    data = path.read_bytes() if path.is_file() and path.stat().st_size <= MAX_MEDIA_BYTES else None
-                except OSError:
-                    data = None
-                if data is not None:
-                    name = f"media/{hashlib.sha256(data).hexdigest()}{path.suffix.lower()[:8]}"
+                found = media_file(block["path"])
+                if found is not None:
+                    path, data = found
+                    extension = path.suffix.lower() if re.fullmatch(r"\.[a-z0-9]{1,8}", path.suffix.lower()) else ""
+                    name = f"media/{hashlib.sha256(data).hexdigest()}{extension}"
                     media[name] = data
                     block["path"] = name
                 else:
@@ -220,7 +259,7 @@ def build_package(
             update={"paths": [], "agent_version": agent_version or session.source.agent_version}
         ),
         title=_redact(session.title, hidden),
-        cwd=session.cwd,
+        cwd=_redact(session.cwd, hidden),
         repo=repo,
         counts=_counts(session),
         redactions=len(hidden),
