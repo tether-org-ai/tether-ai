@@ -1,3 +1,0 @@
-# css-what below 8.1.0 has three advisories (CSS injection and stack overflow); it comes in through css-select.
-overrides:
-  "css-what": "^8.1.0"

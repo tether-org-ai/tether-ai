@@ -54,11 +54,11 @@ A change is ready when:
 
 ## Documentation
 
-All documentation is Markdown in `docs/`. The website is built from that folder with each release. Write plain Markdown that reads well on GitHub: tables, `<details>`, alerts (`> [!NOTE]`) and Mermaid diagrams are fine; raw CSS is not.
+The design records (requirements, designs, decisions, the engineering handbook) are Markdown in `docs/`. Write plain Markdown that reads well on GitHub: tables, `<details>`, alerts (`> [!NOTE]`) and Mermaid diagrams are fine; raw CSS is not. The website is a separate React project in `site/`, written by hand: every page is a React component, so a page's text is changed in its file under `site/app/routes/`. It is published at each merge into `main` that touches `site/`, apart from releases of the app. Website commits use `docs(site):`, `build(site):`, `test(site):` or `ci:`.
 
 ## Releases
 
-Releases are automated with [release-please](https://github.com/googleapis/release-please). It keeps a release pull request open on `main`; merging it tags the version, writes the changelog and publishes the package, the Docker image and the website.
+Releases are automated with [release-please](https://github.com/googleapis/release-please). It keeps a release pull request open on `main`; merging it tags the version, writes the changelog and publishes the package and the Docker image.
 
 ## Questions and reports
 

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build the new Tether.ai website (the scrolling-cord home page and about 40 hand-written docs pages) in `site/next/`, then switch `site/` over to it so GitHub Pages publishes it on each merge into `main`.
+**Goal:** Build the new Tether.ai website (the scrolling-cord home page and about 40 hand-written docs pages) in `site/`, then switch `site/` over to it so GitHub Pages publishes it on each merge into `main`.
 
 **Architecture:** React Router 8 in framework mode with `ssr: false` and `prerender: true` renders every route to HTML at build time. A post-build script lays the output out as the Pages root in `site/dist/`, adds `404.html`, the sitemap and the Pagefind index. One route registry drives routes, navigation, metadata and links. The home page cord is a client-only overlay that writes to the DOM through refs on each animation frame.
 
@@ -39,29 +39,29 @@
 
 ## Tier W1 · Skeleton and build pipeline
 
-Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, with the checks that guard every later task.
+Goal: a two-page site in `site/` that builds into a Pages-ready `dist/`, with the checks that guard every later task.
 
 ### Task W1.1: Scaffold the React Router site
 
 **Files:**
-- Create: `site/next/package.json`, `site/next/pnpm-workspace.yaml`, `site/next/tsconfig.json`, `site/next/react-router.config.ts`, `site/next/vite.config.ts`, `site/next/app/root.tsx`, `site/next/app/routes.ts`, `site/next/app/routes/home.tsx`, `site/next/app/routes/docs/index.tsx`, `site/next/app/styles.css`, `site/next/vitest.config.ts`, `site/next/.gitignore` (`build/`, `dist/`, `node_modules/`, `test-results/`)
-- Test: `site/next/tests/build-output.test.ts`
+- Create: `site/package.json`, `site/pnpm-workspace.yaml`, `site/tsconfig.json`, `site/react-router.config.ts`, `site/vite.config.ts`, `site/app/root.tsx`, `site/app/routes.ts`, `site/app/routes/home.tsx`, `site/app/routes/docs/index.tsx`, `site/app/styles.css`, `site/vitest.config.ts`, `site/.gitignore` (`build/`, `dist/`, `node_modules/`, `test-results/`)
+- Test: `site/tests/build-output.test.ts`
 
 **Interfaces:**
 - Produces: the scripts `dev`, `build` (`react-router build`, extended in W1.2), `typecheck` (`react-router typegen && tsc --noEmit`), `test` (`vitest run`). Later tasks add `check` and `e2e`.
 
 - [x] **Step 1: Write the failing test.** `build-output.test.ts` runs only when `build/` exists (`describe.skipIf`) and asserts that `build/client/tether-ai/index.html` and `build/client/tether-ai/docs/index.html` exist, and that each contains `<h1` and a `<script` whose `src` starts with `/tether-ai/assets/`.
-- [x] **Step 2: Run `pnpm --dir site/next build && pnpm --dir site/next test`.** Expected: FAIL (no project yet, so the build fails).
+- [x] **Step 2: Run `pnpm --dir site/ build && pnpm --dir site/ test`.** Expected: FAIL (no project yet, so the build fails).
 - [x] **Step 3: Scaffold.** Use the dependency versions from the Tech Stack line. `react-router.config.ts` is `{ ssr: false, prerender: true, basename: "/tether-ai/" }`. `vite.config.ts` uses `base: "/tether-ai/"` with the `reactRouter()` and `@tailwindcss/vite` plugins. `routes.ts` lists `index("routes/home.tsx")` and `route("docs/", "routes/docs/index.tsx")` for now (W1.4 replaces it). Each page renders one placeholder h1.
 - [x] **Step 4: Run the build and the test again.** Expected: PASS. If React Router writes the pages somewhere other than `build/client/tether-ai/`, stop and record the actual layout in SDD section 3.1 before W1.2.
-- [x] **Step 5: Commit** `build(site): scaffold the React Router site in site/next`.
+- [x] **Step 5: Commit** `build(site): scaffold the React Router site in site/`.
 
 ### Task W1.2: Assemble `dist/` as the Pages root
 
 **Files:**
-- Create: `site/next/scripts/assemble.mjs`, `site/next/app/routes/not-found.tsx`, `site/next/public/robots.txt`, `site/next/public/favicon.svg` (copy of `site/public/favicon.svg`)
-- Modify: `site/next/app/routes.ts`, `site/next/package.json` (`build` becomes `react-router build && node scripts/assemble.mjs`)
-- Test: `site/next/tests/assemble.test.ts`
+- Create: `site/scripts/assemble.mjs`, `site/app/routes/not-found.tsx`, `site/public/robots.txt`, `site/public/favicon.svg` (copy of `site/public/favicon.svg`)
+- Modify: `site/app/routes.ts`, `site/package.json` (`build` becomes `react-router build && node scripts/assemble.mjs`)
+- Test: `site/tests/assemble.test.ts`
 
 **Interfaces:**
 - Produces: `assemble(opts: { buildDir: string; outDir: string; basename: string; siteUrl: string; paths: string[] }): Promise<void>`, exported from `assemble.mjs`. The file also runs it when executed directly. `paths` are the router paths (`"/"`, `"/docs/"`, …), and W1.4 feeds them from the registry.
@@ -71,17 +71,17 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
   - `assemble keeps assets and public files`: `out/assets/<file>`, `out/favicon.svg` and `out/robots.txt` exist.
   - `assemble writes 404.html`: it equals the SPA fallback, `build/client/index.html`.
   - `assemble writes the sitemap`: `sitemap.xml` holds one `<loc>` per path, each `https://tether-org-ai.github.io/tether-ai/` plus the path without its leading `/`. `/404/` is excluded.
-- [x] **Step 2: Run `pnpm --dir site/next test`.** Expected: FAIL, `assemble` is not defined.
+- [x] **Step 2: Run `pnpm --dir site/ test`.** Expected: FAIL, `assemble` is not defined.
 - [x] **Step 3: Implement `assemble`, and add the not-found routes** `route("404/", "routes/not-found.tsx", { id: "not-found" })` and `route("*", "routes/not-found.tsx", { id: "catch-all" })`. The not-found page has the h1 "This page isn't here" and links to the home page and the docs. `robots.txt` allows everything and names the sitemap URL.
-- [x] **Step 4: Run the tests, then `pnpm --dir site/next build`.** Expected: PASS, and `dist/` matches the tests.
+- [x] **Step 4: Run the tests, then `pnpm --dir site/ build`.** Expected: PASS, and `dist/` matches the tests.
 - [x] **Step 5: Commit** `build(site): assemble the build into a Pages root`.
 
 ### Task W1.3: Check the built site
 
 **Files:**
-- Create: `site/next/scripts/check-dist.mjs`
-- Modify: `site/next/package.json` (`check`: `node scripts/check-dist.mjs dist`)
-- Test: `site/next/tests/check-dist.test.ts`
+- Create: `site/scripts/check-dist.mjs`
+- Modify: `site/package.json` (`check`: `node scripts/check-dist.mjs dist`)
+- Test: `site/tests/check-dist.test.ts`
 
 **Interfaces:**
 - Produces: `checkDist(dir: string, opts: { basePath: string }): Promise<Problem[]>` with `type Problem = { file: string; message: string }`. Run directly, it prints each problem and exits 1 if there are any.
@@ -95,15 +95,15 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
   - `passes a clean site`: returns `[]`.
 - [x] **Step 2: Run the tests.** Expected: FAIL.
 - [x] **Step 3: Implement `checkDist`.** Parse with `node-html-parser` (a dev dependency), not regular expressions. Resolve `/tether-ai/x/` to `dist/x/index.html` and `/tether-ai/x.ext` to `dist/x.ext`.
-- [x] **Step 4: Run the tests, then `pnpm --dir site/next build && pnpm --dir site/next check`.** Expected: PASS, with no problems on the skeleton.
+- [x] **Step 4: Run the tests, then `pnpm --dir site/ build && pnpm --dir site/ check`.** Expected: PASS, with no problems on the skeleton.
 - [x] **Step 5: Commit** `test(site): check links, origins and metadata in the built site`.
 
 ### Task W1.4: Route registry, links and metadata
 
 **Files:**
-- Create: `site/next/app/site-map.ts`, `site/next/app/meta.ts`
-- Modify: `site/next/app/routes.ts` (built from the registry), `site/next/scripts/assemble.mjs` (paths from the registry, through a small `scripts/paths.ts` loaded with `tsx`, or by reading `build/` as the builder prefers)
-- Test: `site/next/tests/site-map.test.ts`
+- Create: `site/app/site-map.ts`, `site/app/meta.ts`
+- Modify: `site/app/routes.ts` (built from the registry), `site/scripts/assemble.mjs` (paths from the registry, through a small `scripts/paths.ts` loaded with `tsx`, or by reading `build/` as the builder prefers)
+- Test: `site/tests/site-map.test.ts`
 
 **Interfaces:**
 - Produces, from `site-map.ts`:
@@ -125,8 +125,8 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
 ### Task W1.5: Browser tests against the built site
 
 **Files:**
-- Create: `site/next/playwright.config.ts`, `site/next/scripts/serve-dist.mjs`, `site/next/e2e/smoke.spec.ts`
-- Modify: `site/next/package.json` (`e2e`: `playwright test`)
+- Create: `site/playwright.config.ts`, `site/scripts/serve-dist.mjs`, `site/e2e/smoke.spec.ts`
+- Modify: `site/package.json` (`e2e`: `playwright test`)
 
 **Interfaces:**
 - Produces: `serve-dist.mjs <dir> <port>`, a static server built on Node's `http` that serves `dir` under `/tether-ai/`. It redirects an address without the trailing slash with a 301, and answers unknown paths with `404.html` and status 404, as Pages does. Playwright starts it as `webServer` on port 4321 with `baseURL` `http://127.0.0.1:4321/tether-ai/`.
@@ -135,7 +135,7 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
   - `home and docs render`: each has one visible h1.
   - `unknown address shows the not-found page without errors`: `/tether-ai/nope/` has status 404, shows "This page isn't here", and logs no console error after hydration.
   - `pages read without JavaScript`: in a context with `javaScriptEnabled: false`, the home h1 and the docs h1 are visible.
-- [x] **Step 2: Run `pnpm --dir site/next build && pnpm --dir site/next e2e`.** Expected: FAIL (no config yet).
+- [x] **Step 2: Run `pnpm --dir site/ build && pnpm --dir site/ e2e`.** Expected: FAIL (no config yet).
 - [x] **Step 3: Implement** the server and the config, with the Chromium project only.
 - [x] **Step 4: Run again.** Expected: PASS.
 - [x] **Step 5: Commit** `test(site): run browser tests against the built site`.
@@ -145,9 +145,9 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
 ### Task W2.1: Tokens, fonts, the page shell and the header and footer
 
 **Files:**
-- Create: `site/next/app/components/SiteHeader.tsx`, `site/next/app/components/SiteFooter.tsx`, `site/next/app/assets/tether-lockup.svg`, `site/next/app/assets/tether-lockup-on-dark.svg` (copied from `docs/design/brand/logo/svg/`), `site/next/public/og.png` (1200×630: the lockup and the cord on `page`, drawn once from the brand files)
-- Modify: `site/next/app/styles.css` (`@theme` with the colours of Global Constraints under the names `ink`, `page`, `surface`, `line`, `track`, `quiet`, `body`, `night`, `night-line`, `blue`, `mint`, `focus`, `match`; the `@fontsource` imports; a `:focus-visible` ring), `site/next/app/root.tsx` (`lang="en"`, the skip link "Skip to content" to `#main`, the `<main id="main">` outlet, an error boundary that renders the not-found layout)
-- Test: `site/next/tests/shell.test.tsx`, `site/next/e2e/shell.spec.ts`
+- Create: `site/app/components/SiteHeader.tsx`, `site/app/components/SiteFooter.tsx`, `site/app/assets/tether-lockup.svg`, `site/app/assets/tether-lockup-on-dark.svg` (copied from `docs/design/brand/logo/svg/`), `site/public/og.png` (1200×630: the lockup and the cord on `page`, drawn once from the brand files)
+- Modify: `site/app/styles.css` (`@theme` with the colours of Global Constraints under the names `ink`, `page`, `surface`, `line`, `track`, `quiet`, `body`, `night`, `night-line`, `blue`, `mint`, `focus`, `match`; the `@fontsource` imports; a `:focus-visible` ring), `site/app/root.tsx` (`lang="en"`, the skip link "Skip to content" to `#main`, the `<main id="main">` outlet, an error boundary that renders the not-found layout)
+- Test: `site/tests/shell.test.tsx`, `site/e2e/shell.spec.ts`
 
 **Interfaces:**
 - Produces: `<SiteHeader />` with the links Features (`/#features`), Privacy, Docs, Changelog (releases URL) and GitHub (an outlined button). `<SiteFooter />` with the columns Product, Docs and Project, and the notice: "Tether.ai is an independent project, not affiliated with or endorsed by Anthropic, OpenAI, Anysphere, Google, GitHub, Microsoft or the OpenCode project. Their names and logos identify the agents Tether.ai works with."
@@ -161,8 +161,8 @@ Goal: a two-page site in `site/next/` that builds into a Pages-ready `dist/`, wi
 ### Task W2.2: Agent data and logos
 
 **Files:**
-- Create: `site/next/app/content/agents.ts`, `site/next/app/components/AgentLogo.tsx`
-- Test: `site/next/tests/agents.test.tsx`
+- Create: `site/app/content/agents.ts`, `site/app/components/AgentLogo.tsx`
+- Test: `site/tests/agents.test.tsx`
 
 **Interfaces:**
 - Produces:
@@ -184,24 +184,24 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
 ### Task W3.1: Hero with the Sessions screen
 
 **Files:**
-- Create: `site/next/app/components/SessionsScreen.tsx`, `site/next/app/assets/screens/sessions.webp` and `sessions.png` (from the maintainer's screenshot, 1183×717)
-- Modify: `site/next/app/routes/home.tsx`
+- Create: `site/app/components/SessionsScreen.tsx`, `site/app/assets/screens/sessions.webp` and `sessions.png` (from the maintainer's screenshot, 1183×717)
+- Modify: `site/app/routes/home.tsx`
 
 **Interfaces:**
-- Produces: `<SessionsScreen startRef={(el: HTMLElement | null) => void} />`. It renders the browser frame (three grey dots, the address `127.0.0.1:8765/sessions`), the picture, the figcaption "Every conversation on your computer in one list, whichever agent and account it came from.", and the start node: a 26 px `blue` circle with a 44 px `ink` stub to the frame, at `START_ROW = 0.434` of the image height, kept as a named constant in the file.
+- Produces: `<SessionsScreen startRef={(el: HTMLElement | null) => void} />`. It renders the browser frame (three grey dots, the address `127.0.0.1:8765/sessions`), the picture, the figcaption "Every conversation on your computer in one list, whichever agent and account it came from.", and the start node: a 26 px `blue` circle on the middle of the frame's lower edge, where the cord leaves downward. The figure is centred and at most 880 px wide; the caption sits above it below 861 px and under its left half from 861 px, clear of the cord.
 
 - [x] **Step 1: Write the failing test** (`tests/home.test.tsx`). The h1 reads "One cord through all your coding agents". The buttons "Read the docs" (to `href("docs")`) and "View on GitHub" are present. The image has non-empty alt text, `width="1183"`, `height="717"` and `fetchpriority="high"`.
 - [x] **Step 2: Run it.** Expected: FAIL.
-- [x] **Step 3: Implement** the hero grid `minmax(0,1.25fr) minmax(0,1fr)` (h1 left, text right), with the screen full width below, offset 44 px to leave room for the start node. Below 860 px, it stacks.
+- [x] **Step 3: Implement** the hero grid `minmax(0,1.25fr) minmax(0,1fr)` (h1 left, text right), with the screen centred below, at most 880 px wide. Below 860 px, it stacks.
 - [x] **Step 4: Run `test` and `build`.** Expected: PASS.
 - [x] **Step 5: Commit** `docs(site): add the home hero with the Sessions screen`.
 
 ### Task W3.2: Agent band
 
 **Files:**
-- Create: `site/next/app/components/AgentBand.tsx`
-- Modify: `site/next/app/routes/home.tsx`
-- Test: `site/next/tests/agent-band.test.tsx`, `site/next/e2e/home.spec.ts` (new)
+- Create: `site/app/components/AgentBand.tsx`
+- Modify: `site/app/routes/home.tsx`
+- Test: `site/tests/agent-band.test.tsx`, `site/e2e/home.spec.ts` (new)
 
 - [x] **Step 1: Write the failing tests.** In jsdom, a `section` named "Supported agents" contains a list of nine items with the agents' names, and the duplicate copy is `aria-hidden`. In Playwright, the band's track moves over one second; with `reducedMotion: "reduce"`, it does not move and shows one copy only. On hover, it stops moving.
 - [x] **Step 2: Run them.** Expected: FAIL.
@@ -212,9 +212,9 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
 ### Task W3.3: Stations, privacy band and landing
 
 **Files:**
-- Create: `site/next/app/components/Station.tsx`, `site/next/app/components/FeatureDemo.tsx`, `site/next/app/content/stations.ts`
-- Modify: `site/next/app/routes/home.tsx`
-- Test: `site/next/tests/stations.test.tsx`, `site/next/e2e/home.spec.ts`
+- Create: `site/app/components/Station.tsx`, `site/app/components/FeatureDemo.tsx`, `site/app/content/stations.ts`
+- Modify: `site/app/routes/home.tsx`
+- Test: `site/tests/stations.test.tsx`, `site/e2e/home.spec.ts`
 
 **Interfaces:**
 - Produces:
@@ -233,8 +233,8 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
 ### Task W3.4: Cord geometry
 
 **Files:**
-- Create: `site/next/app/components/cord/path.ts`
-- Test: `site/next/tests/cord-path.test.ts`
+- Create: `site/app/components/cord/path.ts`
+- Test: `site/tests/cord-path.test.ts`
 
 **Interfaces:**
 - Produces:
@@ -259,9 +259,9 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
 ### Task W3.5: The scrolling cord
 
 **Files:**
-- Create: `site/next/app/components/cord/Cord.tsx`, `site/next/app/components/cord/Glow.tsx`
-- Modify: `site/next/app/routes/home.tsx`, `site/next/app/styles.css` (the glow layer, the `.passed` station style, the pop)
-- Test: `site/next/e2e/cord.spec.ts`
+- Create: `site/app/components/cord/Cord.tsx`, `site/app/components/cord/Glow.tsx`
+- Modify: `site/app/routes/home.tsx`, `site/app/styles.css` (the glow layer, the `.passed` station style, the pop)
+- Test: `site/e2e/cord.spec.ts`
 
 **Interfaces:**
 - Consumes: `HomeAnchors` (W3.3), and `buildCordPath`, `lengthAtHeight`, `stationsPassed` and `logoAfter` (W3.4).
@@ -293,25 +293,25 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
 ### Task W4.1: Docs layout
 
 **Files:**
-- Create: `site/next/app/components/docs/DocPage.tsx`, `Sidebar.tsx`, `Toc.tsx`, `PrevNext.tsx`, `DocsMenu.tsx` (a Radix dialog), `site/next/app/routes/docs/layout.tsx`
-- Modify: `site/next/app/routes.ts` (docs routes nested under the layout)
-- Test: `site/next/tests/docs-layout.test.tsx`, `site/next/tests/docs-toc.test.tsx`, `site/next/e2e/docs.spec.ts`
+- Create: `site/app/components/docs/DocPage.tsx`, `Sidebar.tsx`, `Toc.tsx`, `PrevNext.tsx`, `DocsMenu.tsx` (a Radix dialog), `site/app/routes/docs/layout.tsx`
+- Modify: `site/app/routes.ts` (docs routes nested under the layout)
+- Test: `site/tests/docs-layout.test.tsx`, `site/tests/docs-toc.test.tsx`, `site/e2e/docs.spec.ts`
 
 **Interfaces:**
 - Consumes: `docsNav`, `prevNext` and `page` (W1.4).
 - Produces: `<DocPage id={string} toc={…}>{children}</DocPage>`. It renders the h1 from `page(id).title`, the main column with `data-pagefind-body`, the previous and next links, and "Edit this page on GitHub" to `https://github.com/tether-org-ai/tether-ai/blob/main/site/app/<file>`. The `toc` mechanism is the builder's choice (SDD section 12), as long as the test below holds.
 
-- [ ] **Step 1: Write the failing tests.** The sidebar lists every `docsNav()` page, and the current one has `aria-current="page"`. Previous and next match `prevNext`. `docs-toc.test.tsx` renders **every** docs page in the registry and asserts that the "On this page" entries equal its h2 and h3 ids and texts, in order. In Playwright: at 1440 px the three columns show; at 390 px, "Docs menu" opens a dialog with focus trapped, and Escape closes it; without JavaScript, the sidebar and the previous and next links are present.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Fonts get size-matched fallbacks (`size-adjust` on a local fallback face), so text doesn't shift when Plex loads. The centre column is at most `68ch`. The current page's sidebar marker is a 6 px `blue` node on a 1 px `line` rail, plus bold text.
-- [ ] **Step 4: Run them, and `axe` with contrast on `/docs/`.** Expected: PASS.
-- [ ] **Step 5: Commit** `docs(site): add the docs layout`.
+- [x] **Step 1: Write the failing tests.** The sidebar lists every `docsNav()` page, and the current one has `aria-current="page"`. Previous and next match `prevNext`. `docs-toc.test.tsx` renders **every** docs page in the registry and asserts that the "On this page" entries equal its h2 and h3 ids and texts, in order. In Playwright: at 1440 px the three columns show; at 390 px, "Docs menu" opens a dialog with focus trapped, and Escape closes it; without JavaScript, the sidebar and the previous and next links are present.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.** Fonts get size-matched fallbacks (`size-adjust` on a local fallback face), so text doesn't shift when Plex loads. The centre column is at most `68ch`. The current page's sidebar marker is a 6 px `blue` node on a 1 px `line` rail, plus bold text.
+- [x] **Step 4: Run them, and `axe` with contrast on `/docs/`.** Expected: PASS.
+- [x] **Step 5: Commit** `docs(site): add the docs layout`.
 
 ### Task W4.2: Page building blocks
 
 **Files:**
-- Create: `site/next/app/components/docs/blocks.tsx` (`Section`, `Code`, `Kbd`, `Path`, `Steps`, `Note`, `Table`), `CodeBlock.tsx`, `FileTree.tsx`, `Screen.tsx`
-- Test: `site/next/tests/blocks.test.tsx`
+- Create: `site/app/components/docs/blocks.tsx` (`Section`, `Code`, `Kbd`, `Path`, `Steps`, `Note`, `Table`), `CodeBlock.tsx`, `FileTree.tsx`, `Screen.tsx`
+- Test: `site/tests/blocks.test.tsx`
 
 **Interfaces:**
 - Produces:
@@ -322,24 +322,24 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
   - `<FileTree entries={{ name: string; note?: string; children?: … }[]}>`
   - `<Screen src alt width height>`
 
-- [ ] **Step 1: Write the failing tests.** Copy writes the code to `navigator.clipboard` and shows "Copied". The anchor link points to `#id`. `Steps` is an ordered list. `axe` passes on a page that uses every block.
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run them.** Expected: PASS.
-- [ ] **Step 5: Commit** `docs(site): add the docs building blocks`.
+- [x] **Step 1: Write the failing tests.** Copy writes the code to `navigator.clipboard` and shows "Copied". The anchor link points to `#id`. `Steps` is an ordered list. `axe` passes on a page that uses every block.
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run them.** Expected: PASS.
+- [x] **Step 5: Commit** `docs(site): add the docs building blocks`.
 
 ### Task W4.3: Search
 
 **Files:**
-- Create: `site/next/app/components/docs/SearchDialog.tsx`
-- Modify: `site/next/scripts/assemble.mjs` (run Pagefind on `outDir`; add `pagefind` as a dev dependency), `site/next/scripts/check-dist.mjs` (`pagefind/` now required by default), docs header
-- Test: `site/next/e2e/search.spec.ts`
+- Create: `site/app/components/docs/SearchDialog.tsx`
+- Modify: `site/scripts/assemble.mjs` (run Pagefind on `outDir`; add `pagefind` as a dev dependency), `site/scripts/check-dist.mjs` (`pagefind/` now required by default), docs header
+- Test: `site/e2e/search.spec.ts`
 
-- [ ] **Step 1: Write the failing tests.** `Ctrl+K` (and `Meta+K`) opens the dialog with focus in the input. Typing "flaky" or another word from a docs page lists that page, with the match highlighted in a `mark`. Arrow keys and Enter open a result. Escape closes. The home page is not in the results. No request leaves `127.0.0.1` (a `page.on("request")` assertion).
-- [ ] **Step 2: Run them.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Import `/tether-ai/pagefind/pagefind.js` dynamically on first open. In `dev`, where there is no index, show "Search works in the built site. Run pnpm build first."
-- [ ] **Step 4: Run `build`, `check` and `e2e`.** Expected: PASS.
-- [ ] **Step 5: Commit** `docs(site): add docs search`.
+- [x] **Step 1: Write the failing tests.** `Ctrl+K` (and `Meta+K`) opens the dialog with focus in the input. Typing "flaky" or another word from a docs page lists that page, with the match highlighted in a `mark`. Arrow keys and Enter open a result. Escape closes. The home page is not in the results. No request leaves `127.0.0.1` (a `page.on("request")` assertion).
+- [x] **Step 2: Run them.** Expected: FAIL.
+- [x] **Step 3: Implement.** Import `/tether-ai/pagefind/pagefind.js` dynamically on first open. In `dev`, where there is no index, show "Search works in the built site. Run pnpm build first."
+- [x] **Step 4: Run `build`, `check` and `e2e`.** Expected: PASS.
+- [x] **Step 5: Commit** `docs(site): add docs search`.
 
 ## Tier W5 · Content
 
@@ -347,13 +347,13 @@ Each task adds its pages to the registry, writes them with the W4.2 blocks, and 
 
 | ID | Task | Pages (ids) | Sources | Done when |
 |---|---|---|---|---|
-| W5.1 | [ ] Docs home and getting started | `docs`, `install` (`uvx tether-hub`, Docker, the Compose file; no download buttons), `first-run`, `tour` | `quick-start.md`, SRS FR-AUTH and FR-ACC, SDD 13.2 | the four pages built; install commands copied from `quick-start.md` |
-| W5.2 | [ ] Guides | `find-sessions`, `read-sessions`, `move-sessions`, `prune-and-fork`, `share-sessions`, `skills`, `mcp-servers`, `accounts`, `undo`, `docker`, `sign-in` | SRS FR-SES (search, viewer, transfer, prune and fork), FR-SHR, FR-SKL, FR-MCP, FR-ACC, FR-SAFE, FR-AUTH; SDD 7 to 13 | eleven pages; each names the screen and the CLI command |
-| W5.3 | [ ] Agents: fill `agents.ts`, then the overview and one page per agent | `agents`, `agent-claude` … `agent-copilot` (9) | `formats/*.md`, SDD 5.4 to 5.8 | folders for Linux, macOS and Windows filled for all nine; files never opened listed per agent |
-| W5.4 | [ ] Concepts | `safe-changes`, `one-format`, `the-index` | SDD 1.2, 6, 7, 8 | three pages |
-| W5.5 | [ ] Reference | `cli`, `configuration`, `data-folder`, `tether-file`, `uir`, `faq` | SDD 12, 14, 9.5, 6.1; `faq.md` | six pages; every CLI command of SDD 12.1 listed |
-| W5.6 | [ ] Contributing | `contributing`, `adapters`, `website` (how to add a page to the registry) | handbook, `adapter-guide.md`, this map | three pages; links to the design records on GitHub |
-| W5.7 | [ ] Privacy page | `privacy` | SRS NFR-SEC and NFR-PRIV, SDD 11.2 | the page built; it says the website itself has no analytics or cookies |
+| W5.1 | [x] Docs home and getting started | `docs`, `install` (`uvx tether-hub`, Docker, the Compose file; no download buttons), `first-run`, `tour` | `quick-start.md`, SRS FR-AUTH and FR-ACC, SDD 13.2 | the four pages built; install commands copied from `quick-start.md` |
+| W5.2 | [x] Guides | `find-sessions`, `read-sessions`, `move-sessions`, `prune-and-fork`, `share-sessions`, `skills`, `mcp-servers`, `accounts`, `undo`, `docker`, `sign-in` | SRS FR-SES (search, viewer, transfer, prune and fork), FR-SHR, FR-SKL, FR-MCP, FR-ACC, FR-SAFE, FR-AUTH; SDD 7 to 13 | eleven pages; each names the screen and the CLI command |
+| W5.3 | [x] Agents: fill `agents.ts`, then the overview and one page per agent | `agents`, `agent-claude` … `agent-copilot` (9) | `formats/*.md`, SDD 5.4 to 5.8 | folders for Linux, macOS and Windows filled for all nine; files never opened listed per agent |
+| W5.4 | [x] Concepts | `safe-changes`, `one-format`, `the-index` | SDD 1.2, 6, 7, 8 | three pages |
+| W5.5 | [x] Reference | `cli`, `configuration`, `data-folder`, `tether-file`, `uir`, `faq` | SDD 12, 14, 9.5, 6.1; `faq.md` | six pages; every CLI command of SDD 12.1 listed |
+| W5.6 | [x] Contributing | `contributing`, `adapters`, `website` (how to add a page to the registry) | handbook, `adapter-guide.md`, this map | three pages; links to the design records on GitHub |
+| W5.7 | [x] Privacy page | `privacy` | SRS NFR-SEC and NFR-PRIV, SDD 11.2 | the page built; it says the website itself has no analytics or cookies |
 | W5.8 | [ ] Content pass | all pages | the SRS | 🧑 the maintainer reads the site, and every correction is made |
 
 ## Tier W6 · Switch-over and first publish
@@ -362,8 +362,8 @@ Each task here touches files outside `site/` and starts only with the maintainer
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| W6.1 | [ ] 🧑 Approve the edits of SDD section 11.2: `.github/actions/build-site/action.yml`, `.github/workflows/docs.yml`, `.github/workflows/publish.yml`, `tests/test_workflows.py`, `docs/SDD.md`, `docs/engineering-handbook.md` | 🧑 | approval given in chat |
-| W6.2 | [ ] The switch commit (`ci: switch the website to the React site`): move `site/next/*` to `site/`; delete the Astro files, `scripts/sync-docs.mjs` and its test; update the build action (install, `test`, `build`, `check`, install Chromium, `e2e`, upload `site/dist`); `docs.yml` builds on pull requests that change `site/**` and publishes on pushes to `main` that change `site/**` and on a manual run; remove the `site` and `pages` jobs from `publish.yml`; update `tests/test_workflows.py` | 🤖 | `pytest tests/test_workflows.py` passes; the action runs green on the pull request |
-| W6.3 | [ ] Replace ADR-13 in `docs/SDD.md` and rewrite section 11 of `docs/engineering-handbook.md` (`docs: describe the React website and its publishing`) | 🤖 | both say what SDD section 11 of this document says |
+| W6.1 | [x] 🧑 Approve the edits of SDD section 11.2: `.github/actions/build-site/action.yml`, `.github/workflows/docs.yml`, `.github/workflows/publish.yml`, `tests/test_workflows.py`, `docs/SDD.md`, `docs/engineering-handbook.md` | 🧑 | approval given in chat |
+| W6.2 | [x] The switch commit (`ci: switch the website to the React site`): move `site/*` to `site/`; delete the Astro files, `scripts/sync-docs.mjs` and its test; update the build action (install, `test`, `build`, `check`, install Chromium, `e2e`, upload `site/dist`); `docs.yml` builds on pull requests that change `site/**` and publishes on pushes to `main` that change `site/**` and on a manual run; remove the `site` and `pages` jobs from `publish.yml`; update `tests/test_workflows.py` | 🤖 | `pytest tests/test_workflows.py` passes; the action runs green on the pull request |
+| W6.3 | [x] Replace ADR-13 in `docs/SDD.md` and rewrite section 11 of `docs/engineering-handbook.md` (`docs: describe the React website and its publishing`) | 🤖 | both say what SDD section 11 of this document says |
 | W6.4 | [ ] 🧑 Merge into `main` with the next phase pull request, and check the live site: home cord, a docs page, search, the 404, a link preview | 🧑 | the site is live at `https://tether-org-ai.github.io/tether-ai/` |
-| W6.5 | [ ] Regenerate the hero screenshot at 2× from the app's parity demo data with a fixed clock, and update `START_ROW` | 🤖 | the screenshot is sharp on a 2× screen; the cord test passes |
+| W6.5 | [ ] Regenerate the hero screenshot at 2× from the app's parity demo data with a fixed clock | 🤖 | the screenshot is sharp on a 2× screen; the cord test passes |

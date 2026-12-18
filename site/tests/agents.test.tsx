@@ -1,0 +1,46 @@
+// @vitest-environment jsdom
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { AgentLogo } from "../app/components/AgentLogo";
+import { agents, type LogoId } from "../app/content/agents";
+
+const LOGOS: LogoId[] = ["claude", "codex", "cursor", "opencode", "antigravity", "copilot"];
+const DARK: LogoId[] = ["codex", "cursor", "opencode", "copilot"];
+
+afterEach(cleanup);
+
+describe("agents", () => {
+  it("lists the nine agents in band order with unique slugs", () => {
+    expect(agents.map((a) => a.name)).toEqual([
+      "Claude", "Codex", "Cursor", "Cursor CLI", "OpenCode", "Antigravity", "Antigravity CLI", "Copilot CLI", "Copilot",
+    ]);
+    expect(agents.map((a) => a.slug)).toEqual([
+      "claude", "codex", "cursor", "cursor-cli", "opencode", "antigravity", "antigravity-cli", "copilot-cli", "copilot",
+    ]);
+    for (const a of agents) expect(LOGOS).toContain(a.logo);
+  });
+
+  it.each(LOGOS)("draws the %s mark hidden from screen readers, at the size asked for", (id) => {
+    const { container } = render(<AgentLogo id={id} size={22} />);
+    const svg = container.querySelector("svg")!;
+    expect(svg.getAttribute("aria-hidden")).toBe("true");
+    expect(svg.getAttribute("width")).toBe("22");
+    expect(svg.querySelector("path")!.getAttribute("d")!.length).toBeGreaterThan(10);
+  });
+
+  it.each(DARK)("draws %s in white on dark surfaces", (id) => {
+    const { container } = render(<AgentLogo id={id} onDark />);
+    expect(container.querySelector("path")!.getAttribute("fill")).toBe("#ffffff");
+  });
+});
+
+describe("agent facts", () => {
+  it.each(agents.map((a) => [a.name, a] as const))("%s has its folders on all three systems and what is read, changed and never opened", (_, a) => {
+    for (const folders of [a.folders.linux, a.folders.macos, a.folders.windows]) expect(folders.length).toBeGreaterThan(0);
+    for (const list of [a.reads, a.changes, a.neverOpens, a.limits]) expect(list.length).toBeGreaterThan(0);
+  });
+
+  it("gives Windows folders as Windows paths", () => {
+    for (const a of agents) for (const folder of a.folders.windows) expect(folder, a.name).toMatch(/^%(USERPROFILE|APPDATA)%\\/);
+  });
+});

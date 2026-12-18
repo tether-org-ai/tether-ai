@@ -1,25 +1,22 @@
 name: docs
 
-# The docs site: docs/ synced into the Astro Starlight site in site/ (docs/engineering-handbook.md section 11).
-# A pull request that touches the docs only builds the site and checks its links. A manual run publishes it to GitHub
-# Pages from a release tag, by default the latest, so the site matches what users install. A release
-# publishes the site itself, from publish.yml.
+# The website in site/, a React site that is written by hand (docs/engineering-handbook.md section 11). A pull request
+# that touches it builds and checks it. Every push to main that touches it, and a manual run on main, publishes it to
+# GitHub Pages: the site does not wait for a release of the app.
 
 on:
   pull_request:
     paths:
-      - "docs/**"
       - "site/**"
-      - "CONTRIBUTING.md"
-      - "SECURITY.md"
+      - ".github/actions/build-site/**"
+      - ".github/workflows/docs.yml"
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
       - ".github/actions/build-site/**"
       - ".github/workflows/docs.yml"
   workflow_dispatch:
-    inputs:
-      ref:
-        description: Release tag to publish, such as v0.1.0 (empty = the latest release)
-        required: false
-        default: ""
 
 permissions:
   contents: read
@@ -30,48 +27,17 @@ concurrency:
 
 jobs:
   build:
-    name: Docs site
+    name: Website
     runs-on: ubuntu-latest
     steps:
-      - name: Pick the ref to build
-        id: ref
-        env:
-          GH_TOKEN: ${{ github.token }}
-          EVENT: ${{ github.event_name }}
-          INPUT_REF: ${{ inputs.ref }}
-        run: |
-          if [ "$EVENT" != workflow_dispatch ]; then
-            ref="$GITHUB_SHA"
-          elif [ -n "$INPUT_REF" ]; then
-            # Only a published release: a branch would put unreleased docs on the site.
-            if ! [[ "$INPUT_REF" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              echo "::error::$INPUT_REF is not a release tag (vX.Y.Z)"
-              exit 1
-            fi
-            ref="$(gh release view "$INPUT_REF" --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
-          else
-            ref="$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)"
-          fi
-          if [ "$EVENT" = workflow_dispatch ]; then
-            # This job runs in main's context, so it builds only code main already has: the tag's commit must be on
-            # main (compare main...tag says "behind" or "identical"), never a release made on some other commit.
-            on_main="$(gh api "repos/$GITHUB_REPOSITORY/compare/main...$ref" --jq .status)"
-            if [ "$on_main" != behind ] && [ "$on_main" != identical ]; then
-              echo "::error::$ref is not on main ($on_main)"
-              exit 1
-            fi
-          fi
-          echo "Building $ref"
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ steps.ref.outputs.ref }}
           persist-credentials: false
       - uses: ./.github/actions/build-site
 
   deploy:
     name: Publish to GitHub Pages
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     permissions:

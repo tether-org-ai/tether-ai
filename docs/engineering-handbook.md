@@ -27,7 +27,7 @@
 8. [Docker image and one-command setup](#8-docker-image-and-one-command-setup)
 9. [CI/CD with GitHub Actions](#9-cicd-with-github-actions)
 10. [Versions, tags and releases](#10-versions-tags-and-releases)
-11. [Documentation website (Astro + Starlight)](#11-documentation-website-astro--starlight)
+11. [Documentation website (React)](#11-documentation-website-react)
 12. [Project management: branches, the map, tags and releases](#12-project-management-branches-the-map-tags-and-releases)
 13. [Quality, security and supply chain](#13-quality-security-and-supply-chain)
 14. [Automation toolbox](#14-automation-toolbox)
@@ -102,7 +102,7 @@ flowchart LR
 |---|---|---|---|
 | PyPI wheel | `uvx tether-hub` | Developers on their own laptop (the main path) | `publish.yml` → `uv build` → trusted publishing |
 | Docker image | `docker compose up -d` | Homelab and dev servers, people who don't want Python | `publish.yml` → `docker buildx` → GHCR |
-| Docs website | open the URL | Everyone, before and after installing | `publish.yml` → Astro Starlight → GitHub Pages |
+| Docs website | open the URL | Everyone, before and after installing | `docs.yml` → React site → GitHub Pages |
 
 > [!TIP]
 > **🎓 Lesson: one source, many outputs.** Everything users receive is *built* from the repository by automation. Nobody uploads a wheel or an image from a laptop. If a release is wrong, you fix the source and release again; you never patch the artifact by hand. This is what "reproducible" means in practice.
@@ -158,12 +158,11 @@ tether-ai/
 │   ├── src/{routes,features,components,api,lib}/
 │   └── e2e/                  # Playwright tests
 │
-├── site/                     # Astro + Starlight documentation website
-│   ├── astro.config.mjs      # site + base path, sidebar, plugins
-│   ├── scripts/sync-docs.mjs # copies ../docs into src/content/docs before each build
-│   ├── src/content/docs/     # generated from ../docs (git-ignored)
-│   ├── src/pages/index.astro # landing page (not a doc)
-│   └── src/styles/           # theme, brand colours from docs/design/brand/tokens.json
+├── site/                     # the React website (written by hand, prerendered)
+│   ├── app/                  # pages (routes/), components, content, the page registry (site-map.ts)
+│   ├── scripts/              # assemble.mjs (404, sitemap, search index), check-dist.mjs, serve-dist.mjs
+│   ├── tests/  e2e/          # Vitest and Playwright
+│   └── docs/                 # the website's own SDD and implementation map
 │
 ├── docs/                     # ✍️ the ONLY place docs are written (Markdown)
 │   ├── index.md              # docs home page
@@ -197,7 +196,7 @@ tether-ai/
 |---|---|---|---|
 | `src/tether/` | Python | `uv build` | PyPI wheel, Docker image |
 | `web/` | TypeScript | `pnpm build` (Vite) | inside the wheel (`src/tether/web/dist`) |
-| `site/` + `docs/` | Markdown, Astro | `pnpm build` (Astro) | GitHub Pages, at each release |
+| `site/` | React, React Router, Tailwind | `pnpm build` | GitHub Pages, at each merge into `main` that touches `site/` |
 | `docker/` | Dockerfile | `docker buildx` | GHCR |
 
 > [!TIP]
@@ -335,7 +334,7 @@ stateDiagram-v2
 | UI kit | shadcn/ui (Radix + Tailwind) | Accessible components that live in our repo | Accessibility, design tokens |
 | API client | `openapi-typescript` | Front-end types generated from the backend | Contract-first APIs |
 | Tests | pytest, Hypothesis, Vitest, Playwright | Unit → property → end-to-end | The test pyramid |
-| Docs site | Astro + Starlight | Markdown in, fast static site out, search built in | Static site generation |
+| Website | React 19 + React Router 8, Vite, Tailwind | Pages written by hand, prerendered to a fast static site, own brand | Static site generation |
 | Container | Docker multi-stage, Compose | Small image, one-command run | Images, layers, volumes, UIDs |
 | CI/CD | GitHub Actions | Next to the code, free for open source | Pipelines, caching, OIDC |
 | Releases | release-please | Version + changelog from commit messages | Semantic versioning |
@@ -362,7 +361,7 @@ flowchart LR
   subgraph STACK["🐳 docker compose -f docker/compose.dev.yaml"]
     API["api<br/>tether serve --reload<br/>:8765"]
     WEB["web<br/>Vite dev server + HMR<br/>:5173"]
-    DOCS["docs (optional)<br/>Astro dev<br/>:4321"]
+    DOCS["docs (optional)<br/>React Router dev<br/>:4321"]
     TOOLS["tools (one-off runs)<br/>pytest · ruff · mypy · pnpm · pre-commit"]
   end
   ED -->|edit files| SRC
@@ -376,7 +375,7 @@ flowchart LR
 |---|---|---|---|
 | `api` | `tether serve --reload` on the fixture home | Uvicorn restarts when a `.py` file changes | 8765 |
 | `web` | `pnpm dev` (Vite) | Hot module replacement: the page updates without a reload | 5173 |
-| `docs` | `pnpm --dir site dev` (Astro), started with `make docs` | Pages update on save | 4321 |
+| `docs` | `pnpm --dir site dev` (React Router), started with `make docs` | Pages update on save | 4321 |
 | `tools` | Nothing by default; used for one-off commands (`make test`, `make lint`…) | — | — |
 
 All four use **one image**, `docker/dev.Dockerfile`: Node LTS, pnpm, git, uv, and Python 3.12 installed by uv. Each service only runs a different command. (Playwright's browser and its system libraries join the image when the end-to-end tests start, in the web app tier.)
@@ -948,134 +947,48 @@ jobs:
 
 ---
 
-## 11. Documentation website (Astro + Starlight)
+## 11. Documentation website (React)
 
 ### 11.1 The principle
 
-Docs are written **once**, in `docs/`, as plain Markdown that reads well on GitHub. The website in `site/` is a *build output* of that folder, and it ships **with each release**, like the wheel and the Docker image.
+The website in `site/` is a React site that is written by hand: every page is a React component, nothing is rendered from Markdown and nothing is copied from `docs/`. It describes the whole app as if it were fully released, and it is published on its own schedule. A release of the app does not publish it, and publishing it does not release the app. The design is in `site/docs/SDD.md` and the build plan in `site/docs/implementation-map.md`; the `docs/` folder keeps the design records (SRS, SDD, ADRs, this handbook).
 
-```mermaid
-flowchart LR
-  subgraph Repo["tether-ai at tag vX.Y.Z"]
-    D["docs/**/*.md<br/>(source of truth)"]
-    G["docs/reference/<br/>cli.md · uir-1.0.json · openapi.json<br/>(generated, committed)"]
-    B["docs/design/brand/<br/>logo · tokens.json"]
-    L["site/src/pages/index.astro<br/>(landing page)"]
-  end
-  D & G & B --> SY["site/scripts/sync-docs.mjs<br/>• copy into src/content/docs<br/>• add front matter (title from # H1)<br/>• rewrite links: ./SDD.md → ../sdd/<br/>• links outside docs/ → GitHub URLs"]
-  SY --> AS["Astro + Starlight build<br/>+ astro-mermaid"]
-  L --> AS
-  AS --> LV["starlight-links-validator<br/>(fail on broken links)"]
-  LV --> PF["Pagefind search index"]
-  PF --> GP["GitHub Pages<br/>tether-org-ai.github.io/tether-ai/"]
-```
+| Part | Choice |
+|---|---|
+| Framework | React 19 and React Router 8 in framework mode, prerendered to static files (`ssr: false`, one HTML file per page) |
+| Build | Vite 8, Tailwind 4, TypeScript, pnpm 12 (the version in `site/package.json`) |
+| Pages | A registry in `site/app/site-map.ts` lists every page once: its path, title, description, file and place in the docs navigation. Routes, sidebar, sitemap, search index and the link check all read it |
+| Search | Pagefind, indexed from the built pages and loaded only when the search box is first opened |
+| Quality | Unit tests (Vitest), browser tests with axe (Playwright on Google Chrome), and `pnpm check`, which fails the build on a broken internal link or asset, a missing description or a request to another origin |
 
-**When the site changes:**
+### 11.2 When the site changes
 
 | Event | What happens to the site |
 |---|---|
-| A pull request touches `docs/` or `site/` | `docs.yml` builds it and checks links. Nothing is published |
-| A phase PR is merged into `main` | Nothing yet. The change waits for the next release |
-| A release is cut (release PR merged) | `publish.yml` (started by `release.yml`) builds the site from the new tag and publishes it, after PyPI and next to GHCR |
-| Urgent doc fix between releases | Cut a patch release. `docs.yml` publishes release tags only, so the site never shows docs for code nobody can install |
-| Re-publish the current release (e.g. after a theme fix) | Run `docs.yml` by hand with an empty ref: it rebuilds from the latest release tag |
+| A pull request touches `site/` | `docs.yml` runs the shared `build-site` action: install, build, unit tests, the check of `dist/`, browser tests. Nothing is published |
+| A pull request that touches `site/` is merged into `main` | `docs.yml` builds and publishes it to GitHub Pages, at `https://tether-org-ai.github.io/tether-ai/` |
+| A release of the app | The site is not involved. `publish.yml` publishes the wheel and the image only |
+| Re-publish the site without a change | Run `docs.yml` by hand on `main` |
 
-So the website always matches what `uvx tether-hub` installs today. A user never reads about a feature that isn't released yet.
+A pull request that does not touch `site/` never changes the site. Website commits use `docs(site):`, `build(site):`, `test(site):` or `ci:`, never `feat:` or `fix:`, which would make release-please cut a release of the app.
 
-**Why a sync step?** Starlight loads pages only from `site/src/content/docs/` (its `docsLoader()` has a fixed folder), and every page needs a `title` in its front matter. The sync script bridges our plain Markdown to that: it copies files, turns the first `# Heading` into `title:`, and rewrites `.md` links into site URLs. The generated folder is git-ignored.
+### 11.3 Working on it
 
-**Why commit the generated references?** The CLI reference and the UIR schema come from Python code. If `make openapi` generates them into `docs/reference/` and CI fails when they are stale, the site build only needs Node, not Python. The HTTP API is private to the dashboard, so its OpenAPI file is a contributor reference, listed under Contributing rather than in the user docs.
-
-### 11.2 Site structure (Diátaxis)
-
-Good docs separate four kinds of writing. We use folders for them:
-
-| Folder in `docs/` | Kind | Answers | Example page |
-|---|---|---|---|
-| `getting-started/` | Tutorial | "Teach me" | Install with `uvx`, find your first session |
-| `guides/` | How-to | "Help me do X" | Send a session to Codex; share a `.tether` file; run with Docker |
-| `concepts/` | Explanation | "Help me understand" | Why every write is undoable; what the UIR is |
-| `reference/` | Reference | "Give me the facts" | CLI commands, config keys, UIR schema |
-| `contributing/` | For contributors | "How do I help?" | Dev setup, writing an adapter, the internal API, release guide |
-| `project/` (SRS, SDD, ADRs, this handbook, the map) | Design records | "Why is it like this?" | ADR-13: Starlight for docs |
-
-The landing page (`/`) is not a doc: it is an Astro page in `site/src/pages/`.
-
-### 11.3 Configuration sketch
-
-```js
-// site/astro.config.mjs
-import { defineConfig } from 'astro/config';
-import starlight from '@astrojs/starlight';
-import mermaid from 'astro-mermaid';                  // renders ```mermaid blocks
-import starlightLinksValidator from 'starlight-links-validator';
-
-export default defineConfig({
-  site: 'https://tether-org-ai.github.io',
-  base: '/tether-ai',                                 // project pages live under /<repo-name>
-  integrations: [
-    mermaid(),
-    starlight({
-      title: 'Tether.ai',
-      logo: { light: './src/assets/tether-mark.svg', dark: './src/assets/tether-mark-on-dark.svg' },
-      social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/tether-org-ai/tether-ai' }],
-      editLink: { baseUrl: 'https://github.com/tether-org-ai/tether-ai/edit/main/docs/' }, // edit the SOURCE file
-      plugins: [starlightLinksValidator()],
-      sidebar: [
-        { label: 'Getting started', autogenerate: { directory: 'getting-started' } },
-        { label: 'Guides',          autogenerate: { directory: 'guides' } },
-        { label: 'Concepts',        autogenerate: { directory: 'concepts' } },
-        { label: 'Reference',       autogenerate: { directory: 'reference' } },
-        { label: 'Contributing',    autogenerate: { directory: 'contributing' } },
-        { label: 'Project',         autogenerate: { directory: 'project' } },
-      ],
-    }),
-  ],
-});
+```bash
+cd site
+pnpm install
+pnpm dev        # http://localhost:4321/tether-ai/ with live reload
+pnpm build      # type check, prerender, search index into dist/
+pnpm test       # unit tests
+pnpm check      # the checks on dist/
+pnpm e2e        # browser tests (needs Google Chrome)
 ```
 
-The release deploy is the `site` and `pages` jobs in `publish.yml` (section 10.2). `docs.yml` covers the other two cases, PR checks and manual runs:
-
-```yaml
-# .github/workflows/docs.yml (core)
-on:
-  pull_request: { paths: ["docs/**", "site/**"] }
-  workflow_dispatch:
-    inputs:
-      ref: { description: "Release tag to publish, such as v0.1.0 (empty = latest release)", required: false }
-permissions: { contents: read }
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref || github.ref }}", fetch-depth: 0 }
-      - if: github.event_name == 'workflow_dispatch' && inputs.ref == ''
-        run: git checkout "$(git describe --tags --abbrev=0)"   # latest release tag
-      - uses: withastro/action@v3          # sync, build, check links, upload artifact
-        with: { path: site }
-  deploy:
-    if: github.event_name == 'workflow_dispatch'      # PRs only build; they never publish
-    needs: build
-    permissions: { pages: write, id-token: write }
-    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
-    runs-on: ubuntu-latest
-    steps:
-      - id: d
-        uses: actions/deploy-pages@v4
-```
-
-A manual run accepts only a published release tag (`vX.Y.Z`, checked with `gh release view`) whose commit is on `main`, never a branch, so the site can't show docs for code nobody can install. `tests/test_workflows.py` runs that step with a fake `gh`.
+`site/docs/SDD.md` section 8 says how to add a page: one entry in the registry, one file under `site/app/routes/`. The page's text goes in the file.
 
 **One-time setup:** make the repo public (GitHub Free doesn't publish Pages from private repos), then **Settings → Pages → Source: GitHub Actions**.
 
-> [!NOTE]
-> **Diagrams and HTML in docs.** GitHub renders ` ```mermaid ` blocks natively, and the site renders them with `astro-mermaid`, so Mermaid is our diagram format. GitHub strips `<style>` tags and `style=""` attributes from Markdown, so we stick to tables, `<details>`, `<img>`, `<kbd>`, `<sub>` and alert blocks (`> [!NOTE]`), which work in both places. Starlight shows alert blocks as plain quotes unless we add a small remark plugin to turn them into its asides; the sync script can do that conversion.
-
-> [!TIP]
-> **🎓 Lesson: docs are code, and they ship with the code.** They live in the same repo, go through the same PRs, have CI checks (broken links fail the build), and are released with the version they describe. Docs written in a separate wiki go stale; docs that fail CI when they break, and that publish with each release, stay correct.
-
-**Later (at 1.0):** versioned docs with the `starlight-versions` plugin, so users of 1.x and 2.x each see their version.
+**Later (at 1.0):** versioned docs, once there is more than one version to describe.
 
 ---
 
@@ -1386,7 +1299,7 @@ Build in this order. Each milestone ends with something that runs, and teaches a
 [uv](https://docs.astral.sh/uv/) ·
 [Python packaging guide](https://packaging.python.org/) ·
 [FastAPI](https://fastapi.tiangolo.com/) ·
-[Starlight](https://starlight.astro.build/) ·
+[React Router](https://reactrouter.com/) ·
 [GitHub Actions](https://docs.github.com/actions) ·
 [release-please](https://github.com/googleapis/release-please) ·
 [Conventional Commits](https://www.conventionalcommits.org/) ·
