@@ -22,11 +22,14 @@ class PlanRefused(RuntimeError):
         self.paths = list(paths)
 
 
-def check_plan(plan: WritePlan, *, roots: Sequence[Path], read_only: bool, now: datetime) -> None:
+def check_plan(
+    plan: WritePlan, *, roots: Sequence[Path], read_only: bool, now: datetime, files: Sequence[Path] = ()
+) -> None:
     """Raise PlanRefused if the plan must not run. The live check is separate (engine/live.py).
 
     `roots` are the folders a plan may write in: the profile roots and the data folder. The plan adds its project
-    folders. An agent version Tether.ai was not tested on is not checked here: it is a warning on the plan (ADR-15).
+    folders. `files` are single files that may be written too, such as an agent's state file in the home folder.
+    An agent version Tether.ai was not tested on is not checked here: it is a warning on the plan (ADR-15).
     """
     if read_only:
         raise PlanRefused("READ_ONLY_MODE", "The server was started read-only, so nothing is written.")
@@ -38,7 +41,8 @@ def check_plan(plan: WritePlan, *, roots: Sequence[Path], read_only: bool, now: 
             "UNSUPPORTED", "This plan was stored without its file contents and cannot be applied.", stripped
         )
     allowed = [root.resolve() for root in (*roots, *plan.projects)]
-    outside = [a.path for a in plan.actions if not _inside(_real_path(a), allowed)]
+    single = {f.resolve() for f in files}
+    outside = [a.path for a in plan.actions if not (_inside(_real_path(a), allowed) or _real_path(a) in single)]
     if outside:
         raise PlanRefused("PATH_NOT_ALLOWED", "The plan writes outside the folders Tether.ai may change.", outside)
     changed = [a.path for a in plan.actions if _changed_since_planned(a)]

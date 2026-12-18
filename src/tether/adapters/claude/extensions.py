@@ -6,15 +6,18 @@ SKILL.md under `<config>/skills/` (global) and `<project>/.claude/skills/` (proj
 """
 
 import json
+from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
 from tether.adapters.claude.profiles import claude_json_path
 from tether.adapters.sdk.mcp import entries, secrets
+from tether.adapters.sdk.mcp_write import McpChange, Place, UnsupportedChange, plan_changes, secret_values
 from tether.adapters.sdk.skills import skills_in
 from tether.domain.extensions import McpEntry, McpServer, Skill
 from tether.domain.identity import AgentId, Profile
+from tether.domain.operations import FileAction
 
 DESKTOP_CONFIG = "claude_desktop_config.json"
 KNOWN_KEYS = {"type", "command", "args", "env", "url", "headers"}
@@ -126,3 +129,62 @@ def config_sources(profile: Profile, home: Path, desktop_data: Path) -> list[Pat
     if profile.kind == "desktop-account":
         return [desktop_data / DESKTOP_CONFIG]
     return [claude_json_path(profile.root, home), profile.root / "skills"]
+
+
+# --- writing MCP ---------------------------------------------------------------------------------
+
+TRANSPORTS = frozenset({"stdio", "http", "sse"})
+DESKTOP_TRANSPORTS = frozenset({"stdio"})
+
+
+def native_server(server: McpServer, *, desktop: bool = False) -> dict[str, Any]:
+    """A server as Claude writes it: `type` first for Claude Code, none for Claude Desktop, then its own keys."""
+    out: dict[str, Any] = {} if desktop else {"type": server.transport}
+    if server.transport == "stdio":
+        out["command"] = server.command
+        if server.args:
+            out["args"] = list(server.args)
+        if server.env:
+            out["env"] = secret_values(server.env)
+    else:
+        out["url"] = server.url
+        if server.headers:
+            out["headers"] = secret_values(server.headers)
+    out.update(server.extra)
+    return out
+
+
+def plan_mcp(profile: Profile, home: Path, desktop_data: Path, changes: list[McpChange]) -> list[FileAction]:
+    desktop = profile.kind == "desktop-account"
+    state = claude_json_path(profile.root, home)
+
+    def place(change: McpChange) -> Place:
+        if desktop:
+            if change.scope != "user":
+                raise UnsupportedChange("Claude Desktop has one list of servers, with no project ones.")
+            return Place(desktop_data / DESKTOP_CONFIG, "json", ("mcpServers",))
+        if change.scope == "user":
+            return Place(state, "json", ("mcpServers",))
+        if change.project is None:
+            raise UnsupportedChange("A project server needs its project folder.")
+        if change.scope == "local":
+            return Place(state, "json", ("projects", str(change.project), "mcpServers"))
+        return Place(change.project / ".mcp.json", "json", ("mcpServers",))
+
+    def side(change: McpChange) -> list[tuple[Path, list[str], Callable[[Any], Any]]]:
+        """A shared `.mcp.json` server is switched off by name in the project's state, not in the file itself."""
+        if change.scope != "project" or change.project is None:
+            if change.server is not None and not change.server.enabled:
+                raise UnsupportedChange("Claude Code has no switch for this server. Delete it to stop it being used.")
+            return []
+        off = change.server is not None and not change.server.enabled
+
+        def update(current: Any) -> Any:
+            names = [n for n in current if isinstance(n, str)] if isinstance(current, list) else []
+            if off:
+                return sorted({*names, change.name})
+            return [n for n in names if n != change.name] if change.name in names else current
+
+        return [(state, ["projects", str(change.project), "disabledMcpjsonServers"], update)]
+
+    return plan_changes(changes, place, partial(native_server, desktop=desktop), side)

@@ -48,6 +48,7 @@ class Engine:
         snapshots: SnapshotStore,
         lock_path: Path,
         roots: Sequence[Path],
+        files: Sequence[Path] = (),
         live: Callable[[GuardSpec], LiveStatus],
         verify: Callable[[WritePlan], list[str]],
         read_only: bool = False,
@@ -57,6 +58,8 @@ class Engine:
         self.snapshots = snapshots
         self.lock_path = lock_path
         self.roots = list(roots)
+        self.files = list(files)
+        """Single files outside the roots that a plan may write."""
         self.live = live
         self.verify = verify
         """Reads the result back through the adapters and returns what does not match the plan."""
@@ -65,7 +68,7 @@ class Engine:
 
     def check(self, plan: WritePlan) -> list[str]:
         """Run every guard. Raises PlanRefused; otherwise returns notes for the preview."""
-        check_plan(plan, roots=self.roots, read_only=self.read_only, now=self.clock())
+        check_plan(plan, roots=self.roots, files=self.files, read_only=self.read_only, now=self.clock())
         notes: list[str] = []
         for guard in plan.guards:
             status = self.live(guard)

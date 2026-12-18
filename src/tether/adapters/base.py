@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
 from tether.adapters.sdk.forking import ForkDraft
+from tether.adapters.sdk.mcp_write import McpChange
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
 from tether.domain.operations import FileAction, LiveStatus
@@ -119,6 +120,18 @@ class LiveReporter(Protocol):
         """A process, a pid or lock file, or a file changed in the last `window` seconds. From a container the
         processes of the host cannot be seen (ADR-16). Files in `ignore` were last written by Tether.ai itself, so
         their fresh timestamp does not mean the agent is in use."""
+        ...
+
+
+@runtime_checkable
+class McpWriter(Protocol):
+    """An adapter that can say which file changes set or delete MCP servers. It writes nothing (ADR-3)."""
+
+    mcp_transports: frozenset[str]
+    """The transports of servers it can run: Codex's is `stdio` only (FR-MCP-06)."""
+
+    def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
+        """One action per file changed. Raises `UnsupportedChange` with the reason when it cannot."""
         ...
 
 

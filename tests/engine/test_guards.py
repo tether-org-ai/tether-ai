@@ -120,3 +120,11 @@ def test_a_guard_stops_the_whole_plan_before_the_first_file_is_touched(root: Pat
     refused(plan_of(fine, bad), root)
 
     assert not (root / "fine").exists()
+
+
+def test_a_single_file_named_as_allowed_is_allowed_and_its_neighbours_are_not(root: Path, tmp_path: Path) -> None:
+    state = tmp_path / ".claude.json"
+
+    check(plan_of(create(state)), root, files=[state])
+    assert refused(plan_of(create(tmp_path / ".other.json")), root, files=[state]).code == "PATH_NOT_ALLOWED"
+    assert refused(plan_of(create(state)), root).code == "PATH_NOT_ALLOWED"
