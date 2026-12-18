@@ -1,16 +1,14 @@
-"""The file operations the engine builds on: fingerprints, atomic writes, removal."""
+"""The file operations the engine builds on: atomic writes, removal, database state. Fingerprints live in
+infra.fingerprint so that adapters can fingerprint a file when they plan a write; they are re-exported here."""
 
 import hashlib
 import os
 import shutil
 import sqlite3
-from collections.abc import Iterator
 from pathlib import Path
 
 from tether.domain.operations import FileAction
-
-ABSENT = "absent"
-"""The fingerprint of a path with nothing at it."""
+from tether.infra.fingerprint import ABSENT, file_hash, state_of, walk
 
 
 def written_path(action: FileAction) -> Path:
@@ -18,32 +16,6 @@ def written_path(action: FileAction) -> Path:
     if action.kind in ("create", "replace", "sqlite") and action.path.is_symlink():
         return action.path.resolve()
     return action.path
-
-
-def walk(folder: Path) -> Iterator[Path]:
-    """Everything under a folder, each folder before what is in it. Links are listed, never followed."""
-    for path in sorted(folder.iterdir()):
-        yield path
-        if path.is_dir() and not path.is_symlink():
-            yield from walk(path)
-
-
-def file_hash(path: Path) -> str:
-    with path.open("rb") as handle:
-        return hashlib.file_digest(handle, "sha256").hexdigest()
-
-
-def state_of(path: Path) -> str:
-    """A fingerprint of what is at a path: a file's bytes, a link's target, a folder's whole tree, or nothing."""
-    if path.is_symlink():
-        return hashlib.sha256(f"link\0{path.readlink()}".encode()).hexdigest()
-    if path.is_dir():
-        tree = "".join(
-            f"{inner.relative_to(path)}\0{'folder' if inner.is_dir() and not inner.is_symlink() else state_of(inner)}\n"
-            for inner in walk(path)
-        )
-        return hashlib.sha256(f"tree\0{tree}".encode()).hexdigest()
-    return file_hash(path) if path.is_file() else ABSENT
 
 
 def sqlite_state(path: Path) -> str:
@@ -94,3 +66,16 @@ def remove(path: Path) -> None:
         shutil.rmtree(path)
     else:
         path.unlink(missing_ok=True)
+
+
+__all__ = [
+    "ABSENT",
+    "file_hash",
+    "remove",
+    "sqlite_state",
+    "state_of",
+    "sync_folder",
+    "walk",
+    "write_atomic",
+    "written_path",
+]

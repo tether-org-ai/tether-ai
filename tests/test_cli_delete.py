@@ -1,0 +1,72 @@
+"""`tether delete <key>`: the plan prompt, the trash and the way back (FR-SES-08, FR-SAFE-07)."""
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from tests.engine.test_snapshot import tree
+from tether.cli import app as cli
+
+runner = CliRunner()
+
+
+@pytest.fixture
+def home(fixture_home: Callable[..., Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("TETHER_HOME", str(tmp_path / "tether-home"))
+    monkeypatch.setenv("TETHER_ENABLE_WRITES", "1")
+    return fixture_home("claude/2.1.339")
+
+
+def a_key() -> str:
+    listing = json.loads(runner.invoke(cli, ["list", "--json"]).output)
+    items = listing["items"] if isinstance(listing, dict) else listing
+    return str(items[0]["key"])
+
+
+def test_dry_run_shows_what_would_go_and_changes_nothing(home: Path) -> None:
+    before = tree(home)
+
+    result = runner.invoke(cli, ["delete", a_key(), "--dry-run"])
+
+    assert result.exit_code == 0, result.output
+    assert "Delete “" in result.output
+    assert "Dry run: nothing was changed." in result.output
+    assert tree(home) == before
+
+
+def test_delete_asks_then_moves_the_session_and_undo_brings_it_back(home: Path) -> None:
+    before = tree(home)
+
+    result = runner.invoke(cli, ["delete", a_key()], input="y\n")
+
+    assert result.exit_code == 0, result.output
+    assert "To undo it: tether undo " in result.output
+    assert tree(home) != before
+    undone = runner.invoke(cli, ["undo", "last", "--yes"])
+    assert undone.exit_code == 0, undone.output
+    assert tree(home) == before
+
+
+def test_delete_with_yes_and_json_prints_the_operation(home: Path) -> None:
+    result = runner.invoke(cli, ["delete", a_key(), "--yes", "--json"])
+
+    body = json.loads(result.output)
+    assert (body["applied"], body["operation"]["kind"]) == (True, "delete")
+
+
+def test_a_key_that_matches_nothing_exits_1_and_changes_nothing(home: Path) -> None:
+    before = tree(home)
+
+    result = runner.invoke(cli, ["delete", "abcdef", "--yes"])
+
+    assert result.exit_code == 1
+    assert tree(home) == before
+
+
+def test_writes_that_are_off_exit_3(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("TETHER_ENABLE_WRITES")
+
+    assert runner.invoke(cli, ["delete", "abcdef", "--yes"]).exit_code == 3

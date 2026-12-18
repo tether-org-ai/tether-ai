@@ -1,0 +1,30 @@
+"""`tether delete <key>`: the session commands that change files (SDD 12.1). Each builds a plan and hands it to
+`run_plan`, so the preview, the question, `--dry-run` and `--json` work the same everywhere."""
+
+from typing import Annotated
+
+import typer
+
+from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan
+from tether.cli.output import JsonOption, resolve_key
+from tether.cli.world import refresh_index
+from tether.engine.guards import PlanRefused
+
+
+def delete(
+    key: Annotated[str, typer.Argument(help="A session key from `tether list`, or the start of one (6 or more).")],
+    yes: Yes = False,
+    dry_run: DryRun = False,
+    as_json: JsonOption = False,
+) -> None:
+    """Move a session to the trash. `tether undo` brings it back for 30 days."""
+    services = ready_services()
+    require_writes(services)
+    refresh_index(services)
+    with services.index() as conn:
+        full = resolve_key(conn, key)
+    try:
+        plan = services.writes.build("delete", {"session": full})
+    except PlanRefused as error:
+        refused(error, services)
+    run_plan(services, plan, yes=yes, dry_run=dry_run, as_json=as_json)

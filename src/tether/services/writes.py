@@ -17,16 +17,21 @@ from typing import TYPE_CHECKING, Any
 from tether.adapters.base import AgentAdapter, live_status_of
 from tether.domain.identity import AGENT_NAMES, Profile
 from tether.domain.operations import GuardSpec, LiveStatus, Operation, WritePlan
+from tether.domain.session import SessionMeta
 from tether.engine.engine import Engine
 from tether.engine.executor import WriteLockBusy
 from tether.engine.guards import PlanRefused
 from tether.engine.journal import Journal, new_id
 from tether.engine.snapshot import SnapshotStore
+from tether.index.repo import Repo
+from tether.infra.logs import get_logger
+from tether.services import session_plans
 from tether.services.jobs import Job, JobContext
 
 if TYPE_CHECKING:
     from tether.services.container import Services
 
+log = get_logger(__name__)
 STALE_AFTER_S = 3600
 """A plan nobody applied is forgotten an hour after it was made (it stops being usable after ten minutes)."""
 
@@ -55,6 +60,14 @@ class WriteContext:
                 return profile
         raise PlanRefused("NOT_FOUND", f"There is no profile {profile_id!r}.")
 
+    def session(self, key: str) -> SessionMeta:
+        """One session from the index, by its key."""
+        with self.services.index() as conn:
+            meta = Repo(conn).get_session(key)
+        if meta is None:
+            raise PlanRefused("NOT_FOUND", "There is no session with this key.")
+        return meta
+
     def root_of(self, profile_id: str) -> Path:
         return self.profile(profile_id).root
 
@@ -67,6 +80,7 @@ class WriteService:
         self.services = services
         self.clock = clock
         self.builders: dict[str, PlanBuilder] = {}
+        session_plans.register(self.builders)
         self._plans: dict[str, WritePlan] = {}
         self._lock = threading.Lock()
 
@@ -142,14 +156,17 @@ class WriteService:
                 raise PlanRefused("WRITE_LOCK_BUSY", str(busy)) from None
         with self._lock:
             self._plans.pop(plan.id, None)
+        self._refresh(plan.guards)
         return operation
 
     def undo_now(self, op_id: str, *, force: bool = False) -> Operation:
         with self._engine() as engine:
             try:
-                return engine.undo(op_id, force=force)
+                operation = engine.undo(op_id, force=force)
             except WriteLockBusy as busy:
                 raise PlanRefused("WRITE_LOCK_BUSY", str(busy)) from None
+        self._refresh(operation.plan.guards)
+        return operation
 
     def find_operation(self, text: str) -> str:
         """A full id from `last` (the newest change that is still applied) or from the start of an id."""
@@ -183,14 +200,25 @@ class WriteService:
 
         return self.services.jobs.submit("undo", run, write=True)
 
-    def history(self, limit: int = 50, offset: int = 0) -> list[tuple[Operation, bool]]:
+    def history(self, limit: int = 50, offset: int = 0, kind: str | None = None) -> list[tuple[Operation, bool]]:
         """Changes, newest first, each with whether it can still be undone (it is applied and its snapshot is kept)."""
         snapshots = SnapshotStore(self.services.data.snapshots)
         with self._engine() as engine:
             return [
                 (op, op.status == "applied" and snapshots.folder(op.id).is_dir())
-                for op in engine.journal.history(limit, offset)
+                for op in engine.journal.history(limit, offset, kind)
             ]
+
+    def _refresh(self, guards: list[GuardSpec]) -> None:
+        """Bring the index up to date for the profiles a change touched, so the screens show it at once."""
+        try:
+            scanner = self.services.new_scanner()
+            try:
+                scanner.rescan({guard.profile_id for guard in guards})
+            finally:
+                scanner.conn.close()
+        except Exception as error:
+            log.warning("index_refresh_failed", error=f"{type(error).__name__}: {error}")
 
     def recover(self) -> list[Operation]:
         """Put right any change a crash cut off (SDD 8.6). Run at start-up."""

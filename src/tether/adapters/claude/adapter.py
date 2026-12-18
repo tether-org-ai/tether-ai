@@ -14,9 +14,10 @@ from tether.adapters.sdk.live import pid_alive
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
-from tether.domain.operations import LiveStatus
+from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession
+from tether.infra.fingerprint import state_of
 
 
 class Adapter:
@@ -125,6 +126,14 @@ class Adapter:
     def read_session(self, ref: SessionRef) -> UIRSession:
         profile, path = self._locate(ref)
         return read_transcript(path, ref.key, ref.native_id, profile.account)
+
+    def plan_delete(self, meta: SessionMeta) -> list[FileAction]:
+        """The transcript, the Desktop pointers that name it, and the sub-agent folder beside it (FR-SES-08)."""
+        paths = [source.path for source in meta.sources]
+        transcript = next((s.path for s in meta.sources if s.role == "transcript"), None)
+        if transcript is not None and (sidecar := transcript.with_suffix("")).is_dir():
+            paths.append(sidecar)
+        return [FileAction(kind="delete", path=path, expected_hash=state_of(path)) for path in paths]
 
     def resume_command(self, ref: SessionRef) -> str:
         profile, _ = self._locate(ref)

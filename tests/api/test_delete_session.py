@@ -1,0 +1,155 @@
+"""Delete a session and get it back (FR-SES-08, AC-6): the files return byte for byte and the session resumes."""
+
+import sqlite3
+from collections.abc import Callable
+from contextlib import closing
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.api.conftest import Api, signed_in_api
+from tests.api.test_plans import fake_registry
+from tests.engine.test_snapshot import tree
+from tether.adapters.codex.adapter import Adapter as CodexAdapter
+from tether.adapters.registry import LoadedAdapter, Registry
+
+pytestmark = pytest.mark.usefixtures("gate_open")
+
+CODEX_SESSION = "df788154-dfb4-4390-ada7-a1908d86f60e"
+
+
+def files_of(home: Path) -> dict[str, bytes]:
+    """Every file under a home by relative path, with its bytes."""
+    return {str(p.relative_to(home / ".codex")): p.read_bytes() for p in (home / ".codex").rglob("*") if p.is_file()}
+
+
+def rows(database: Path) -> list[tuple[Any, ...]]:
+    with closing(sqlite3.connect(database)) as conn:
+        return conn.execute("SELECT id FROM threads ORDER BY id").fetchall()
+
+
+def key_of(api: Api, native_id: str) -> str:
+    with api.services.index() as conn:
+        row = conn.execute("SELECT key FROM sessions WHERE native_id = ?", (native_id,)).fetchone()
+    return str(row[0])
+
+
+def wait(api: Api, response: Any) -> dict[str, Any]:
+    assert response.status_code == 202, response.text
+    job = api.services.jobs.wait(response.json()["job_id"], timeout=60)
+    assert job is not None
+    return api.client.get(f"/api/jobs/{job.id}").json()  # type: ignore[no-any-return]
+
+
+def a_session(api: Api) -> dict[str, Any]:
+    items = api.client.get("/api/sessions").json()["items"]
+    item: dict[str, Any] = next(i for i in items if i["title"])
+    return item
+
+
+def test_delete_then_undo_leaves_the_files_byte_identical_and_the_session_back(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    before = tree(api.home)
+    item = a_session(api)
+
+    plan = api.client.post("/api/plans/delete", json={"session": item["key"]})
+    assert plan.status_code == 200, plan.text
+    assert plan.json()["title"] == f"Delete “{item['title']}”"
+    assert {p["change"] for p in plan.json()["preview"]} == {"delete"}
+    assert tree(api.home) == before  # the preview changed nothing
+
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+    assert tree(api.home) != before
+    assert api.client.get(f"/api/sessions/{item['key']}").status_code == 404
+    assert item["key"] not in [i["key"] for i in api.client.get("/api/sessions").json()["items"]]
+
+    (operation,) = api.client.get("/api/operations").json()["operations"]
+    assert (operation["kind"], operation["status"], operation["undoable"]) == ("delete", "applied", True)
+
+    assert wait(api, api.client.post(f"/api/operations/{operation['id']}/undo", json={}))["status"] == "done"
+    assert tree(api.home) == before
+    back = api.client.get(f"/api/sessions/{item['key']}")
+    assert back.status_code == 200
+    assert back.json()["resume_command"]
+    assert api.client.get(f"/api/sessions/{item['key']}/messages").json()["items"]
+
+
+def test_a_session_that_is_not_there_is_a_404(api_over_fixtures: Api) -> None:
+    api_over_fixtures.services.settings.enable_writes = True
+
+    response = api_over_fixtures.client.post("/api/plans/delete", json={"session": "0123456789abcdef"})
+
+    assert (response.status_code, response.json()["code"]) == (404, "NOT_FOUND")
+
+
+def test_a_missing_session_key_is_an_invalid_request(api_over_fixtures: Api) -> None:
+    api_over_fixtures.services.settings.enable_writes = True
+
+    response = api_over_fixtures.client.post("/api/plans/delete", json={})
+
+    assert response.status_code == 422
+
+
+def test_an_agent_that_cannot_write_sessions_is_unsupported(tmp_path: Path) -> None:
+    agent = tmp_path / "agent"
+    agent.mkdir()
+    registry, _ = fake_registry(agent)
+    with signed_in_api(registry, tmp_path) as api:
+        api.services.settings.enable_writes = True
+        key = api.client.get("/api/sessions").json()["items"][0]["key"]
+
+        response = api.client.post("/api/plans/delete", json={"session": key})
+
+        assert (response.status_code, response.json()["code"]) == (422, "UNSUPPORTED")
+
+
+def test_the_deleted_items_tab_can_find_deletes(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    item = a_session(api)
+    plan = api.client.post("/api/plans/delete", json={"session": item["key"]}).json()
+    wait(api, api.client.post(f"/api/plans/{plan['id']}/apply"))
+
+    kinds = [o["kind"] for o in api.client.get("/api/operations", params={"kind": "delete"}).json()["operations"]]
+
+    assert kinds == ["delete"]
+
+
+def test_a_codex_session_goes_with_its_name_and_its_database_row_and_comes_back(
+    fixture_home: Callable[..., Path], tmp_path: Path
+) -> None:
+    home = fixture_home("codex/0.177.4")
+    state = home / ".codex" / "state_5.sqlite"
+    sessions = [CODEX_SESSION, "fcaaef0f-8370-49be-a4e1-62b410b88aa9"]
+    with closing(sqlite3.connect(state)) as conn:
+        conn.execute("CREATE TABLE threads (id TEXT PRIMARY KEY, title TEXT)")
+        conn.executemany("INSERT INTO threads VALUES (?, 'x')", [(s,) for s in sessions])
+        conn.commit()
+    adapter = CodexAdapter(home=home, env={})
+    registry = Registry(adapters={"codex": LoadedAdapter("codex", adapter, set(adapter.capabilities))})
+    with signed_in_api(registry, tmp_path, home) as api:
+        api.services.settings.enable_writes = True
+        before = {p: b for p, b in files_of(home).items() if p != "state_5.sqlite"}
+        item = next(
+            i for i in api.client.get("/api/sessions").json()["items"] if i["key"] == key_of(api, CODEX_SESSION)
+        )
+
+        plan = api.client.post("/api/plans/delete", json={"session": item["key"]}).json()
+        assert {Path(p["path"]).name for p in plan["preview"]} == {
+            next(home.rglob(f"*{CODEX_SESSION}.jsonl")).name,
+            "session_index.jsonl",
+            "state_5.sqlite",
+        }
+        assert wait(api, api.client.post(f"/api/plans/{plan['id']}/apply"))["status"] == "done"
+        assert CODEX_SESSION not in (home / ".codex" / "session_index.jsonl").read_text()
+        assert [r[0] for r in rows(state)] == [sessions[1]]
+        assert api.client.get(f"/api/sessions/{item['key']}").status_code == 404
+
+        (operation,) = api.client.get("/api/operations").json()["operations"]
+        assert wait(api, api.client.post(f"/api/operations/{operation['id']}/undo", json={}))["status"] == "done"
+
+        assert {p: b for p, b in files_of(home).items() if p != "state_5.sqlite"} == before
+        assert sorted(r[0] for r in rows(state)) == sorted(sessions)
+        assert api.client.get(f"/api/sessions/{item['key']}").status_code == 200

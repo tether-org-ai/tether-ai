@@ -10,7 +10,7 @@ from typing import Literal, Protocol, runtime_checkable
 
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
-from tether.domain.operations import LiveStatus
+from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession
 
@@ -77,6 +77,16 @@ class AgentAdapter(Protocol):
 
     def config_sources(self, profile: Profile) -> list[Path]:
         """Config files this profile reads for skills and MCP servers. Agents that share a file share a column."""
+        ...
+
+
+@runtime_checkable
+class SessionWriter(Protocol):
+    """An adapter that can say which files a session write touches. It returns actions and never writes (ADR-3);
+    the engine snapshots, applies, checks and journals them."""
+
+    def plan_delete(self, meta: SessionMeta) -> list[FileAction]:
+        """Everything that makes up the session: the transcript, its pointers and side folders, its index entries."""
         ...
 
 

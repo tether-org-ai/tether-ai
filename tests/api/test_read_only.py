@@ -28,7 +28,7 @@ def make_app(tmp_path: Path, *, read_only: bool) -> TestClient:
 
 
 WRITES = [
-    ("/api/plans/delete", "UNSUPPORTED"),
+    ("/api/plans/teleport", "UNSUPPORTED"),
     ("/api/plans/p1/apply", "NOT_FOUND"),
     ("/api/operations/o1/undo", "NOT_FOUND"),
 ]

@@ -124,8 +124,8 @@ def apply_plan(plan_id: str, services: ServicesDep) -> JobStarted:
 
 
 @reads.get("/operations")
-def operations(services: ServicesDep, limit: int = 50, offset: int = 0) -> OperationList:
-    history = services.writes.history(max(1, min(limit, 200)), max(0, offset))
+def operations(services: ServicesDep, limit: int = 50, offset: int = 0, kind: str | None = None) -> OperationList:
+    history = services.writes.history(max(1, min(limit, 200)), max(0, offset), kind)
     return OperationList(operations=[operation_out(op, undoable, services.settings) for op, undoable in history])
 
 
