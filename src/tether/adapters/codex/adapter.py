@@ -10,10 +10,12 @@ from tether.adapters.codex import extensions
 from tether.adapters.codex.profiles import AGENT, find_profiles
 from tether.adapters.codex.rollout import is_subagent, native_id, read_rollout, rollouts, scan_rollout, surface_of
 from tether.adapters.sdk.jsonl import read_jsonl
+from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
 from tether.adapters.sdk.text import any_written_recently, clean_title
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
+from tether.domain.operations import LiveStatus
 from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
 from tether.domain.uir import UIRSession
 
@@ -58,7 +60,29 @@ class Adapter:
         return run_version_command(("codex", "--version"))
 
     def is_live(self, profile: Profile) -> bool:
-        return any_written_recently(path for path, archived in rollouts(profile.root) if not archived)
+        return self.live_status(profile).live
+
+    def live_status(self, profile: Profile, *, in_container: bool = False, window: float = 10.0) -> LiveStatus:
+        """The CLI and the desktop app share ~/.codex: the app's daemon writes its pid, and either may be running."""
+        root = profile.root
+        reasons: list[str] = []
+        daemon = read_pid(root / "app-server-daemon" / "daemon.pid")
+        if daemon is not None and (in_container or pid_alive(daemon)):
+            reasons.append(
+                f"the Codex app server is running (pid {daemon})"
+                if not in_container
+                else (f"the Codex app server's pid file names pid {daemon}")
+            )
+        running = None if in_container else processes_named("codex")
+        reasons += [f"Codex is running (pid {pid})" for pid in running or []]
+        recent = [
+            *(path for path, archived in rollouts(root) if not archived),
+            *(path for path in (root / "history.jsonl",) if path.is_file()),
+            *sorted(root.glob("*.sqlite-wal")),
+        ]
+        if any_written_recently(recent, window=window):
+            reasons.append(f"a Codex file changed in the last {window:g} seconds")
+        return LiveStatus(live=bool(reasons), reasons=reasons, process_check=running is not None)
 
     def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
         names = thread_names(profile.root)

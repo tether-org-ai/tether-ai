@@ -477,8 +477,8 @@ Run once when the plan is built, and again just before apply:
 
 ```text
 ~/.tether/snapshots/<op-id>/
-├── manifest.json
-└── files/<sha256-of-original-path>   # byte copy, mode and mtime kept
+├── manifest.json                      # holds each path's mode and mtime
+└── files/<sha256-of-original-path>   # byte copy, readable by the owner only
 ```
 
 ```json
@@ -529,6 +529,8 @@ CREATE TABLE operations (
 CREATE INDEX operations_by_time ON operations(started_at DESC);
 ```
 
+`plan_json` leaves out whatever may hold a secret (FR-SAFE-09): file contents, SQL parameters and preview diffs. It keeps each file's path and SHA-256. Rollback and undo read the snapshot, never the journal.
+
 ### 8.6 Crash recovery
 
 At start-up, before the API opens, the engine finds every operation still `applying`. For each one it runs rollback from its snapshot, sets the status to `rolled_back` with the error "interrupted", and the UI shows a notice. If a snapshot is missing or damaged, the operation is marked `failed` and the notice lists the affected paths for manual checking.
@@ -542,6 +544,8 @@ At start-up, before the API opens, the engine finds every operation still `apply
 ### 8.8 Fault injection
 
 When the variable `TETHER_FAULT` is set (tests only, ignored in release builds unless `TETHER_DEV=1`), the engine raises or exits at a named point, such as `after_snapshot`, `after_action:2` or `before_commit`. The fault suite runs every point and checks that the disk ends either fully applied or byte-identical to the start (AC-10).
+
+The points, in order: `after_snapshot`, `after_start`, `after_action:N` (after each action), `after_record`, `before_commit`, and `in_rollback`. A `:exit` suffix ends the process at once, as a crash would; `:raise` (the default) raises an error the engine must survive.
 
 ## 9. Transfer engine
 

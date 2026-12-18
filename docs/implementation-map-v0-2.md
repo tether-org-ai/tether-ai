@@ -78,27 +78,27 @@ Goal: one way to change files that ends either fully applied or byte for byte as
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 11.1.1 | [ ] `tether.domain` plans and operations (`FileAction`, `WritePlan`, `Operation`, guards, verify, preview); `tether.engine` joins the import-linter layers | 🤖 | models round-trip; layer check passes |
-| 11.1.2 | [ ] Journal over the `operations` table of `history.db` | 🤖 | every status change is tested |
-| 11.1.3 | [ ] Snapshots with a manifest, private permissions, SQLite backup API, credential files refused (FR-SAFE-09) | 🤖 | snapshot and refusal tests |
+| 11.1.1 | [x] `tether.domain` plans and operations (`FileAction`, `WritePlan`, `Operation`, guards, verify, preview); `tether.engine` joins the import-linter layers | 🤖 | models round-trip; layer check passes |
+| 11.1.2 | [x] Journal over the `operations` table of `history.db` | 🤖 | every status change is tested |
+| 11.1.3 | [x] Snapshots with a manifest, private permissions, SQLite backup API, credential files refused (FR-SAFE-09) | 🤖 | snapshot and refusal tests |
 
 ### Phase 11.2 · Guards, apply, verify, recover
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 11.2.1 | [ ] Guards: paths inside allowed roots (symlinks resolved), file hashes, read-only, expired plan; an untested version adds a warning to the plan (D1) | 🤖 | each guard stops a plan before anything is touched |
-| 11.2.2 | [ ] Live checks for Claude and Codex: process, lock files, a file changed in the last 10 seconds; the container rule (D2) | 🤖 | a running fake agent blocks the write (AC-10) |
-| 11.2.3 | [ ] Executor: the action kinds, temp file then rename, `fsync`, one write lock for server and CLI | 🤖 | tests per action kind; two writers never run at once |
-| 11.2.4 | [ ] Verify with the adapter, and roll back on any failure | 🤖 | a failed check restores every file |
-| 11.2.5 | [ ] Crash recovery at start-up | 🤖 | an `applying` operation is rolled back on the next start |
+| 11.2.1 | [x] Guards: paths inside allowed roots (symlinks resolved), file hashes, read-only, expired plan; an untested version adds a warning to the plan (D1) | 🤖 | each guard stops a plan before anything is touched |
+| 11.2.2 | [x] Live checks for Claude and Codex: process, lock files, a file changed in the last 10 seconds; the container rule (D2) | 🤖 | a running fake agent blocks the write (AC-10) |
+| 11.2.3 | [x] Executor: the action kinds, temp file then rename, `fsync`, one write lock for server and CLI | 🤖 | tests per action kind; two writers never run at once |
+| 11.2.4 | [x] Verify with the adapter, and roll back on any failure | 🤖 | a failed check restores every file |
+| 11.2.5 | [x] Crash recovery at start-up | 🤖 | an `applying` operation is rolled back on the next start |
 
 ### Phase 11.3 · Undo, retention, faults
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 11.3.1 | [ ] Undo from the snapshot, naming files that changed since, with a forced undo | 🤖 | apply then undo leaves identical bytes |
-| 11.3.2 | [ ] Retention (30 days or 2 GB) and `tether gc` | 🤖 | never deletes a snapshot of an unfinished or failed operation |
-| 11.3.3 | [ ] `TETHER_FAULT` hook and the fault suite | 🤖 | a crash at every point ends applied or restored |
+| 11.3.1 | [x] Undo from the snapshot, naming files that changed since, with a forced undo | 🤖 | apply then undo leaves identical bytes |
+| 11.3.2 | [x] Retention (30 days or 2 GB) and `tether gc` | 🤖 | never deletes a snapshot of an unfinished or failed operation |
+| 11.3.3 | [x] `TETHER_FAULT` hook and the fault suite | 🤖 | a crash at every point ends applied or restored |
 
 ## Tier 12 · Plans API, CLI and history
 

@@ -5,9 +5,7 @@ caches the result by fingerprint, so a transcript is scanned again only when its
 """
 
 import json
-import os
 import re
-import sys
 from collections.abc import Iterator, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -16,7 +14,8 @@ from typing import Any
 
 from tether.adapters.claude.desktop import Pointer
 from tether.adapters.sdk.jsonl import read_jsonl
-from tether.adapters.sdk.text import any_written_recently, clean_title, parse_time
+from tether.adapters.sdk.live import pid_alive, read_pid
+from tether.adapters.sdk.text import RECENT_SECONDS, any_written_recently, clean_title, parse_time
 from tether.domain.identity import SessionRef, Surface
 from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
 
@@ -161,20 +160,6 @@ def meta_for(
     )
 
 
-def _process_alive(pid: int) -> bool:
-    if sys.platform == "win32":  # signal 0 is Ctrl+C there; Windows is not supported before R4
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return False
-    except PermissionError:
-        return True  # the process exists and belongs to someone else
-    except OSError:
-        return False
-    return True
-
-
 def live_session_ids(root: Path) -> set[str]:
     """Sessions with a running Claude Code process: sessions/<pid>.json with a live pid (.key files are never read)."""
     found: set[str] = set()
@@ -190,11 +175,17 @@ def live_session_ids(root: Path) -> set[str]:
             data.get("pid") if isinstance(data, dict) else None,
             data.get("sessionId") if isinstance(data, dict) else None,
         )
-        if isinstance(pid, int) and isinstance(session, str) and _process_alive(pid):
+        if isinstance(pid, int) and isinstance(session, str) and pid_alive(pid):
             found.add(session)
     return found
 
 
-def recently_written(root: Path, now: float | None = None) -> bool:
+def recently_written(root: Path, now: float | None = None, window: float = RECENT_SECONDS) -> bool:
     """Any transcript changed within the last few seconds: something is probably writing to it."""
-    return any_written_recently(transcripts(root), now)
+    return any_written_recently(transcripts(root), now, window)
+
+
+def claimed_pids(root: Path) -> list[int]:
+    """The pids that session files (sessions/<pid>.json) and editor lock files (ide/*.lock) name, alive or not."""
+    names = [*sorted((root / "sessions").glob("*.json")), *sorted((root / "ide").glob("*.lock"))]
+    return [pid for pid in (read_pid(path) for path in names) if pid is not None]

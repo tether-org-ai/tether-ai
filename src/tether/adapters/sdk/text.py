@@ -35,7 +35,7 @@ def short_path(path: Path, home: Path) -> str:
         return str(path)
 
 
-def any_written_recently(paths: Iterable[Path], now: float | None = None) -> bool:
+def any_written_recently(paths: Iterable[Path], now: float | None = None, window: float = RECENT_SECONDS) -> bool:
     """Any of these files changed within the last few seconds: something is probably writing to it."""
     moment = time.time() if now is None else now
-    return any(moment - path.stat().st_mtime < RECENT_SECONDS for path in paths)
+    return any(moment - path.stat().st_mtime < window for path in paths)
