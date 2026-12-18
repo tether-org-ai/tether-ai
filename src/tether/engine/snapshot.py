@@ -8,7 +8,7 @@ import hashlib
 import shutil
 import sqlite3
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -113,6 +113,16 @@ class SnapshotStore:
         failed += [str(e.path) for e in manifest.entries if str(e.path) not in failed and not _is_back(e)]
         if failed:
             raise SnapshotError(f"could not restore {', '.join(failed)}")
+
+    def ids(self) -> list[str]:
+        return sorted(path.name for path in self.root.iterdir() if path.is_dir()) if self.root.is_dir() else []
+
+    def created_at(self, op_id: str) -> datetime:
+        """When the snapshot was taken; for a damaged one, when its folder last changed."""
+        try:
+            return self.load(op_id).created_at
+        except SnapshotError:
+            return datetime.fromtimestamp(self.folder(op_id).stat().st_mtime, tz=UTC)
 
     def delete(self, op_id: str) -> None:
         shutil.rmtree(self.folder(op_id), ignore_errors=True)

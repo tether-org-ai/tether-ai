@@ -84,6 +84,11 @@ class Journal:
         rows = self.conn.execute(f"SELECT {_COLUMNS} FROM operations WHERE status = 'applying' ORDER BY id")  # noqa: S608
         return [_operation(row) for row in rows]
 
+    def protected_ids(self) -> set[str]:
+        """Operations whose snapshot is kept: still applying, or failed and waiting for a person (SDD 8.7)."""
+        rows = self.conn.execute("SELECT id FROM operations WHERE status IN ('applying', 'failed')")
+        return {row[0] for row in rows}
+
     def _move(self, op_id: str, expected: str, change: str, values: tuple[Any, ...]) -> None:
         cursor = self.conn.execute(
             f"UPDATE operations SET {change} WHERE id = ? AND status = ?",  # noqa: S608
