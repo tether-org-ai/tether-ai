@@ -6,6 +6,7 @@ the check and the journal all live in the engine, which is the only code that ch
 """
 
 import os
+import re
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -122,27 +123,62 @@ class WriteService:
             engine.check(plan)
 
         def run(_context: JobContext) -> dict[str, Any]:
-            with self._engine() as engine:
-                try:
-                    operation = engine.apply(plan)
-                except WriteLockBusy as busy:
-                    raise PlanRefused("WRITE_LOCK_BUSY", str(busy)) from None
-            with self._lock:
-                self._plans.pop(plan_id, None)
+            operation = self.apply_now(plan)
             return {"operation_id": operation.id, "status": operation.status}
 
         return self.services.jobs.submit("apply", run, write=True)
 
-    def undo(self, op_id: str, *, force: bool = False) -> Job:
+    def check(self, plan: WritePlan) -> None:
+        """Run the guards now. Raises PlanRefused."""
         with self._engine() as engine:
-            engine.check_undo(op_id, force=force)
+            engine.check(plan)
+
+    def apply_now(self, plan: WritePlan) -> Operation:
+        """Write the plan in this thread (the job and the CLI both end up here)."""
+        with self._engine() as engine:
+            try:
+                operation = engine.apply(plan)
+            except WriteLockBusy as busy:
+                raise PlanRefused("WRITE_LOCK_BUSY", str(busy)) from None
+        with self._lock:
+            self._plans.pop(plan.id, None)
+        return operation
+
+    def undo_now(self, op_id: str, *, force: bool = False) -> Operation:
+        with self._engine() as engine:
+            try:
+                return engine.undo(op_id, force=force)
+            except WriteLockBusy as busy:
+                raise PlanRefused("WRITE_LOCK_BUSY", str(busy)) from None
+
+    def find_operation(self, text: str) -> str:
+        """A full id from `last` (the newest change that is still applied) or from the start of an id."""
+        with self._engine() as engine:
+            if text.strip().lower() == "last":
+                for operation in engine.journal.history(200):
+                    if operation.status == "applied":
+                        return operation.id
+                raise PlanRefused("NOT_FOUND", "There is no change to undo.")
+            if not re.fullmatch(r"[0-9A-Za-z]{6,26}", text.strip()):
+                raise PlanRefused("NOT_FOUND", f"{text!r} is not a change id: use `last` or 6 or more of its letters.")
+            found = engine.journal.find_ids(text.strip())
+        if not found:
+            raise PlanRefused("NOT_FOUND", f"No change starts with {text!r}.")
+        if len(found) > 1:
+            raise PlanRefused("UNSUPPORTED", f"{text!r} matches more than one change. Give more characters.")
+        return found[0]
+
+    def check_undo(self, op_id: str, *, force: bool = False) -> Operation:
+        """The operation, if it can be undone now; otherwise PlanRefused says why (and which files changed)."""
+        with self._engine() as engine:
+            original, _manifest = engine.check_undo(op_id, force=force)
+        return original
+
+    def undo(self, op_id: str, *, force: bool = False) -> Job:
+        self.check_undo(op_id, force=force)
 
         def run(_context: JobContext) -> dict[str, Any]:
-            with self._engine() as engine:
-                try:
-                    operation = engine.undo(op_id, force=force)
-                except WriteLockBusy as busy:
-                    raise PlanRefused("WRITE_LOCK_BUSY", str(busy)) from None
+            operation = self.undo_now(op_id, force=force)
             return {"operation_id": operation.id, "status": operation.status}
 
         return self.services.jobs.submit("undo", run, write=True)

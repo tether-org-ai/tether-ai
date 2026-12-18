@@ -105,7 +105,7 @@ Goal: one way to change files that ends either fully applied or byte for byte as
 Goal: preview, apply and undo, the same in every client (SDD 11.3, 12 and 13.4; NFR-USE-02).
 
 - [x] 12.1 `/api/plans`, apply as a job on a queue of one, `/api/operations`, undo, the error codes, the `TETHER_ENABLE_WRITES` gate. Done when a test plan goes through preview, apply and undo over HTTP.
-- 12.2 CLI: confirmation, `--yes`, `--dry-run` (FR-SAFE-07), `history`, `undo`, exit codes 3 and 4.
+- [x] 12.2 CLI: confirmation, `--yes`, `--dry-run` (FR-SAFE-07), `history`, `undo`, exit codes 3 and 4.
 - 12.3 Web: the plan preview dialog with diffs and warnings, the History screen, the undo toast.
 
 ## Tier 13 · Session writes (Claude Code, Claude Desktop, Codex)
