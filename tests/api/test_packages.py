@@ -2,6 +2,7 @@
 
 import io
 import zipfile
+from datetime import UTC, datetime
 
 import pytest
 
@@ -72,3 +73,42 @@ def test_the_size_limit_stops_an_upload(api_over_fixtures: Api) -> None:
     refused = api.client.post("/api/packages", content=b"0" * 2 * 1024 * 1024)
 
     assert (refused.status_code, refused.json()["code"]) == (413, "PACKAGE_TOO_LARGE")
+
+
+def test_the_clone_search_finds_a_local_folder_with_the_same_remote(api_over_fixtures: Api) -> None:
+    import subprocess
+
+    from tether.domain.uir import TextBlock, UIRMessage, UIRSession, UIRSource
+    from tether.services.sharing import build_package, repo_info
+
+    api = api_over_fixtures
+    shared_from = api.home / "sharer"
+    shared_from.mkdir()
+    for args in (["init", "-q", "-b", "main"], ["config", "user.email", "a@b.c"], ["config", "user.name", "D"]):
+        subprocess.run(["git", *args], cwd=shared_from, check=True, capture_output=True)  # noqa: S603, S607
+    subprocess.run(["git", "remote", "add", "origin", "git@github.com:acme/billing.git"], cwd=shared_from, check=True)  # noqa: S607
+    (shared_from / "a").write_text("a")
+    subprocess.run(["git", "add", "a"], cwd=shared_from, check=True)  # noqa: S607
+    subprocess.run(["git", "commit", "-q", "-m", "x"], cwd=shared_from, check=True)  # noqa: S607
+    now = datetime(2026, 12, 18, tzinfo=UTC)
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="claude", native_id="n"),
+        cwd=str(shared_from),
+        created_at=now,
+        updated_at=now,
+        messages=[UIRMessage(id="m", role="user", blocks=[TextBlock(text="hi")])],
+    )
+    package = build_package(session, shared_by="Dana", repo=repo_info(shared_from), now=now).content
+    opened = api.client.post("/api/packages", content=package).json()
+    mine = api.home / "projects" / "billing"
+    subprocess.run(["git", "clone", "-q", str(shared_from), str(mine)], check=True)  # noqa: S603, S607
+    subprocess.run(["git", "remote", "set-url", "origin", "https://github.com/acme/billing.git"], cwd=mine, check=True)  # noqa: S607
+    api.services.settings.sharing.project_roots = [api.home / "projects"]
+
+    found = api.client.get(f"/api/packages/{opened['manifest']['package_id']}/clones")
+
+    assert found.status_code == 200, found.text
+    body = found.json()
+    assert [(c["path"], c["state"]) for c in body["clones"]] == [(str(mine), "same")]
+    assert body["repo"]["remote_key"] == "github.com/acme/billing"

@@ -368,6 +368,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/packages/{package_id}/clones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Clones
+         * @description Where the package's repository lives on this computer (FR-SHR-05). Looks in the folders sessions ran in, the
+         *     `[sharing] project_roots` and what is next to them; reads `.git/config` and asks git read-only questions.
+         */
+        get: operations["find_clones_api_packages__package_id__clones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/packages/{package_id}/messages": {
         parameters: {
             query?: never;
@@ -752,6 +773,38 @@ export interface components {
             username: string;
             /** Username Changed */
             username_changed: boolean;
+        };
+        /** CloneProposal */
+        CloneProposal: {
+            /** Clones */
+            clones: components["schemas"]["CloneState"][];
+            /** Cwd */
+            cwd: string | null;
+            repo: components["schemas"]["RepoInfo"] | null;
+        };
+        /** CloneState */
+        CloneState: {
+            /** Branch */
+            branch?: string | null;
+            /** Command */
+            command?: string | null;
+            /**
+             * Dirty
+             * @default false
+             */
+            dirty: boolean;
+            /** Head */
+            head?: string | null;
+            /**
+             * Path
+             * Format: path
+             */
+            path: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "same" | "behind" | "ahead" | "diverged" | "missing" | "unknown";
         };
         /** ColumnOut */
         ColumnOut: {
@@ -2187,6 +2240,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_clones_api_packages__package_id__clones_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloneProposal"];
                 };
             };
             /** @description Validation Error */

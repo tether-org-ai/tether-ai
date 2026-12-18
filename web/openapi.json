@@ -370,6 +370,110 @@
         "title": "ChangeResult",
         "type": "object"
       },
+      "CloneProposal": {
+        "properties": {
+          "clones": {
+            "items": {
+              "$ref": "#/components/schemas/CloneState"
+            },
+            "title": "Clones",
+            "type": "array"
+          },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "repo",
+          "cwd",
+          "clones"
+        ],
+        "title": "CloneProposal",
+        "type": "object"
+      },
+      "CloneState": {
+        "properties": {
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command"
+          },
+          "dirty": {
+            "default": false,
+            "title": "Dirty",
+            "type": "boolean"
+          },
+          "head": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "same",
+              "behind",
+              "ahead",
+              "diverged",
+              "missing",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "state"
+        ],
+        "title": "CloneState",
+        "type": "object"
+      },
       "ColumnOut": {
         "properties": {
           "agent_names": {
@@ -3759,6 +3863,49 @@
           }
         },
         "summary": "Get Package",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/packages/{package_id}/clones": {
+      "get": {
+        "description": "Where the package's repository lives on this computer (FR-SHR-05). Looks in the folders sessions ran in, the\n`[sharing] project_roots` and what is next to them; reads `.git/config` and asks git read-only questions.",
+        "operationId": "find_clones_api_packages__package_id__clones_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "package_id",
+            "required": true,
+            "schema": {
+              "title": "Package Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloneProposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find Clones",
         "tags": [
           "packages"
         ]
