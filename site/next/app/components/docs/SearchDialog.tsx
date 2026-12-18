@@ -28,6 +28,7 @@ async function search(term: string): Promise<Option[]> {
 
 export function SearchDialog() {
   const [mounted, setMounted] = useState(false);
+  const [mac, setMac] = useState(false);
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
   const [found, setFound] = useState<{ term: string; options: Option[] } | null>(null);
@@ -39,6 +40,7 @@ export function SearchDialog() {
 
   useEffect(() => {
     setMounted(true);
+    setMac(/Mac|iPhone|iPad/.test(navigator.platform));
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -103,7 +105,7 @@ export function SearchDialog() {
       <Dialog.Trigger className="flex grow items-center justify-between gap-3 rounded-[10px] border border-track bg-surface px-4 py-2.5 text-quiet">
         Search
         <kbd aria-hidden="true" className="rounded border border-line px-1.5 font-mono text-xs">
-          Ctrl K
+          {mac ? "⌘ K" : "Ctrl K"}
         </kbd>
       </Dialog.Trigger>
       <Dialog.Portal>

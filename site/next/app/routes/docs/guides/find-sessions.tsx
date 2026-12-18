@@ -41,7 +41,7 @@ export default function FindSessions() {
       <Section id="terminal" title="In the terminal">
         <CodeBlock code={'tether list --agent claude --since 2026-11-01\ntether search "connection refused"'} lang="shell" />
         <p>
-          A session key can be shortened to its first six characters. Add <Code>--json</Code> to any command for output
+          A session key can be shortened to any unique start of six characters or more. Add <Code>--json</Code> to any command for output
           a script can read.
         </p>
       </Section>

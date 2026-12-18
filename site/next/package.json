@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "react-router dev",
-    "build": "react-router build && node scripts/assemble.mjs",
+    "build": "pnpm typecheck && react-router build && node scripts/assemble.mjs",
     "typecheck": "react-router typegen && tsc --noEmit",
     "test": "vitest run",
     "check": "node scripts/check-dist.mjs dist",

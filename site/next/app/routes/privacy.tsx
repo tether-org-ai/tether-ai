@@ -35,7 +35,7 @@ export default function Privacy() {
         </Section>
         <Section id="protects" title="Who can open it">
           <p>
-            It listens on <Code>127.0.0.1</Code> only, and every page needs your admin password. The password is stored
+            It listens on <Code>127.0.0.1</Code> by default, and every page needs your admin password. The password is stored
             only as a hash, sign-ins only as hashes, and repeated wrong passwords have to wait. Values that look like
             secrets are masked until you reveal them.
           </p>

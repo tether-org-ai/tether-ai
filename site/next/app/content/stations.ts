@@ -33,6 +33,6 @@ export const stations: readonly Station[] = [
   {
     kind: "undo",
     title: "Take any change back",
-    body: "Every move, edit and delete is listed with an Undo button. Tether.ai keeps a snapshot of each file it touches until you no longer need it.",
+    body: "Every move, edit and delete is listed with an Undo button. Tether.ai keeps a snapshot of each file it touches, for 30 days by default.",
   },
 ];

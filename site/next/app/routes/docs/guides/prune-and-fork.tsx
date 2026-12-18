@@ -31,7 +31,7 @@ export default function PruneAndFork() {
         <p>
           You can change the text of your own messages (changing the agent's answers works too, with a warning), rename
           a session where the agent stores a title, or delete it. A deleted session goes to the trash, where you can{" "}
-          <Link to={href("undo")}>restore it</Link> for 30 days.
+          <Link to={href("undo")}>restore it</Link> while its snapshot is kept (see the limits on that page).
         </p>
       </Section>
       <Section id="terminal" title="In the terminal">

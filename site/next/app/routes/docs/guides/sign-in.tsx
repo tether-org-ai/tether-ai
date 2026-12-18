@@ -33,7 +33,7 @@ export default function SignIn() {
       </Section>
       <Section id="network" title="From another machine">
         <p>
-          Tether.ai listens on <Code>127.0.0.1</Code> only. To reach it from elsewhere, put a reverse proxy that handles
+          Tether.ai listens on <Code>127.0.0.1</Code> by default. To reach it from elsewhere, put a reverse proxy that handles
           HTTPS in front of it, such as Caddy, nginx or Traefik, keep Tether.ai on <Code>127.0.0.1</Code> behind it, and
           add the name you use and the proxy's address to <Path>config.toml</Path>:
         </p>

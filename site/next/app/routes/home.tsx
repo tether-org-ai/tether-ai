@@ -102,8 +102,8 @@ export default function Home() {
             <div className="cord-text relative z-2 flex flex-col justify-center gap-5">
               <h2 id="privacy-title" className={`${h2} max-w-[460px]`}>Nothing leaves your machine</h2>
               <p className="m-0 max-w-[440px] text-lg leading-relaxed text-[#b8c1cf]">
-                The cord never crosses the edge of your computer. Tether.ai reads the files your agents already keep, and
-                the whole app runs in your own browser.
+                The cord stays on your computer. Tether.ai reads the files your agents already keep and runs on your own
+                machine, opening in your browser. The one exception is a handoff you choose to have a model write.
               </p>
             </div>
             <div className="cord-gutter">

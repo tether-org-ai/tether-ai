@@ -8,7 +8,7 @@ type SectionProps = { id: string; title: string; level?: 2 | 3; children?: React
 export function Section({ id, title, level = 2, children }: SectionProps) {
   const Heading = level === 2 ? "h2" : "h3";
   return (
-    <section aria-labelledby={id}>
+    <section>
       <Heading id={id} className="scroll-mt-6">
         <a href={`#${id}`} className="anchor">
           {title}
