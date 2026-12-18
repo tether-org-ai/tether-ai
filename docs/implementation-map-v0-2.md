@@ -128,8 +128,8 @@ One feature per phase: adapter plan, service, API, CLI, screen.
 
 🧑 needs two Claude Desktop accounts with sandbox sessions.
 
-- 15.1 Move a Desktop session to another account (FR-ACC-04).
-- 15.2 Copy it to another account under a new id (FR-ACC-07).
+- [x] 15.1 Move a Desktop session to another account (FR-ACC-04). API `account_move`, `tether accounts move`, and Other account… in the viewer. Tested on the fixture home; not tried against two real Desktop accounts.
+- [x] 15.2 Copy it to another account under a new id (FR-ACC-07). API `account_copy`, `tether accounts copy`, the same dialog. The pointer fields reset in a copy are the four the SDD lists; whether Desktop needs others is still to be seen on real accounts.
 
 ## Tier 16 · Transfer between Claude Code and Codex
 

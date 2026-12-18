@@ -17,6 +17,7 @@ import { useToast } from "../components/ui/use-toast";
 import { Spinner } from "../components/ui/spinner";
 import { agentName } from "../lib/agents";
 import { systemStatusQuery } from "../lib/auth";
+import { AccountActions } from "../components/sessions/account-actions";
 import { buildPlan, undoNow, type Plan } from "../lib/changes";
 import { formatCount, formatStarted, shortPath } from "../lib/format";
 import { sessionQuery, useDeepLink, useMessages, type Message } from "../lib/messages";
@@ -226,6 +227,11 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             >
               Delete
             </Button>
+            <AccountActions
+              sessionKey={sessionKey}
+              listedIn={s.listed_in}
+              disabledReason={canWrite ? undefined : "Changing sessions is not switched on yet"}
+            />
             <Button size="viewer" variant="primary" releaseTwo>
               Send to another agent
             </Button>

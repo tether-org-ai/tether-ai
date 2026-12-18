@@ -6,7 +6,8 @@ import shlex
 from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 
-from tether.adapters.claude import extensions
+from tether.adapters.claude import accounts, extensions
+from tether.adapters.claude.accounts import CopyDraft
 from tether.adapters.claude.desktop import Pointer, read_pointers
 from tether.adapters.claude.fork import edit_text, fork_transcript
 from tether.adapters.claude.profiles import AGENT, desktop_data_dir, find_profiles
@@ -175,6 +176,39 @@ class Adapter:
             tokens_after=forked.tokens_after,
             notes=["Sub-agent notes and saved tool outputs of the original are not copied."],
         )
+
+    def _pointer_in(self, meta: SessionMeta, account: Profile) -> Path:
+        """The pointer file of this session in a Desktop account's folder."""
+        for source in meta.sources:
+            if source.role == "pointer" and source.path.parent == account.root:
+                return source.path
+        raise FileNotFoundError(f"{account.label or account.id} does not list this session")
+
+    def plan_account_move(self, meta: SessionMeta, source: Profile, target: Profile) -> list[FileAction]:
+        """Take the session's pointer from one Desktop account to another. The transcript is not changed (FR-ACC-04)."""
+        return accounts.move_actions(self._pointer_in(meta, source), target.root)
+
+    def plan_account_copy(self, meta: SessionMeta, source: Profile, target: Profile) -> CopyDraft:
+        """A second, independent copy of the session in another Desktop account (FR-ACC-07)."""
+        pointer = self._pointer_in(meta, source)
+        names = read_pointers(source.root, source.id)
+        named = next(p for p in names if p.path == pointer)
+        stores = [p for p in self.detect() if p.kind == "config-dir"]
+        wanted = set(named.transcript_ids)
+        found: dict[str, Path] = {}
+        for store in stores:
+            for path in transcripts(store.root):
+                if path.stem in wanted and path.stem not in found:
+                    found[path.stem] = path
+        missing = wanted - set(found)
+        if named.cli_session_id in missing:
+            raise FileNotFoundError("the session's transcript is not on disk")
+        draft = accounts.copy_actions(pointer, target.root, found)
+        if missing:
+            draft.notes.append(
+                f"{len(missing)} earlier transcript(s) of this session are gone, so they were not copied."
+            )
+        return draft
 
     def resume_command(self, ref: SessionRef) -> str:
         profile, _ = self._locate(ref)
