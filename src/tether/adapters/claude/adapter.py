@@ -9,10 +9,12 @@ from tether.adapters.claude import extensions
 from tether.adapters.claude.desktop import Pointer, read_pointers
 from tether.adapters.claude.profiles import AGENT, desktop_data_dir, find_profiles
 from tether.adapters.claude.reader import read_transcript
-from tether.adapters.claude.sessions import live_session_ids, meta_for, recently_written, transcripts
+from tether.adapters.claude.sessions import claimed_pids, live_session_ids, meta_for, recently_written, transcripts
+from tether.adapters.sdk.live import pid_alive
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
+from tether.domain.operations import LiveStatus
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession
 
@@ -47,9 +49,27 @@ class Adapter:
         return run_version_command(("claude", "--version"))
 
     def is_live(self, profile: Profile) -> bool:
+        return self.live_status(profile).live
+
+    def live_status(self, profile: Profile, *, in_container: bool = False, window: float = 10.0) -> LiveStatus:
         if profile.kind != "config-dir":
-            return False  # Desktop accounts share the transcript store of the config folder
-        return bool(live_session_ids(profile.root)) or recently_written(profile.root)
+            # Desktop accounts share the transcript store of the config folder. The Desktop app leaves no lock file,
+            # so a container, which cannot see its process, does not write for it (ADR-16).
+            if in_container:
+                return LiveStatus(
+                    live=True,
+                    reasons=["Claude Desktop cannot be checked from a container, so nothing is written for it here"],
+                    process_check=False,
+                )
+            return LiveStatus(live=False)
+        reasons = [
+            f"Claude Code is running (pid {pid})" if not in_container else f"a session file names pid {pid}"
+            for pid in claimed_pids(profile.root)
+            if in_container or pid_alive(pid)
+        ]
+        if recently_written(profile.root, window=window):
+            reasons.append(f"a transcript changed in the last {window:g} seconds")
+        return LiveStatus(live=bool(reasons), reasons=reasons, process_check=not in_container)
 
     def _pointers(self, profiles: list[Profile] | None = None) -> list[Pointer]:
         found: list[Pointer] = []

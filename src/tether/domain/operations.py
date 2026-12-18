@@ -78,6 +78,15 @@ class GuardSpec(Model):
     profile_id: str
 
 
+class LiveStatus(Model):
+    """Whether an agent is in use on a profile, and why (FR-SAFE-03)."""
+
+    live: bool
+    reasons: list[str] = Field(default_factory=list)
+    process_check: bool = True
+    """False when running processes could not be looked at (inside a container, ADR-16)."""
+
+
 class SessionCheck(Model):
     """What reading a session back must show after the write."""
 

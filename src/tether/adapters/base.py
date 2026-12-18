@@ -10,6 +10,7 @@ from typing import Literal, Protocol, runtime_checkable
 
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
+from tether.domain.operations import LiveStatus
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession
 
@@ -77,3 +78,22 @@ class AgentAdapter(Protocol):
     def config_sources(self, profile: Profile) -> list[Path]:
         """Config files this profile reads for skills and MCP servers. Agents that share a file share a column."""
         ...
+
+
+@runtime_checkable
+class LiveReporter(Protocol):
+    """An adapter that can say why an agent is in use, not only whether (optional: `is_live` is the fallback)."""
+
+    def live_status(self, profile: Profile, *, in_container: bool = False, window: float = 10.0) -> LiveStatus:
+        """A process, a pid or lock file, or a file changed in the last `window` seconds. From a container the
+        processes of the host cannot be seen (ADR-16)."""
+        ...
+
+
+def live_status_of(
+    adapter: AgentAdapter, profile: Profile, *, in_container: bool = False, window: float = 10.0
+) -> LiveStatus:
+    """The adapter's live status, or one built from `is_live` when it cannot say more."""
+    if isinstance(adapter, LiveReporter):
+        return adapter.live_status(profile, in_container=in_container, window=window)
+    return LiveStatus(live=adapter.is_live(profile), process_check=not in_container)
