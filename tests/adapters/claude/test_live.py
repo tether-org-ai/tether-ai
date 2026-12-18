@@ -7,6 +7,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from tests.adapters.claude.test_sessions import SID, user, write_transcript
+from tests.adapters.fakes import FakeAdapter
+from tether.adapters.base import live_status_of
 from tether.adapters.claude.adapter import Adapter
 from tether.domain.identity import Profile
 
@@ -98,9 +100,6 @@ def test_claude_desktop_cannot_be_checked_from_a_container_so_its_writes_are_ref
 
 
 def test_an_adapter_that_only_has_is_live_still_gets_a_status(tmp_path: Path) -> None:
-    from tests.adapters.fakes import FakeAdapter
-    from tether.adapters.base import live_status_of
-
     fake = FakeAdapter(tmp_path)
     (profile,) = fake.detect()
 

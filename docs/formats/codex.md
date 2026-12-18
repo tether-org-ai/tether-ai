@@ -249,3 +249,9 @@ These stay marked TBV until the maintainer's tool-call sessions (task 10.1.1) ex
 2. Tool-call record shapes (`function_call`, `local_shell_call`, `custom_tool_call`, outputs, `compacted`, reasoning) are absent from the single short sample; `session_meta.git` shape when inside a repo; fork lineage fields.
 3. `archived_sessions/` layout and archive/delete semantics (also whether `archive` moves the file); keyring vs file credential store and multi-account via `CODEX_HOME`; how `cli_auth_credentials_store` defaults in 0.177.4.
 4. Whether `ordinal` starts at 0 on `session_meta`; legacy (pre-`ordinal`, pre-`paginated`) rollouts and how the 64 migrations changed shapes.
+
+## Is Codex in use? (not yet checked against a running Codex)
+
+Tether.ai looks for a process called `codex`, a pid in `app-server-daemon/daemon.pid`, and a change in the last 10
+seconds to a rollout, `history.jsonl` or a `*.sqlite-wal` file. The pid file's shape (a bare number or JSON with a
+`pid` field) and the process name are assumptions: no running Codex was inspected for them.

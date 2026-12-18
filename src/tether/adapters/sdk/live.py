@@ -38,8 +38,12 @@ def read_pid(path: Path) -> int | None:
 def processes_named(name: str) -> list[int] | None:
     """The pids of running processes whose executable is `name`, or None when the process list cannot be read."""
     try:
-        listing = subprocess.run(
-            ["ps", "-eo", "pid=,comm="], capture_output=True, text=True, timeout=5, check=True
+        listing = subprocess.run(  # noqa: S603 - a fixed command, looked up on PATH
+            ["ps", "-eo", "pid=,comm="],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
         ).stdout
     except (OSError, subprocess.SubprocessError):
         return None
