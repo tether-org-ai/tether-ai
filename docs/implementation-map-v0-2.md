@@ -86,7 +86,7 @@ Goal: one way to change files that ends either fully applied or byte for byte as
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 11.2.1 | [ ] Guards: paths inside allowed roots (symlinks resolved), file hashes, read-only, expired plan; an untested version adds a warning to the plan (D1) | 🤖 | each guard stops a plan before anything is touched |
+| 11.2.1 | [x] Guards: paths inside allowed roots (symlinks resolved), file hashes, read-only, expired plan; an untested version adds a warning to the plan (D1) | 🤖 | each guard stops a plan before anything is touched |
 | 11.2.2 | [ ] Live checks for Claude and Codex: process, lock files, a file changed in the last 10 seconds; the container rule (D2) | 🤖 | a running fake agent blocks the write (AC-10) |
 | 11.2.3 | [ ] Executor: the action kinds, temp file then rename, `fsync`, one write lock for server and CLI | 🤖 | tests per action kind; two writers never run at once |
 | 11.2.4 | [ ] Verify with the adapter, and roll back on any failure | 🤖 | a failed check restores every file |

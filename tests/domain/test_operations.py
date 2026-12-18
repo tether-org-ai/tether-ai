@@ -123,3 +123,14 @@ def test_an_operation_keeps_its_plan_and_outcome() -> None:
     assert done.undo_of is None
     with pytest.raises(ValidationError):
         Operation.model_validate({**done.model_dump(), "status": "half-done"})
+
+
+def test_warnings_are_added_once_and_the_plan_stays_applicable() -> None:
+    built = plan()
+
+    warned = built.with_warnings("Codex 0.200 is newer than tested", "Codex could not say its version")
+    again = warned.with_warnings("Codex 0.200 is newer than tested")
+
+    assert warned.warnings == ["Codex could not say its version", "Codex 0.200 is newer than tested"]
+    assert again == warned
+    assert built.warnings == ["Codex could not say its version"]

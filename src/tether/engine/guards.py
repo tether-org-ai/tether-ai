@@ -1,0 +1,66 @@
+"""Guards (SDD 8.1): the checks that stop a plan before anything is touched.
+
+They run when a plan is built and again just before it is applied. A plan that fails one changes nothing.
+"""
+
+from collections.abc import Sequence
+from datetime import datetime
+from pathlib import Path
+
+from tether.domain.operations import FileAction, WritePlan
+from tether.engine.files import ABSENT, state_of, written_path
+
+_MAKES_ITS_PATH = ("create", "mkdir", "symlink", "copytree")
+
+
+class PlanRefused(RuntimeError):
+    """A guard stopped the plan. `code` is one of the API's error codes (api/errors.py)."""
+
+    def __init__(self, code: str, message: str, paths: Sequence[Path] = ()) -> None:
+        super().__init__(message)
+        self.code = code
+        self.paths = list(paths)
+
+
+def check_plan(plan: WritePlan, *, roots: Sequence[Path], read_only: bool, now: datetime) -> None:
+    """Raise PlanRefused if the plan must not run. The live check is separate (engine/live.py).
+
+    `roots` are the folders a plan may write in: the profile roots and the data folder. The plan adds its project
+    folders. An agent version Tether.ai was not tested on is not checked here: it is a warning on the plan (ADR-15).
+    """
+    if read_only:
+        raise PlanRefused("READ_ONLY_MODE", "The server was started read-only, so nothing is written.")
+    if plan.expired(now):
+        raise PlanRefused("PLAN_EXPIRED", "The plan is older than 10 minutes. Build it again.")
+    stripped = [a.path for a in plan.actions if a.kind in ("create", "replace") and a.content is None]
+    if stripped:
+        raise PlanRefused(
+            "UNSUPPORTED", "This plan was stored without its file contents and cannot be applied.", stripped
+        )
+    allowed = [root.resolve() for root in (*roots, *plan.projects)]
+    outside = [a.path for a in plan.actions if not _inside(_real_path(a), allowed)]
+    if outside:
+        raise PlanRefused("PATH_NOT_ALLOWED", "The plan writes outside the folders Tether.ai may change.", outside)
+    changed = [a.path for a in plan.actions if _changed_since_planned(a)]
+    if changed:
+        raise PlanRefused("HASH_CONFLICT", "A file changed after the plan was built. Build it again.", changed)
+
+
+def _real_path(action: FileAction) -> Path:
+    """Where the action really lands, with every link on the way resolved (a deleted link counts where it lies)."""
+    if action.kind in ("delete", "mkdir", "symlink", "copytree"):
+        return action.path.parent.resolve() / action.path.name
+    return written_path(action).resolve()
+
+
+def _inside(path: Path, roots: Sequence[Path]) -> bool:
+    return path.name not in ("", "..", ".") and any(path != root and path.is_relative_to(root) for root in roots)
+
+
+def _changed_since_planned(action: FileAction) -> bool:
+    if action.kind == "sqlite":
+        return False  # a database changes all the time; its statements run in one transaction
+    current = state_of(written_path(action))
+    if action.kind in _MAKES_ITS_PATH:
+        return current != ABSENT and not (action.kind == "mkdir" and Path(action.path).is_dir())
+    return current != action.expected_hash

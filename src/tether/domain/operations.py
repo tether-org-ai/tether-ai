@@ -124,6 +124,11 @@ class WritePlan(Model):
     def expired(self, now: datetime) -> bool:
         return now >= self.expires_at
 
+    def with_warnings(self, *warnings: str) -> "WritePlan":
+        """The plan with more warnings, each once: a newer agent version warns and blocks nothing (ADR-15)."""
+        added = [w for w in dict.fromkeys(warnings) if w not in self.warnings]
+        return self.model_copy(update={"warnings": [*self.warnings, *added]})
+
     def without_content(self) -> "WritePlan":
         """The plan as the journal keeps it, without anything that could be a secret (FR-SAFE-09).
 
