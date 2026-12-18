@@ -2,6 +2,8 @@ import { Code, Kbd, Section, Table } from "../../../components/docs/blocks";
 import { CodeBlock } from "../../../components/docs/CodeBlock";
 import { DocPage } from "../../../components/docs/DocPage";
 import { pageMeta } from "../../../meta";
+import search from "../../../assets/screens/search.webp";
+import { Screen } from "../../../components/docs/Screen";
 
 export const meta = () => pageMeta("find-sessions");
 
@@ -12,6 +14,13 @@ export default function FindSessions() {
         The <strong>Sessions</strong> screen lists every session from every agent, with its agent, account, project,
         title, times, number of messages and size. <strong>Search</strong> looks inside the messages.
       </p>
+      <Screen
+        src={search}
+        width={1183}
+        height={701}
+        alt="The Search screen: matches grouped by session with the words highlighted, and filters for agent, project and who said it"
+        caption="Matches are grouped by session with the words highlighted. Narrow them by agent, project or who said it."
+      />
       <Section id="filter" title="Filter and sort">
         <p>
           Narrow the list by agent, account, project, model and date, or to sessions that were shared with you. Each

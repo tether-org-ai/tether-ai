@@ -4,6 +4,8 @@ import { CodeBlock } from "../../../components/docs/CodeBlock";
 import { DocPage } from "../../../components/docs/DocPage";
 import { pageMeta } from "../../../meta";
 import { href } from "../../../site-map";
+import sessionPrune from "../../../assets/screens/session-prune.webp";
+import { Screen } from "../../../components/docs/Screen";
 
 export const meta = () => pageMeta("prune-and-fork");
 
@@ -21,10 +23,17 @@ export default function PruneAndFork() {
           </li>
           <li>Tick the messages and tool outputs to remove. A bar shows the estimated tokens before and after.</li>
           <li>
-            Choose <strong>Save as fork</strong>. The result is a new session in the same agent; the original does not
+            Choose <strong>Save as new session</strong>. The result is a new session in the same agent; the original does not
             change.
           </li>
         </Steps>
+        <Screen
+          src={sessionPrune}
+          width={1183}
+          height={701}
+          alt="A session open in the viewer with prune mode on: tool output ticked to leave out, a bar showing the size before and after, and the resume command and details on the right"
+          caption="A session as you read it, with the resume command and details on the right. Here prune mode is on: tick what to leave out, and the bar shows the size before and after."
+        />
         <p>A tool call and its result are kept or removed together, so the agent can still read the session.</p>
       </Section>
       <Section id="edit" title="Edit, rename and delete">

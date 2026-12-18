@@ -4,6 +4,8 @@ import { CodeBlock } from "../../components/docs/CodeBlock";
 import { DocPage } from "../../components/docs/DocPage";
 import { pageMeta } from "../../meta";
 import { href } from "../../site-map";
+import sessionsList from "../../assets/screens/sessions-list.webp";
+import { Screen } from "../../components/docs/Screen";
 
 export const meta = () => pageMeta("first-run");
 
@@ -27,6 +29,14 @@ export default function FirstRun() {
           The code works once, and only while this server runs: a restart prints a new one. It is there so that nobody
           who merely reaches the port can claim your instance.
         </Note>
+        <p>After you sign in you land on the Sessions screen, which lists everything Tether.ai found on this computer.</p>
+        <Screen
+          src={sessionsList}
+          width={1183}
+          height={701}
+          alt="The Sessions screen: a table of conversations from several agents, each with its account, project, size and age, under a yellow banner about a newer Codex version"
+          caption="Every session from every agent in one list. The yellow banner shows when an agent is newer than Tether.ai has been tested with: reading and search still work, and changes wait for an update."
+        />
       </Section>
       <Section id="unattended" title="Without the setup page">
         <p>

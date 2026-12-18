@@ -97,3 +97,14 @@ for (const width of [320, 390, 768, 1024, 1440, 1920]) {
     expect(cut).toEqual([]);
   });
 }
+
+test("a screenshot in the docs opens full size and closes with Escape", async ({ page }) => {
+  await page.goto("docs/tour/");
+  await page.getByRole("button", { name: /Sessions screen.*Open full size/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible();
+  const full = await dialog.locator("img").evaluate((img: HTMLImageElement) => img.getBoundingClientRect().width);
+  expect(full).toBeGreaterThan(1000);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});

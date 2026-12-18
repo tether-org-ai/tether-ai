@@ -2,6 +2,8 @@ import { Code, Path, Section } from "../../../components/docs/blocks";
 import { CodeBlock } from "../../../components/docs/CodeBlock";
 import { DocPage } from "../../../components/docs/DocPage";
 import { pageMeta } from "../../../meta";
+import skills from "../../../assets/screens/skills.webp";
+import { Screen } from "../../../components/docs/Screen";
 
 export const meta = () => pageMeta("skills");
 
@@ -17,6 +19,13 @@ export default function Skills() {
           Each row is a skill and each column a profile. A cell says installed, differs or not installed, so copies that
           have drifted apart stand out. Open a skill to read its <Path>SKILL.md</Path> and see its files.
         </p>
+        <Screen
+          src={skills}
+          width={1198}
+          height={671}
+          alt="The Skills screen: a row per skill and a column per profile, showing installed, differs or not installed, with the selected skill's files on the right"
+          caption="A row per skill and a column per profile. A filled dot is the same as the others, a ring means the contents differ, and a dashed dot means not installed."
+        />
       </Section>
       <Section id="copy" title="Copy, edit and delete">
         <p>

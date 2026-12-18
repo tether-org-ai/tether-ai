@@ -2,6 +2,8 @@ import { Code, Note, Section } from "../../../components/docs/blocks";
 import { CodeBlock } from "../../../components/docs/CodeBlock";
 import { DocPage } from "../../../components/docs/DocPage";
 import { pageMeta } from "../../../meta";
+import mcpServers from "../../../assets/screens/mcp-servers.webp";
+import { Screen } from "../../../components/docs/Screen";
 
 export const meta = () => pageMeta("mcp-servers");
 
@@ -17,6 +19,13 @@ export default function McpServers() {
           A cell says set up, different settings or not set up. Where two agents read the same file, such as Cursor and
           Cursor CLI, they share a column.
         </p>
+        <Screen
+          src={mcpServers}
+          width={1186}
+          height={685}
+          alt="The MCP servers screen: servers ticked to copy to Codex, and a side panel previewing the change to Codex's config file with a secret masked"
+          caption="Tick servers to copy. The side panel previews the exact change to the other agent's config file, and secrets stay masked until you choose Reveal."
+        />
       </Section>
       <Section id="secrets" title="Secrets stay hidden">
         <p>
