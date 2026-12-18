@@ -486,6 +486,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{key}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share
+         * @description The session as a `.tether` package, to download.
+         */
+        post: operations["share_api_sessions__key__share_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{key}/share/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check */
+        get: operations["check_api_sessions__key__share_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/skills": {
         parameters: {
             query?: never;
@@ -966,6 +1003,22 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** RepoInfo */
+        RepoInfo: {
+            /** Branch */
+            branch?: string | null;
+            /** Commit */
+            commit: string;
+            /**
+             * Dirty
+             * @default false
+             */
+            dirty: boolean;
+            /** Remote Key */
+            remote_key: string;
+            /** Remote Url */
+            remote_url: string;
+        };
         /** RevealRequest */
         RevealRequest: {
             /**
@@ -1061,6 +1114,25 @@ export interface components {
             session: components["schemas"]["SessionSummary"];
             /** Title Match */
             title_match: boolean;
+        };
+        /**
+         * SecretHit
+         * @description A value in the session that looks like a secret (FR-SHR-07). `value` stays on the server.
+         */
+        SecretHit: {
+            /** Id */
+            id: string;
+            /** Message Id */
+            message_id: string;
+            /** Occurrences */
+            occurrences: number;
+            /** Shown */
+            shown: string;
+            /**
+             * Where
+             * @enum {string}
+             */
+            where: "text" | "tool input" | "tool output" | "thinking";
         };
         /** Segment */
         Segment: {
@@ -1226,6 +1298,25 @@ export interface components {
         SetupResult: {
             /** Username */
             username: string;
+        };
+        /** ShareCheck */
+        ShareCheck: {
+            /** Cwd */
+            cwd: string | null;
+            /** Hits */
+            hits: components["schemas"]["SecretHit"][];
+            repo: components["schemas"]["RepoInfo"] | null;
+            /** Shared By */
+            shared_by: string;
+        };
+        /** ShareRequest */
+        ShareRequest: {
+            /** Hide */
+            hide?: string[] | null;
+            /** Note */
+            note?: string | null;
+            /** Shared By */
+            shared_by?: string | null;
         };
         /** SkillDetail */
         SkillDetail: {
@@ -2205,6 +2296,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessagePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_api_sessions__key__share_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_sessions__key__share_check_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareCheck"];
                 };
             };
             /** @description Validation Error */

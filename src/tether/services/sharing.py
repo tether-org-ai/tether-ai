@@ -1,0 +1,237 @@
+"""Share a session as a `.tether` package (SDD 9.5, FR-SHR-01, FR-SHR-02, FR-SHR-07).
+
+Building a package reads the session and a few facts about the working folder's git repository, and writes nothing to
+any agent's folder, so it is not a write plan and does not go through the engine."""
+
+import hashlib
+import io
+import json
+import re
+import subprocess
+import zipfile
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit, urlunsplit
+
+from tether.domain.extensions import find_secret_values, mask_secret
+from tether.domain.sharing import HIDDEN, MANIFEST, SESSION_FILE, PackageManifest, RepoInfo, SecretHit
+from tether.domain.uir import (
+    ImageBlock,
+    TextBlock,
+    ThinkingBlock,
+    ToolCallBlock,
+    ToolResultBlock,
+    UIRSession,
+)
+from tether.engine.journal import new_id
+
+GIT_TIMEOUT = 5
+MAX_MEDIA_BYTES = 20 * 1024 * 1024
+_SCP = re.compile(r"^(?:(?P<user>[^@/\s]+)@)?(?P<host>[^:/\s]+):(?P<path>(?!//).+)$")
+
+
+def remote_key(url: str) -> str:
+    """`github.com/acme/billing-api` for any spelling of the same remote: scheme, user, port, `.git` and the `:`
+    form removed, host lower-cased (SDD 9.5)."""
+    text = url.strip()
+    if "://" in text:
+        parts = urlsplit(text)
+        host, path = (parts.hostname or "").lower(), parts.path
+    else:
+        match = _SCP.match(text)
+        host, path = (match["host"].lower(), match["path"]) if match else ("", text)
+    path = path.strip("/").removesuffix(".git").strip("/")
+    return f"{host}/{path}" if host else path
+
+
+def strip_credentials(url: str) -> str:
+    """The remote URL without a user name or password in its address (`git@` is kept: it is not a secret)."""
+    text = url.strip()
+    if "://" in text:
+        parts = urlsplit(text)
+        if parts.username is None and parts.password is None:
+            return text
+        host = parts.netloc.rsplit("@", 1)[-1]
+        user = "git@" if parts.username == "git" and parts.password is None else ""
+        return urlunsplit((parts.scheme, f"{user}{host}", parts.path, parts.query, parts.fragment))
+    match = _SCP.match(text)
+    if match and match["user"] not in (None, "git"):
+        return f"{match['host']}:{match['path']}"
+    return text
+
+
+def _git(cwd: Path, *args: str) -> str | None:
+    """One read-only git command; None when it fails. Never prompts, never takes the repository's lock."""
+    try:
+        done = subprocess.run(  # noqa: S603 - fixed arguments, no shell
+            ["git", "--no-optional-locks", "-C", str(cwd), *args],  # noqa: S607
+            capture_output=True,
+            text=True,
+            timeout=GIT_TIMEOUT,
+            check=False,
+            env={"PATH": "/usr/local/bin:/usr/bin:/bin", "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C"},
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def repo_info(cwd: Path | None) -> RepoInfo | None:
+    """The remote, branch, commit and whether there were uncommitted changes, when `cwd` is in a git repository."""
+    if cwd is None or not cwd.is_dir():
+        return None
+    commit = _git(cwd, "rev-parse", "HEAD")
+    remote = _git(cwd, "remote", "get-url", "origin")
+    if commit is None or remote is None:
+        return None
+    status = _git(cwd, "status", "--porcelain")
+    return RepoInfo(
+        remote_url=strip_credentials(remote),
+        remote_key=remote_key(remote),
+        branch=_git(cwd, "branch", "--show-current") or None,
+        commit=commit,
+        dirty=bool(status),
+    )
+
+
+def git_user_name(cwd: Path | None) -> str | None:
+    return _git(cwd or Path.cwd(), "config", "user.name") or None
+
+
+def _strings(value: Any) -> list[str]:
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in _strings(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in _strings(v)]
+    return []
+
+
+def _hit_id(value: str) -> str:
+    return hashlib.sha256(value.encode()).hexdigest()[:12]
+
+
+def find_secrets(session: UIRSession) -> tuple[list[SecretHit], dict[str, str]]:
+    """What looks like a secret in the session's text, thinking, tool inputs and tool outputs (FR-SHR-07), and each
+    value by its hit id so that hiding can find it. The values are not part of the hits."""
+    hits: dict[str, SecretHit] = {}
+    values: dict[str, str] = {}
+
+    def note(text: str, message_id: str, where: Any) -> None:
+        for value in find_secret_values(text):
+            key = _hit_id(value)
+            values[key] = value
+            seen = hits.get(key)
+            hits[key] = (
+                seen.model_copy(update={"occurrences": seen.occurrences + 1})
+                if seen
+                else SecretHit(id=key, message_id=message_id, where=where, occurrences=1, shown=mask_secret(value))
+            )
+
+    for message in session.messages:
+        for block in message.blocks:
+            if isinstance(block, TextBlock):
+                note(block.text, message.id, "text")
+            elif isinstance(block, ThinkingBlock):
+                note(block.text, message.id, "thinking")
+            elif isinstance(block, ToolCallBlock):
+                for text in _strings(block.input):
+                    note(text, message.id, "tool input")
+            elif isinstance(block, ToolResultBlock):
+                output = block.output
+                texts = [output] if isinstance(output, str) else [b.text for b in output if isinstance(b, TextBlock)]
+                for text in texts:
+                    note(text, message.id, "tool output")
+    return list(hits.values()), values
+
+
+def _redact(value: Any, hidden: list[str]) -> Any:
+    """`value` with every hidden secret, wherever it sits in the structure, replaced."""
+    if isinstance(value, str):
+        for secret in hidden:
+            value = value.replace(secret, HIDDEN)
+        return value
+    if isinstance(value, dict):
+        return {k: _redact(v, hidden) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_redact(v, hidden) for v in value]
+    return value
+
+
+def _counts(session: UIRSession) -> dict[str, int]:
+    blocks = [b for m in session.messages for b in m.blocks]
+    return {
+        "messages": len(session.messages),
+        "tool_calls": sum(isinstance(b, ToolCallBlock) for b in blocks),
+        "images": sum(isinstance(b, ImageBlock) for b in blocks),
+    }
+
+
+@dataclass(frozen=True)
+class Package:
+    content: bytes
+    manifest: PackageManifest
+
+
+def build_package(
+    session: UIRSession,
+    *,
+    shared_by: str,
+    note: str | None = None,
+    hide: list[str] | None = None,
+    repo: RepoInfo | None = None,
+    now: datetime | None = None,
+    agent_version: str | None = None,
+) -> Package:
+    """The package as a zip: the manifest first, then the session with every hidden value replaced, then any media.
+
+    `hide` are the secret values to replace (not their ids). A value in the session that is not listed stays."""
+    now = now or datetime.now(UTC)
+    hidden = sorted({h for h in hide or [] if h}, key=len, reverse=True)
+    media: dict[str, bytes] = {}
+    document = session.model_dump(mode="json")
+    for message in document["messages"]:
+        for block in message["blocks"]:
+            if block.get("type") == "image" and block.get("path"):
+                path = Path(block["path"])
+                try:
+                    data = path.read_bytes() if path.is_file() and path.stat().st_size <= MAX_MEDIA_BYTES else None
+                except OSError:
+                    data = None
+                if data is not None:
+                    name = f"media/{hashlib.sha256(data).hexdigest()}{path.suffix.lower()[:8]}"
+                    media[name] = data
+                    block["path"] = name
+                else:
+                    block["path"] = None
+    document = _redact(document, hidden)
+    body = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode()
+    files = {SESSION_FILE: body, **media}
+    manifest = PackageManifest(
+        uir_version=session.uir_version,
+        package_id=new_id(now),
+        shared_by=shared_by,
+        shared_at=now,
+        note=note or None,
+        source=session.source.model_copy(
+            update={"paths": [], "agent_version": agent_version or session.source.agent_version}
+        ),
+        title=_redact(session.title, hidden),
+        cwd=session.cwd,
+        repo=repo,
+        counts=_counts(session),
+        redactions=len(hidden),
+        files={name: hashlib.sha256(data).hexdigest() for name, data in files.items()},
+    )
+    out = io.BytesIO()
+    stamp = (now.year if now.year >= 1980 else 1980, now.month, now.day, now.hour, now.minute, now.second)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, data in [(MANIFEST, manifest.model_dump_json(indent=2).encode()), *files.items()]:
+            info = zipfile.ZipInfo(name, stamp)
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            archive.writestr(info, data)
+    return Package(content=out.getvalue(), manifest=manifest)

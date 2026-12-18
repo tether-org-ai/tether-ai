@@ -150,3 +150,24 @@ def test_accounts_copy_dry_run_shows_the_plan_and_changes_nothing(
     assert dry.exit_code == 0, dry.output
     assert "separate session" in dry.output
     assert agent_files(home) == before
+
+
+def test_share_writes_a_package_and_hides_what_looks_like_a_secret(fixture_home: Callable[..., Path]) -> None:
+    import io
+    import zipfile
+
+    from tether.domain.identity import session_key
+
+    home = fixture_home("claude/2.1.339")
+    key = session_key("claude", "claude:~/.claude", "2cd4a07e-aabd-4749-a76c-ff895fd69b29")
+    out = home / "out.tether"
+
+    done = runner.invoke(cli, ["share", key, "-o", str(out), "--by", "Dana", "--note", "look at this"])
+
+    assert done.exit_code == 0, done.output
+    with zipfile.ZipFile(io.BytesIO(out.read_bytes())) as archive:
+        assert archive.namelist()[0] == "manifest.json"
+        assert '"shared_by": "Dana"' in archive.read("manifest.json").decode()
+    again = runner.invoke(cli, ["share", key, "-o", str(out)])
+    assert again.exit_code == 4
+    assert runner.invoke(cli, ["share", key, "-o", str(out), "--force", "--keep", "nope"]).exit_code == 2

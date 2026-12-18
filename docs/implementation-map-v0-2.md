@@ -144,7 +144,7 @@ Needs the tool call records of 10.1.
 
 SDD 9.5; FR-SHR-01 to 07.
 
-- 17.1 Package writer, repository info, secret check.
+- [x] 17.1 Package writer, repository info, secret check. `GET /api/sessions/{key}/share/check`, `POST /api/sessions/{key}/share` and `tether share`. A key planted in a session is listed masked and is in no file of the package once hidden (AC-14 on the backend; the dialog comes with 17.4). The package keeps every native record with its line, so a same-agent import can write them back in order.
 - 17.2 Package reader with archive safety checks, read before adding.
 - 17.3 Find the local clone; path rewriting.
 - 17.4 Add to an agent, the "Shared by" label and filter, share dialog and package screen. Done when AC-13 and AC-14 pass.

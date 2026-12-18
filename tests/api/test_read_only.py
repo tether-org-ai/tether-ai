@@ -74,6 +74,7 @@ def test_every_write_looking_route_in_the_route_table_is_blocked(tmp_path: Path)
         ("POST", "/api/operations/{operation_id}/undo"),
         ("POST", "/api/plans/{kind}"),
         ("POST", "/api/plans/{plan_id}/apply"),
+        ("POST", "/api/sessions/{key}/share"),
     ]
     assert not_blocked(client) == []
 
@@ -83,7 +84,6 @@ def test_the_check_catches_a_write_route_declared_on_a_plain_router(tmp_path: Pa
     plain = APIRouter()
     plain.add_api_route("/plans/{kind}/preview", lambda kind: {}, methods=["POST"])
     plain.add_api_route("/packages", lambda: {}, methods=["POST"])
-    plain.add_api_route("/sessions/{key}/share", lambda key: {}, methods=["POST"])
     plain.add_api_route("/auth/setup", lambda: {}, methods=["POST"])
     plain.add_api_route("/sessions/{key}", lambda key: {}, methods=["GET"])
     client.app.include_router(plain, prefix="/api")  # type: ignore[attr-defined]
@@ -91,5 +91,4 @@ def test_the_check_catches_a_write_route_declared_on_a_plain_router(tmp_path: Pa
     assert [m.split(" -> ")[0] for m in missed] == [
         "POST /api/packages",
         "POST /api/plans/{kind}/preview",
-        "POST /api/sessions/{key}/share",
     ]

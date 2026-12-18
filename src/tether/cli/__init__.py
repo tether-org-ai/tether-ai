@@ -27,6 +27,7 @@ from tether.cli import (
     inspect,
     session_writes,
     sessions,
+    sharing,
 )
 from tether.infra.settings import load_settings
 
@@ -51,6 +52,7 @@ app.command("delete")(session_writes.delete)
 app.command("rename")(session_writes.rename)
 app.command("fork")(session_writes.fork)
 app.command("edit")(session_writes.edit)
+app.command("share")(sharing.share)
 app.command()(inspect.doctor)
 app.command()(inspect.init)
 app.command("list")(sessions.list_command)

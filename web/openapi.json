@@ -1378,6 +1378,46 @@
         "title": "QueryTerm",
         "type": "object"
       },
+      "RepoInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "commit": {
+            "title": "Commit",
+            "type": "string"
+          },
+          "dirty": {
+            "default": false,
+            "title": "Dirty",
+            "type": "boolean"
+          },
+          "remote_key": {
+            "title": "Remote Key",
+            "type": "string"
+          },
+          "remote_url": {
+            "title": "Remote Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "remote_url",
+          "remote_key",
+          "commit"
+        ],
+        "title": "RepoInfo",
+        "type": "object"
+      },
       "RevealRequest": {
         "properties": {
           "field": {
@@ -1647,6 +1687,47 @@
           "match_count"
         ],
         "title": "SearchResult",
+        "type": "object"
+      },
+      "SecretHit": {
+        "additionalProperties": false,
+        "description": "A value in the session that looks like a secret (FR-SHR-07). `value` stays on the server.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "occurrences": {
+            "title": "Occurrences",
+            "type": "integer"
+          },
+          "shown": {
+            "title": "Shown",
+            "type": "string"
+          },
+          "where": {
+            "enum": [
+              "text",
+              "tool input",
+              "tool output",
+              "thinking"
+            ],
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "where",
+          "occurrences",
+          "shown"
+        ],
+        "title": "SecretHit",
         "type": "object"
       },
       "Segment": {
@@ -2164,6 +2245,94 @@
           "username"
         ],
         "title": "SetupResult",
+        "type": "object"
+      },
+      "ShareCheck": {
+        "properties": {
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SecretHit"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared_by": {
+            "title": "Shared By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shared_by",
+          "cwd",
+          "repo",
+          "hits"
+        ],
+        "title": "ShareCheck",
+        "type": "object"
+      },
+      "ShareRequest": {
+        "properties": {
+          "hide": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "shared_by": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared By"
+          }
+        },
+        "title": "ShareRequest",
         "type": "object"
       },
       "SkillDetail": {
@@ -3925,6 +4094,97 @@
         "summary": "Get Messages",
         "tags": [
           "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{key}/share": {
+      "post": {
+        "description": "The session as a `.tether` package, to download.",
+        "operationId": "share_api_sessions__key__share_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Share",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sessions/{key}/share/check": {
+      "get": {
+        "operationId": "check_api_sessions__key__share_check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check",
+        "tags": [
+          "sharing"
         ]
       }
     },
