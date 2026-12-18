@@ -188,11 +188,11 @@ The canvas's Landing page board is the reference for spacing and copy. Copy that
 - Modify: `site/app/routes/home.tsx`
 
 **Interfaces:**
-- Produces: `<SessionsScreen startRef={(el: HTMLElement | null) => void} />`. It renders the browser frame (three grey dots, the address `127.0.0.1:8765/sessions`), the picture, the figcaption "Every conversation on your computer in one list, whichever agent and account it came from.", and the start node: a 26 px `blue` circle with a 44 px `ink` stub to the frame, at `START_ROW = 0.434` of the image height, kept as a named constant in the file.
+- Produces: `<SessionsScreen startRef={(el: HTMLElement | null) => void} />`. It renders the browser frame (three grey dots, the address `127.0.0.1:8765/sessions`), the picture, the figcaption "Every conversation on your computer in one list, whichever agent and account it came from.", and the start node: a 26 px `blue` circle on the middle of the frame's lower edge, where the cord leaves downward. The figure is centred and at most 880 px wide; the caption sits above it below 861 px and under its left half from 861 px, clear of the cord.
 
 - [x] **Step 1: Write the failing test** (`tests/home.test.tsx`). The h1 reads "One cord through all your coding agents". The buttons "Read the docs" (to `href("docs")`) and "View on GitHub" are present. The image has non-empty alt text, `width="1183"`, `height="717"` and `fetchpriority="high"`.
 - [x] **Step 2: Run it.** Expected: FAIL.
-- [x] **Step 3: Implement** the hero grid `minmax(0,1.25fr) minmax(0,1fr)` (h1 left, text right), with the screen full width below, offset 44 px to leave room for the start node. Below 860 px, it stacks.
+- [x] **Step 3: Implement** the hero grid `minmax(0,1.25fr) minmax(0,1fr)` (h1 left, text right), with the screen centred below, at most 880 px wide. Below 860 px, it stacks.
 - [x] **Step 4: Run `test` and `build`.** Expected: PASS.
 - [x] **Step 5: Commit** `docs(site): add the home hero with the Sessions screen`.
 
@@ -366,4 +366,4 @@ Each task here touches files outside `site/` and starts only with the maintainer
 | W6.2 | [x] The switch commit (`ci: switch the website to the React site`): move `site/*` to `site/`; delete the Astro files, `scripts/sync-docs.mjs` and its test; update the build action (install, `test`, `build`, `check`, install Chromium, `e2e`, upload `site/dist`); `docs.yml` builds on pull requests that change `site/**` and publishes on pushes to `main` that change `site/**` and on a manual run; remove the `site` and `pages` jobs from `publish.yml`; update `tests/test_workflows.py` | 🤖 | `pytest tests/test_workflows.py` passes; the action runs green on the pull request |
 | W6.3 | [x] Replace ADR-13 in `docs/SDD.md` and rewrite section 11 of `docs/engineering-handbook.md` (`docs: describe the React website and its publishing`) | 🤖 | both say what SDD section 11 of this document says |
 | W6.4 | [ ] 🧑 Merge into `main` with the next phase pull request, and check the live site: home cord, a docs page, search, the 404, a link preview | 🧑 | the site is live at `https://tether-org-ai.github.io/tether-ai/` |
-| W6.5 | [ ] Regenerate the hero screenshot at 2× from the app's parity demo data with a fixed clock, and update `START_ROW` | 🤖 | the screenshot is sharp on a 2× screen; the cord test passes |
+| W6.5 | [ ] Regenerate the hero screenshot at 2× from the app's parity demo data with a fixed clock | 🤖 | the screenshot is sharp on a 2× screen; the cord test passes |

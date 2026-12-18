@@ -1,14 +1,11 @@
 import png from "../assets/screens/sessions.png";
 import webp from "../assets/screens/sessions.webp";
 
-/** Where the screen's first row sits, as a share of the image's height: the cord starts there. */
-export const START_ROW = 0.434;
-
 export function SessionsScreen({ startRef }: { startRef?: (element: HTMLElement | null) => void }) {
   return (
-    <figure className="relative z-2 m-0 ml-11">
-      {/* No overflow clipping: the start node sticks out to the left of the picture. */}
-      <div className="rounded-[18px] border border-track bg-surface">
+    <figure className="relative z-2 mx-auto flex w-full max-w-[880px] flex-col gap-4">
+      {/* No overflow clipping: the start node sits on the lower edge of the frame, and the cord leaves from there. */}
+      <div className="relative rounded-[18px] border border-track bg-surface">
         <div
           aria-hidden="true"
           className="flex h-11 items-center gap-2 rounded-t-[17px] border-b border-line bg-[#ebeef2] px-4"
@@ -31,17 +28,14 @@ export function SessionsScreen({ startRef }: { startRef?: (element: HTMLElement 
               className="block h-auto w-full rounded-b-[17px]"
             />
           </picture>
-          {/* The start node, level with the first row, tied to the screen. */}
-          <div aria-hidden="true" style={{ top: `${START_ROW * 100}%` }} className="pointer-events-none absolute -left-11 h-1 w-11 -translate-y-1/2 bg-ink" />
-          <div
-            ref={startRef}
-            aria-hidden="true"
-            style={{ top: `${START_ROW * 100}%` }}
-            className="pointer-events-none absolute -left-[62px] size-[26px] -translate-y-1/2 rounded-full bg-blue"
-          />
         </div>
+        <div
+          ref={startRef}
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 left-1/2 size-[26px] -translate-x-1/2 translate-y-1/2 rounded-full bg-blue"
+        />
       </div>
-      <figcaption className="mt-4 text-sm text-quiet min-[861px]:text-right">
+      <figcaption className="order-first text-sm text-quiet min-[861px]:order-last min-[861px]:max-w-[calc(50%-32px)]">
         Every conversation on your computer in one list, whichever agent and account it came from.
       </figcaption>
     </figure>

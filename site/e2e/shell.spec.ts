@@ -22,7 +22,7 @@ test("nothing is loaded from another origin, and the fonts load", async ({ page 
   page.on("request", (request) => requests.push(request.url()));
   await page.goto("");
   await page.waitForLoadState("networkidle");
-  expect(requests.filter((url) => !url.startsWith("http://127.0.0.1:4399/") && !url.startsWith("data:"))).toEqual([]);
+  expect(requests.filter((url) => !url.startsWith(`http://127.0.0.1:${process.env.E2E_PORT ?? "4399"}/`) && !url.startsWith("data:"))).toEqual([]);
   expect(await page.evaluate(() => document.fonts.ready.then(() => document.fonts.check('600 20px "IBM Plex Sans Condensed"')))).toBe(true);
   expect(requests.some((url) => url.endsWith(".woff2"))).toBe(true);
 });

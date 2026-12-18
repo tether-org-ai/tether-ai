@@ -1,5 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const port = process.env.E2E_PORT ?? "4399";
+
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
@@ -7,11 +9,11 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 2 : undefined,
   reporter: "list",
-  use: { baseURL: "http://127.0.0.1:4399/tether-ai/" },
+  use: { baseURL: `http://127.0.0.1:${port}/tether-ai/` },
   projects: [{ name: "chrome", use: { ...devices["Desktop Chrome"], channel: "chrome", viewport: { width: 1440, height: 900 } } }],
   webServer: {
-    command: "node scripts/serve-dist.mjs dist 4399",
-    url: "http://127.0.0.1:4399/tether-ai/",
+    command: `node scripts/serve-dist.mjs dist ${port}`,
+    url: `http://127.0.0.1:${port}/tether-ai/`,
     reuseExistingServer: false,
   },
 });
