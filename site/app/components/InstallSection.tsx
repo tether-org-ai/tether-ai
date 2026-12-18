@@ -14,17 +14,19 @@ export function InstallSection() {
 
   return (
     <section id="install" aria-labelledby="install-title" className="relative z-2 mx-auto max-w-[1200px] px-5 pb-32 md:px-10">
-      <div className="mx-auto flex max-w-[760px] flex-col items-center gap-5 text-center">
-        <h2 id="install-title" className="m-0 text-[clamp(36px,5vw,56px)] leading-none">Install Tether.ai</h2>
-        <p className="m-0 max-w-[540px] text-lg leading-relaxed text-body">
-          One command starts it on your own machine and opens it in your browser. Nothing is sent anywhere.
-        </p>
-        <div className="mt-2 flex flex-wrap justify-center gap-3">
+      <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between md:gap-10">
+        <div className="flex max-w-[560px] flex-col gap-4">
+          <h2 id="install-title" className="m-0 text-[clamp(36px,4.5vw,52px)] leading-none">Install Tether.ai</h2>
+          <p className="m-0 text-lg leading-relaxed text-body">
+            One command starts it on your own machine and opens it in your browser. Nothing is sent anywhere.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3">
           <Tabs label="Install with" tabs={METHODS} value={method} onChange={setMethod} prefix="method" controls={`install-${method}-${system}`} />
           <Tabs label="Your system" tabs={SYSTEMS} value={system} onChange={setSystem} prefix="system" controls={`install-${method}-${system}`} />
         </div>
       </div>
-      <div className="mx-auto mt-8 max-w-[760px]">
+      <div className="mt-8">
         {METHODS.flatMap((m) =>
           SYSTEMS.map((s) => (
             <div
@@ -50,7 +52,7 @@ export function InstallSection() {
             </div>
           )),
         )}
-        <p className="mx-auto mt-7 mb-0 max-w-[620px] text-center text-[15px] leading-relaxed text-quiet">
+        <p className="m-0 mt-6 max-w-[620px] text-[15px] leading-relaxed text-quiet">
           Free and open source under the <a href={LICENSE} className="text-focus underline underline-offset-2">MIT license</a>. More ways to install, and what to do
           next, are in the <Link to={href("install")} className="text-focus underline underline-offset-2">install guide</Link>.
         </p>
