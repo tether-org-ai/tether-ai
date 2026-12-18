@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Aside } from "../components/extensions/aside";
 import { FileTree } from "../components/extensions/file-tree";
 import { MatrixTable } from "../components/extensions/matrix-table";
+import { SkillActions } from "../components/extensions/skill-actions";
 import { Legend, SKILL_WORDS } from "../components/extensions/state-cell";
 import { Page } from "../components/shell/page";
 import { Markdown } from "../components/sessions/markdown";
@@ -91,14 +92,10 @@ function SkillAside({ matrix, name, place }: { matrix: Matrix; name: string; pla
             <Button variant="primary" releaseTwo className="h-auto min-h-10 py-2 whitespace-normal">
               Make all copies match {targetName(chosen.column)}
             </Button>
-            <div className="flex gap-2">
-              <Button releaseTwo className="flex-1">
-                Compare copies
-              </Button>
-              <Button variant="danger" releaseTwo className="flex-1">
-                Remove
-              </Button>
-            </div>
+            <Button releaseTwo>Compare copies</Button>
+            {key !== null && s !== undefined && (
+              <SkillActions skillKey={key} name={name} profileId={s.profile_id} matrix={matrix} />
+            )}
           </div>
           {s !== undefined && parts !== null && (
             <details className="text-[13px]">

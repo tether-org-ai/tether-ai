@@ -99,3 +99,21 @@ def test_edit_changes_only_the_keys_given(home: Path) -> None:
 
 def test_edit_with_bad_json_is_a_usage_error(home: Path) -> None:
     assert runner.invoke(cli, ["mcp", "edit", "files", "--server", "{nope", "--yes"]).exit_code == 2
+
+
+def test_skills_copy_and_delete(home: Path) -> None:
+    skill = home / ".claude" / "skills" / "review"
+    skill.mkdir(parents=True)
+    (skill / "SKILL.md").write_text("---\nname: review\ndescription: d\nallowed-tools: Read\n---\nbody\n")
+
+    dry = runner.invoke(cli, ["skills", "copy", "review", "--to", "codex", "--dry-run"])
+    assert dry.exit_code == 0, dry.output
+    assert "does not read `allowed-tools`" in dry.output
+    assert not (home / ".codex" / "skills").exists()
+
+    done = runner.invoke(cli, ["skills", "copy", "review", "--to", "codex", "--link", "--yes"])
+    assert done.exit_code == 0, done.output
+    assert (home / ".codex" / "skills" / "review").is_symlink()
+
+    gone = runner.invoke(cli, ["skills", "delete", "review", "--yes"])
+    assert gone.exit_code == 1  # the name is in two places now: it must be told which

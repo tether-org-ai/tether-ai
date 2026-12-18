@@ -85,6 +85,18 @@ def config_sources(profile: Profile) -> list[Path]:
     return [profile.root / "config.toml", profile.root / "skills"]
 
 
+# --- writing skills ------------------------------------------------------------------------------
+
+SKILL_FIELDS = frozenset({"name", "description", "license", "metadata"})
+"""Front-matter fields Codex reads. `allowed-tools`, `model` and the other Claude Code ones mean nothing to it."""
+
+
+def skills_dir(profile: Profile, scope: str, project: Path | None) -> Path | None:
+    if scope == "global":
+        return profile.root / "skills"
+    return project / ".agents" / "skills" if project is not None else None
+
+
 # --- writing MCP ---------------------------------------------------------------------------------
 
 TRANSPORTS = frozenset({"stdio"})

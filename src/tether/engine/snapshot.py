@@ -5,6 +5,7 @@ One folder per operation: `manifest.json` and private copies of the files under 
 
 import contextlib
 import hashlib
+import os
 import shutil
 import sqlite3
 from collections.abc import Sequence
@@ -38,6 +39,9 @@ class SnapshotEntry(Model):
     mtime_ns: int | None = None
     blob: str | None = None
     link_target: str | None = None
+    whole: bool = False
+    """For a folder a delete took whole: every path inside it is in the manifest, so anything else found there
+    when the change is undone was put there by the write (a copy that replaced it) and goes."""
 
 
 class Manifest(Model):
@@ -110,6 +114,7 @@ class SnapshotStore:
                     _put_back(entry, folder)
                 except (OSError, sqlite3.Error):
                     failed.append(str(entry.path))
+        failed += _clear_strays(manifest)
         failed += [str(e.path) for e in manifest.entries if str(e.path) not in failed and not _is_back(e)]
         if failed:
             raise SnapshotError(f"could not restore {', '.join(failed)}")
@@ -151,6 +156,7 @@ class SnapshotStore:
             path = written_path(action)
             if action.kind == "delete" and path.is_dir() and not path.is_symlink():
                 add(path, "folder")
+                entries[path] = entries[path].model_copy(update={"whole": True})
                 for inner in walk(path):
                     add(inner, "file")
             else:
@@ -230,6 +236,24 @@ def _unmake(entry: SnapshotEntry) -> None:
     elif entry.path.is_dir():
         with contextlib.suppress(OSError):  # someone else put a file in it: it stays
             entry.path.rmdir()
+
+
+def _clear_strays(manifest: Manifest) -> list[str]:
+    """Remove what a write put inside a folder that was taken whole, so that the folder comes back as it was."""
+    known = {entry.path for entry in manifest.entries}
+    failed: list[str] = []
+    for entry in manifest.entries:
+        if not entry.whole or not entry.path.is_dir() or entry.path.is_symlink():
+            continue
+        for current, dirs, names in os.walk(entry.path, topdown=False, followlinks=False):
+            for name in (*names, *dirs):
+                stray = Path(current) / name
+                if stray not in known:
+                    try:
+                        remove(stray)
+                    except OSError:
+                        failed.append(str(stray))
+    return failed
 
 
 def _put_back(entry: SnapshotEntry, folder: Path) -> None:

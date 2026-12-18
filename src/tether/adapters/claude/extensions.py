@@ -131,6 +131,37 @@ def config_sources(profile: Profile, home: Path, desktop_data: Path) -> list[Pat
     return [claude_json_path(profile.root, home), profile.root / "skills"]
 
 
+# --- writing skills ------------------------------------------------------------------------------
+
+SKILL_FIELDS = frozenset(
+    {
+        "name",
+        "description",
+        "allowed-tools",
+        "model",
+        "license",
+        "metadata",
+        "version",
+        "argument-hint",
+        "disable-model-invocation",
+        "user-invocable",
+        "context",
+        "agent",
+        "hooks",
+    }
+)
+"""Front-matter fields Claude Code reads. Anything else is ignored by it (to be checked against a newer release)."""
+
+
+def skills_dir(profile: Profile, scope: str, project: Path | None) -> Path | None:
+    """The folder that holds skills of a scope, or None when this profile has none (a Desktop account)."""
+    if profile.kind != "config-dir":
+        return None
+    if scope == "global":
+        return profile.root / "skills"
+    return project / ".claude" / "skills" if project is not None else None
+
+
 # --- writing MCP ---------------------------------------------------------------------------------
 
 TRANSPORTS = frozenset({"stdio", "http", "sse"})

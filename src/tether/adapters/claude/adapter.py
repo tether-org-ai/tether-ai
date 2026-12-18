@@ -191,6 +191,10 @@ class Adapter:
         return extensions.read_mcp(profile, self.home, data_dir, self.id, self.mcp_key)
 
     mcp_transports = extensions.TRANSPORTS
+    skill_fields = extensions.SKILL_FIELDS
+
+    def skills_dir(self, profile: Profile, scope: str, project: Path | None) -> Path | None:
+        return extensions.skills_dir(profile, scope, project)
 
     def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
         """The file changes that set or delete servers in this profile's config (FR-MCP-04 to 08)."""

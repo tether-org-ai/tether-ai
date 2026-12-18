@@ -25,7 +25,7 @@ from tether.engine.journal import Journal, new_id
 from tether.engine.snapshot import SnapshotStore
 from tether.index.repo import Repo
 from tether.infra.logs import get_logger
-from tether.services import mcp_plans, session_plans
+from tether.services import mcp_plans, session_plans, skill_plans
 from tether.services.jobs import Job, JobContext
 
 if TYPE_CHECKING:
@@ -82,6 +82,7 @@ class WriteService:
         self.builders: dict[str, PlanBuilder] = {}
         session_plans.register(self.builders)
         mcp_plans.register(self.builders)
+        skill_plans.register(self.builders)
         self._plans: dict[str, WritePlan] = {}
         self._lock = threading.Lock()
 

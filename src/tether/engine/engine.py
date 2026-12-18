@@ -215,13 +215,14 @@ class Engine:
 def _not_as_planned(actions: Sequence[FileAction]) -> list[str]:
     """What is on disk after the actions, against what each one set out to do."""
     problems: list[str] = []
-    for action in actions:
+    for index, action in enumerate(actions):
         path = written_path(action)
         match action.kind:
             case "create" | "replace":
                 ok = state_of(path) == action.content_hash
             case "delete":
-                ok = state_of(action.path) == ABSENT
+                put_back = any(later.path == action.path and later.kind != "delete" for later in actions[index + 1 :])
+                ok = put_back or state_of(action.path) == ABSENT
             case "mkdir" | "copytree":
                 ok = path.is_dir()
             case "symlink":

@@ -135,6 +135,17 @@ class McpWriter(Protocol):
         ...
 
 
+@runtime_checkable
+class SkillWriter(Protocol):
+    """An adapter that says where its skills live and which front-matter fields it reads (FR-SKL-04, FR-SKL-05)."""
+
+    skill_fields: frozenset[str]
+
+    def skills_dir(self, profile: Profile, scope: str, project: Path | None) -> Path | None:
+        """The folder holding skills of this scope, or None when the profile has none."""
+        ...
+
+
 def live_status_of(
     adapter: AgentAdapter,
     profile: Profile,

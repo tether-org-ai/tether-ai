@@ -45,7 +45,13 @@ def check_plan(
     outside = [a.path for a in plan.actions if not (_inside(_real_path(a), allowed) or _real_path(a) in single)]
     if outside:
         raise PlanRefused("PATH_NOT_ALLOWED", "The plan writes outside the folders Tether.ai may change.", outside)
-    changed = [a.path for a in plan.actions if _changed_since_planned(a)]
+    changed: list[Path] = []
+    cleared: set[Path] = set()
+    for action in plan.actions:
+        if _changed_since_planned(action, cleared):
+            changed.append(action.path)
+        if action.kind == "delete":
+            cleared.add(action.path)
     if changed:
         raise PlanRefused("HASH_CONFLICT", "A file changed after the plan was built. Build it again.", changed)
 
@@ -61,10 +67,13 @@ def _inside(path: Path, roots: Sequence[Path]) -> bool:
     return path.name not in ("", "..", ".") and any(path != root and path.is_relative_to(root) for root in roots)
 
 
-def _changed_since_planned(action: FileAction) -> bool:
+def _changed_since_planned(action: FileAction, cleared: set[Path]) -> bool:
+    """`cleared`: paths an earlier action of the plan deletes. Putting something there is how a replace is made."""
     if action.kind == "sqlite":
         return False  # a database changes all the time; its statements run in one transaction
     current = state_of(written_path(action))
     if action.kind in _MAKES_ITS_PATH:
+        if action.path in cleared:
+            return False
         return current != ABSENT and not (action.kind == "mkdir" and Path(action.path).is_dir())
     return current != action.expected_hash

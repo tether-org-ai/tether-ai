@@ -128,3 +128,17 @@ def test_a_single_file_named_as_allowed_is_allowed_and_its_neighbours_are_not(ro
     check(plan_of(create(state)), root, files=[state])
     assert refused(plan_of(create(tmp_path / ".other.json")), root, files=[state]).code == "PATH_NOT_ALLOWED"
     assert refused(plan_of(create(state)), root).code == "PATH_NOT_ALLOWED"
+
+
+def test_a_folder_is_planned_over_one_the_plan_deletes_first(root: Path) -> None:
+    target = root / "skills" / "review"
+    target.mkdir(parents=True)
+    (target / "SKILL.md").write_text("old")
+    state = state_of(target)
+    source = root / "elsewhere"
+    source.mkdir()
+    delete = FileAction(kind="delete", path=target, expected_hash=state)
+    copy = FileAction(kind="copytree", path=target, target=source)
+
+    check(plan_of(delete, copy), root)
+    assert refused(plan_of(copy), root).code == "HASH_CONFLICT"

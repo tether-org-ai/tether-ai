@@ -1,4 +1,5 @@
-"""`tether mcp copy|delete|enable|disable|edit`: the MCP commands that change files (SDD 12.1, FR-MCP-04 to 08).
+"""`tether mcp copy|delete|enable|disable|edit` and `tether skills copy|delete`: the commands that change files
+(SDD 12.1, FR-MCP-04 to 08, FR-SKL-04 to 06).
 
 Each builds a plan and hands it to `run_plan`, so the preview (secrets masked), the question, `--dry-run` and `--json`
 work as they do for sessions."""
@@ -9,7 +10,7 @@ from typing import Annotated
 import typer
 
 from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan
-from tether.cli.extensions import entry_key, mcp_app
+from tether.cli.extensions import Table, entry_key, mcp_app, skills_app
 from tether.cli.output import EXIT_USAGE, JsonOption, fail
 from tether.cli.sessions import NoScan
 from tether.cli.world import refresh_index
@@ -19,9 +20,9 @@ from tether.services.container import Services
 Names = Annotated[list[str], typer.Argument(help="A server's name or key (`tether mcp list` shows them).")]
 
 
-def _keys(services: Services, names: list[str]) -> list[str]:
+def _keys(services: Services, names: list[str], table: Table = "mcp_entries") -> list[str]:
     with services.index() as conn:
-        return [entry_key(conn, "mcp_entries", name) for name in names]
+        return [entry_key(conn, table, name) for name in names]
 
 
 def _build(services: Services, kind: str, params: dict[str, object], yes: bool, dry_run: bool, as_json: bool) -> None:
@@ -122,3 +123,46 @@ def edit(
     refresh_index(services)
     (key,) = _keys(services, [name])
     _build(services, "mcp_edit", {"key": key, "server": changes}, yes, dry_run, as_json)
+
+
+SkillNames = Annotated[list[str], typer.Argument(help="A skill's name or key (`tether skills list` shows them).")]
+
+
+@skills_app.command("copy")
+def skills_copy(
+    names: SkillNames,
+    to: Annotated[list[str], typer.Option("--to", help="An agent or profile to copy to (repeat for several).")],
+    scope: Annotated[str, typer.Option("--scope", help="global or project.")] = "global",
+    project: Annotated[str | None, typer.Option("--project", help="The project folder, for project scope.")] = None,
+    link: Annotated[bool, typer.Option("--link", help="Make a symlink to the original instead of a copy.")] = False,
+    overwrite: Annotated[bool, typer.Option("--overwrite", help="Replace a skill of the same folder name.")] = False,
+    yes: Yes = False,
+    dry_run: DryRun = False,
+    as_json: JsonOption = False,
+    no_scan: NoScan = False,
+) -> None:
+    """Copy skills to other agents, as a real copy or a link. Front-matter the target ignores is named."""
+    services = ready_services()
+    require_writes(services)
+    if not no_scan:
+        refresh_index(services)
+    targets = [{"profile_id": _profile(services, t), "scope": scope, "project": project} for t in to]
+    params = {
+        "keys": _keys(services, names, "skills"),
+        "targets": targets,
+        "mode": "symlink" if link else "copy",
+        "overwrite": overwrite,
+    }
+    _build(services, "skill_copy", params, yes, dry_run, as_json)
+
+
+@skills_app.command("delete")
+def skills_delete(
+    names: SkillNames, yes: Yes = False, dry_run: DryRun = False, as_json: JsonOption = False, no_scan: NoScan = False
+) -> None:
+    """Delete skills. A skill that is a link is only unlinked. `tether undo` puts them back."""
+    services = ready_services()
+    require_writes(services)
+    if not no_scan:
+        refresh_index(services)
+    _build(services, "skill_delete", {"keys": _keys(services, names, "skills")}, yes, dry_run, as_json)

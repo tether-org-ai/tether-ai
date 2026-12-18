@@ -67,7 +67,7 @@ const DETAIL = {
   skill_md: "---\nname: review\ndescription: Reviews a change.\n---\n# Review\n\nRead the **diff** first.",
 };
 
-function server(routes: Record<string, (request: Request) => Response> = {}) {
+function server(routes: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
   const asked: string[] = [];
   stubApi({
     "/api/auth/status": () => authStatus(false, "yasser"),
@@ -207,15 +207,98 @@ describe("a skill picked in the matrix", () => {
     expect(await screen.findByText("The Claude · global copy differs from the others.")).toBeInTheDocument();
   });
 
-  it("has the actions of the design, disabled until release 2", async () => {
+  it("has the actions of the design, the ones that change files off with the reason until changes are on", async () => {
     server();
     renderApp("/skills/review?place=c1");
     const aside = await screen.findByRole("complementary", { name: "Selected skill" });
-    for (const name of ["Make all copies match Claude · global", "Compare copies", "Remove"]) {
+    for (const name of ["Make all copies match Claude · global", "Compare copies"]) {
       const button = within(aside).getByRole("button", { name });
       expect(button).toBeDisabled();
       expect(button).toHaveAttribute("title", "Comes in release 2");
     }
+    const remove = await within(aside).findByRole("button", { name: "Remove" });
+    expect(remove).toBeDisabled();
+    expect(remove).toHaveAttribute("title", "Changing skills is not switched on yet");
+  });
+
+  it("removes a skill after a preview and offers Undo", async () => {
+    const calls: string[] = [];
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "POST /api/plans/skill_delete": async (request) => {
+        calls.push(JSON.stringify(await request.json()));
+        return json({
+          id: "p1",
+          kind: "skill_delete",
+          title: "Delete review",
+          preview: [
+            {
+              path: "/home/me/.claude/skills/review",
+              change: "delete",
+              summary: "Delete the skill review",
+              diff: null,
+            },
+          ],
+          warnings: [],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+      "POST /api/plans/p1/apply": () => json({ job_id: "j1" }, 202),
+      "/api/jobs/j1": () =>
+        json({ id: "j1", status: "done", result: { operation_id: "op-1" }, error: null, error_code: null }),
+    });
+    renderApp("/skills/review?place=c1");
+    const remove = await screen.findByRole("button", { name: "Remove" });
+    await waitFor(() => {
+      expect(remove).toBeEnabled();
+    });
+    await userEvent.click(remove);
+    const dialog = await screen.findByRole("dialog", { name: "Delete review" });
+    expect(calls).toEqual(['{"keys":["k-review-1"]}']);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(await screen.findByText("Skill removed")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+  });
+
+  it("copies to the places chosen, as a link when asked", async () => {
+    const calls: string[] = [];
+    const withProfiles = {
+      ...MATRIX,
+      columns: MATRIX.columns.map((c, i) => ({ ...c, profile_ids: [`prof-${String(i)}`] })),
+    };
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "/api/skills": () => json(withProfiles),
+      "/api/skills/k-review-1": () => json({ ...DETAIL, profile_id: "prof-0" }),
+      "POST /api/plans/skill_copy": async (request) => {
+        calls.push(JSON.stringify(await request.json()));
+        return json({
+          id: "p2",
+          kind: "skill_copy",
+          title: "Copy review",
+          preview: [{ path: "/home/me/.codex/skills/review", change: "create", summary: "A link", diff: null }],
+          warnings: ["“review”: Codex does not read `allowed-tools`."],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+    });
+    renderApp("/skills/review?place=c1");
+    await waitFor(async () => {
+      expect(await screen.findByRole("button", { name: "Copy to…" })).toBeEnabled();
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Copy to…" }));
+    const choose = await screen.findByRole("dialog", { name: "Copy review" });
+    expect(within(choose).getByRole("button", { name: "Preview" })).toBeDisabled();
+    expect(within(choose).queryByRole("checkbox", { name: "Claude · global" })).not.toBeInTheDocument();
+    await userEvent.click(within(choose).getByRole("checkbox", { name: "Codex · global" }));
+    await userEvent.click(within(choose).getByRole("checkbox", { name: "Link to the original instead of copying it" }));
+    await userEvent.click(within(choose).getByRole("button", { name: "Preview" }));
+    expect(await screen.findByText(/does not read `allowed-tools`/)).toBeInTheDocument();
+    expect(JSON.parse(calls[0] ?? "{}") as object).toMatchObject({
+      keys: ["k-review-1"],
+      mode: "symlink",
+      targets: [{ profile_id: "prof-1", scope: "global" }],
+    });
   });
 
   it("still shows the SKILL.md rendered, with its front matter apart, under the actions", async () => {
