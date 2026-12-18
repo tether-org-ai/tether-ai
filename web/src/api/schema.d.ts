@@ -330,6 +330,64 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Packages */
+        get: operations["list_packages_api_packages_get"];
+        put?: never;
+        /**
+         * Upload
+         * @description Open a package: the file is the body of the request. It is checked, then unpacked into the inbox.
+         */
+        post: operations["upload_api_packages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/packages/{package_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Package */
+        get: operations["get_package_api_packages__package_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/packages/{package_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Package Messages
+         * @description The session in the package, read-only, as the viewer draws any session.
+         */
+        get: operations["package_messages_api_packages__package_id__messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plans/{kind}": {
         parameters: {
             query?: never;
@@ -949,6 +1007,55 @@ export interface components {
             /** Undoable */
             undoable: boolean;
         };
+        /** PackageManifest */
+        PackageManifest: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Cwd */
+            cwd?: string | null;
+            /** Files */
+            files: {
+                [key: string]: string;
+            };
+            /**
+             * Format
+             * @default 1
+             * @constant
+             */
+            format: 1;
+            /** Note */
+            note?: string | null;
+            /** Package Id */
+            package_id: string;
+            /**
+             * Redactions
+             * @default 0
+             */
+            redactions: number;
+            repo?: components["schemas"]["RepoInfo"] | null;
+            /**
+             * Shared At
+             * Format: date-time
+             */
+            shared_at: string;
+            /** Shared By */
+            shared_by: string;
+            source: components["schemas"]["UIRSource"];
+            /** Title */
+            title?: string | null;
+            /** Uir Version */
+            uir_version: string;
+        };
+        /** PackageOut */
+        PackageOut: {
+            manifest: components["schemas"]["PackageManifest"];
+            /** Opened At */
+            opened_at: string | null;
+            /** Title */
+            title: string | null;
+        };
         /**
          * ParsedQuery
          * @description How the server read the query, so the screen can show its filters as chips and rebuild the query without one.
@@ -1132,7 +1239,7 @@ export interface components {
              * Where
              * @enum {string}
              */
-            where: "text" | "tool input" | "tool output" | "thinking";
+            where: "text" | "tool input" | "tool output" | "thinking" | "record";
         };
         /** Segment */
         Segment: {
@@ -1305,6 +1412,8 @@ export interface components {
             cwd: string | null;
             /** Hits */
             hits: components["schemas"]["SecretHit"][];
+            /** Media */
+            media: string[];
             repo: components["schemas"]["RepoInfo"] | null;
             /** Shared By */
             shared_by: string;
@@ -1460,6 +1569,17 @@ export interface components {
             path: string;
             /** Size */
             size: number | null;
+        };
+        /** UIRSource */
+        UIRSource: {
+            /** Agent */
+            agent: ("claude" | "codex" | "opencode" | "cursor" | "cursor-cli" | "antigravity" | "antigravity-cli" | "copilot-cli" | "copilot" | "gemini-cli") | string;
+            /** Agent Version */
+            agent_version?: string | null;
+            /** Native Id */
+            native_id: string;
+            /** Paths */
+            paths?: string[];
         };
         /** UndoIn */
         UndoIn: {
@@ -1996,6 +2116,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["JobStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_packages_api_packages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageOut"][];
+                };
+            };
+        };
+    };
+    upload_api_packages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageOut"];
+                };
+            };
+        };
+    };
+    get_package_api_packages__package_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    package_messages_api_packages__package_id__messages_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePage"];
                 };
             };
             /** @description Validation Error */

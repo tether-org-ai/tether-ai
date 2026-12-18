@@ -8,7 +8,20 @@ from pathlib import Path
 from fastapi import FastAPI
 
 from tether import __version__
-from tether.api import accounts, errors, events, extensions, launch, plans, search, security, sessions, sharing, system
+from tether.api import (
+    accounts,
+    errors,
+    events,
+    extensions,
+    launch,
+    packages,
+    plans,
+    search,
+    security,
+    sessions,
+    sharing,
+    system,
+)
 from tether.api import auth as auth_routes
 from tether.api.request_id import RequestIdMiddleware
 from tether.api.web import PACKAGED_WEB_DIST, mount_web_app
@@ -111,6 +124,8 @@ def create_app(
     app.include_router(accounts.router, prefix="/api")
     app.include_router(sharing.router, prefix="/api")
     app.include_router(sharing.downloads, prefix="/api")
+    app.include_router(packages.router, prefix="/api")
+    app.include_router(packages.uploads, prefix="/api")
     app.include_router(plans.writes, prefix="/api")
     app.include_router(plans.reads, prefix="/api")
     app.include_router(events.router, prefix="/api")

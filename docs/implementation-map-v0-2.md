@@ -145,7 +145,7 @@ Needs the tool call records of 10.1.
 SDD 9.5; FR-SHR-01 to 07.
 
 - [x] 17.1 Package writer, repository info, secret check. `GET /api/sessions/{key}/share/check`, `POST /api/sessions/{key}/share` and `tether share`. A key planted in a session is listed masked and is in no file of the package once hidden (AC-14 on the backend; the dialog comes with 17.4). The package keeps every native record with its line, so a same-agent import can write them back in order.
-- 17.2 Package reader with archive safety checks, read before adding.
+- [x] 17.2 Package reader with archive safety checks, read before adding. `POST /api/packages` (the file as the body), `GET /api/packages`, `/api/packages/{id}` and `/messages`. Refused with the reason: a file that is not a zip, over the size limit or expanding like a bomb, an entry outside its folder, a link, a name Tether.ai does not know, a file the manifest does not list or that changed since, and a manifest that does not come first. Opening writes only to the inbox. The viewer screen for it comes with 17.4.
 - 17.3 Find the local clone; path rewriting.
 - 17.4 Add to an agent, the "Shared by" label and filter, share dialog and package screen. Done when AC-13 and AC-14 pass.
 

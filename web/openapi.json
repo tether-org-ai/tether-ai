@@ -1219,6 +1219,147 @@
         "title": "OperationOut",
         "type": "object"
       },
+      "PackageManifest": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "object"
+          },
+          "format": {
+            "const": 1,
+            "default": 1,
+            "title": "Format",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "package_id": {
+            "title": "Package Id",
+            "type": "string"
+          },
+          "redactions": {
+            "default": 0,
+            "title": "Redactions",
+            "type": "integer"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared_at": {
+            "format": "date-time",
+            "title": "Shared At",
+            "type": "string"
+          },
+          "shared_by": {
+            "title": "Shared By",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/UIRSource"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "uir_version": {
+            "title": "Uir Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uir_version",
+          "package_id",
+          "shared_by",
+          "shared_at",
+          "source",
+          "counts",
+          "files"
+        ],
+        "title": "PackageManifest",
+        "type": "object"
+      },
+      "PackageOut": {
+        "properties": {
+          "manifest": {
+            "$ref": "#/components/schemas/PackageManifest"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "manifest",
+          "title",
+          "opened_at"
+        ],
+        "title": "PackageOut",
+        "type": "object"
+      },
       "ParsedQuery": {
         "description": "How the server read the query, so the screen can show its filters as chips and rebuild the query without one.",
         "properties": {
@@ -1714,7 +1855,8 @@
               "text",
               "tool input",
               "tool output",
-              "thinking"
+              "thinking",
+              "record"
             ],
             "title": "Where",
             "type": "string"
@@ -2267,6 +2409,13 @@
             "title": "Hits",
             "type": "array"
           },
+          "media": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Media",
+            "type": "array"
+          },
           "repo": {
             "anyOf": [
               {
@@ -2286,6 +2435,7 @@
           "shared_by",
           "cwd",
           "repo",
+          "media",
           "hits"
         ],
         "title": "ShareCheck",
@@ -2704,6 +2854,63 @@
           "size"
         ],
         "title": "TreeEntry",
+        "type": "object"
+      },
+      "UIRSource": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "enum": [
+                  "claude",
+                  "codex",
+                  "opencode",
+                  "cursor",
+                  "cursor-cli",
+                  "antigravity",
+                  "antigravity-cli",
+                  "copilot-cli",
+                  "copilot",
+                  "gemini-cli"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Agent"
+          },
+          "agent_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Version"
+          },
+          "native_id": {
+            "title": "Native Id",
+            "type": "string"
+          },
+          "paths": {
+            "items": {
+              "format": "path",
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "agent",
+          "native_id"
+        ],
+        "title": "UIRSource",
         "type": "object"
       },
       "UndoIn": {
@@ -3467,6 +3674,159 @@
         "summary": "Undo Operation",
         "tags": [
           "plans"
+        ]
+      }
+    },
+    "/api/packages": {
+      "get": {
+        "operationId": "list_packages_api_packages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PackageOut"
+                  },
+                  "title": "Response List Packages Api Packages Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Packages",
+        "tags": [
+          "packages"
+        ]
+      },
+      "post": {
+        "description": "Open a package: the file is the body of the request. It is checked, then unpacked into the inbox.",
+        "operationId": "upload_api_packages_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Upload",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/packages/{package_id}": {
+      "get": {
+        "operationId": "get_package_api_packages__package_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "package_id",
+            "required": true,
+            "schema": {
+              "title": "Package Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Package",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/packages/{package_id}/messages": {
+      "get": {
+        "description": "The session in the package, read-only, as the viewer draws any session.",
+        "operationId": "package_messages_api_packages__package_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "package_id",
+            "required": true,
+            "schema": {
+              "title": "Package Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Package Messages",
+        "tags": [
+          "packages"
         ]
       }
     },
