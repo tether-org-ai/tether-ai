@@ -19,6 +19,7 @@ from tether.index import db as index_db
 from tether.infra import history_db
 from tether.infra.datadir import DataDir
 from tether.infra.settings import Settings
+from tether.services import imports
 from tether.services.events import EventBus
 from tether.services.jobs import JobRunner
 from tether.services.reader import SessionReader
@@ -64,11 +65,14 @@ class Services:
 
     def new_scanner(self) -> Scanner:
         """A scanner with its own index connection. The caller closes `scanner.conn`."""
+        with self.history() as history:
+            shared = imports.shared_map(history)
         return Scanner(
             index_db.open_index(self.data.index_db),
             self.registry,
             tool_output_max_chars=self.settings.index.tool_output_max_chars,
             labels=self.settings.labels,
+            shared=shared,
         )
 
 

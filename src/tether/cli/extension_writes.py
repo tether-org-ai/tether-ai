@@ -33,10 +33,13 @@ def _build(services: Services, kind: str, params: dict[str, object], yes: bool, 
     run_plan(services, plan, yes=yes, dry_run=dry_run, as_json=as_json)
 
 
-def _profile(services: Services, text: str) -> str:
-    """A profile id, or the agent's name when it has just one profile."""
+def _profile(services: Services, text: str, kind: str | None = None) -> str:
+    """A profile id, or the agent's name when it has just one profile (of `kind`, when that is given)."""
     with services.index() as conn:
-        rows = conn.execute("SELECT id FROM profiles WHERE id = ? OR lower(agent) = lower(?)", (text, text)).fetchall()
+        rows = conn.execute(
+            "SELECT id FROM profiles WHERE (id = ? OR lower(agent) = lower(?)) AND (? IS NULL OR kind = ?)",
+            (text, text, kind, kind),
+        ).fetchall()
     if not rows:
         fail(f"No profile or agent is called {text!r}. `tether accounts list` shows the profiles.", EXIT_USAGE)
     if len(rows) > 1:
@@ -201,3 +204,28 @@ def accounts_copy(
 ) -> None:
     """Copy a Claude Desktop session to another account as its own session. The first one stays as it is."""
     _account_plan("account_copy", key, to, source, yes, dry_run, as_json)
+
+
+def import_package(
+    package: Annotated[str, typer.Argument(help="A package id, as `tether open` printed it.")],
+    to: Annotated[str, typer.Option("--to", help="The agent or profile to add the session to.")],
+    cwd: Annotated[
+        str | None, typer.Option("--cwd", help="Your folder for the repository; the sharer's by default.")
+    ] = None,
+    title: Annotated[str | None, typer.Option("--title", help="A title for the session.")] = None,
+    yes: Yes = False,
+    dry_run: DryRun = False,
+    as_json: JsonOption = False,
+    no_scan: NoScan = False,
+) -> None:
+    """Add a package's session to an agent as a new session, with the sharer's folder swapped for yours."""
+    services = ready_services()
+    require_writes(services)
+    if not no_scan:
+        refresh_index(services)
+    params: dict[str, object] = {"package": package, "target": _profile(services, to, "config-dir")}
+    if cwd:
+        params["cwd"] = cwd
+    if title:
+        params["title"] = title
+    _build(services, "import", params, yes, dry_run, as_json)

@@ -6,14 +6,14 @@ import shlex
 from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 
-from tether.adapters.claude import accounts, extensions
+from tether.adapters.claude import accounts, extensions, importer
 from tether.adapters.claude.accounts import CopyDraft
 from tether.adapters.claude.desktop import Pointer, read_pointers
 from tether.adapters.claude.fork import edit_text, fork_transcript
 from tether.adapters.claude.profiles import AGENT, desktop_data_dir, find_profiles
 from tether.adapters.claude.reader import read_transcript
 from tether.adapters.claude.sessions import claimed_pids, live_session_ids, meta_for, recently_written, transcripts
-from tether.adapters.sdk.forking import ForkDraft
+from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
 from tether.adapters.sdk.live import pid_alive
 from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.versions import run_version_command
@@ -175,6 +175,22 @@ class Adapter:
             tokens_before=forked.tokens_before,
             tokens_after=forked.tokens_after,
             notes=["Sub-agent notes and saved tool outputs of the original are not copied."],
+        )
+
+    def plan_import(
+        self, session: UIRSession, profile: Profile, cwd: str, new_id: str, title: str | None
+    ) -> ImportDraft:
+        """A new transcript for a session from a package, under `new_id` in the project folder of `cwd` (FR-SHR-04).
+        Claude Code lists it for that folder; Claude Desktop gets no pointer, as with a fork."""
+        try:
+            built = importer.rebuild(session, new_id, title)
+        except importer.CannotImport as error:
+            raise ImportRefused(str(error)) from error
+        path = importer.transcript_path(profile.root, cwd, new_id)
+        return ImportDraft(
+            native_id=new_id,
+            actions=[FileAction(kind="create", path=path, content=built.content)],
+            notes=["Sub-agent notes and saved tool outputs of the original are not part of a package."],
         )
 
     def _pointer_in(self, meta: SessionMeta, account: Profile) -> Path:

@@ -26,6 +26,19 @@ class ForkDraft:
     notes: list[str] = field(default_factory=list)
 
 
+@dataclass(frozen=True)
+class ImportDraft:
+    """The new session an adapter would write from a package."""
+
+    native_id: str
+    actions: list[FileAction]
+    notes: list[str] = field(default_factory=list)
+
+
+class ImportRefused(ValueError):
+    """The adapter cannot add this session. The message says why, for a person."""
+
+
 class UnknownSelection(ValueError):
     """Ids that name nothing in the session."""
 

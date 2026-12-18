@@ -9,7 +9,7 @@ from collections.abc import Collection, Iterator
 from pathlib import Path
 from typing import Literal, Protocol, runtime_checkable
 
-from tether.adapters.sdk.forking import ForkDraft
+from tether.adapters.sdk.forking import ForkDraft, ImportDraft
 from tether.adapters.sdk.mcp_write import McpChange
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
@@ -107,6 +107,19 @@ class SessionWriter(Protocol):
         """A new session with the same history, minus the messages in `remove` (with the calls and results that go
         with them) and with the tool outputs in `trim` replaced by a short note. The original is not touched. Raises
         `UnknownSelection` for ids that name nothing."""
+        ...
+
+
+@runtime_checkable
+class SessionImporter(Protocol):
+    """An adapter that can write a session from a package as a new native session (FR-SHR-04). Like every writer it
+    returns actions and writes nothing."""
+
+    def plan_import(
+        self, session: UIRSession, profile: Profile, cwd: str, new_id: str, title: str | None
+    ) -> ImportDraft:
+        """A new session in `profile`, for the project folder `cwd`. Raises `ImportRefused` when this agent cannot take
+        the session (it came from another agent, or it holds nothing to write)."""
         ...
 
 

@@ -788,11 +788,6 @@ export interface components {
             branch?: string | null;
             /** Command */
             command?: string | null;
-            /**
-             * Dirty
-             * @default false
-             */
-            dirty: boolean;
             /** Head */
             head?: string | null;
             /**
@@ -1366,6 +1361,10 @@ export interface components {
             profile_label: string | null;
             /** Resume Command */
             resume_command: string | null;
+            /** Shared At */
+            shared_at?: string | null;
+            /** Shared By */
+            shared_by?: string | null;
             /** Size Bytes */
             size_bytes: number;
             /** Sources */
@@ -1431,6 +1430,10 @@ export interface components {
             profile_id: string;
             /** Profile Label */
             profile_label: string | null;
+            /** Shared At */
+            shared_at?: string | null;
+            /** Shared By */
+            shared_by?: string | null;
             /** Size Bytes */
             size_bytes: number;
             /** Started In */
@@ -2466,6 +2469,8 @@ export interface operations {
                 after?: string | null;
                 /** @description Last active on or before this day */
                 before?: string | null;
+                /** @description Only sessions added from a package someone shared */
+                shared?: boolean;
                 sort?: "updated" | "created" | "messages" | "size" | "title";
                 order?: "asc" | "desc";
                 cursor?: string | null;

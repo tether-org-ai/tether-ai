@@ -97,6 +97,10 @@ class Repo:
 
     # --- sessions --------------------------------------------------------------------------------
 
+    def set_shared(self, key: str, shared_by: str | None, shared_at: str | None) -> None:
+        """Who shared the session and when, from the provenance history.db keeps (FR-SHR-06)."""
+        self.conn.execute("UPDATE sessions SET shared_by = ?, shared_at = ? WHERE key = ?", (shared_by, shared_at, key))
+
     def upsert_session(
         self,
         meta: SessionMeta,

@@ -141,3 +141,19 @@ def test_a_commit_that_is_not_a_hash_is_refused_when_the_manifest_is_read() -> N
 
     with pytest.raises(ValidationError):
         RepoInfo(remote_url="u", remote_key="k", commit="--upload-pack=touch x")
+
+
+def test_looking_at_a_clone_never_runs_a_filter_its_config_names(tmp_path: Path) -> None:
+    sharer = make_repo(tmp_path / "sharer", "https://github.com/acme/x.git")
+    shared = repo_info(sharer)
+    assert shared is not None
+    other = tmp_path / "other"
+    subprocess.run(["git", "clone", "-q", str(sharer), str(other)], check=True)  # noqa: S603, S607
+    marker = tmp_path / "filter-ran"
+    git(other, "config", "filter.x.clean", f"touch {marker}; cat")
+    (other / ".gitattributes").write_text("* filter=x\n")
+    (other / "a.txt").write_text("changed")
+
+    clones.commit_state(other, shared)
+
+    assert not marker.exists()

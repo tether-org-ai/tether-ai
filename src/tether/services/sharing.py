@@ -105,6 +105,9 @@ def repo_info(cwd: Path | None) -> RepoInfo | None:
     remote = _git(cwd, "remote", "get-url", "origin")
     if commit is None or remote is None:
         return None
+    # `status` compares files with the index, which can run the clean filters a repository's config names. It runs only
+    # here, in the folder the session itself ran in (a folder the person works in with git every day), and never in a
+    # clone found by looking around (`clones.commit_state`).
     status = _git(cwd, "status", "--porcelain")
     return RepoInfo(
         remote_url=strip_credentials(remote),

@@ -21,7 +21,7 @@ from tether.cli import (
     admin,
     changes,
     dev,
-    extension_writes,  # noqa: F401 - importing it adds its commands to the mcp group
+    extension_writes,
     extensions,
     gc,
     inspect,
@@ -29,6 +29,7 @@ from tether.cli import (
     sessions,
     sharing,
 )
+from tether.cli import packages as packages_cli
 from tether.infra.settings import load_settings
 
 DEFAULT_HOST = "127.0.0.1"
@@ -53,6 +54,8 @@ app.command("rename")(session_writes.rename)
 app.command("fork")(session_writes.fork)
 app.command("edit")(session_writes.edit)
 app.command("share")(sharing.share)
+app.command("open")(packages_cli.open_package)
+app.command("import")(extension_writes.import_package)
 app.command()(inspect.doctor)
 app.command()(inspect.init)
 app.command("list")(sessions.list_command)

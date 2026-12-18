@@ -139,6 +139,9 @@ class WritePlan(Model):
     warnings: list[str] = Field(default_factory=list)
     projects: list[Path] = Field(default_factory=list)
     """Project folders the plan may write in, besides profile roots and the data folder."""
+    provenance: dict[str, str] = Field(default_factory=dict)
+    """Facts that belong with the change once it is applied and that the agent's files cannot hold, such as the
+    package an imported session came from. The journal keeps them; they never hold file content."""
     created_at: datetime
 
     @property

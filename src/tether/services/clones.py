@@ -31,7 +31,6 @@ class CloneState(BaseModel):
     state: CommitState
     branch: str | None = None
     head: str | None = None
-    dirty: bool = False
     command: str | None = None
     """What the person could run to get to the shared commit. Tether.ai does not run it."""
 
@@ -101,13 +100,15 @@ def find_clones(repo: RepoInfo, found: dict[Path, datetime | None]) -> list[Clon
 
 
 def commit_state(folder: Path, repo: RepoInfo) -> CloneState:
-    """Whether the shared commit is in `folder` and how its checkout stands against it. Read-only."""
+    """Whether the shared commit is in `folder` and how its checkout stands against it. Read-only, and only with
+    commands that read refs and objects (`rev-parse`, `cat-file`, `merge-base`). It never runs `git status`: that
+    compares files with the index and can run the clean filters a repository's own config names, and this folder was
+    found by looking around, not chosen by the person."""
     head = _git(folder, "rev-parse", "HEAD")
     if head is None:
         return CloneState(path=folder, state="unknown")
     branch = _git(folder, "branch", "--show-current") or None
-    dirty = bool(_git(folder, "status", "--porcelain"))
-    base: dict[str, Any] = {"path": folder, "branch": branch, "head": head, "dirty": dirty}
+    base: dict[str, Any] = {"path": folder, "branch": branch, "head": head}
     if _git(folder, "cat-file", "-e", f"{repo.commit}^{{commit}}") is None:
         fetch = shlex.join(["git", "-C", str(folder), "fetch", "origin"])
         checkout = shlex.join(["git", "-C", str(folder), "checkout", repo.commit[:10]])

@@ -151,6 +151,18 @@
         "format": {
           "title": "Format",
           "type": "string"
+        },
+        "line": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Line"
         }
       },
       "required": [

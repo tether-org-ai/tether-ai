@@ -433,11 +433,6 @@
             ],
             "title": "Command"
           },
-          "dirty": {
-            "default": false,
-            "title": "Dirty",
-            "type": "boolean"
-          },
           "head": {
             "anyOf": [
               {
@@ -1638,6 +1633,7 @@
             "title": "Branch"
           },
           "commit": {
+            "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
             "title": "Commit",
             "type": "string"
           },
@@ -2180,6 +2176,29 @@
             ],
             "title": "Resume Command"
           },
+          "shared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "shared_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared By"
+          },
           "size_bytes": {
             "title": "Size Bytes",
             "type": "integer"
@@ -2395,6 +2414,29 @@
               }
             ],
             "title": "Profile Label"
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "shared_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared By"
           },
           "size_bytes": {
             "title": "Size Bytes",
@@ -4314,6 +4356,18 @@
               ],
               "description": "Last active on or before this day",
               "title": "Before"
+            }
+          },
+          {
+            "description": "Only sessions added from a package someone shared",
+            "in": "query",
+            "name": "shared",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only sessions added from a package someone shared",
+              "title": "Shared",
+              "type": "boolean"
             }
           },
           {
