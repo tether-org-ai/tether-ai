@@ -27,6 +27,12 @@ function privacyPoint(title: string, body: string) {
   );
 }
 
+const manages = [
+  ["Sessions", "The conversations your agents save. Search them, read them, and continue one in another agent."],
+  ["Skills", "Instructions an agent loads when a task needs them. Keep the same ones in every agent."],
+  ["MCP servers", "The tools an agent connects to, such as GitHub or a database. See which agent has which."],
+] as const;
+
 const h2 = "m-0 text-[clamp(40px,5vw,60px)] leading-none";
 
 export default function Home() {
@@ -102,13 +108,18 @@ export default function Home() {
       <section id="features" className="mx-auto max-w-[1200px] px-5 pt-28 pb-10 md:px-10">
         <div className="cord-row" data-side="right">
           <div className="cord-text relative z-2 flex flex-col gap-[18px] py-10">
-            <h2 className={`${h2} max-w-[480px]`}>Follow one session down the cord</h2>
-            <p className="m-0 max-w-[440px] text-lg leading-relaxed text-body">
-              Scroll, and one session passes from agent to agent. Every station on the way is something Tether.ai does for it.
-            </p>
+            <h2 id="manages-title" className={`${h2} max-w-[480px]`}>What Tether.ai manages</h2>
+            <dl className="m-0 flex max-w-[440px] flex-col gap-5">
+              {manages.map(([term, text]) => (
+                <div key={term} className="flex flex-col gap-1.5 border-t border-line pt-4">
+                  <dt className="font-sans text-[19px] font-semibold">{term}</dt>
+                  <dd className="m-0 leading-relaxed text-body">{text}</dd>
+                </div>
+              ))}
+            </dl>
           </div>
           <div className="cord-gutter">
-            <div ref={set.featuresTop} aria-hidden="true" className="cord-anchor top-1/2" />
+            <div ref={set.featuresTop} aria-hidden="true" className="cord-anchor top-1/2 max-[860px]:top-12" />
           </div>
         </div>
         {stations.map((station, i) => (

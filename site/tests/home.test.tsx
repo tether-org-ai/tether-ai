@@ -23,6 +23,12 @@ describe("home hero", () => {
     expect(screen.getByText(/puts every coding agent's conversations, skills and MCP servers in one app/)).toBeTruthy();
   });
 
+  it("explains what sessions, skills and MCP servers are before the stations", () => {
+    expect(screen.getByRole("heading", { level: 2, name: "What Tether.ai manages" })).toBeTruthy();
+    for (const term of ["Sessions", "Skills", "MCP servers"]) expect(screen.getAllByText(term).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Follow one session down the cord/)).toBeNull();
+  });
+
   it("offers the install, the docs and GitHub, and says it is MIT licensed", () => {
     expect(screen.getAllByRole("link", { name: "Install" }).some((a) => a.getAttribute("href") === "#install")).toBe(true);
     expect(screen.getAllByRole("link", { name: "Read the docs" })[0]!.getAttribute("href")).toBe("/tether-ai/docs/");
