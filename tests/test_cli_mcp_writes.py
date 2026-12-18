@@ -193,3 +193,19 @@ def test_open_then_import_adds_the_session_and_shows_who_shared_it(
     assert dry.exit_code == 0, dry.output
     assert "Dry run: nothing was changed." in dry.output
     assert runner.invoke(cli, ["open", str(home / "missing.tether")]).exit_code == 1
+
+
+def test_open_shows_a_package_note_with_escape_codes_as_visible_text(fixture_home: Callable[..., Path]) -> None:
+    from tether.domain.identity import session_key
+
+    home = fixture_home("claude/2.1.339")
+    key = session_key("claude", "claude:~/.claude", "2cd4a07e-aabd-4749-a76c-ff895fd69b29")
+    out = home / "evil.tether"
+    note = "hello \x1b]0;pwned\x07 \x1b[2J"
+    assert runner.invoke(cli, ["share", key, "-o", str(out), "--by", "Dana\x1b[31m", "--note", note]).exit_code == 0
+
+    opened = runner.invoke(cli, ["open", str(out)])
+
+    assert opened.exit_code == 0, opened.output
+    assert "\x1b" not in opened.output
+    assert "\\x1b" in opened.output

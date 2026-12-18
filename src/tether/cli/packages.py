@@ -9,7 +9,7 @@ from typing import Annotated
 
 import typer
 
-from tether.cli.output import EXIT_ERROR, JsonOption, fail, print_json, warn
+from tether.cli.output import EXIT_ERROR, JsonOption, clean, fail, print_json, warn
 from tether.cli.world import world
 from tether.services import clones, packages
 from tether.services.packages import PackageError
@@ -37,14 +37,17 @@ def open_package(
     if as_json:
         print_json({"manifest": manifest.model_dump(mode="json"), "clones": [c.model_dump(mode="json") for c in found]})
         return
-    typer.echo(f"Package {manifest.package_id}")
-    typer.echo(f"  Shared by {manifest.shared_by} on {manifest.shared_at:%Y-%m-%d %H:%M}")
-    typer.echo(f"  From {manifest.source.agent}: {manifest.title or '(untitled)'}")
+    # Every field of a package was written by someone else: a raw escape sequence in one could rewrite the terminal.
+    typer.echo(f"Package {clean(manifest.package_id, 40)}")
+    typer.echo(f"  Shared by {clean(manifest.shared_by, 200)} on {manifest.shared_at:%Y-%m-%d %H:%M}")
+    typer.echo(f"  From {clean(manifest.source.agent, 40)}: {clean(manifest.title or '(untitled)', 200)}")
     typer.echo(f"  {manifest.counts.get('messages', 0)} messages, {manifest.redactions} values hidden by the sharer")
     if manifest.note:
-        typer.echo(f"  Note: {manifest.note}")
+        typer.echo(f"  Note: {clean(manifest.note, 2000)}")
     if manifest.repo:
-        typer.echo(f"  Repository {manifest.repo.remote_key} at {manifest.repo.commit[:10]}")
+        typer.echo(f"  Repository {clean(manifest.repo.remote_key, 300)} at {clean(manifest.repo.commit[:10], 10)}")
     for clone in found:
-        typer.echo(f"  Your clone {clone.path}: {clone.state}" + (f"\n    {clone.command}" if clone.command else ""))
+        typer.echo(f"  Your clone {clean(clone.path, 500)}: {clone.state}")
+        if clone.command:
+            typer.echo(f"    {clean(clone.command, 1000)}")
     warn(f"Add it to an agent with: tether import {manifest.package_id} --to <profile> --cwd <folder>")

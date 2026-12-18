@@ -41,7 +41,16 @@ def _load(services: ServicesDep, package_id: str) -> packages.Opened:
         raise ApiError("NOT_FOUND", str(error)) from None
 
 
-@uploads.post("/packages", status_code=201)
+@uploads.post(
+    "/packages",
+    status_code=201,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/octet-stream": {"schema": {"type": "string", "format": "binary"}}},
+        }
+    },
+)
 async def upload(request: Request, services: ServicesDep) -> PackageOut:
     """Open a package: the file is the body of the request. It is checked, then unpacked into the inbox."""
     limit = services.settings.sharing.max_package_mb * 1024 * 1024

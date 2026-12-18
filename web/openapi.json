@@ -3850,6 +3850,17 @@
       "post": {
         "description": "Open a package: the file is the body of the request. It is checked, then unpacked into the inbox.",
         "operationId": "upload_api_packages_post",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "201": {
             "content": {
