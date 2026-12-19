@@ -24,7 +24,7 @@ export function SessionsScreen({ startRef }: { startRef?: (element: HTMLElement 
             <img
               src={png}
               width={1183}
-              height={717}
+              height={663}
               fetchPriority="high"
               alt={m.screenAlt}
               className="block h-auto w-full rounded-b-[17px]"

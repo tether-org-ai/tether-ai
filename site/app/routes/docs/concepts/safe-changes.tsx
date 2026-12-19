@@ -41,8 +41,9 @@ export default function SafeChanges() {
       </Section>
       <Section id="versions" title="Newer agent versions">
         <p>
-          Agent file formats change often. When an agent is newer than the versions Tether.ai was tested on, you are
-          warned in the app, in the preview and in the terminal, and you decide whether to go on.
+          Agent file formats change often, so every change is shown in a preview first and a copy is kept before it is
+          made. Tether.ai shows the version of each agent it finds, in the app and in <Code>tether doctor</Code>. It does
+          not switch changes off for a newer version.
         </p>
       </Section>
       <Section id="read-only" title="Turn changes off">

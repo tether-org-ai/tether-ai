@@ -205,7 +205,7 @@ Logos at 28 px with their names in a list drawn twice and moved by half its widt
 
 ### 6.5 The Sessions screen
 
-The hero image is the app's Sessions screen as WebP with a PNG fallback, `width` and `height` set, `fetchpriority="high"`, and alt text that says what it shows. The first version uses the screenshot the maintainer provided (1183×717, so 1×). Later it is regenerated at 2× from the app's parity demo data, with a fixed clock, so it can be refreshed when the screen changes. The start node's position on the screen (the first row) is a percentage of the image height, kept next to the image so a new screenshot updates one number.
+The hero image is the app's Sessions screen as WebP with a PNG fallback, `width` and `height` set, `fetchpriority="high"`, and alt text that says what it shows. The first version uses the screenshot the maintainer provided (1183×663 once the version banner was cut out, so 1×). Later it is regenerated at 2× from the app's parity demo data, with a fixed clock, so it can be refreshed when the screen changes. The start node's position on the screen (the first row) is a percentage of the image height, kept next to the image so a new screenshot updates one number.
 
 ## 7. Documentation pages
 
