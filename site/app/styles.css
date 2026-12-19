@@ -300,14 +300,50 @@
     left: 28px;
   }
 }
-/* The questions at the end of the page. Where there is a pointer, a box shows its question and the answer is unveiled
-   (from the top down, rising a little) while the pointer or keyboard focus is on the box; the answer keeps its space,
-   so nothing around it moves. Where there is no hover, as on a phone, every answer is simply shown. */
+/* The questions at the end of the page. Each box is small and shows its question. Where there is a pointer, the box grows
+   downwards over what is below it while the pointer or keyboard focus is on it, and the answer is unveiled inside it;
+   the slot around it never changes size, so the page does not move. The sizer is an invisible copy of the question that
+   gives the slot its height. Where there is no hover, as on a phone, every box is open and in the flow of the page. */
+.faq-slot {
+  position: relative;
+}
+.faq-sizer {
+  display: none;
+}
+.faq-sizer::before {
+  content: attr(data-q);
+}
+.faq-sizer,
+.faq-q {
+  box-sizing: border-box;
+  padding: 24px 60px 24px 26px;
+  font-family: var(--font-condensed);
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.faq-q {
+  padding-bottom: 0;
+}
 .faq-card {
+  position: relative;
+  padding-bottom: 26px;
   cursor: default;
   transition:
     border-color 0.3s,
     box-shadow 0.3s;
+}
+.faq-reveal {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.faq-answer {
+  min-height: 0;
+  overflow: hidden;
+  padding: 14px 26px 0;
+}
+.faq-cue {
+  display: none;
 }
 .faq-card:hover,
 .faq-card:focus-within {
@@ -316,16 +352,66 @@
     0 0 0 4px rgb(var(--glow-a) / calc(0.2 * var(--glow-strength))),
     0 0 36px 4px rgb(var(--glow-b) / calc(0.45 * var(--glow-strength)));
 }
-/* A small plus on a closed box says there is more; it is only shown where hovering is possible. */
-.faq-cue {
-  display: none;
-}
 @media (hover: hover) and (pointer: fine) {
+  /* Room below for the bottom boxes to grow into. */
+  .faq {
+    padding-bottom: 13.5rem;
+  }
+  .faq-sizer {
+    display: block;
+    visibility: hidden;
+  }
+  .faq-card {
+    position: absolute;
+    inset: 0 0 auto;
+    min-height: 100%;
+    padding-bottom: 0;
+    transition:
+      border-color 0.3s,
+      box-shadow 0.3s;
+  }
+  .faq-card:hover,
+  .faq-card:focus-within {
+    z-index: 3;
+  }
+  .faq-q {
+    padding-bottom: 24px;
+    transition: padding-bottom 0.4s ease;
+  }
+  .faq-reveal {
+    grid-template-rows: 0fr;
+    transition: grid-template-rows 0.4s ease;
+  }
+  .faq-answer {
+    opacity: 0;
+    transform: translateY(10px);
+    padding-top: 0;
+    transition:
+      opacity 0.35s ease,
+      transform 0.4s ease,
+      padding 0.4s ease;
+  }
+  .faq-card:hover .faq-reveal,
+  .faq-card:focus-within .faq-reveal {
+    grid-template-rows: 1fr;
+  }
+  .faq-card:hover .faq-q,
+  .faq-card:focus-within .faq-q {
+    padding-bottom: 0;
+  }
+  .faq-card:hover .faq-answer,
+  .faq-card:focus-within .faq-answer {
+    opacity: 1;
+    transform: none;
+    padding-top: 14px;
+    padding-bottom: 26px;
+  }
+  /* A small plus on a closed box says there is more. */
   .faq-cue {
     display: block;
     position: absolute;
+    top: 25px;
     right: 24px;
-    bottom: 22px;
     color: var(--c-quiet);
     transition: opacity 0.25s;
   }
@@ -333,24 +419,11 @@
   .faq-card:focus-within .faq-cue {
     opacity: 0;
   }
-  .faq-answer {
-    opacity: 0;
-    transform: translateY(14px);
-    clip-path: inset(0 0 100% 0);
-    transition:
-      opacity 0.35s ease,
-      transform 0.35s ease,
-      clip-path 0.45s ease;
-  }
-  .faq-card:hover .faq-answer,
-  .faq-card:focus-within .faq-answer {
-    opacity: 1;
-    transform: none;
-    clip-path: inset(0 0 -2px 0);
-  }
 }
 @media (prefers-reduced-motion: reduce) {
   .faq-card,
+  .faq-q,
+  .faq-reveal,
   .faq-cue,
   .faq-answer {
     transition: none;

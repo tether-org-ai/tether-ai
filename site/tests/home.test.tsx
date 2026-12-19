@@ -49,11 +49,16 @@ describe("home hero", () => {
     }
     const questions = boxes.map((box) => within(box).getByRole("heading", { level: 3 }).textContent);
     expect(questions).toEqual([
-      "Does anything leave my machine?",
-      "Can it break my agents' files?",
+      "Does it do the same thing as T3 Code?",
       "Which agents does it work with?",
+      "Does anything leave my machine?",
       "Does it cost anything?",
     ]);
+    // The first answer says what each one is, and claims nothing about what the other lacks.
+    const first = boxes[0]!.querySelector("[data-faq-answer]")!.textContent!;
+    expect(first).toMatch(/front end for running agents/);
+    expect(first).toMatch(/Tether\.ai doesn't run agents/);
+    expect(first).not.toMatch(/doesn't (do|have|offer)|lacks|no cross-agent/i);
     const install = document.getElementById("install")!;
     expect(install.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(section).getByRole("link", { name: "More answers in the docs" }).getAttribute("href")).toBe(
