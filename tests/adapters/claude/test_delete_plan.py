@@ -70,3 +70,23 @@ def test_rename_puts_a_missing_final_newline_before_the_record(fixture_home: Cal
 
     assert action.content is not None
     assert [json.loads(line) for line in action.content.splitlines()][-1]["customTitle"] == "x"
+
+
+def test_rename_gives_each_desktop_pointer_the_new_title_and_changes_nothing_else(
+    fixture_home: Callable[..., Path],
+) -> None:
+    adapter = Adapter(home=fixture_home("claude/2.1.339"), env={}, platform="linux")
+    (profile,) = [p for p in adapter.detect() if p.kind == "config-dir"]
+    meta = next(m for m in adapter.list_sessions(profile) if any(s.role == "pointer" for s in m.sources))
+    pointers = [s.path for s in meta.sources if s.role == "pointer"]
+
+    actions = adapter.plan_rename(meta, "A new name")
+
+    changed = {a.path: a for a in actions if a.path in pointers}
+    assert sorted(changed) == sorted(pointers)
+    for path, action in changed.items():
+        before, after = json.loads(path.read_text()), json.loads((action.content or b"").decode())
+        assert after.pop("title") == "A new name"
+        before.pop("title", None)
+        assert after == before
+        assert action.expected_hash is not None

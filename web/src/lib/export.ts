@@ -15,11 +15,21 @@ export function exportFileName(header: string | null, fallback: string): string 
 }
 
 /** Ask for a session's export. It is a request, not a link, so a failure is told on the page, not shown as a file. */
-export async function fetchExport(key: string, format: ExportFormat): Promise<{ blob: Blob; name: string }> {
-  const answer = await api.GET("/api/sessions/{key}/export", {
-    params: { path: { key }, query: { format } },
-    parseAs: "blob",
-  });
+export async function fetchExport(
+  key: string,
+  format: ExportFormat,
+  source: "session" | "package" = "session",
+): Promise<{ blob: Blob; name: string }> {
+  const answer =
+    source === "package"
+      ? await api.GET("/api/packages/{package_id}/export", {
+          params: { path: { package_id: key }, query: { format } },
+          parseAs: "blob",
+        })
+      : await api.GET("/api/sessions/{key}/export", {
+          params: { path: { key }, query: { format } },
+          parseAs: "blob",
+        });
   const blob = unwrap<Blob>(answer);
   return {
     blob,

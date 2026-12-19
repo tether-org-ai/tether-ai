@@ -112,3 +112,17 @@ def test_the_clone_search_finds_a_local_folder_with_the_same_remote(api_over_fix
     body = found.json()
     assert [(c["path"], c["state"]) for c in body["clones"]] == [(str(mine), "same")]
     assert body["repo"]["remote_key"] == "github.com/acme/billing"
+
+
+def test_an_opened_package_can_be_exported_like_a_session(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    package_id = api.client.post("/api/packages", content=a_package(api)).json()["manifest"]["package_id"]
+
+    markdown = api.client.get(f"/api/packages/{package_id}/export")
+    uir = api.client.get(f"/api/packages/{package_id}/export", params={"format": "uir"})
+
+    assert markdown.status_code == uir.status_code == 200
+    assert 'filename="' in markdown.headers["content-disposition"]
+    assert markdown.headers["content-disposition"].endswith('.md"')
+    assert uir.json()["messages"]
+    assert api.client.get("/api/packages/01J0000000000000000000000X/export").status_code == 404

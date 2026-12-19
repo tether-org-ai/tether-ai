@@ -101,6 +101,15 @@ export function BlockView({ block }: { block: Block }) {
   }
 }
 
+/** What the person has picked to leave out of a fork (FR-SES-09, FR-SES-10): whole messages, and tool outputs. */
+export interface PruneChoice {
+  removed: ReadonlySet<string>;
+  /** Tool call ids whose output is replaced by a short note. */
+  shortened: ReadonlySet<string>;
+  toggleRemoved: (messageId: string) => void;
+  toggleShortened: (callId: string) => void;
+}
+
 /**
  * One message of the active path as a panel: who said it and when ("You, 09:12", "Claude, 09:12"), its blocks, and a
  * marker where the conversation branched. `speaker` names the agent for an assistant message; without it the model is
@@ -112,6 +121,7 @@ export function MessageView({
   highlighted = false,
   onCopyLink,
   onEdit,
+  prune,
 }: {
   message: Message;
   speaker?: string | undefined;
@@ -119,6 +129,8 @@ export function MessageView({
   onCopyLink?: ((messageId: string) => void) | undefined;
   /** Change this message's words. Only offered for a message that has text, and when changes are allowed. */
   onEdit?: ((message: Message) => void) | undefined;
+  /** While choosing what to leave out of a fork: a box on the message, and one on each tool output. */
+  prune?: PruneChoice | undefined;
 }) {
   const label = message.role === "assistant" && speaker !== undefined ? speaker : roleLabel(message);
   const clock = message.timestamp === null ? "" : formatClock(message.timestamp);
@@ -130,9 +142,22 @@ export function MessageView({
       className={cn(
         "flex flex-col gap-2.5 rounded-panel border border-line bg-surface p-4",
         highlighted && "ring-2 ring-focus",
+        prune?.removed.has(message.id) && "opacity-50",
       )}
     >
       <header className="-mb-1.5 flex items-center gap-2 text-label text-quiet">
+        {prune !== undefined && (
+          <label className="flex items-center gap-1 text-ink">
+            <input
+              type="checkbox"
+              checked={prune.removed.has(message.id)}
+              onChange={() => {
+                prune.toggleRemoved(message.id);
+              }}
+            />
+            Remove
+          </label>
+        )}
         <span>
           <span>{label}</span>
           {message.timestamp && clock !== "" && (
@@ -178,7 +203,21 @@ export function MessageView({
         )}
       </header>
       {message.blocks.map((block, index) => (
-        <BlockView key={index} block={block} />
+        <div key={index} className="flex flex-col gap-1.5">
+          <BlockView block={block} />
+          {prune !== undefined && block.type === "tool_result" && !prune.removed.has(message.id) && (
+            <label className="flex items-center gap-1 text-label text-ink">
+              <input
+                type="checkbox"
+                checked={prune.shortened.has(block.call_id)}
+                onChange={() => {
+                  prune.toggleShortened(block.call_id);
+                }}
+              />
+              Shorten this output
+            </label>
+          )}
+        </div>
       ))}
       {message.other_branches > 0 && (
         <p className="flex items-center gap-1 text-label text-quiet">

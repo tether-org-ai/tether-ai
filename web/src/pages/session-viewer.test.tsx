@@ -135,6 +135,56 @@ describe("the session viewer", () => {
     );
   });
 
+  it("forks without the messages and outputs the person ticked, and leaves the original out of the request", async () => {
+    const asked: string[] = [];
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "/api/sessions/abc123/messages": () =>
+        json({
+          items: [
+            msg(0),
+            msg(1, {
+              blocks: [
+                { type: "tool_call", id: "c1", name: "Bash", input: { cmd: "ls" } },
+                { type: "tool_result", call_id: "c1", output: "a\nb\nc", is_error: false },
+              ],
+            }),
+            msg(2),
+          ],
+          total: 3,
+          offset: 0,
+          next_offset: null,
+          prev_offset: null,
+          focus: null,
+        }),
+      "POST /api/plans/fork": async (request) => {
+        asked.push(JSON.stringify(await request.json()));
+        return json({
+          id: "p2",
+          kind: "fork",
+          title: "Fork “Fix the login bug”",
+          preview: [
+            { path: "/home/me/.claude/projects/-work-tether/new.jsonl", change: "create", summary: "New", diff: null },
+          ],
+          warnings: [],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+    });
+    renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    await userEvent.click(await screen.findByRole("button", { name: "Prune…" }));
+    const preview = await screen.findByRole("button", { name: "Preview the fork" });
+    expect(preview).toBeDisabled();
+    const removes = await screen.findAllByRole("checkbox", { name: "Remove" });
+    await userEvent.click(nth(removes, 2));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Shorten this output" }));
+    expect(screen.getByText(/1 message removed, 1 output shortened/)).toBeInTheDocument();
+    await userEvent.click(preview);
+    await screen.findByRole("dialog", { name: "Fork “Fix the login bug”" });
+    expect(asked).toEqual(['{"session":"abc123","remove":["m2"],"trim_outputs":["c1"]}']);
+  });
+
   it("deletes after a preview, offers Undo in a toast and undoes it", async () => {
     const calls: string[] = [];
     server({

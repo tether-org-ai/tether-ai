@@ -5,9 +5,9 @@ import os
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel
 
 from tether.api.deps import IndexDep, ServicesDep
@@ -16,7 +16,7 @@ from tether.api.readonly import file_router
 from tether.api.sessions import MESSAGE_PAGE, MessagePage, message_out, sibling_counts
 from tether.domain.sharing import PackageManifest, RepoInfo
 from tether.domain.uir_rules import active_path
-from tether.services import clones, packages
+from tether.services import clones, export, packages
 from tether.services.packages import PackageError
 
 router = APIRouter(tags=["packages"])
@@ -113,6 +113,22 @@ def package_messages(
         prev_offset=max(0, offset - limit) if offset > 0 else None,
         focus=None,
     )
+
+
+@router.get(
+    "/packages/{package_id}/export",
+    response_class=Response,
+    responses={200: {"content": {"text/markdown": {}, "application/json": {}}}},
+)
+def export_package(package_id: str, services: ServicesDep, format: Literal["md", "uir"] = "md") -> Response:
+    """Download the session of an opened package as Markdown or UIR JSON, like a session of an agent."""
+    session = _load(services, package_id).session
+    if format == "md":
+        body, media, extension = export.to_markdown(session), "text/markdown; charset=utf-8", "md"
+    else:
+        body, media, extension = export.to_uir_json(session), "application/json", "uir.json"
+    name = export.file_name(session, package_id, extension)
+    return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
 class CloneProposal(BaseModel):

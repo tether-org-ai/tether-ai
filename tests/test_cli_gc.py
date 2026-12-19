@@ -50,3 +50,46 @@ def test_gc_takes_the_days_from_the_settings(home: Path, monkeypatch: pytest.Mon
     result = runner.invoke(cli, ["gc"])
 
     assert "Removed 1 snapshot" in result.output
+
+
+def package_folder(home: Path, name: str, age_days: int) -> Path:
+    import os
+
+    folder = DataDir(home).inbox / name
+    folder.mkdir(parents=True)
+    (folder / "manifest.json").write_text("{}")
+    old = (datetime.now(UTC) - timedelta(days=age_days)).timestamp()
+    os.utime(folder, (old, old))
+    return folder
+
+
+def test_gc_removes_a_shared_package_not_used_for_the_retention_days_and_keeps_a_recent_one(home: Path) -> None:
+    old = package_folder(home, "01OLDPACKAGE", age_days=40)
+    recent = package_folder(home, "01NEWPACKAGE", age_days=3)
+
+    result = runner.invoke(cli, ["gc"])
+
+    assert result.exit_code == 0, result.output
+    assert "Removed 1 shared package" in result.output
+    assert not old.exists()
+    assert recent.exists()
+
+
+def test_a_package_that_a_session_was_added_from_lately_is_kept(home: Path) -> None:
+    from tether import __version__
+    from tether.infra import history_db
+
+    old = package_folder(home, "01USEDPACKAGE", age_days=40)
+    history_db.migrate(DataDir(home).history_db, __version__)
+    conn = history_db.connect(DataDir(home).history_db)
+    conn.execute(
+        "INSERT INTO shared_imports (session_key, package_id, shared_by, shared_at, source_agent, imported_at)"
+        " VALUES ('k', '01USEDPACKAGE', 'Dana', '2026-12-01T00:00:00Z', 'claude', ?)",
+        (datetime.now(UTC).isoformat(),),
+    )
+    conn.commit()
+    conn.close()
+
+    runner.invoke(cli, ["gc"])
+
+    assert old.exists()

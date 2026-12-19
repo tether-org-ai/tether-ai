@@ -16,6 +16,7 @@ from tether.adapters.claude.sessions import claimed_pids, live_session_ids, meta
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
 from tether.adapters.sdk.live import pid_alive
 from tether.adapters.sdk.mcp_write import McpChange
+from tether.adapters.sdk.surgical import SurgeryError, json_set
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
@@ -145,7 +146,8 @@ class Adapter:
     def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
         """Append a `custom-title` record to the transcript, as Claude Code does; the latest is the title (FR-SES-15).
 
-        Every original byte stays. Claude Desktop's pointer file keeps its old name; only Desktop's own list shows it.
+        Every original byte stays. Claude Desktop lists a session by the title in its pointer file, so each pointer gets
+        the new `title` too, changing nothing else in the file.
         """
         transcript = next(s.path for s in meta.sources if s.role == "transcript")
         body = transcript.read_bytes()
@@ -153,7 +155,25 @@ class Adapter:
             body += b"\n"
         record = {"type": "custom-title", "customTitle": title, "sessionId": meta.ref.native_id}
         line = json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
-        return [FileAction(kind="replace", path=transcript, content=body + line, expected_hash=state_of(transcript))]
+        actions = [FileAction(kind="replace", path=transcript, content=body + line, expected_hash=state_of(transcript))]
+        for source in meta.sources:
+            if source.role != "pointer":
+                continue
+            text = source.path.read_text(encoding="utf-8")
+            try:
+                changed = json_set(text, ["title"], title)
+            except SurgeryError:
+                continue  # a pointer this version cannot edit in place keeps its name; the transcript has the new one
+            if changed != text:
+                actions.append(
+                    FileAction(
+                        kind="replace",
+                        path=source.path,
+                        content=changed.encode(),
+                        expected_hash=state_of(source.path),
+                    )
+                )
+        return actions
 
     def plan_edit(self, meta: SessionMeta, message: str, text: str, block: int) -> tuple[list[FileAction], str]:
         transcript = next(s.path for s in meta.sources if s.role == "transcript")
