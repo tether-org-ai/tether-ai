@@ -24,6 +24,10 @@ describe("language of a path", () => {
     expect(localeOfPath("/tether-ai/ar/privacy/")).toBe("ar");
     expect(localeOfPath("/docs/agents/claude/")).toBe("en");
     expect(localeOfPath("/privacy/")).toBe("en");
+    // "ar" is a language only as the first part of the path (after the site base), never deeper in it.
+    expect(localeOfPath("/docs/ar/")).toBe("en");
+    expect(localeOfPath("/tether-ai/docs/ar/privacy/")).toBe("en");
+    expect(localeOfPath("/archive/")).toBe("en");
     expect(dirOf("ar")).toBe("rtl");
     expect(dirOf("en")).toBe("ltr");
   });
@@ -37,6 +41,17 @@ describe("language of a path", () => {
     expect(twinPath("/docs/install/", "ar", idOfPath)).toBe("/ar/");
     expect(twinPath("/ar/privacy/", "en", idOfPath)).toBe("/privacy/");
     expect(twinPath("/tether-ai/ar/", "en", idOfPath)).toBe("/");
+  });
+
+  it("never builds an address that leaves the site, whatever the path in the address bar", () => {
+    for (const path of ["/ar//evil.com", "/tether-ai/ar//evil.com/x", "/ar///evil.com", "/ar/\\evil.com", "//evil.com", "/ar/nope/"]) {
+      for (const to of ["en", "ar"] as const) {
+        const target = twinPath(path, to, idOfPath);
+        expect(target, `${to} from ${path}`).toMatch(/^\/(?![/\\])/);
+        expect(target).not.toContain("evil");
+      }
+    }
+    expect(twinPath("/ar/nope/", "en", idOfPath)).toBe("/");
     expect(localizedPath("/privacy/", "privacy", "ar")).toBe("/ar/privacy/");
     expect(localizedPath("/docs/install/", "install", "ar")).toBe("/docs/install/");
   });

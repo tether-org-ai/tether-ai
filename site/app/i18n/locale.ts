@@ -12,7 +12,8 @@ export const dirOf = (locale: Locale): "ltr" | "rtl" => (locale === "ar" ? "rtl"
 
 /** The language of a path. The router path ("/ar/…") and the full path with its base ("/tether-ai/ar/…") both work. */
 export function localeOfPath(pathname: string): Locale {
-  return /(^|\/)ar(\/|$)/.test(pathname) ? "ar" : "en";
+  // Only the first part of the path (after the site base) names the language: "/docs/ar/" is an English page.
+  return /^(?:\/tether-ai)?\/ar(?:\/|$)/.test(pathname) ? "ar" : "en";
 }
 
 /** The path without its language prefix: "/ar/privacy/" becomes "/privacy/". */
@@ -31,8 +32,10 @@ export function localizedPath(path: string, pageId: string, locale: Locale): str
  * Arabic home page.
  */
 export function twinPath(pathname: string, to: Locale, idOfPath: (englishPath: string) => string | undefined): string {
+  // The path comes from the address bar, so only a page of the site is ever returned, and never one that begins with a
+  // second slash or a backslash, which a link would follow to another site.
   const english = englishPath(pathname.replace(/^\/tether-ai(?=\/)/, ""));
-  if (to === "en") return english;
   const id = idOfPath(english);
-  return id && TRANSLATED.includes(id) ? `/ar${english}` : "/ar/";
+  if (!id) return to === "ar" ? "/ar/" : "/";
+  return to === "ar" && TRANSLATED.includes(id) ? `/ar${english}` : to === "ar" ? "/ar/" : english;
 }
