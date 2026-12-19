@@ -1,21 +1,33 @@
 # Tether.ai with Docker Compose.
 #
-# Before the first start, create the data folder yourself (Docker would create it owned by root):
-#   mkdir -p ~/.tether
-# Then, from the folder holding this file:
+# From the folder holding this file:
 #   TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d
 #   docker compose logs tether      # the setup link with its one-time code, on the first start
 # and open http://127.0.0.1:8765.
 #
+# The data folder ~/.tether is made for you. Docker creates a missing mount folder owned by root, so the `init` service
+# below hands it to your user id before Tether.ai starts; there is nothing to create by hand.
 # The container runs as your user id, so the files it writes in ~/.tether are yours. Your agent folders are mounted
 # read-only (v0.1 only reads them), and TETHER_HOME_MAP shows their paths as they are on your machine. The port is
 # published on 127.0.0.1 only: put a reverse proxy in front of it to reach it from another machine.
 # Remove the mount of any agent folder or file you do not have: Docker would create it, owned by root.
 name: tether
 services:
+  # Runs once before `tether`: gives the data folder to your user. When ~/.tether is missing, Docker has just created it
+  # for this container, owned by root; when it exists and is yours, this changes nothing.
+  init:
+    image: ${TETHER_IMAGE:-ghcr.io/tether-org-ai/tether-ai:latest}
+    user: "0:0"
+    entrypoint: ["sh", "-c", "chown ${TETHER_UID:-1000}:${TETHER_GID:-1000} /data || true"]
+    volumes:
+      - ${HOME}/.tether:/data
+    restart: "no"
   tether:
     image: ${TETHER_IMAGE:-ghcr.io/tether-org-ai/tether-ai:latest}
     user: "${TETHER_UID:-1000}:${TETHER_GID:-1000}"
+    depends_on:
+      init:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:${TETHER_PORT:-8765}:8765"
     environment:
