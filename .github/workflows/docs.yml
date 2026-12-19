@@ -1,8 +1,9 @@
 name: docs
 
 # The website in site/, a React site that is written by hand (docs/engineering-handbook.md section 11). A pull request
-# that touches it builds and checks it. Every push to main that touches it, and a manual run on main, publishes it to
-# GitHub Pages: the site does not wait for a release of the app.
+# that touches it builds and checks it. Every push to main that touches it, a manual run on main and a daily run
+# publish it to GitHub Pages: the site does not wait for a release of the app. The daily run keeps the star count in the
+# header fresh, because that count is read from GitHub when the site is built.
 
 on:
   pull_request:
@@ -16,6 +17,8 @@ on:
       - "site/**"
       - ".github/actions/build-site/**"
       - ".github/workflows/docs.yml"
+  schedule:
+    - cron: "17 5 * * *" # once a day, off the hour; scheduled runs use the default branch, so they publish from main
   workflow_dispatch:
 
 permissions:

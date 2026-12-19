@@ -24,15 +24,31 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("the toggle switches the theme, and a reload keeps the choice without a flash", async ({ page }) => {
+test("the theme follows the system live until a theme is pinned, and System goes back to following it", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
   await page.goto("");
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
-  await page.getByRole("button", { name: "Dark mode" }).click();
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  const html = page.locator("html");
+  const theme = page.getByRole("radiogroup", { name: "Theme" });
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await expect(theme.getByRole("radio", { name: "System" })).toBeChecked();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(html).toHaveAttribute("data-theme", "light");
+
+  await theme.getByRole("radio", { name: "Dark" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
   await page.reload();
   // The script in the head sets the theme before any paint, so it is there by the time the page has parsed.
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
-  await expect(page.getByRole("button", { name: "Dark mode" })).toHaveAttribute("aria-pressed", "true");
+  await expect(theme.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(html).toHaveAttribute("data-theme", "dark");
+
+  await theme.getByRole("radio", { name: "System" }).click();
+  await expect(html).toHaveAttribute("data-theme", "light");
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(html).toHaveAttribute("data-theme", "dark");
 });
 
 test("the title changes its word every two seconds, and stops under the pointer", async ({ page }) => {
@@ -107,4 +123,20 @@ test("a screenshot in the docs opens full size and closes with Escape", async ({
   expect(full).toBeGreaterThan(1000);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
+});
+
+test("on a phone one button steps through System, Light and Dark", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("");
+  const html = page.locator("html");
+  await expect(page.getByRole("radiogroup", { name: "Theme" })).toBeHidden();
+  await page.getByRole("button", { name: "Theme: System. Switch to Light" }).click();
+  await page.getByRole("button", { name: "Theme: Light. Switch to Dark" }).click();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.getByRole("button", { name: "Theme: Dark. Switch to System" }).click();
+  await page.emulateMedia({ colorScheme: "dark" });
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.emulateMedia({ colorScheme: "light" });
+  await expect(html).toHaveAttribute("data-theme", "light");
 });

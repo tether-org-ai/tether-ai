@@ -23,10 +23,17 @@ describe("home hero", () => {
     expect(screen.getByText(/puts every coding agent's conversations, skills and MCP servers in one app/)).toBeTruthy();
   });
 
-  it("goes from the hero straight to the stations, with no visible intro, and keeps the heading order", () => {
+  it("says before the stations that it does not run agents, in a few short points", () => {
+    const heading = screen.getByRole("heading", { level: 2, name: "It doesn't run your agents" });
+    const block = heading.closest("div.cord-text") as HTMLElement;
+    expect(within(block).getByText(/isn't another place to launch or chat with agents/)).toBeTruthy();
+    expect(within(block).getByText(/Keep using Claude Code, Codex or Desktop exactly as you do today/)).toBeTruthy();
+    for (const lead of ["Works on their own files", "Every agent in one place", "Safe by default"]) expect(within(block).getByText(lead)).toBeTruthy();
+    // It names no other product, and comes before the first station.
+    expect(block.textContent).not.toMatch(/T3/);
+    const firstStation = screen.getAllByRole("heading", { level: 3 })[0]!;
+    expect(heading.compareDocumentPosition(firstStation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText(/What Tether.ai manages|Follow one session down the cord/)).toBeNull();
-    expect(screen.getByRole("heading", { level: 2, name: "What Tether.ai does" }).className).toContain("sr-only");
-    expect(screen.getAllByRole("heading", { level: 3 }).length).toBeGreaterThanOrEqual(6);
   });
 
   it("offers the install, the docs and GitHub, and says it is MIT licensed", () => {

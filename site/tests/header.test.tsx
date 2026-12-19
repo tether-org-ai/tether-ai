@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { SiteHeader } from "../app/components/SiteHeader";
@@ -28,7 +28,7 @@ describe("header", () => {
     const github = screen.getByRole("link", { name: /^GitHub/ });
     expect(github.getAttribute("href")).toBe("https://github.com/tether-org-ai/tether-ai");
     expect(github.textContent).toMatch(/GitHub\d+(k)?\d+ stars?/);
-    expect(screen.getByRole("button", { name: "Dark mode" })).toBeTruthy();
+    expect(screen.getByRole("radiogroup", { name: "Theme" })).toBeTruthy();
   });
 
   it("opens the menu, and Escape closes it and returns focus to the button", () => {
@@ -43,23 +43,97 @@ describe("header", () => {
   });
 });
 
-describe("theme toggle", () => {
+describe("theme switch", () => {
+  let systemDark = false;
+  let listeners: Array<() => void> = [];
+  const setSystem = (dark: boolean) => {
+    systemDark = dark;
+    listeners.forEach((l) => l());
+  };
+
   beforeEach(() => {
     localStorage.clear();
+    systemDark = false;
+    listeners = [];
     document.documentElement.dataset.theme = "light";
-    window.matchMedia = ((query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} })) as never;
+    window.matchMedia = ((query: string) => ({
+      get matches() {
+        return systemDark;
+      },
+      media: query,
+      addEventListener: (_: string, l: () => void) => listeners.push(l),
+      removeEventListener: (_: string, l: () => void) => (listeners = listeners.filter((x) => x !== l)),
+    })) as never;
+  });
+  afterEach(cleanup);
+
+  const option = (name: string) => screen.getByRole("radio", { name });
+
+  it("offers System, Light and Dark, with System chosen until the visitor picks one", () => {
+    render(<ThemeToggle />);
+    expect(["System", "Light", "Dark"].map((n) => option(n).getAttribute("aria-checked"))).toEqual(["true", "false", "false"]);
+    expect(localStorage.getItem(THEME_KEY)).toBeNull();
   });
 
-  it("switches the theme, remembers the choice and reports its state", () => {
+  it("pins Light or Dark, remembers the choice and reports it", () => {
     render(<ThemeToggle />);
-    const toggle = screen.getByRole("button", { name: "Dark mode" });
-    expect(toggle.getAttribute("aria-pressed")).toBe("false");
-    fireEvent.click(toggle);
+    fireEvent.click(option("Dark"));
     expect(document.documentElement.dataset.theme).toBe("dark");
     expect(localStorage.getItem(THEME_KEY)).toBe("dark");
-    expect(toggle.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(toggle);
+    expect(option("Dark").getAttribute("aria-checked")).toBe("true");
+    expect(option("System").getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(option("Light"));
     expect(document.documentElement.dataset.theme).toBe("light");
     expect(localStorage.getItem(THEME_KEY)).toBe("light");
+  });
+
+  it("follows the system live while on System, and ignores it once a theme is pinned", () => {
+    render(<ThemeToggle />);
+    act(() => setSystem(true));
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    act(() => setSystem(false));
+    expect(document.documentElement.dataset.theme).toBe("light");
+    fireEvent.click(option("Light"));
+    act(() => setSystem(true));
+    expect(document.documentElement.dataset.theme).toBe("light");
+  });
+
+  it("goes back to following the system, and forgets the pinned choice", () => {
+    localStorage.setItem(THEME_KEY, "light");
+    systemDark = true;
+    render(<ThemeToggle />);
+    expect(option("Light").getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(option("System"));
+    expect(localStorage.getItem(THEME_KEY)).toBeNull();
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("has one button for narrow screens that steps through System, Light and Dark", () => {
+    render(<ThemeToggle />);
+    const cycle = () => document.querySelector<HTMLButtonElement>("[data-theme-cycle]")!;
+    expect(cycle().getAttribute("aria-label")).toBe("Theme: System. Switch to Light");
+    fireEvent.click(cycle());
+    expect(document.documentElement.dataset.theme).toBe("light");
+    expect(cycle().getAttribute("aria-label")).toBe("Theme: Light. Switch to Dark");
+    fireEvent.click(cycle());
+    expect(document.documentElement.dataset.theme).toBe("dark");
+    fireEvent.click(cycle());
+    expect(cycle().getAttribute("aria-label")).toBe("Theme: System. Switch to Light");
+    expect(localStorage.getItem(THEME_KEY)).toBeNull();
+  });
+
+  it("re-reads the system when it mounts, in case it changed while the page loaded", () => {
+    document.documentElement.dataset.theme = "light";
+    systemDark = true;
+    render(<ThemeToggle />);
+    expect(document.documentElement.dataset.theme).toBe("dark");
+  });
+
+  it("moves between the options with the arrow keys", () => {
+    render(<ThemeToggle />);
+    fireEvent.keyDown(option("System"), { key: "ArrowRight" });
+    expect(option("Light").getAttribute("aria-checked")).toBe("true");
+    fireEvent.keyDown(option("Light"), { key: "ArrowLeft" });
+    expect(option("System").getAttribute("aria-checked")).toBe("true");
   });
 });

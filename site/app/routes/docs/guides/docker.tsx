@@ -18,9 +18,19 @@ export default function Docker() {
         <CodeBlock
           lang="yaml"
           code={`services:
+  init:
+    image: ghcr.io/tether-org-ai/tether-ai:latest
+    user: "0:0"
+    entrypoint: ["sh", "-c", "chown \${TETHER_UID:-1000}:\${TETHER_GID:-1000} /data || true"]
+    volumes:
+      - \${HOME}/.tether:/data
+    restart: "no"
   tether:
     image: ghcr.io/tether-org-ai/tether-ai:latest
     user: "\${TETHER_UID:-1000}:\${TETHER_GID:-1000}"
+    depends_on:
+      init:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:\${TETHER_PORT:-8765}:8765"
     environment:
@@ -41,8 +51,8 @@ export default function Docker() {
       <Section id="ids" title="Who owns the files">
         <p>
           The container runs with the user and group id you give it in <Code>TETHER_UID</Code> and{" "}
-          <Code>TETHER_GID</Code>, so what it writes belongs to you. Create <Path>~/.tether</Path> before the first
-          start.
+          <Code>TETHER_GID</Code>, so what it writes belongs to you. A small <Code>init</Code> service runs once before
+          Tether.ai starts and hands <Path>~/.tether</Path> to that user, so there is no folder to create by hand.
         </p>
       </Section>
       <Section id="paths" title="Paths look like your machine's">

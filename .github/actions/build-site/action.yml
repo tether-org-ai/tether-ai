@@ -16,8 +16,10 @@ runs:
     - name: Install (exact versions from site/pnpm-lock.yaml)
       shell: bash
       run: pnpm --dir site install --frozen-lockfile
-    - name: Build the site (type check, prerender, search index)
+    - name: Build the site (type check, prerender, search index, star count)
       shell: bash
+      env:
+        GITHUB_TOKEN: ${{ github.token }} # reads the star count; anonymous calls from a shared runner can be rate limited
       run: pnpm --dir site build
     - name: Unit tests
       shell: bash
