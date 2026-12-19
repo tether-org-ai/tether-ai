@@ -81,18 +81,40 @@ in Codex is limited to these: not the session's policy (`turn_context`: approval
 prompt (`base_instructions`), and not developer or system messages, which carry the rules Codex runs under."""
 
 
-def _kept(data: dict[str, Any]) -> bool:
+EVENT_ITEMS = {"UserMessage", "AgentMessage", "Reasoning", "CommandExecution"}
+
+
+def _item_ok(item: Any) -> bool:
+    """A response item that is conversation: a user or assistant message, or one of the call and reasoning kinds."""
+    if not isinstance(item, dict):
+        return False
+    what = item.get("type")
+    if what == "message":
+        return item.get("role") in ("user", "assistant")
+    return what in CONVERSATION
+
+
+def _kept(data: dict[str, Any]) -> dict[str, Any] | None:
+    """The record as it may be written, or None. A `compacted` record keeps only its summary and the history it
+    replaced, and that history is filtered like the rest: it is where developer messages would hide."""
     kind, payload = data.get("type"), data.get("payload")
     if not isinstance(payload, dict):
-        return False
+        return None
     if kind == "response_item":
-        what = payload.get("type")
-        if what == "message":
-            return payload.get("role") in ("user", "assistant")
-        return what in CONVERSATION
+        return data if _item_ok(payload) else None
     if kind == "event_msg":
-        return payload.get("type") == "item_completed"
-    return kind == "compacted"
+        item = payload.get("item")
+        ok = payload.get("type") == "item_completed" and isinstance(item, dict) and item.get("type") in EVENT_ITEMS
+        return data if ok else None
+    if kind == "compacted":
+        history = payload.get("replacement_history")
+        clean: dict[str, Any] = {}
+        if isinstance(payload.get("message"), str):
+            clean["message"] = payload["message"]
+        if isinstance(history, list):
+            clean["replacement_history"] = [h for h in history if _item_ok(h)]
+        return {**data, "payload": clean}
+    return None
 
 
 def _meta(source: dict[str, Any], new_id: str, cwd: str, version: str) -> dict[str, Any]:
@@ -129,7 +151,7 @@ def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str) -> Impo
             raise CannotImport("The package holds none of the records Codex wrote, so there is nothing to rebuild.")
         old = session.source.native_id
         first = next((r.data for r in records if r.data.get("type") == "session_meta"), {})
-        kept = [_rewritten(dict(r.data), old, new_id) for r in records if _kept(r.data)]
+        kept = [_rewritten(safe, old, new_id) for r in records if (safe := _kept(r.data)) is not None]
         lines = [_meta(first, new_id, cwd, version), *kept]
         for number, line in enumerate(lines):
             line["ordinal"] = number
