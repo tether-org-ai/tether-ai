@@ -130,7 +130,7 @@ One feature per phase: adapter plan, service, API, CLI, screen. Compaction is a 
 | 13.1.4 | [x] Delete button in the viewer with the undo toast | 🤖 | web tests |
 | 13.2.1 | [x] Rename: Claude Code appends a `custom-title` record; Codex appends to `session_index.jsonl` and sets the database name when the row has one | 🤖 | rename plan tests |
 | 13.2.2 | [x] `tether rename` and Rename in the viewer | 🤖 | CLI and web tests |
-| 13.2.3 | [ ] Claude Desktop shows the new title: change the title in the pointer file too | 🤖 | the pointer's title changes in the plan and the Desktop listing shows it |
+| 13.2.3 | [x] Claude Desktop shows the new title: change the title in the pointer file too | 🤖 | the pointer's title changes in the plan and the Desktop listing shows it |
 | 13.3.1 | [x] Fork on the source file's own lines, with messages removed and tool outputs shortened; a call and its result go together; token counts | 🤖 | fork tests on Claude and Codex, including a compacted session |
 | 13.3.2 | [x] `remove` and `trim_outputs` in the API, `tether fork`, and a Fork button that copies the whole session | 🤖 | API, CLI and web tests |
 | 13.3.3 | [ ] Pick the messages to remove or shorten in the viewer, with the saving shown before the plan | 🤖 | web tests; the plan has the chosen ids |
