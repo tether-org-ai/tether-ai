@@ -349,6 +349,20 @@ describe("the design's controls", () => {
     expect(dialog).toHaveClass("rounded-dialog");
     expect(screen.getByRole("button", { name: "Delete" }).closest("[data-dialog-footer]")).not.toBeNull();
   });
+
+  it("a long dialog scrolls its body, so the title and the buttons stay inside the window", async () => {
+    render(
+      <Dialog open onOpenChange={() => undefined} title="Send to Codex" footer={<Button>Apply</Button>}>
+        <p>A long list of warnings</p>
+      </Dialog>,
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Send to Codex" });
+    expect(dialog.className).toContain("max-h-[calc(100dvh-2rem)]");
+    expect(dialog).toHaveClass("flex", "flex-col");
+    const body = screen.getByText("A long list of warnings").parentElement;
+    expect(body).toHaveClass("overflow-y-auto", "min-h-0");
+    expect(body?.contains(screen.getByRole("button", { name: "Apply" }))).toBe(false);
+  });
 });
 
 describe("PasswordMeter", () => {
