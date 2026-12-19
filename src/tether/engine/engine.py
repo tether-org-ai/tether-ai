@@ -76,6 +76,7 @@ class Engine:
                 raise PlanRefused("LIVE_TARGET", f"{guard.agent} is in use: {'; '.join(status.reasons)}")
             if not status.process_check and NO_PROCESS_CHECK not in notes:
                 notes.append(NO_PROCESS_CHECK)
+            notes += [w for w in status.warnings if w not in notes]
         return notes
 
     def apply(self, plan: WritePlan, *, undo_of: str | None = None) -> Operation:

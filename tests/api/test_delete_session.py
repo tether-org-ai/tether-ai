@@ -1,5 +1,6 @@
 """Delete a session and get it back (FR-SES-08, AC-6): the files return byte for byte and the session resumes."""
 
+import json
 import os
 import sqlite3
 import time
@@ -34,6 +35,12 @@ def rows(database: Path) -> list[tuple[Any, ...]]:
 def key_of(api: Api, native_id: str) -> str:
     with api.services.index() as conn:
         row = conn.execute("SELECT key FROM sessions WHERE native_id = ?", (native_id,)).fetchone()
+    return str(row[0])
+
+
+def native_of(api: Api, key: str) -> str:
+    with api.services.index() as conn:
+        row = conn.execute("SELECT native_id FROM sessions WHERE key = ?", (key,)).fetchone()
     return str(row[0])
 
 
@@ -301,3 +308,30 @@ def test_editing_an_assistant_message_warns_that_it_will_be_read_as_the_assistan
                 assert any("assistant" in w for w in plan.json()["warnings"])
                 return
     raise AssertionError("no assistant message in the fixtures")
+
+
+def test_a_running_claude_code_is_a_warning_and_a_fresh_transcript_stops_the_change(api_over_fixtures: Api) -> None:
+    """Closing the busy session's transcript to writes is the one block; a running Claude Code only warns, and the user
+    may go ahead (the write is snapshotted and can be undone)."""
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    for transcript in api.home.rglob("*.jsonl"):
+        os.utime(transcript, (time.time() - 3600, time.time() - 3600))
+    claude = [i for i in api.client.get("/api/sessions").json()["items"] if i["agent"] == "claude" and i["title"]]
+    busy, other = claude[0], claude[1]
+    sessions = api.home / ".claude" / "sessions"
+    sessions.mkdir(parents=True, exist_ok=True)
+    (sessions / f"{os.getpid()}.json").write_text(
+        json.dumps({"pid": os.getpid(), "sessionId": native_of(api, busy["key"])})
+    )
+
+    warned = api.client.post("/api/plans/delete", json={"session": busy["key"]})
+    assert warned.status_code == 200, warned.text
+    assert any("may have this session open" in w for w in warned.json()["warnings"])
+
+    quiet = api.client.post("/api/plans/delete", json={"session": other["key"]})
+    assert quiet.status_code == 200, quiet.text
+    assert not any("open" in w for w in quiet.json()["warnings"])
+    assert wait(api, api.client.post(f"/api/plans/{quiet.json()['id']}/apply"))["status"] == "done"
+
+    assert wait(api, api.client.post(f"/api/plans/{warned.json()['id']}/apply"))["status"] == "done"

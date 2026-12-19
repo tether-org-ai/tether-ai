@@ -259,7 +259,7 @@ Claude is **one agent** (`claude`) read from two sources: Claude Code transcript
 | Write      | A new session gets a new UUID. Every record's `sessionId` is rewritten, and the file goes in the folder for the target working directory                                      |
 | Skills     | `<root>/skills/*/SKILL.md` and project `.claude/skills/`                                                                                                                      |
 | MCP        | User scope in the `mcpServers` key of `.claude.json` next to the profile; project scope in `.mcp.json`. Local scope per project inside `.claude.json` (to verify in spike M2) |
-| Live check | A `claude` process with this config dir, or any transcript changed in the last 10 seconds                                                                                     |
+| Live check | For settings and MCP: a `claude` process with this config dir, or any transcript changed in the last 10 seconds. For one session: only that transcript changed in the last 10 seconds; a process naming the session is a warning |
 | Resume     | `claude --resume <id>`, prefixed with `CLAUDE_CONFIG_DIR=<root>` when it is not the default                                                                                   |
 
 ### 5.5 Claude adapter: the Claude Desktop source (R1)
@@ -468,7 +468,7 @@ A failure at apply or verify restores every file from the snapshot. A crash mid-
 
 Run once when the plan is built, and again just before apply:
 
-- **Live check.** For every profile in `plan.guards`, the adapter's `is_live()`: agent process running, lock file present, or a touched file changed in the last `live_window_seconds` (FR-SAFE-03).
+- **Live check.** For every profile in `plan.guards`, the adapter's `live_status()`. A guard with `sessions` (a change to those sessions, or an empty list for one that only makes new ones) is refused only when a transcript of those sessions changed in the last `live_window_seconds`; a running agent, or a pid or session file naming the session, is a warning on the plan (FR-SAFE-03). A guard without `sessions` (the files an agent rewrites for every session, settings, MCP servers and skills) is refused for any agent process, lock file or recent write.
 - **Hash check.** Every `replace` and `delete` action's `expected_hash` must equal the file's current SHA-256. Any difference raises `HASH_CONFLICT`.
 - **Path check.** Every resolved path must be inside a profile root, a project folder named in the plan, or the data folder. Symlinks are resolved first.
 - **Mode check.** Read-only mode or an expired plan stops here. An untested agent version does not stop it, and says nothing.
@@ -1189,7 +1189,7 @@ ENTRYPOINT ["tether", "serve", "--host", "0.0.0.0", "--no-browser"]
 - Compose file: `docker/compose.yaml` (SRS section 11.2). The container runs as the host user (`user: "${TETHER_UID}:${TETHER_GID}"`), agent folders are mounted read-only under `/host-home`, the data folder `~/.tether` is mounted at `/data`, and the host port is published on `127.0.0.1` only.
 - With `TETHER_CONTAINER=1`, binding to `0.0.0.0` inside the container is allowed without the `--host` warning, because exposure is set by the port mapping. The admin login is still required. On first start the setup URL with its one-time code is printed to the container log (`docker compose logs tether`), or the admin is created unattended from `TETHER_ADMIN_USERNAME` and `TETHER_ADMIN_PASSWORD_FILE` (a Docker secret).
 - `TETHER_HOME_MAP=/home/me=/host-home` makes the adapters read the agents' folders on the container side and shows every folder (profiles, session files, skills, MCP config files, the `CLAUDE_CONFIG_DIR` of a resume command) on the host side, so resume commands work on the host. Paths the agents recorded themselves, such as a session's working folder, are host paths already.
-- The live guard cannot see host processes from inside a container. It relies on file age and lock files, any `sessions/<pid>.json` counts as running, Claude Desktop writes are refused, and the plan preview shows "process check unavailable" (ADR-16).
+- The live guard cannot see host processes from inside a container. A change to a session is refused only when that session's transcript was just written, which a container can see; a session file or daemon pid file that may name a running agent is a warning, since it may be stale. Changes to settings, MCP servers, skills and the files an agent rewrites for every session still treat any session file as a running agent. Claude Desktop writes are refused, and the plan preview shows "process check unavailable" (ADR-16).
 - `/api/health` needs no sign-in and returns only `ok` and the version.
 
 ## 20. Implementation plan
@@ -1256,7 +1256,7 @@ The decisions below are binding for R1 and R2. Each one becomes a file in `docs/
 | ADR-13 | Website written by hand in React (React Router 8, prerendered), published to GitHub Pages at each merge into `main` that touches `site/`, apart from the release of the app | Astro Starlight built from `docs/`; MkDocs Material; Docusaurus | A brand of its own and pages that show the product instead of rendering Markdown; the documentation describes the full app and can be fixed at once, without a release; the web app and the site share the Node toolchain |
 | ADR-14 | A single admin account with a password and server-side sessions protects the whole app, on localhost too   | A start-up token in the opening URL only; trust anyone who can reach `127.0.0.1`; several users with roles; OAuth or OIDC sign-in | One mental model for local, Docker and homelab use, as in Portainer; stops other local users and exposed ports; no external identity provider to run; multi-user can be added later without changing the session design |
 | ADR-15 | A newer or unreadable agent version blocks nothing and is not warned about; the people who run Tether.ai decide (17 December 2026, warning removed 19 December 2026) | Switch that agent to read-only; block only when a record type is unknown | Agents update far more often than Tether.ai releases; every write is previewed, snapshotted, verified and can be undone |
-| ADR-16 | From a container, Claude Code and Codex writes are allowed on file age and lock files; Claude Desktop writes are refused (17 December 2026) | No writes from a container; `pid: host` in the Compose file | A container cannot see host processes, and the Desktop app leaves no lock file to check; sharing the host's process list widens what the container can do |
+| ADR-16 | From a container, Claude Code and Codex session writes are allowed on the session's own file age, with a running agent only a warning; Claude Desktop writes are refused (17 December 2026) | No writes from a container; `pid: host` in the Compose file | A container cannot see host processes, and the Desktop app leaves no lock file to check; sharing the host's process list widens what the container can do |
 
 ### 21.2 Open items
 

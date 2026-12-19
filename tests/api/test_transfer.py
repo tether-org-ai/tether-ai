@@ -218,3 +218,27 @@ def test_a_codex_shell_call_becomes_a_bash_call_and_other_calls_become_text() ->
     assert (report.calls_kept, report.calls_as_text) == (1, 1)
     to_codex, _ = turns_of(session, target="codex")
     assert not [p for t in to_codex for p in t.parts if isinstance(p, (Call, Result))]
+
+
+def test_sending_to_a_running_codex_warns_and_goes_ahead_while_deleting_there_still_waits(
+    both: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A running Codex may write over a new session, so the preview says so and the user decides. The files it rewrites
+    for every session (its database and name index) are another matter: a delete waits for it to be closed."""
+    api = both
+    monkeypatch.setattr("tether.adapters.codex.adapter.processes_named", lambda name: [4242])
+    before = all_keys(api)
+
+    plan = api.client.post(
+        "/api/plans/transfer",
+        json={"session": key_of(api, CLAUDE_SESSIONS[0]), "target": profile_of(api, "codex"), "cwd": "/work/here"},
+    )
+    assert plan.status_code == 200, plan.text
+    assert any("close Codex" in w for w in plan.json()["warnings"])
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+    assert new_sessions(api, before)
+
+    delete = api.client.post("/api/plans/delete", json={"session": key_of(api, CODEX_SESSION)})
+    assert delete.status_code == 200, delete.text
+    assert any("in use" in w or "Close it" in w for w in delete.json()["warnings"])
+    assert api.client.post(f"/api/plans/{delete.json()['id']}/apply").status_code == 409

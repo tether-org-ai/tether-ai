@@ -109,9 +109,20 @@ class Adapter:
         return self.live_status(profile).live
 
     def live_status(
-        self, profile: Profile, *, in_container: bool = False, window: float = 10.0, ignore: Collection[Path] = ()
+        self,
+        profile: Profile,
+        *,
+        in_container: bool = False,
+        window: float = 10.0,
+        ignore: Collection[Path] = (),
+        sessions: Collection[str] | None = None,
     ) -> LiveStatus:
-        """The CLI and the desktop app share ~/.codex: the app's daemon writes its pid, and either may be running."""
+        """The CLI and the desktop app share ~/.codex: the app's daemon writes its pid, and either may be running.
+        For a change to the files Codex rewrites for every session (`sessions` is None) any use stops it. For changes to
+        particular sessions, or only new ones, just a rollout of theirs that changed a moment ago does, and a running
+        Codex is a warning: it may write over what Tether.ai wrote."""
+        if sessions is not None:
+            return self._session_status(profile, set(sessions), in_container, window, ignore)
         root = profile.root
         reasons: list[str] = []
         daemon = read_pid(root / "app-server-daemon" / "daemon.pid")
@@ -131,6 +142,26 @@ class Adapter:
         if any_written_recently([p for p in recent if p not in ignore], window=window):
             reasons.append(f"a Codex file changed in the last {window:g} seconds")
         return LiveStatus(live=bool(reasons), reasons=reasons, process_check=running is not None)
+
+    def _session_status(
+        self, profile: Profile, sessions: set[str], in_container: bool, window: float, ignore: Collection[Path]
+    ) -> LiveStatus:
+        root = profile.root
+        mine = [path for path, _ in rollouts(root) if native_id(path) in sessions and path not in ignore]
+        reasons = (
+            [f"the session's rollout changed in the last {window:g} seconds"]
+            if any_written_recently(mine, window=window)
+            else []
+        )
+        daemon = read_pid(root / "app-server-daemon" / "daemon.pid")
+        running = None if in_container else processes_named("codex")
+        warnings = []
+        if (daemon is not None and (in_container or pid_alive(daemon))) or running:
+            warnings.append(
+                "Codex is running, and it may write over what is written here. If that happens, close Codex and "
+                "make the change again."
+            )
+        return LiveStatus(live=bool(reasons), reasons=reasons, warnings=warnings, process_check=running is not None)
 
     def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
         names = thread_names(profile.root)

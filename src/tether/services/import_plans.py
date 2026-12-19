@@ -79,7 +79,7 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "kind": "import",
             "title": f"Add “{title}” to {AGENT_NAMES.get(target.agent, target.agent)}",
             "actions": draft.actions,
-            "guards": [GuardSpec(agent=target.agent, profile_id=target.id)],
+            "guards": [GuardSpec(agent=target.agent, profile_id=target.id, sessions=[])],
             "verify": VerifySpec(sessions=[SessionCheck(ref=ref, title=title)]),
             "preview": preview,
             "warnings": [*notes, *draft.notes],
