@@ -150,3 +150,14 @@ def test_a_secret_dressed_as_an_id_or_a_name_is_still_found() -> None:
     ]
     for value in dressed:
         assert find_secret_values(f"here: {value} ."), value
+
+
+def test_the_shapes_that_are_skipped_are_narrow() -> None:
+    risky = [
+        "zkpQvXm4RtLwYbNcHsJdFgAeUiOoPlKjHgFdSaQwErTy",  # gitleaks:allow  camel-like, with a digit inside
+        "toolbox_Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1eQ",  # gitleaks:allow  a prefix that is not an id's
+        "abc-k3x9q2m7z8w4v6n5b1c0d9f8g7h6j5k4l3",  # gitleaks:allow  words around random pieces
+    ]
+    for value in risky:
+        assert find_secret_values(f"x {value} y"), value
+    assert find_secret_values("password=12345678") == ["12345678"]
