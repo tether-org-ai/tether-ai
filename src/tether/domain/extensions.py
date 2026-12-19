@@ -71,6 +71,8 @@ def find_secret_values(text: str) -> list[str]:
         if stripped != value and len(stripped) < 8:
             continue  # `token: string]:` is a type in a note, not a value
         found[value] = None
+        if stripped != value:
+            found[stripped] = None  # the value without a closing bracket after it, so hiding it covers both
     for match in _TOKEN_LIKE.finditer(text):
         token = match.group(0)
         if (
