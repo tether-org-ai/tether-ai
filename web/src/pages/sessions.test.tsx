@@ -373,7 +373,7 @@ describe("the sessions screen", () => {
     stubApi({
       "/api/auth/status": () => authStatus(false, "yasser"),
       "/api/system/status": () =>
-        json({ ...STATUS, warnings: [{ code: "version_untested", message: "Codex 0.143 is newer.", agent: "codex" }] }),
+        json({ ...STATUS, warnings: [{ code: "adapter_failed", message: "Codex is off.", agent: "codex" }] }),
       "/api/sessions/facets": () => json(FACETS),
       "/api/sessions": () => page([row(1)]),
     });
@@ -381,6 +381,6 @@ describe("the sessions screen", () => {
     const alerts = await screen.findByRole("region", { name: "Alerts" });
     const title = screen.getByRole("heading", { level: 1, name: "Sessions" });
     expect(alerts.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(alerts).toHaveTextContent("Codex: Codex 0.143 is newer.");
+    expect(alerts).toHaveTextContent("Codex: Codex is off.");
   });
 });

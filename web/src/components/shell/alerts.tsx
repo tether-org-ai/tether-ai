@@ -6,7 +6,7 @@ import { Banner } from "../ui/banner";
 type Warning = components["schemas"]["StatusWarning"];
 
 /**
- * What needs attention: untested agent versions, an adapter that is off, sessions that could not be read, a watcher
+ * What needs attention: an adapter that is off, sessions that could not be read, a watcher
  * that fell back to a timer (SDD 13.2). Each line says what and which agent, in words.
  */
 export function Alerts({

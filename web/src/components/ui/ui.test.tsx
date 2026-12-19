@@ -300,11 +300,11 @@ describe("the design's controls", () => {
   it("a banner is a status with an icon, its text and an action", () => {
     render(
       <Banner tone="caution" action={<a href="/x">What this means</a>}>
-        Codex is newer than tested.
+        The Codex adapter is off.
       </Banner>,
     );
     const banner = screen.getByRole("status");
-    expect(banner).toHaveTextContent("Codex is newer than tested.");
+    expect(banner).toHaveTextContent("The Codex adapter is off.");
     expect(banner).toHaveClass("bg-caution-bg");
     expect(banner.querySelector("svg")).not.toBeNull();
     expect(screen.getByRole("link", { name: "What this means" })).toBeInTheDocument();

@@ -1,71 +1,10 @@
-"""Version checks (SDD 5.2, NFR-COMP-01, ADR-15): an agent newer than the tested versions gets a warning, no more."""
+"""Ask an agent for its installed version. Tether.ai does not judge it: the people who run it decide which agent
+versions to trust (ADR-15), so a newer or older agent is never reported as a problem."""
 
-import re
 import subprocess
-from collections.abc import Callable
-from dataclasses import dataclass
 from functools import cache
 
 from tether.adapters.base import AgentAdapter
-from tether.adapters.registry import Registry
-
-_NUMBERS = re.compile(r"\d+")
-_FIRST_VERSION = re.compile(r"\d+(?:\.\d+)+(?:[-+][0-9A-Za-z.]+)?")
-
-
-def parse_version(text: str) -> tuple[int, ...] | None:
-    """'2.1.339', 'codex-cli 0.177.4' or 'v1.5.30-beta' -> (2, 1, 339); None when there is no version."""
-    match = _FIRST_VERSION.search(text)
-    if not match:
-        return None
-    core = re.split(r"[-+]", match.group(0), maxsplit=1)[0]
-    return tuple(int(n) for n in _NUMBERS.findall(core))
-
-
-@dataclass(frozen=True)
-class Gate:
-    status: str  # "tested", "newer", "older", "unknown"
-    installed: str | None
-    newest_tested: str | None
-    message: str | None = None
-
-
-def check(installed: str | None, tested: list[str]) -> Gate:
-    newest = max(tested, key=lambda v: parse_version(v) or (), default=None)
-    if installed is None:
-        return Gate("unknown", None, newest, "the installed version could not be determined")
-    have = parse_version(installed)
-    top = parse_version(newest) if newest else None
-    if have is None or top is None:
-        return Gate("unknown", installed, newest, f"version {installed!r} could not be read")
-    if installed in tested or any(parse_version(v) == have for v in tested):
-        return Gate("tested", installed, newest)
-    if have > top:
-        return Gate(
-            "newer",
-            installed,
-            newest,
-            f"version {installed} is newer than the newest tested version ({newest}); nothing is switched off, "
-            "but check that sessions and changes look right",
-        )
-    return Gate("older", installed, newest, f"version {installed} is older than the tested versions ({newest})")
-
-
-def apply_gates(registry: Registry, version_of: Callable[[AgentAdapter], str | None] | None = None) -> dict[str, Gate]:
-    """Check every loaded adapter. A newer or unreadable version adds a warning; the user decides what to do."""
-    lookup = version_of or (lambda adapter: adapter.installed_version())
-    gates: dict[str, Gate] = {}
-    for adapter_id, loaded in registry.adapters.items():
-        try:
-            installed = lookup(loaded.adapter)
-        except Exception as exc:
-            installed = None
-            loaded.warnings.append(f"version check failed: {type(exc).__name__}")
-        gate = check(installed, list(loaded.adapter.tested_versions))
-        gates[adapter_id] = gate
-        if gate.status in {"newer", "unknown"} and gate.message:
-            loaded.warnings.append(gate.message)
-    return gates
 
 
 @cache
@@ -77,3 +16,11 @@ def run_version_command(command: tuple[str, ...], timeout: float = 3.0) -> str |
         return None
     text = (done.stdout or done.stderr).strip()
     return text.splitlines()[0] if text else None
+
+
+def installed(adapter: AgentAdapter) -> str | None:
+    """The adapter's agent version for display; not being able to read it is not worth reporting."""
+    try:
+        return adapter.installed_version()
+    except Exception:
+        return None

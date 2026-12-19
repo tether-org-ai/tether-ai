@@ -106,7 +106,6 @@ class WriteService:
             raise PlanRefused("UNSUPPORTED", f"Tether.ai cannot plan a {kind!r} change.")
         now = self.clock()
         plan = builder(WriteContext(self.services), params).model_copy(update={"id": new_id(now), "created_at": now})
-        plan = plan.with_warnings(*self._version_warnings(plan))
         try:
             with self._engine() as engine:
                 plan = plan.with_warnings(*engine.check(plan))
@@ -131,15 +130,6 @@ class WriteService:
     def _forget_stale(self, now: datetime) -> None:
         for plan_id in [i for i, p in self._plans.items() if (now - p.created_at).total_seconds() > STALE_AFTER_S]:
             del self._plans[plan_id]
-
-    def _version_warnings(self, plan: WritePlan) -> list[str]:
-        """A newer, older or unreadable agent version warns and blocks nothing; the user decides (D1, ADR-15)."""
-        warnings: list[str] = []
-        for agent in dict.fromkeys(guard.agent for guard in plan.guards):
-            gate = self.services.gates.get(agent)
-            if gate is not None and gate.status != "tested" and gate.message:
-                warnings.append(f"{AGENT_NAMES.get(agent, agent)}: {gate.message}")
-        return warnings
 
     # --- apply and undo --------------------------------------------------------------------------
 

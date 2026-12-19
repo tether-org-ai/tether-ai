@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel
 
 from tether import __version__
+from tether.adapters.versions import installed
 from tether.api.deps import IndexDep, ServicesDep
 from tether.domain.identity import AGENT_NAMES
 from tether.index.repo import parse_iso
@@ -37,7 +38,6 @@ class AdapterStatus(BaseModel):
     name: str
     version: str | None
     """The agent's installed version, or null when it could not be told."""
-    version_status: Literal["tested", "newer", "older", "unknown"]
     tested_versions: list[str]
     capabilities: list[str]
     writable: bool
@@ -46,9 +46,7 @@ class AdapterStatus(BaseModel):
 
 
 class StatusWarning(BaseModel):
-    code: Literal[
-        "adapter_failed", "version_untested", "unreadable_sessions", "scan_failures", "scan_crashed", "watcher_degraded"
-    ]
+    code: Literal["adapter_failed", "unreadable_sessions", "scan_failures", "scan_crashed", "watcher_degraded"]
     message: str
     agent: str | None = None
 
@@ -92,13 +90,11 @@ def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> Sy
     warnings: list[StatusWarning] = []
     adapters: list[AdapterStatus] = []
     for adapter_id, loaded in registry.adapters.items():
-        gate = services.gates.get(adapter_id)
         adapters.append(
             AdapterStatus(
                 id=adapter_id,
                 name=AGENT_NAMES.get(adapter_id, adapter_id),
-                version=gate.installed if gate else None,
-                version_status=gate.status if gate else "unknown",  # type: ignore[arg-type]
+                version=installed(loaded.adapter),
                 tested_versions=list(loaded.adapter.tested_versions),
                 capabilities=sorted(loaded.capabilities),
                 writable=bool(loaded.capabilities & {"sessions.write", "skills.write", "mcp.write"}),
@@ -106,8 +102,6 @@ def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> Sy
                 warnings=list(loaded.warnings),
             )
         )
-        if gate and gate.status != "tested" and gate.message:
-            warnings.append(StatusWarning(code="version_untested", message=gate.message, agent=adapter_id))
     for name, why in sorted(registry.failures.items()):
         warnings.append(StatusWarning(code="adapter_failed", message=f"The {name} adapter is off: {why}", agent=name))
     unreadable = conn.execute("SELECT count(*) FROM sessions WHERE fingerprint LIKE ?", (UNREAD + "%",)).fetchone()[0]

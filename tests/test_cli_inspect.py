@@ -56,7 +56,6 @@ def test_doctor_json_is_machine_readable_and_complete(fixtures: Path) -> None:
         "index",
         "server",
         "watcher",
-        "unverified_formats",
         "problems",
     }
     assert body["adapters"][0]["id"] == "claude"
@@ -65,12 +64,16 @@ def test_doctor_json_is_machine_readable_and_complete(fixtures: Path) -> None:
     assert body["server"]["running"] is False
 
 
-def test_doctor_reports_an_agent_version_that_was_not_tested(fixtures: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_doctor_shows_an_agent_version_that_was_not_tested_and_does_not_warn(
+    fixtures: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.setattr("tether.adapters.claude.adapter.run_version_command", lambda command: "9.9.9 (Claude Code)")
     body = json.loads(run("doctor", "--json").output)
-    assert body["adapters"][0]["version_status"] == "newer"
-    assert any("Claude" in note and "newer" in note for note in body["unverified_formats"])
-    assert "Unverified format:" in run("doctor").output
+    assert body["adapters"][0]["version"] == "9.9.9 (Claude Code)"
+    assert "version_status" not in body["adapters"][0]
+    assert body["problems"] == []
+    assert "9.9.9" in run("doctor").output
+    assert "Warning" not in run("doctor").output
 
 
 def test_doctor_says_when_the_server_is_running(fixtures: Path, monkeypatch: pytest.MonkeyPatch) -> None:

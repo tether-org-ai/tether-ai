@@ -26,12 +26,11 @@ interface Agent {
   name: string;
   version: string;
   count: number;
-  newer?: boolean;
 }
 
 const AGENTS: Agent[] = [
   { id: "claude", name: "Claude", version: "2.1.200", count: 910 },
-  { id: "codex", name: "Codex", version: "0.143", count: 374, newer: true },
+  { id: "codex", name: "Codex", version: "0.143", count: 374 },
   { id: "cursor", name: "Cursor", version: "1.9.3", count: 96 },
   { id: "cursor-cli", name: "Cursor CLI", version: "2.0.21", count: 12 },
   { id: "opencode", name: "OpenCode", version: "0.18.2", count: 41 },
@@ -41,8 +40,7 @@ const AGENTS: Agent[] = [
   { id: "copilot", name: "Copilot", version: "VS Code extension", count: 6 },
 ];
 
-const CODEX_WARNING =
-  "Codex 0.143 is newer than tether.ai has been tested with. You can read and search its sessions, but changes to them are off until an update.";
+const UNREADABLE = "3 session(s) are listed but could not be read; they will be retried.";
 
 export const STATUS = {
   version: "1.0.0",
@@ -52,14 +50,13 @@ export const STATUS = {
     id: a.id,
     name: a.name,
     version: a.version,
-    version_status: a.newer === true ? "newer" : "tested",
     tested_versions: [a.version],
     capabilities: ["read"],
-    writable: a.newer !== true,
+    writable: true,
     profiles: a.id === "claude" ? 4 : 1,
-    warnings: a.newer === true ? [CODEX_WARNING] : [],
+    warnings: [],
   })),
-  warnings: [{ code: "version_untested", agent: "codex", message: CODEX_WARNING }],
+  warnings: [{ code: "unreadable_sessions", message: UNREADABLE }],
   index: {
     sessions: 1476,
     profiles: 12,

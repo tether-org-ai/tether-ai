@@ -194,16 +194,6 @@
             ],
             "title": "Version"
           },
-          "version_status": {
-            "enum": [
-              "tested",
-              "newer",
-              "older",
-              "unknown"
-            ],
-            "title": "Version Status",
-            "type": "string"
-          },
           "warnings": {
             "items": {
               "type": "string"
@@ -220,7 +210,6 @@
           "id",
           "name",
           "version",
-          "version_status",
           "tested_versions",
           "capabilities",
           "writable",
@@ -2774,7 +2763,6 @@
           "code": {
             "enum": [
               "adapter_failed",
-              "version_untested",
               "unreadable_sessions",
               "scan_failures",
               "scan_crashed",

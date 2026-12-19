@@ -14,7 +14,6 @@ from dataclasses import dataclass, field
 
 from tether.adapters import registry as adapter_registry
 from tether.adapters.registry import Registry
-from tether.adapters.versions import Gate, apply_gates
 from tether.index import db as index_db
 from tether.infra import history_db
 from tether.infra.datadir import DataDir
@@ -33,8 +32,6 @@ class Services:
     data: DataDir
     registry: Registry
     bus: EventBus = field(default_factory=EventBus)
-    gates: dict[str, Gate] = field(default_factory=dict)
-    """Each adapter's version check, by adapter id (NFR-COMP-01)."""
     jobs: JobRunner = field(init=False)
     reader: SessionReader = field(init=False)
     writes: WriteService = field(init=False)
@@ -84,4 +81,4 @@ def build_services(settings: Settings, registry: Registry | None = None) -> Serv
         disabled = [name for name, entry in settings.adapters.items() if not entry.enabled]
         home = settings.agents_home if settings.agents_home_set else None
         registry = adapter_registry.load(disabled=disabled, home=home, extra=settings.extra_profiles())
-    return Services(settings=settings, data=data, registry=registry, gates=apply_gates(registry))
+    return Services(settings=settings, data=data, registry=registry)

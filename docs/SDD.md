@@ -15,7 +15,7 @@ Tether.ai is one Python process: a FastAPI server, background workers and two SQ
 | Goal                    | How the design meets it                                                                                | SRS                          |
 | ----------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------- |
 | Never damage agent data | Adapters return write plans; one engine applies them with snapshot, atomic write, verify and journal   | C-2, FR-SAFE-\*              |
-| Survive format changes  | Version gating per adapter; unknown fields kept as passthrough; contract tests on real fixtures        | C-4, NFR-COMP-01, NFR-REL-01 |
+| Survive format changes  | Tested versions listed per adapter; unknown fields kept as passthrough; contract tests on real fixtures        | C-4, NFR-COMP-01, NFR-REL-01 |
 | Easy to extend          | Adapters are entry-point plug-ins with a shared contract test suite                                    | NFR-MAINT-01                 |
 | Fast on large histories | Incremental fingerprint scan, a process pool for the first index, SQLite FTS5, virtualised UI lists    | NFR-PERF-\*                  |
 | Zero setup              | `uvx tether-hub` starts the server, finds agents and opens the browser                                 | NFR-USE-01                   |
@@ -229,11 +229,11 @@ The protocol is the one in SRS section 9.2, with these rules:
 - **Streaming.** `list_sessions` yields `SessionMeta` without parsing whole transcripts: it reads only the first and last records and counts lines.
 - **Passthrough.** `read_session` keeps every native record it does not map in `UIRSession.passthrough`, so a same-agent write rebuilds the file byte for byte (NFR-REL-01).
 
-### 5.2 Registry and version gating
+### 5.2 Registry and versions
 
 1. At start-up, `registry.load()` reads entry points, imports each adapter, and calls `detect()` to find profiles.
 2. `installed_version()` runs the agent's `--version` with a 3-second timeout, or reads a version file. A result is cached for the process lifetime.
-3. If the version is above the adapter's newest `tested_versions` entry, or cannot be read, the registry records a warning and changes nothing else (NFR-COMP-01, ADR-15). The UI shows a banner, `tether doctor` prints the same, and every write plan for that agent carries the warning.
+3. The version is shown (the app's footer, `tether doctor`) and never judged: a version above the adapter's newest `tested_versions` entry, older, or unreadable gives no warning and changes nothing (NFR-COMP-01, ADR-15).
 4. An adapter that raises during load is disabled and reported. It never stops the app.
 
 ### 5.3 Adapter SDK
@@ -471,7 +471,7 @@ Run once when the plan is built, and again just before apply:
 - **Live check.** For every profile in `plan.guards`, the adapter's `is_live()`: agent process running, lock file present, or a touched file changed in the last `live_window_seconds` (FR-SAFE-03).
 - **Hash check.** Every `replace` and `delete` action's `expected_hash` must equal the file's current SHA-256. Any difference raises `HASH_CONFLICT`.
 - **Path check.** Every resolved path must be inside a profile root, a project folder named in the plan, or the data folder. Symlinks are resolved first.
-- **Mode check.** Read-only mode or an expired plan stops here. An untested agent version does not: it is a warning on the plan.
+- **Mode check.** Read-only mode or an expired plan stops here. An untested agent version does not stop it, and says nothing.
 
 ### 8.2 Snapshots (step 3)
 
@@ -1255,7 +1255,7 @@ The decisions below are binding for R1 and R2. Each one becomes a file in `docs/
 | ADR-12 | Share sessions as a `.tether` zip file holding the UIR with native records; the user moves the file        | Hosted share links; commit sessions into the repository under `.tether/`                                                          | No server and works over any channel (SRS C-1); native records make same-agent imports lossless; committing to git would put private history in shared repos by default                                                 |
 | ADR-13 | Website written by hand in React (React Router 8, prerendered), published to GitHub Pages at each merge into `main` that touches `site/`, apart from the release of the app | Astro Starlight built from `docs/`; MkDocs Material; Docusaurus | A brand of its own and pages that show the product instead of rendering Markdown; the documentation describes the full app and can be fixed at once, without a release; the web app and the site share the Node toolchain |
 | ADR-14 | A single admin account with a password and server-side sessions protects the whole app, on localhost too   | A start-up token in the opening URL only; trust anyone who can reach `127.0.0.1`; several users with roles; OAuth or OIDC sign-in | One mental model for local, Docker and homelab use, as in Portainer; stops other local users and exposed ports; no external identity provider to run; multi-user can be added later without changing the session design |
-| ADR-15 | A newer or unreadable agent version warns and blocks nothing; the user decides (17 December 2026) | Switch that agent to read-only; block only when a record type is unknown | Agents update far more often than Tether.ai releases; every write is previewed, snapshotted, verified and can be undone |
+| ADR-15 | A newer or unreadable agent version blocks nothing and is not warned about; the people who run Tether.ai decide (17 December 2026, warning removed 19 December 2026) | Switch that agent to read-only; block only when a record type is unknown | Agents update far more often than Tether.ai releases; every write is previewed, snapshotted, verified and can be undone |
 | ADR-16 | From a container, Claude Code and Codex writes are allowed on file age and lock files; Claude Desktop writes are refused (17 December 2026) | No writes from a container; `pid: host` in the Compose file | A container cannot see host processes, and the Desktop app leaves no lock file to check; sharing the host's process list widens what the container can do |
 
 ### 21.2 Open items
