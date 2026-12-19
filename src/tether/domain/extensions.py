@@ -64,12 +64,43 @@ def find_secret_values(text: str) -> list[str]:
     for match in _KNOWN_SECRET_SHAPES.finditer(text):
         found[match.group(0)] = None
     for match in _ASSIGNED.finditer(text):
-        found[match.group(1)] = None
+        value = match.group(1).rstrip("}]>:")  # `"total_tokens": 12973}}` is a count in a record, not a token
+        if len(value) >= 8 and not value.isdigit():
+            found[value] = None
     for match in _TOKEN_LIKE.finditer(text):
         token = match.group(0)
-        if not _HEX.fullmatch(token.replace("-", "").replace("_", "")) and looks_secret(token):
+        if (
+            not _HEX.fullmatch(token.replace("-", "").replace("_", ""))
+            and not _is_identifier(token)
+            and looks_secret(token)
+        ):
             found[token] = None
     return list(found)
+
+
+_UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+_STRUCTURAL = re.compile(rf"{_UUID}|[0-9a-f]{{2}}-[0-9a-f]{{32}}-[0-9a-f]{{16}}-[0-9a-f]{{2}}")
+"""A UUID, or a W3C trace parent: the ids the agents' records link their messages with."""
+_PREFIXED_ID = re.compile(rf"((?:[a-z]{{2,12}}_)+)({_UUID}|[0-9a-f]{{32,}})")
+"""`msg_` or `retained_` and then a UUID or a hash, as Codex and the API write their ids."""
+_PLAIN_SEGMENT = re.compile(r"[a-z]+[0-9]*|[0-9]+")
+_CAMEL_WORD = re.compile(r"[A-Z][a-z]{2,}")
+
+
+def _is_identifier(token: str) -> bool:
+    """A name or id the agents write rather than a random token: a UUID or trace parent, a prefixed id (`msg_01…`), a
+    name made only of lower-case words and numbers (a tool, a folder, a flag), or a field such as
+    `cacheCreationInputTokens` of several capitalised words. A prefix that says it is a secret never counts, and a
+    random token has none of these shapes except by chance."""
+    if _STRUCTURAL.fullmatch(token):
+        return True
+    prefixed = _PREFIXED_ID.fullmatch(token)
+    if prefixed:
+        return not SECRET_NAME.search(prefixed.group(1))
+    segments = [part for part in re.split(r"[-_]+", token) if part]
+    if len(segments) > 1 and all(_PLAIN_SEGMENT.fullmatch(part) for part in segments):
+        return any(len(part) >= 3 and part.isalpha() for part in segments)
+    return len(_CAMEL_WORD.findall(token)) >= 3
 
 
 def mask_args(args: list[str]) -> list[str]:

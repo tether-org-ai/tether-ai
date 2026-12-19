@@ -129,3 +129,24 @@ def test_ids_the_agents_write_are_not_secrets_but_a_random_token_still_is() -> N
     assert find_secret_values(text) == []
     token = "Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1e"  # gitleaks:allow
     assert find_secret_values(f"the key is {token}") == [token]
+
+
+def test_names_and_counts_in_records_are_not_secrets_either() -> None:
+    names = (
+        "msg_01a28e98-fce8-7d12-aef5-7f4e28d06c03 mcp__plugin_context7_context7__resolve-library-id "
+        '"cacheCreationEphemeral5mInputTokens":0 -tmp-claude-1000-s-499999938425-scratchpad-lab-proj '
+        'mid-conversation-system-clear-at-2026-08-21 {"total_tokens": 12973}}}'
+    )
+    assert find_secret_values(names) == []
+    assert find_secret_values("export API_TOKEN=correcthorsebattery") == ["correcthorsebattery"]
+
+
+def test_a_secret_dressed_as_an_id_or_a_name_is_still_found() -> None:
+    dressed = [
+        "secret_Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1e",  # gitleaks:allow
+        "api_token_" + "0123456789abcdef" * 4,  # a name that says it is a secret, with a hex value
+        "3f7e2c2c-169d-4b1a-9c0e-8d5f2a1b6c47-Zk3pQ9vX2mR7tLw",  # gitleaks:allow
+        "my-super-Secret-Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1e",  # gitleaks:allow
+    ]
+    for value in dressed:
+        assert find_secret_values(f"here: {value} ."), value
