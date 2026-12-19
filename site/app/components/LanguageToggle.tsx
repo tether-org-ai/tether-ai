@@ -25,14 +25,14 @@ export function LanguageToggle() {
       hrefLang={target}
       aria-label={m.language.other}
       onClick={remember}
-      className="flex h-10 min-w-10 items-center justify-center rounded-[10px] border border-track bg-surface px-2.5 text-[15px] font-medium text-ink no-underline sm:px-3.5"
+      title={m.language.other}
+      className="flex size-10 items-center justify-center rounded-[10px] border border-track bg-surface text-ink no-underline"
     >
-      {/* On a phone the header has room for an icon only; the name is the language, as it is beside the word on a wider screen. */}
-      <svg className="sm:hidden" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+      {/* An icon, like the theme button beside it; the name of the other language is its label and its tooltip. */}
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
         <circle cx="12" cy="12" r="9" />
         <path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18" />
       </svg>
-      <span className="hidden sm:inline">{m.language.other}</span>
     </Link>
   );
 }
