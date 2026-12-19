@@ -1512,6 +1512,14 @@
       },
       "PlanOut": {
         "properties": {
+          "cautions": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Cautions",
+            "type": "array"
+          },
           "expires_at": {
             "format": "date-time",
             "title": "Expires At",

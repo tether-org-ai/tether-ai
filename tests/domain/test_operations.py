@@ -134,3 +134,10 @@ def test_warnings_are_added_once_and_the_plan_stays_applicable() -> None:
     assert warned.warnings == ["Codex could not say its version", "Codex 0.200 is newer than tested"]
     assert again == warned
     assert built.warnings == ["Codex could not say its version"]
+
+
+def test_cautions_are_added_once_and_apart_from_the_warnings() -> None:
+    cautioned = plan().with_cautions("Codex is running", "Codex is running").with_cautions("Codex is running")
+
+    assert cautioned.cautions == ["Codex is running"]
+    assert cautioned.warnings == ["Codex could not say its version"]

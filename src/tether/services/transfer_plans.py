@@ -83,7 +83,7 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
                 )
                 for a in draft.actions
             ],
-            "warnings": [*notes, *draft.notes, f"The {source_name} session is not changed."],
+            "warnings": [*notes, *draft.notes, f"The original {source_name} session stays as it is."],
             "provenance": {"session_key": session_key(ref.agent, ref.profile_id, ref.native_id)},
             "created_at": meta.updated_at,
         }

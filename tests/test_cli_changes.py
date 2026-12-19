@@ -123,7 +123,7 @@ def test_a_running_agent_exits_3_and_writes_nothing(
     assert result.exit_code == 3
     assert "in use" in result.output.lower() or "running" in result.output.lower()
     assert not (agent / "a.txt").exists()
-    assert plan_only.warnings  # the preview already said so
+    assert plan_only.cautions  # the preview already said so
 
 
 def test_a_file_changed_since_the_plan_exits_4(world: tuple[Services, Path]) -> None:

@@ -95,7 +95,7 @@ def test_a_claude_session_sent_to_codex_keeps_what_was_said_and_undo_removes_it(
 
     assert plan.status_code == 200, plan.text
     assert tree(api.home) == before
-    assert any("is not changed" in w for w in plan.json()["warnings"])
+    assert any("stays as it is" in w for w in plan.json()["warnings"])
     assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
     (new,) = new_sessions(api, before_keys)
     assert new != key
@@ -234,11 +234,11 @@ def test_sending_to_a_running_codex_warns_and_goes_ahead_while_deleting_there_st
         json={"session": key_of(api, CLAUDE_SESSIONS[0]), "target": profile_of(api, "codex"), "cwd": "/work/here"},
     )
     assert plan.status_code == 200, plan.text
-    assert any("close Codex" in w for w in plan.json()["warnings"])
+    assert any("close Codex" in c for c in plan.json()["cautions"])
     assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
     assert new_sessions(api, before)
 
     delete = api.client.post("/api/plans/delete", json={"session": key_of(api, CODEX_SESSION)})
     assert delete.status_code == 200, delete.text
-    assert any("in use" in w or "Close it" in w for w in delete.json()["warnings"])
+    assert any("in use" in c or "Close it" in c for c in delete.json()["cautions"])
     assert api.client.post(f"/api/plans/{delete.json()['id']}/apply").status_code == 409

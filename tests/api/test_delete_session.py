@@ -327,11 +327,11 @@ def test_a_running_claude_code_is_a_warning_and_a_fresh_transcript_stops_the_cha
 
     warned = api.client.post("/api/plans/delete", json={"session": busy["key"]})
     assert warned.status_code == 200, warned.text
-    assert any("may have this session open" in w for w in warned.json()["warnings"])
+    assert any("may have this session open" in c for c in warned.json()["cautions"])
 
     quiet = api.client.post("/api/plans/delete", json={"session": other["key"]})
     assert quiet.status_code == 200, quiet.text
-    assert not any("open" in w for w in quiet.json()["warnings"])
+    assert not any("open" in c for c in quiet.json()["cautions"])
     assert wait(api, api.client.post(f"/api/plans/{quiet.json()['id']}/apply"))["status"] == "done"
 
     assert wait(api, api.client.post(f"/api/plans/{warned.json()['id']}/apply"))["status"] == "done"

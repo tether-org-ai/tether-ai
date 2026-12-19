@@ -23,7 +23,8 @@ const PLAN: Plan = {
       diff: '- {"title":"Fix the login bug"}\n+ {"title":"Login"}',
     },
   ],
-  warnings: ["Claude Code is open on this session."],
+  warnings: [],
+  cautions: ["Claude Code may have this session open. If you are unsure, close it before you go on."],
   expires_at: "2026-12-17T12:10:00Z",
 };
 
@@ -46,7 +47,7 @@ describe("the plan preview", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("says what happens to each file, with the difference on demand, and shows the warnings", () => {
+  it("says what happens to each file, with the difference on demand, and shows the points to consider", () => {
     show(PLAN);
     const dialog = screen.getByRole("dialog", { name: "Rename “Fix the login bug”" });
     expect(
@@ -55,7 +56,48 @@ describe("the plan preview", () => {
     expect(within(dialog).getByText("/home/me/.claude/projects/p/s.jsonl")).toBeInTheDocument();
     expect(within(dialog).getByText("Change the title line")).toBeInTheDocument();
     expect(within(dialog).getByText("Show the difference")).toBeInTheDocument();
-    expect(within(dialog).getByText(/is open on this session/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/may have this session open/)).toBeInTheDocument();
+  });
+
+  it("shows several notes as one calm list under “Points to consider”, not as one alert each", () => {
+    show({
+      ...PLAN,
+      warnings: [
+        "996 messages carried over.",
+        "482 tool calls told as text, because the target cannot run them again.",
+        "The original Codex session stays as it is.",
+      ],
+    });
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("heading", { name: "Points to consider" })).toBeInTheDocument();
+    const points = within(dialog).getByRole("region", { name: "Points to consider" });
+    expect(within(points).getAllByRole("list")).toHaveLength(1);
+    expect(within(points).getAllByRole("listitem")).toHaveLength(4);
+    expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("puts a caution first with a lead-in, so it stands out from the plain points", () => {
+    show({ ...PLAN, warnings: ["996 messages carried over."] });
+    const items = within(screen.getByRole("region", { name: "Points to consider" })).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent(/^Check first: Claude Code may have this session open/);
+    expect(items[1]).toHaveTextContent("996 messages carried over.");
+    expect(items[1]).not.toHaveTextContent("Check first");
+  });
+
+  it("folds the plain points past the first three, and never a caution", () => {
+    const notes = ["one", "two", "three", "four", "five"].map((word) => `Point ${word}.`);
+    show({ ...PLAN, warnings: notes });
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Show 2 more points")).toBeInTheDocument();
+    expect(within(dialog).getByText(/may have this session open/)).toBeVisible();
+    expect(within(dialog).getByText("Point three.")).toBeVisible();
+    expect(within(dialog).getByText("Point four.")).not.toBeVisible();
+  });
+
+  it("shows no section for a plan with nothing to say", () => {
+    show({ ...PLAN, warnings: [], cautions: [] });
+    expect(screen.queryByText("Points to consider")).not.toBeInTheDocument();
   });
 
   it("applies the plan, waits for the job and tells what was written", async () => {

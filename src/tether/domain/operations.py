@@ -89,7 +89,7 @@ class LiveStatus(Model):
     live: bool
     reasons: list[str] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
-    """Something that may be in use but is not proof: shown in the preview, and the user decides."""
+    """Something that may be in use but is not proof: shown as a caution in the preview, and the user decides."""
     process_check: bool = True
     """False when running processes could not be looked at (inside a container, ADR-16)."""
 
@@ -144,6 +144,9 @@ class WritePlan(Model):
     verify: VerifySpec
     preview: list[PreviewItem]
     warnings: list[str] = Field(default_factory=list)
+    """Points to consider in the preview: what is carried over, what is left out, what stays as it is."""
+    cautions: list[str] = Field(default_factory=list)
+    """The few points that need a look before Apply: an agent that may be using the files, a change that is blocked."""
     projects: list[Path] = Field(default_factory=list)
     """Project folders the plan may write in, besides profile roots and the data folder."""
     provenance: dict[str, str] = Field(default_factory=dict)
@@ -162,6 +165,11 @@ class WritePlan(Model):
         """The plan with more warnings, each once: a newer agent version warns and blocks nothing (ADR-15)."""
         added = [w for w in dict.fromkeys(warnings) if w not in self.warnings]
         return self.model_copy(update={"warnings": [*self.warnings, *added]})
+
+    def with_cautions(self, *cautions: str) -> "WritePlan":
+        """The plan with more cautions, each once."""
+        added = [c for c in dict.fromkeys(cautions) if c not in self.cautions]
+        return self.model_copy(update={"cautions": [*self.cautions, *added]})
 
     def without_content(self) -> "WritePlan":
         """The plan as the journal keeps it, without anything that could be a secret (FR-SAFE-09).
