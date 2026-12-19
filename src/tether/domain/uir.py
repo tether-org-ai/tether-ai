@@ -22,6 +22,8 @@ class RawRecord(Model):
 
     format: str  # e.g. "claude-jsonl", "codex-rollout", "opencode-row"
     data: dict[str, Any]
+    line: int | None = None
+    """Its line in the agent's file, when it has one: the order the records are written back in."""
 
 
 class Usage(Model):

@@ -5,6 +5,7 @@ import { useContext, useState, type ReactNode } from "react";
 import { AgentMark } from "../components/agent-mark";
 import { PlanPreviewDialog } from "../components/changes/plan-preview-dialog";
 import { ExportMenu } from "../components/sessions/export-menu";
+import { ShareButton } from "../components/sessions/share-dialog";
 import { Timeline } from "../components/sessions/timeline";
 import { AlertsSlot } from "../components/shell/alerts-slot";
 import { Badge } from "../components/ui/badge";
@@ -192,6 +193,12 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
                 </span>
               )}
               {s.archived && <Badge tone="neutral">Archived</Badge>}
+              {s.shared_by != null && (
+                <Badge tone="neutral">
+                  Shared by {s.shared_by}
+                  {s.shared_at == null ? "" : `, ${formatStarted(s.shared_at)}`}
+                </Badge>
+              )}
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -206,9 +213,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             >
               Rename
             </Button>
-            <Button size="viewer" releaseTwo>
-              Share
-            </Button>
+            <ShareButton sessionKey={sessionKey} />
             <Button
               size="viewer"
               disabled={!canWrite}

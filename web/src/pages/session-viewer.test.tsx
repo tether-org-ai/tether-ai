@@ -112,12 +112,13 @@ describe("the session viewer", () => {
     expect(back).toHaveAttribute("href", "/");
   });
 
-  it("has Export, which works, and the buttons of release 2, shown disabled", async () => {
+  it("has Export and Share, which work, and the button of release 2, shown disabled", async () => {
     server();
     renderApp("/sessions/abc123");
     await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
     expect(screen.getByRole("button", { name: "Export" })).toBeEnabled();
-    for (const name of ["Share", "Send to another agent"]) {
+    expect(screen.getByRole("button", { name: "Share" })).toBeEnabled();
+    for (const name of ["Send to another agent"]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();
       expect(screen.getByRole("button", { name })).toHaveAttribute("title", "Comes in release 2");
     }

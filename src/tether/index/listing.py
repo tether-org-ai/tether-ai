@@ -43,6 +43,9 @@ class Listed:
     profile_label: str | None
     account_email: str | None
     account_name: str | None
+    shared_by: str | None = None
+    shared_at: str | None = None
+    """Who shared the session and when, when it was added from a package (FR-SHR-06)."""
 
 
 @dataclass(frozen=True)
@@ -82,6 +85,7 @@ def list_sessions(
     *,
     models: tuple[str, ...] = (),
     before: date | None = None,
+    shared: bool = False,
     sort: SortKey = "updated",
     descending: bool = True,
     cursor: str | None = None,
@@ -98,6 +102,8 @@ def list_sessions(
     if before:
         where += " AND s.updated_at < ?"
         params.append(_day_start(before + timedelta(days=1)))
+    if shared:
+        where += " AND s.shared_by IS NOT NULL"
     total = conn.execute(f"SELECT count(*) FROM sessions s WHERE {where}", params).fetchone()[0]  # noqa: S608 - fixed fragments
 
     expression = SORT_EXPRESSIONS[sort]
@@ -124,6 +130,8 @@ def list_sessions(
             profile_label=row["profile_label"],
             account_email=row["account_email"],
             account_name=row["account_name"],
+            shared_by=row["shared_by"],
+            shared_at=row["shared_at"],
         )
         for row in rows
     ]
@@ -191,6 +199,8 @@ def _listed(row: sqlite3.Row) -> Listed:
         profile_label=row["profile_label"],
         account_email=row["account_email"],
         account_name=row["account_name"],
+        shared_by=row["shared_by"],
+        shared_at=row["shared_at"],
     )
 
 

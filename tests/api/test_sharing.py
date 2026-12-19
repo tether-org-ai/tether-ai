@@ -1,0 +1,194 @@
+"""Share a session as a package (FR-SHR-01, FR-SHR-02, FR-SHR-07, AC-14)."""
+
+import hashlib
+import io
+import json
+import zipfile
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from tests.api.conftest import Api
+from tests.engine.test_snapshot import tree
+
+PLANTED = "sk-ant-api03-PLANTEDKEY0123456789abcdefABCDEF"  # gitleaks:allow
+
+
+def a_session(api: Api) -> str:
+    items = api.client.get("/api/sessions").json()["items"]
+    return str(next(i for i in items if i["title"])["key"])
+
+
+def plant(api: Api, key: str) -> None:
+    """Put a secret into the session's transcript, as if the person had pasted it."""
+    with api.services.index() as conn:
+        row = conn.execute("SELECT native_id, profile_id FROM sessions WHERE key = ?", (key,)).fetchone()
+    transcript = next(api.home.rglob(f"{row['native_id']}.jsonl"))
+    record = {
+        "type": "user",
+        "uuid": "planted-1",
+        "parentUuid": None,
+        "sessionId": row["native_id"],
+        "timestamp": "2026-12-01T10:00:00Z",
+        "message": {"role": "user", "content": f"my key is {PLANTED} please use it"},
+    }
+    with transcript.open("a") as handle:
+        handle.write(json.dumps(record) + "\n")
+
+
+def test_the_check_lists_a_planted_key_masked_and_the_package_holds_nothing_of_it(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    key = a_session(api)
+    plant(api, key)
+    before = tree(api.home)
+
+    check = api.client.get(f"/api/sessions/{key}/share/check")
+    assert check.status_code == 200, check.text
+    hits = [h for h in check.json()["hits"] if h["message_id"] == "planted-1"]
+    assert [h["where"] for h in hits] == ["text"]
+    assert PLANTED not in check.text
+    assert hits[0]["shown"].endswith(PLANTED[-4:])
+
+    package = api.client.post(f"/api/sessions/{key}/share", json={"hide": [hits[0]["id"]], "shared_by": "Dana"})
+    assert package.status_code == 200, package.text
+    assert PLANTED.encode() not in package.content
+    with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
+        assert archive.namelist()[0] == "manifest.json"
+        for name in archive.namelist():
+            assert PLANTED.encode() not in archive.read(name)
+        manifest = json.loads(archive.read("manifest.json"))
+        assert manifest["shared_by"] == "Dana"
+        assert manifest["redactions"] == 1
+        for name, digest in manifest["files"].items():
+            assert hashlib.sha256(archive.read(name)).hexdigest() == digest
+        assert "[hidden by sharer]" in archive.read("session.uir.json").decode()
+    assert tree(api.home) == before
+
+
+def test_without_a_choice_every_hit_is_hidden_and_a_kept_one_stays(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    key = a_session(api)
+    plant(api, key)
+
+    everything = api.client.post(f"/api/sessions/{key}/share", json={})
+    kept = api.client.post(f"/api/sessions/{key}/share", json={"hide": []})
+
+    assert PLANTED.encode() not in everything.content
+    with zipfile.ZipFile(io.BytesIO(kept.content)) as archive:
+        assert PLANTED in archive.read("session.uir.json").decode()
+
+
+def test_an_unknown_session_is_not_found(api_over_fixtures: Api) -> None:
+    assert api_over_fixtures.client.get("/api/sessions/nope/share/check").status_code == 404
+    assert api_over_fixtures.client.post("/api/sessions/nope/share", json={}).status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("url", "key", "clean"),
+    [
+        (
+            "https://user:tok@github.com/Acme/Billing-API.git",
+            "github.com/Acme/Billing-API",
+            "https://github.com/Acme/Billing-API.git",
+        ),
+        ("git@github.com:acme/billing-api.git", "github.com/acme/billing-api", "git@github.com:acme/billing-api.git"),
+        (
+            "ssh://git@GitHub.com:22/acme/billing-api",
+            "github.com/acme/billing-api",
+            "ssh://git@GitHub.com:22/acme/billing-api",
+        ),
+        ("ghp_abcdefghijklmnopqrstuvwxyz0123@github.com:acme/x.git", "github.com/acme/x", "github.com:acme/x.git"),
+    ],
+)
+def test_remotes_are_normalised_and_lose_their_credentials(url: str, key: str, clean: str) -> None:
+    from tether.services.sharing import remote_key, strip_credentials
+
+    assert remote_key(url) == key
+    assert strip_credentials(url) == clean
+    assert "tok@" not in strip_credentials(url)
+
+
+def test_repo_info_reads_a_repository_and_changes_nothing(tmp_path: Path) -> None:
+    import subprocess
+
+    from tether.services.sharing import repo_info
+
+    repo = tmp_path / "work"
+    repo.mkdir()
+
+    def git(*args: str) -> None:
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)  # noqa: S603, S607
+
+    git("init", "-q", "-b", "main")
+    git("config", "user.email", "a@b.c")
+    git("config", "user.name", "Dana")
+    git("remote", "add", "origin", "https://x:secret@github.com/acme/billing-api.git")
+    (repo / "a.txt").write_text("a")
+    git("add", "a.txt")
+    git("commit", "-q", "-m", "first")
+    (repo / "b.txt").write_text("b")
+
+    info = repo_info(repo)
+
+    assert info is not None
+    assert (info.remote_key, info.branch, info.dirty) == ("github.com/acme/billing-api", "main", True)
+    assert "secret" not in info.remote_url
+    assert len(info.commit) == 40
+    assert repo_info(tmp_path) is None
+
+
+def test_a_path_in_a_session_cannot_pull_in_a_file_that_is_not_a_picture(tmp_path: Path) -> None:
+    from tether.domain.uir import Block, ImageBlock, UIRMessage, UIRSession, UIRSource
+    from tether.services.sharing import build_package, media_paths
+
+    secret = tmp_path / "notes.txt"
+    secret.write_text("password hunter2")
+    credentials = tmp_path / ".credentials.json"
+    credentials.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 20)
+    link = tmp_path / "pretty.png"
+    link.symlink_to(secret)
+    picture = tmp_path / "ok.png"
+    picture.write_bytes(b"\x89PNG\r\n\x1a\n" + b"x" * 20)
+    now = datetime(2026, 12, 18, tzinfo=UTC)
+    blocks: list[Block] = [
+        ImageBlock(media_type="image/png", path=str(p)) for p in (secret, credentials, link, picture)
+    ]
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="claude", native_id="n"),
+        created_at=now,
+        updated_at=now,
+        messages=[UIRMessage(id="m", role="user", blocks=blocks)],
+    )
+
+    assert media_paths(session) == [str(picture.resolve())]
+    package = build_package(session, shared_by="Dana", now=now)
+    with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
+        assert len([n for n in archive.namelist() if n.startswith("media/")]) == 1
+        assert b"hunter2" not in b"".join(archive.read(n) for n in archive.namelist())
+
+
+def test_a_secret_that_only_the_agents_own_record_holds_is_found_and_hidden() -> None:
+    from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource
+    from tether.services.sharing import build_package, find_secrets
+
+    now = datetime(2026, 12, 18, tzinfo=UTC)
+    record = RawRecord(format="claude-jsonl", data={"toolUseResult": {"stdout": f"TOKEN={PLANTED}"}})
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="claude", native_id="n"),
+        title=f"about {PLANTED}",
+        created_at=now,
+        updated_at=now,
+        messages=[UIRMessage(id="m", role="user", blocks=[TextBlock(text="hi")], native=record)],
+        passthrough=[RawRecord(format="claude-jsonl", data={"env": {"X": PLANTED}})],
+    )
+
+    hits, values = find_secrets(session)
+    package = build_package(session, shared_by="Dana", hide=list(values.values()), now=now)
+
+    assert len(hits) == 1
+    assert hits[0].where == "record"
+    with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
+        assert PLANTED.encode() not in b"".join(archive.read(n) for n in archive.namelist())

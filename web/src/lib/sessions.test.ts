@@ -90,3 +90,14 @@ describe("rangeLabel", () => {
     expect(rangeLabel({ ...base, before: "2026-11-30" }, NOW)).toBe("Until Nov 30, 2026");
   });
 });
+
+describe("the shared filter", () => {
+  it("is on only when the address says so, and counts as a filter", async () => {
+    const { parseSessionSearch, activeFilterCount } = await import("./sessions");
+    expect(parseSessionSearch({}).shared).toBeUndefined();
+    expect(parseSessionSearch({ shared: "nope" }).shared).toBeUndefined();
+    const on = parseSessionSearch({ shared: "true" });
+    expect(on.shared).toBe(true);
+    expect(activeFilterCount(on)).toBe(1);
+  });
+});

@@ -309,7 +309,7 @@ def read_rollout(
         if when:
             created = min(created, when) if created else when
             updated = max(updated, when) if updated else when
-        raw = RawRecord(format=FORMAT, data=data)
+        raw = RawRecord(format=FORMAT, data=data, line=record.line_no)
         if kind == "session_meta" and not meta:
             meta = payload
         elif kind == "turn_context" and isinstance(payload.get("model"), str):

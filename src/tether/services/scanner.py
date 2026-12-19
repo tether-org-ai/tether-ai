@@ -94,6 +94,7 @@ class Scanner:
         tool_output_max_chars: int = DEFAULT_TOOL_OUTPUT_MAX_CHARS,
         batch_size: int = BATCH_SIZE,
         labels: Mapping[str, str] | None = None,
+        shared: Mapping[str, tuple[str, str]] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.conn = conn
@@ -104,6 +105,8 @@ class Scanner:
         self.labels = labels if labels is not None else {}
         """The user's profile labels. A live mapping: a label changed while the server runs shows at the next scan."""
         self.clock = clock
+        self.shared: Mapping[str, tuple[str, str]] = shared if shared is not None else {}
+        """Session key -> (who shared it, when) for sessions that were imported from a package."""
 
     def scan_all(self) -> ScanReport:
         started = time.perf_counter()
@@ -213,6 +216,8 @@ class Scanner:
             self.repo.replace_messages(meta.key, [])
             return
         self.repo.upsert_session(meta, est_tokens=extracted.est_tokens, preview=extracted.preview, now=self.clock())
+        if meta.key in self.shared:
+            self.repo.set_shared(meta.key, *self.shared[meta.key])
         self.repo.replace_messages(meta.key, extracted.rows)
 
     def _scan_extensions(self, loaded: LoadedAdapter, profile: Profile, report: ScanReport) -> None:

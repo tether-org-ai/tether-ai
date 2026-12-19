@@ -48,6 +48,9 @@ class SessionSummary(BaseModel):
     archived: bool
     listed_in: list[str]
     live: bool
+    shared_by: str | None = None
+    shared_at: datetime | None = None
+    """Who shared the session with this person and when, when it was added from a package (FR-SHR-06)."""
 
 
 class SessionPage(BaseModel):
@@ -92,6 +95,8 @@ def summary_of(item: Listed) -> SessionSummary:
         archived=meta.archived,
         listed_in=meta.listed_in,
         live=meta.live,
+        shared_by=item.shared_by,
+        shared_at=datetime.fromisoformat(item.shared_at) if item.shared_at else None,
     )
 
 
@@ -104,6 +109,7 @@ def list_sessions(
     model: Annotated[list[str] | None, Query(description="A model used in the session contains")] = None,
     after: Annotated[date | None, Query(description="Last active on or after this day")] = None,
     before: Annotated[date | None, Query(description="Last active on or before this day")] = None,
+    shared: Annotated[bool, Query(description="Only sessions added from a package someone shared")] = False,
     sort: SortKey = "updated",
     order: Literal["asc", "desc"] = "desc",
     cursor: str | None = None,
@@ -121,6 +127,7 @@ def list_sessions(
             query,
             models=tuple(model or ()),
             before=before,
+            shared=shared,
             sort=sort,
             descending=order == "desc",
             cursor=cursor,

@@ -145,7 +145,7 @@ def read_transcript(path: Path, session_id: str, native_id: str, account: Accoun
             version = data["version"]
         kind = data.get("type")
         if kind not in {"user", "assistant"} or not isinstance(data.get("message"), dict):
-            passthrough.append(RawRecord(format=FORMAT, data=data))
+            passthrough.append(RawRecord(format=FORMAT, data=data, line=record.line_no))
             continue
         previous_message = uuid or previous_message
         message: dict[str, Any] = data["message"]
@@ -158,7 +158,7 @@ def read_transcript(path: Path, session_id: str, native_id: str, account: Accoun
         ):
             messages[-1] = last.model_copy(update={"blocks": [*last.blocks, *blocks]})
             last = messages[-1]
-            passthrough.append(RawRecord(format=FORMAT, data=data))
+            passthrough.append(RawRecord(format=FORMAT, data=data, line=record.line_no))
             if uuid:
                 alias[uuid] = last.id
             continue
@@ -181,7 +181,7 @@ def read_transcript(path: Path, session_id: str, native_id: str, account: Accoun
             surface=SURFACES.get(entry, entry) if isinstance(entry, str) else None,
             blocks=blocks,
             usage=_usage(message) if kind == "assistant" else None,
-            native=RawRecord(format=FORMAT, data=data),
+            native=RawRecord(format=FORMAT, data=data, line=record.line_no),
         )
         messages.append(built)
         last = built if kind == "assistant" else None

@@ -330,6 +330,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Packages */
+        get: operations["list_packages_api_packages_get"];
+        put?: never;
+        /**
+         * Upload
+         * @description Open a package: the file is the body of the request. It is checked, then unpacked into the inbox.
+         */
+        post: operations["upload_api_packages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/packages/{package_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Package */
+        get: operations["get_package_api_packages__package_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/packages/{package_id}/clones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Find Clones
+         * @description Where the package's repository lives on this computer (FR-SHR-05). Looks in the folders sessions ran in, the
+         *     `[sharing] project_roots` and what is next to them; reads `.git/config` and asks git read-only questions.
+         */
+        get: operations["find_clones_api_packages__package_id__clones_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/packages/{package_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Package Messages
+         * @description The session in the package, read-only, as the viewer draws any session.
+         */
+        get: operations["package_messages_api_packages__package_id__messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/plans/{kind}": {
         parameters: {
             query?: never;
@@ -478,6 +557,43 @@ export interface paths {
         };
         /** Get Messages */
         get: operations["get_messages_api_sessions__key__messages_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{key}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share
+         * @description The session as a `.tether` package, to download.
+         */
+        post: operations["share_api_sessions__key__share_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{key}/share/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Check */
+        get: operations["check_api_sessions__key__share_check_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -657,6 +773,33 @@ export interface components {
             username: string;
             /** Username Changed */
             username_changed: boolean;
+        };
+        /** CloneProposal */
+        CloneProposal: {
+            /** Clones */
+            clones: components["schemas"]["CloneState"][];
+            /** Cwd */
+            cwd: string | null;
+            repo: components["schemas"]["RepoInfo"] | null;
+        };
+        /** CloneState */
+        CloneState: {
+            /** Branch */
+            branch?: string | null;
+            /** Command */
+            command?: string | null;
+            /** Head */
+            head?: string | null;
+            /**
+             * Path
+             * Format: path
+             */
+            path: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "same" | "behind" | "ahead" | "diverged" | "missing" | "unknown";
         };
         /** ColumnOut */
         ColumnOut: {
@@ -912,6 +1055,55 @@ export interface components {
             /** Undoable */
             undoable: boolean;
         };
+        /** PackageManifest */
+        PackageManifest: {
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Cwd */
+            cwd?: string | null;
+            /** Files */
+            files: {
+                [key: string]: string;
+            };
+            /**
+             * Format
+             * @default 1
+             * @constant
+             */
+            format: 1;
+            /** Note */
+            note?: string | null;
+            /** Package Id */
+            package_id: string;
+            /**
+             * Redactions
+             * @default 0
+             */
+            redactions: number;
+            repo?: components["schemas"]["RepoInfo"] | null;
+            /**
+             * Shared At
+             * Format: date-time
+             */
+            shared_at: string;
+            /** Shared By */
+            shared_by: string;
+            source: components["schemas"]["UIRSource"];
+            /** Title */
+            title?: string | null;
+            /** Uir Version */
+            uir_version: string;
+        };
+        /** PackageOut */
+        PackageOut: {
+            manifest: components["schemas"]["PackageManifest"];
+            /** Opened At */
+            opened_at: string | null;
+            /** Title */
+            title: string | null;
+        };
         /**
          * ParsedQuery
          * @description How the server read the query, so the screen can show its filters as chips and rebuild the query without one.
@@ -965,6 +1157,22 @@ export interface components {
             phrase: boolean;
             /** Text */
             text: string;
+        };
+        /** RepoInfo */
+        RepoInfo: {
+            /** Branch */
+            branch?: string | null;
+            /** Commit */
+            commit: string;
+            /**
+             * Dirty
+             * @default false
+             */
+            dirty: boolean;
+            /** Remote Key */
+            remote_key: string;
+            /** Remote Url */
+            remote_url: string;
         };
         /** RevealRequest */
         RevealRequest: {
@@ -1062,6 +1270,25 @@ export interface components {
             /** Title Match */
             title_match: boolean;
         };
+        /**
+         * SecretHit
+         * @description A value in the session that looks like a secret (FR-SHR-07). `value` stays on the server.
+         */
+        SecretHit: {
+            /** Id */
+            id: string;
+            /** Message Id */
+            message_id: string;
+            /** Occurrences */
+            occurrences: number;
+            /** Shown */
+            shown: string;
+            /**
+             * Where
+             * @enum {string}
+             */
+            where: "text" | "tool input" | "tool output" | "thinking" | "record";
+        };
         /** Segment */
         Segment: {
             /** Match */
@@ -1134,6 +1361,10 @@ export interface components {
             profile_label: string | null;
             /** Resume Command */
             resume_command: string | null;
+            /** Shared At */
+            shared_at?: string | null;
+            /** Shared By */
+            shared_by?: string | null;
             /** Size Bytes */
             size_bytes: number;
             /** Sources */
@@ -1199,6 +1430,10 @@ export interface components {
             profile_id: string;
             /** Profile Label */
             profile_label: string | null;
+            /** Shared At */
+            shared_at?: string | null;
+            /** Shared By */
+            shared_by?: string | null;
             /** Size Bytes */
             size_bytes: number;
             /** Started In */
@@ -1226,6 +1461,27 @@ export interface components {
         SetupResult: {
             /** Username */
             username: string;
+        };
+        /** ShareCheck */
+        ShareCheck: {
+            /** Cwd */
+            cwd: string | null;
+            /** Hits */
+            hits: components["schemas"]["SecretHit"][];
+            /** Media */
+            media: string[];
+            repo: components["schemas"]["RepoInfo"] | null;
+            /** Shared By */
+            shared_by: string;
+        };
+        /** ShareRequest */
+        ShareRequest: {
+            /** Hide */
+            hide?: string[] | null;
+            /** Note */
+            note?: string | null;
+            /** Shared By */
+            shared_by?: string | null;
         };
         /** SkillDetail */
         SkillDetail: {
@@ -1369,6 +1625,17 @@ export interface components {
             path: string;
             /** Size */
             size: number | null;
+        };
+        /** UIRSource */
+        UIRSource: {
+            /** Agent */
+            agent: ("claude" | "codex" | "opencode" | "cursor" | "cursor-cli" | "antigravity" | "antigravity-cli" | "copilot-cli" | "copilot" | "gemini-cli") | string;
+            /** Agent Version */
+            agent_version?: string | null;
+            /** Native Id */
+            native_id: string;
+            /** Paths */
+            paths?: string[];
         };
         /** UndoIn */
         UndoIn: {
@@ -1918,6 +2185,146 @@ export interface operations {
             };
         };
     };
+    list_packages_api_packages_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageOut"][];
+                };
+            };
+        };
+    };
+    upload_api_packages_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageOut"];
+                };
+            };
+        };
+    };
+    get_package_api_packages__package_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackageOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_clones_api_packages__package_id__clones_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloneProposal"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    package_messages_api_packages__package_id__messages_get: {
+        parameters: {
+            query?: {
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                package_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     build_plan_api_plans__kind__post: {
         parameters: {
             query?: never;
@@ -2066,6 +2473,8 @@ export interface operations {
                 after?: string | null;
                 /** @description Last active on or before this day */
                 before?: string | null;
+                /** @description Only sessions added from a package someone shared */
+                shared?: boolean;
                 sort?: "updated" | "created" | "messages" | "size" | "title";
                 order?: "asc" | "desc";
                 cursor?: string | null;
@@ -2205,6 +2614,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessagePage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    share_api_sessions__key__share_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ShareRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_api_sessions__key__share_check_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShareCheck"];
                 };
             };
             /** @description Validation Error */

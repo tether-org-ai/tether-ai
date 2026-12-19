@@ -117,6 +117,14 @@ export function SessionsTable({ rows, total, sort, order, onSort, onNearEnd, loa
                   >
                     {row.title ?? "Untitled session"}
                   </Link>
+                  {row.shared_by != null && (
+                    <span
+                      title={row.shared_at == null ? undefined : `Shared ${formatMoment(row.shared_at)}`}
+                      className="-my-px shrink-0 rounded-[10px] bg-rule px-2 py-0.5 text-[12px] leading-4 text-body-2"
+                    >
+                      Shared by {row.shared_by}
+                    </span>
+                  )}
                   {row.live && (
                     <span className="-my-px shrink-0 rounded-[10px] bg-success-bg px-2 py-0.5 text-[12px] leading-4 text-success-fg">
                       In use now

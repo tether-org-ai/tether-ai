@@ -67,7 +67,6 @@ uv tool install tether-hub
 Or run it with Docker, on a dev server or a homelab:
 
 ```bash
-mkdir -p ~/.tether
 curl -fsSL https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docker/compose.yaml -o compose.yaml
 TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d
 docker compose logs tether

@@ -370,6 +370,105 @@
         "title": "ChangeResult",
         "type": "object"
       },
+      "CloneProposal": {
+        "properties": {
+          "clones": {
+            "items": {
+              "$ref": "#/components/schemas/CloneState"
+            },
+            "title": "Clones",
+            "type": "array"
+          },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "repo",
+          "cwd",
+          "clones"
+        ],
+        "title": "CloneProposal",
+        "type": "object"
+      },
+      "CloneState": {
+        "properties": {
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Command"
+          },
+          "head": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head"
+          },
+          "path": {
+            "format": "path",
+            "title": "Path",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "same",
+              "behind",
+              "ahead",
+              "diverged",
+              "missing",
+              "unknown"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "state"
+        ],
+        "title": "CloneState",
+        "type": "object"
+      },
       "ColumnOut": {
         "properties": {
           "agent_names": {
@@ -1219,6 +1318,147 @@
         "title": "OperationOut",
         "type": "object"
       },
+      "PackageManifest": {
+        "additionalProperties": false,
+        "properties": {
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "object"
+          },
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "files": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Files",
+            "type": "object"
+          },
+          "format": {
+            "const": 1,
+            "default": 1,
+            "title": "Format",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "package_id": {
+            "title": "Package Id",
+            "type": "string"
+          },
+          "redactions": {
+            "default": 0,
+            "title": "Redactions",
+            "type": "integer"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared_at": {
+            "format": "date-time",
+            "title": "Shared At",
+            "type": "string"
+          },
+          "shared_by": {
+            "title": "Shared By",
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/UIRSource"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "uir_version": {
+            "title": "Uir Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uir_version",
+          "package_id",
+          "shared_by",
+          "shared_at",
+          "source",
+          "counts",
+          "files"
+        ],
+        "title": "PackageManifest",
+        "type": "object"
+      },
+      "PackageOut": {
+        "properties": {
+          "manifest": {
+            "$ref": "#/components/schemas/PackageManifest"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          }
+        },
+        "required": [
+          "manifest",
+          "title",
+          "opened_at"
+        ],
+        "title": "PackageOut",
+        "type": "object"
+      },
       "ParsedQuery": {
         "description": "How the server read the query, so the screen can show its filters as chips and rebuild the query without one.",
         "properties": {
@@ -1376,6 +1616,47 @@
           "phrase"
         ],
         "title": "QueryTerm",
+        "type": "object"
+      },
+      "RepoInfo": {
+        "additionalProperties": false,
+        "properties": {
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "commit": {
+            "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$",
+            "title": "Commit",
+            "type": "string"
+          },
+          "dirty": {
+            "default": false,
+            "title": "Dirty",
+            "type": "boolean"
+          },
+          "remote_key": {
+            "title": "Remote Key",
+            "type": "string"
+          },
+          "remote_url": {
+            "title": "Remote Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "remote_url",
+          "remote_key",
+          "commit"
+        ],
+        "title": "RepoInfo",
         "type": "object"
       },
       "RevealRequest": {
@@ -1649,6 +1930,48 @@
         "title": "SearchResult",
         "type": "object"
       },
+      "SecretHit": {
+        "additionalProperties": false,
+        "description": "A value in the session that looks like a secret (FR-SHR-07). `value` stays on the server.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "occurrences": {
+            "title": "Occurrences",
+            "type": "integer"
+          },
+          "shown": {
+            "title": "Shown",
+            "type": "string"
+          },
+          "where": {
+            "enum": [
+              "text",
+              "tool input",
+              "tool output",
+              "thinking",
+              "record"
+            ],
+            "title": "Where",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "where",
+          "occurrences",
+          "shown"
+        ],
+        "title": "SecretHit",
+        "type": "object"
+      },
       "Segment": {
         "properties": {
           "match": {
@@ -1852,6 +2175,29 @@
               }
             ],
             "title": "Resume Command"
+          },
+          "shared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "shared_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared By"
           },
           "size_bytes": {
             "title": "Size Bytes",
@@ -2069,6 +2415,29 @@
             ],
             "title": "Profile Label"
           },
+          "shared_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared At"
+          },
+          "shared_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared By"
+          },
           "size_bytes": {
             "title": "Size Bytes",
             "type": "integer"
@@ -2164,6 +2533,102 @@
           "username"
         ],
         "title": "SetupResult",
+        "type": "object"
+      },
+      "ShareCheck": {
+        "properties": {
+          "cwd": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cwd"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/SecretHit"
+            },
+            "title": "Hits",
+            "type": "array"
+          },
+          "media": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Media",
+            "type": "array"
+          },
+          "repo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RepoInfo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shared_by": {
+            "title": "Shared By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "shared_by",
+          "cwd",
+          "repo",
+          "media",
+          "hits"
+        ],
+        "title": "ShareCheck",
+        "type": "object"
+      },
+      "ShareRequest": {
+        "properties": {
+          "hide": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hide"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "shared_by": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared By"
+          }
+        },
+        "title": "ShareRequest",
         "type": "object"
       },
       "SkillDetail": {
@@ -2535,6 +3000,63 @@
           "size"
         ],
         "title": "TreeEntry",
+        "type": "object"
+      },
+      "UIRSource": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "enum": [
+                  "claude",
+                  "codex",
+                  "opencode",
+                  "cursor",
+                  "cursor-cli",
+                  "antigravity",
+                  "antigravity-cli",
+                  "copilot-cli",
+                  "copilot",
+                  "gemini-cli"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Agent"
+          },
+          "agent_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Agent Version"
+          },
+          "native_id": {
+            "title": "Native Id",
+            "type": "string"
+          },
+          "paths": {
+            "items": {
+              "format": "path",
+              "type": "string"
+            },
+            "title": "Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "agent",
+          "native_id"
+        ],
+        "title": "UIRSource",
         "type": "object"
       },
       "UndoIn": {
@@ -3301,6 +3823,213 @@
         ]
       }
     },
+    "/api/packages": {
+      "get": {
+        "operationId": "list_packages_api_packages_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PackageOut"
+                  },
+                  "title": "Response List Packages Api Packages Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Packages",
+        "tags": [
+          "packages"
+        ]
+      },
+      "post": {
+        "description": "Open a package: the file is the body of the request. It is checked, then unpacked into the inbox.",
+        "operationId": "upload_api_packages_post",
+        "requestBody": {
+          "content": {
+            "application/octet-stream": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Upload",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/packages/{package_id}": {
+      "get": {
+        "operationId": "get_package_api_packages__package_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "package_id",
+            "required": true,
+            "schema": {
+              "title": "Package Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PackageOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Package",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/packages/{package_id}/clones": {
+      "get": {
+        "description": "Where the package's repository lives on this computer (FR-SHR-05). Looks in the folders sessions ran in, the\n`[sharing] project_roots` and what is next to them; reads `.git/config` and asks git read-only questions.",
+        "operationId": "find_clones_api_packages__package_id__clones_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "package_id",
+            "required": true,
+            "schema": {
+              "title": "Package Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloneProposal"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find Clones",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
+    "/api/packages/{package_id}/messages": {
+      "get": {
+        "description": "The session in the package, read-only, as the viewer draws any session.",
+        "operationId": "package_messages_api_packages__package_id__messages_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "package_id",
+            "required": true,
+            "schema": {
+              "title": "Package Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessagePage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Package Messages",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
     "/api/plans/{kind}": {
       "post": {
         "operationId": "build_plan_api_plans__kind__post",
@@ -3641,6 +4370,18 @@
             }
           },
           {
+            "description": "Only sessions added from a package someone shared",
+            "in": "query",
+            "name": "shared",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only sessions added from a package someone shared",
+              "title": "Shared",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "sort",
             "required": false,
@@ -3925,6 +4666,97 @@
         "summary": "Get Messages",
         "tags": [
           "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{key}/share": {
+      "post": {
+        "description": "The session as a `.tether` package, to download.",
+        "operationId": "share_api_sessions__key__share_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShareRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Share",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sessions/{key}/share/check": {
+      "get": {
+        "operationId": "check_api_sessions__key__share_check_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShareCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check",
+        "tags": [
+          "sharing"
         ]
       }
     },

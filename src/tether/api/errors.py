@@ -42,6 +42,8 @@ CODES: dict[str, tuple[int, str]] = {
     "METHOD_NOT_ALLOWED": (405, "Method not allowed"),
     "CONFIG_UNWRITABLE": (500, "config.toml could not be changed"),
     "SESSION_UNREADABLE": (422, "The session could not be read"),
+    "PACKAGE_INVALID": (422, "This is not a package Tether.ai will open"),
+    "PACKAGE_TOO_LARGE": (413, "The package is larger than the limit"),
     "INVALID_REQUEST": (422, "The request is not valid"),
     "HTTP_ERROR": (400, "The request failed"),
     "INTERNAL_ERROR": (500, "Something went wrong on the server"),

@@ -25,7 +25,7 @@ from tether.engine.journal import Journal, new_id
 from tether.engine.snapshot import SnapshotStore
 from tether.index.repo import Repo
 from tether.infra.logs import get_logger
-from tether.services import account_plans, mcp_plans, session_plans, skill_plans
+from tether.services import account_plans, import_plans, imports, mcp_plans, session_plans, skill_plans
 from tether.services.jobs import Job, JobContext
 
 if TYPE_CHECKING:
@@ -84,6 +84,7 @@ class WriteService:
         mcp_plans.register(self.builders)
         skill_plans.register(self.builders)
         account_plans.register(self.builders)
+        import_plans.register(self.builders)
         self._plans: dict[str, WritePlan] = {}
         self._lock = threading.Lock()
 
@@ -159,6 +160,7 @@ class WriteService:
                 raise PlanRefused("WRITE_LOCK_BUSY", str(busy)) from None
         with self._lock:
             self._plans.pop(plan.id, None)
+        self._remember_import(plan, operation)
         self._refresh(plan.guards)
         return operation
 
@@ -168,8 +170,18 @@ class WriteService:
                 operation = engine.undo(op_id, force=force)
             except WriteLockBusy as busy:
                 raise PlanRefused("WRITE_LOCK_BUSY", str(busy)) from None
+        with self.services.history() as conn:
+            imports.forget(conn, op_id)
         self._refresh(operation.plan.guards)
         return operation
+
+    def _remember_import(self, plan: WritePlan, operation: Operation) -> None:
+        """Keep the package an imported session came from, before the index looks at the new session."""
+        key = plan.provenance.get("session_key")
+        if plan.kind != "import" or key is None:
+            return
+        with self.services.history() as conn:
+            imports.record(conn, operation, key, self.clock())
 
     def find_operation(self, text: str) -> str:
         """A full id from `last` (the newest change that is still applied) or from the start of an id."""

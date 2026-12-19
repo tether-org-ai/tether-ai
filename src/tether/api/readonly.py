@@ -22,6 +22,18 @@ def writes_allowed(request: Request) -> None:
         )
 
 
+def not_read_only(request: Request) -> None:
+    """For a route that makes a file but changes nothing an agent owns (a package): only read-only mode stops it."""
+    services: Services = request.app.state.services
+    if services.settings.read_only:
+        raise ApiError("READ_ONLY_MODE", "The server was started with --read-only, so it makes no changes.")
+
+
+def file_router(**kwargs: object) -> APIRouter:
+    """A router whose routes make a file for the person (a download) and are refused in read-only mode."""
+    return APIRouter(dependencies=[Depends(not_read_only)], **kwargs)  # type: ignore[arg-type]
+
+
 def write_router(**kwargs: object) -> APIRouter:
     """A router whose routes refuse to run in read-only mode."""
     return APIRouter(dependencies=[Depends(writes_allowed)], **kwargs)  # type: ignore[arg-type]

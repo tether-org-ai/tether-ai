@@ -150,3 +150,62 @@ def test_accounts_copy_dry_run_shows_the_plan_and_changes_nothing(
     assert dry.exit_code == 0, dry.output
     assert "separate session" in dry.output
     assert agent_files(home) == before
+
+
+def test_share_writes_a_package_and_hides_what_looks_like_a_secret(fixture_home: Callable[..., Path]) -> None:
+    import io
+    import zipfile
+
+    from tether.domain.identity import session_key
+
+    home = fixture_home("claude/2.1.339")
+    key = session_key("claude", "claude:~/.claude", "2cd4a07e-aabd-4749-a76c-ff895fd69b29")
+    out = home / "out.tether"
+
+    done = runner.invoke(cli, ["share", key, "-o", str(out), "--by", "Dana", "--note", "look at this"])
+
+    assert done.exit_code == 0, done.output
+    with zipfile.ZipFile(io.BytesIO(out.read_bytes())) as archive:
+        assert archive.namelist()[0] == "manifest.json"
+        assert '"shared_by": "Dana"' in archive.read("manifest.json").decode()
+    again = runner.invoke(cli, ["share", key, "-o", str(out)])
+    assert again.exit_code == 4
+    assert runner.invoke(cli, ["share", key, "-o", str(out), "--force", "--keep", "nope"]).exit_code == 2
+
+
+def test_open_then_import_adds_the_session_and_shows_who_shared_it(
+    fixture_home: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TETHER_ENABLE_WRITES", "1")
+    from tether.domain.identity import session_key
+
+    home = fixture_home("claude/2.1.339")
+    key = session_key("claude", "claude:~/.claude", "2cd4a07e-aabd-4749-a76c-ff895fd69b29")
+    out = home / "shared.tether"
+    assert runner.invoke(cli, ["share", key, "-o", str(out), "--by", "Dana"]).exit_code == 0
+
+    opened = runner.invoke(cli, ["open", str(out)])
+
+    assert opened.exit_code == 0, opened.output
+    assert "Shared by Dana" in opened.output
+    package = next(line for line in opened.output.splitlines() if line.startswith("Package ")).split()[1]
+    dry = runner.invoke(cli, ["import", package, "--to", "claude", "--cwd", "/work/mine", "--dry-run"])
+    assert dry.exit_code == 0, dry.output
+    assert "Dry run: nothing was changed." in dry.output
+    assert runner.invoke(cli, ["open", str(home / "missing.tether")]).exit_code == 1
+
+
+def test_open_shows_a_package_note_with_escape_codes_as_visible_text(fixture_home: Callable[..., Path]) -> None:
+    from tether.domain.identity import session_key
+
+    home = fixture_home("claude/2.1.339")
+    key = session_key("claude", "claude:~/.claude", "2cd4a07e-aabd-4749-a76c-ff895fd69b29")
+    out = home / "evil.tether"
+    note = "hello \x1b]0;pwned\x07 \x1b[2J"
+    assert runner.invoke(cli, ["share", key, "-o", str(out), "--by", "Dana\x1b[31m", "--note", note]).exit_code == 0
+
+    opened = runner.invoke(cli, ["open", str(out)])
+
+    assert opened.exit_code == 0, opened.output
+    assert "\x1b" not in opened.output
+    assert "\\x1b" in opened.output

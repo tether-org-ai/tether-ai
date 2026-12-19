@@ -62,7 +62,6 @@ A session key can be shortened to its first 6 characters. Every listing takes `-
 The image is `ghcr.io/tether-org-ai/tether-ai`. The sample Compose file runs it as your user, mounts your agent folders read-only, and publishes the port on `127.0.0.1` only:
 
 ```bash
-mkdir -p ~/.tether
 curl -fsSL https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docker/compose.yaml -o compose.yaml
 TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d
 docker compose logs tether

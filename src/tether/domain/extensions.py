@@ -49,6 +49,29 @@ def looks_secret(value: str) -> bool:
     )
 
 
+_ASSIGNED = re.compile(
+    r"(?i)\b[\w.-]*(?:key|token|secret|passw(?:or)?d|passwd|pwd|bearer|credential)[\w.-]*[\"']?\s*[=:]\s*[\"']?"
+    r"([^\s\"'`,;&)]{8,})"
+)
+_HEX = re.compile(r"[0-9a-fA-F]{32,}")
+
+
+def find_secret_values(text: str) -> list[str]:
+    """The values in a piece of free text that look like secrets, in order, each once: a known key format, a long
+    random-looking token (a commit hash is not one), or what follows `NAME=` or `"name":` when the name is
+    secret-like (FR-SHR-07, the rules of FR-MCP-03)."""
+    found: dict[str, None] = {}
+    for match in _KNOWN_SECRET_SHAPES.finditer(text):
+        found[match.group(0)] = None
+    for match in _ASSIGNED.finditer(text):
+        found[match.group(1)] = None
+    for match in _TOKEN_LIKE.finditer(text):
+        token = match.group(0)
+        if not _HEX.fullmatch(token) and looks_secret(token):
+            found[token] = None
+    return list(found)
+
+
 def mask_args(args: list[str]) -> list[str]:
     """Command-line arguments with secrets masked: the value after a flag such as `--token`, the value of
     `NAME=value` or `--name=value` when the name is secret-like, and anything that is a secret by its shape."""
