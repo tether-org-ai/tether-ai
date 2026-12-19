@@ -18,7 +18,7 @@ import typer
 from tether import __version__
 from tether.adapters import registry as adapter_registry
 from tether.adapters.registry import Registry
-from tether.adapters.versions import Gate, apply_gates
+from tether.adapters.versions import installed
 from tether.cli.output import EXIT_BLOCKED, JsonOption, fail, print_json, print_table, warn
 from tether.cli.world import open_services, refresh_index
 from tether.domain.identity import AGENT_NAMES, Profile
@@ -90,16 +90,14 @@ def index_facts(path: Path) -> dict[str, Any]:
     return {"present": True, "sessions": sessions, "profiles": profiles, "last_full_scan": row[0] if row else None}
 
 
-def adapter_rows(registry: Registry, gates: dict[str, Gate]) -> list[dict[str, Any]]:
+def adapter_rows(registry: Registry) -> list[dict[str, Any]]:
     rows = []
     for adapter_id, loaded in registry.adapters.items():
-        gate = gates.get(adapter_id)
         rows.append(
             {
                 "id": adapter_id,
                 "name": AGENT_NAMES.get(adapter_id, adapter_id),
-                "version": gate.installed if gate else None,
-                "version_status": gate.status if gate else "unknown",
+                "version": installed(loaded.adapter),
                 "tested_versions": list(loaded.adapter.tested_versions),
                 "capabilities": sorted(loaded.capabilities),
                 "warnings": [*loaded.warnings],
@@ -118,16 +116,10 @@ def doctor(as_json: JsonOption = False) -> None:
     settings = load_settings()
     data = DataDir(settings.home)
     registry = load_registry(settings)
-    gates = apply_gates(registry)
     profiles = detect_profiles(registry, settings)
     index = index_facts(data.index_db)
     running = server_running(settings)
     problems = list(data.problems())
-    unverified = [
-        f"{AGENT_NAMES.get(a, a)}: {gate.message}"
-        for a, gate in gates.items()
-        if gate.status != "tested" and gate.message
-    ]
     problems += [f"Adapter {name} is off: {why}" for name, why in sorted(registry.failures.items())]
     overrides = sorted(name for name in os.environ if name.startswith("TETHER_"))
     if as_json:
@@ -142,7 +134,7 @@ def doctor(as_json: JsonOption = False) -> None:
                 "server": {"url": f"{server_url(settings)}/", "running": running},
                 "watcher": "running" if running else "stopped",
                 "agents_home": str(settings.agents_home),
-                "adapters": adapter_rows(registry, gates),
+                "adapters": adapter_rows(registry),
                 "profiles": [
                     {
                         "id": p.id,
@@ -155,7 +147,6 @@ def doctor(as_json: JsonOption = False) -> None:
                     for p in profiles
                 ],
                 "index": index,
-                "unverified_formats": unverified,
                 "problems": problems,
             }
         )
@@ -184,16 +175,15 @@ def doctor(as_json: JsonOption = False) -> None:
     typer.echo("")
     print_table(
         "Agents",
-        ["Agent", "Installed", "Status", "Tested versions", "Can"],
+        ["Agent", "Installed", "Tested versions", "Can"],
         [
             (
                 a["name"],
                 a["version"] or "not found",
-                a["version_status"],
                 ", ".join(a["tested_versions"]),
                 ", ".join(a["capabilities"]),
             )
-            for a in adapter_rows(registry, gates)
+            for a in adapter_rows(registry)
         ],
     )
     print_table(
@@ -201,8 +191,6 @@ def doctor(as_json: JsonOption = False) -> None:
         ["Id", "Kind", "Label", "Account", "Folder"],
         [(p.id, p.kind, p.label, p.account.email if p.account else None, p.root) for p in profiles],
     )
-    for note in unverified:
-        typer.secho(f"Unverified format: {note}", fg=typer.colors.YELLOW)
     for problem in problems:
         typer.secho(f"Warning: {problem}", fg=typer.colors.YELLOW)
 

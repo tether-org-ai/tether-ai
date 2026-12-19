@@ -5,6 +5,7 @@ from pydantic import SecretStr
 from tether.domain.extensions import (
     McpEntry,
     McpServer,
+    find_secret_values,
     looks_secret,
     mask_args,
     mask_secret,
@@ -117,3 +118,46 @@ def test_long_random_tokens_are_secret_by_their_shape_and_words_are_not() -> Non
     assert not looks_secret("the-quick-brown-fox-jumps-over-the-lazy-dog")
     assert not looks_secret("/usr/local/bin/some-server")
     assert not looks_secret("npx")
+
+
+def test_ids_the_agents_write_are_not_secrets_but_a_random_token_still_is() -> None:
+    """A UUID or a trace id is in every record, as the message id and the link to its parent; hiding it would give every
+    message the same id and cut the conversation into pieces (found sharing a real Claude Code session)."""
+    uuid = "3f7e2c2c-169d-4b1a-9c0e-8d5f2a1b6c47"
+    trace = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
+    text = f'{{"uuid": "{uuid}", "parentUuid": "{uuid}", "traceparent": "{trace}", "sessionId": "{uuid}"}}'
+    assert find_secret_values(text) == []
+    token = "Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1e"  # gitleaks:allow
+    assert find_secret_values(f"the key is {token}") == [token]
+
+
+def test_names_and_counts_in_records_are_not_secrets_either() -> None:
+    names = (
+        "msg_01a28e98-fce8-7d12-aef5-7f4e28d06c03 mcp__plugin_context7_context7__resolve-library-id "
+        '"cacheCreationEphemeral5mInputTokens":0 -tmp-claude-1000-s-499999938425-scratchpad-lab-proj '
+        'mid-conversation-system-clear-at-2026-08-21 {"total_tokens": 12973}}}'
+    )
+    assert find_secret_values(names) == []
+    assert find_secret_values("export API_TOKEN=correcthorsebattery") == ["correcthorsebattery"]
+
+
+def test_a_secret_dressed_as_an_id_or_a_name_is_still_found() -> None:
+    dressed = [
+        "secret_Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1e",  # gitleaks:allow
+        "api_token_" + "0123456789abcdef" * 4,  # a name that says it is a secret, with a hex value
+        "3f7e2c2c-169d-4b1a-9c0e-8d5f2a1b6c47-Zk3pQ9vX2mR7tLw",  # gitleaks:allow
+        "my-super-Secret-Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1e",  # gitleaks:allow
+    ]
+    for value in dressed:
+        assert find_secret_values(f"here: {value} ."), value
+
+
+def test_the_shapes_that_are_skipped_are_narrow() -> None:
+    risky = [
+        "zkpQvXm4RtLwYbNcHsJdFgAeUiOoPlKjHgFdSaQwErTy",  # gitleaks:allow  camel-like, with a digit inside
+        "toolbox_Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1eQ",  # gitleaks:allow  a prefix that is not an id's
+        "abc-k3x9q2m7z8w4v6n5b1c0d9f8g7h6j5k4l3",  # gitleaks:allow  words around random pieces
+    ]
+    for value in risky:
+        assert find_secret_values(f"x {value} y"), value
+    assert find_secret_values("password=12345678") == ["12345678"]

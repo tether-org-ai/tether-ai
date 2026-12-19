@@ -177,3 +177,16 @@ def test_a_desktop_shell_call_as_codex_0_178_writes_it(tmp_path: Path) -> None:
         "bye\n",
     ]
     assert problems(session) == []
+
+
+def test_a_session_read_from_a_rollout_can_be_written_back_as_a_new_one(tmp_path: Path) -> None:
+    """The importer takes the records the reader made: a package from Codex was found empty because the two named the
+    record format differently (found importing a real Codex session)."""
+    from tether.adapters.codex.importer import rebuild
+
+    rollout = Rollout(tmp_path).user("add goodbye()").reply("Done.")
+    built = rebuild(read(rollout), "new-id", cwd="/work/here", version="0.179.0")
+    text = built.content.decode()
+    assert "add goodbye()" in text
+    assert "Done." in text
+    assert '"cwd":"/work/here"' in text

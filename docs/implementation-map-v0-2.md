@@ -21,7 +21,7 @@ Made by the maintainer on 17 December 2026.
 
 | # | Question | Decision |
 |---|---|---|
-| D1 | What happens when an agent is newer than the version Tether.ai was tested on? | **Nothing is blocked.** Tether.ai warns (in the app, in the plan preview and in the CLI) and the user decides. The same when the version cannot be read, as inside Docker (ADR-15, NFR-COMP-01) |
+| D1 | What happens when an agent is newer than the version Tether.ai was tested on? | **Nothing is blocked, and nothing is said.** Tether.ai shows the installed version and no longer warns about it; the people who run it decide which versions to trust. The same when the version cannot be read, as inside Docker (ADR-15, NFR-COMP-01; the warning was removed on 19 December 2026) |
 | D2 | May a container write, although it cannot see the host's processes? | **Yes for Claude Code and Codex**, guarded by file age and lock files; any `sessions/<pid>.json` counts as running. No Claude Desktop writes from a container. The preview says the process check is not available (ADR-16) |
 | D3 | How is Codex reading released? | **On its own, as 0.1.2**, with a `Release-As: 0.1.2` commit footer (a `feat` commit otherwise makes release-please propose 0.2.0) |
 

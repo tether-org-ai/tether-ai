@@ -737,11 +737,6 @@ export interface components {
             tested_versions: string[];
             /** Version */
             version: string | null;
-            /**
-             * Version Status
-             * @enum {string}
-             */
-            version_status: "tested" | "newer" | "older" | "unknown";
             /** Warnings */
             warnings: string[];
             /** Writable */
@@ -1555,7 +1550,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "adapter_failed" | "version_untested" | "unreadable_sessions" | "scan_failures" | "scan_crashed" | "watcher_degraded";
+            code: "adapter_failed" | "unreadable_sessions" | "scan_failures" | "scan_crashed" | "watcher_degraded";
             /** Message */
             message: string;
         };

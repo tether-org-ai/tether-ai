@@ -23,7 +23,7 @@ const PLAN: Plan = {
       diff: '- {"title":"Fix the login bug"}\n+ {"title":"Login"}',
     },
   ],
-  warnings: ["Claude Code: version 9.9.9 is newer than the newest tested version (2.1.339)."],
+  warnings: ["Claude Code is open on this session."],
   expires_at: "2026-12-17T12:10:00Z",
 };
 
@@ -55,7 +55,7 @@ describe("the plan preview", () => {
     expect(within(dialog).getByText("/home/me/.claude/projects/p/s.jsonl")).toBeInTheDocument();
     expect(within(dialog).getByText("Change the title line")).toBeInTheDocument();
     expect(within(dialog).getByText("Show the difference")).toBeInTheDocument();
-    expect(within(dialog).getByText(/version 9.9.9 is newer/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/is open on this session/)).toBeInTheDocument();
   });
 
   it("applies the plan, waits for the job and tells what was written", async () => {

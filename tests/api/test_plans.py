@@ -189,11 +189,11 @@ def test_a_plan_outside_the_agents_folders_is_refused(api: tuple[Api, Path], tmp
     assert (plan.status_code, plan.json()["code"]) == (403, "PATH_NOT_ALLOWED")
 
 
-def test_a_newer_agent_version_warns_and_blocks_nothing(tmp_path: Path) -> None:
+def test_a_newer_agent_version_is_not_warned_about_and_blocks_nothing(tmp_path: Path) -> None:
     with writes_api(tmp_path, version="9.9.9") as (world, agent):
         plan = build(world.client)
 
-        assert any("9.9.9" in warning for warning in plan["warnings"])
+        assert not any("9.9.9" in warning for warning in plan["warnings"])
         assert apply_and_wait(world, plan["id"])["status"] == "done"
         assert (agent / "a.txt").exists()
 

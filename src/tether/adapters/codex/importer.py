@@ -12,10 +12,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from tether.adapters.codex import rollout
 from tether.domain.transfer import Text, turns_of
 from tether.domain.uir import RawRecord, UIRSession
 
-FORMAT = "codex-jsonl"
+FORMAT = rollout.FORMAT
 
 
 class CannotImport(ValueError):

@@ -31,7 +31,7 @@ describe("the shell", () => {
   });
 
   it("shows each agent's mark beside its warnings", async () => {
-    signedIn({ ...STATUS, warnings: [{ code: "version_untested", message: "Untested.", agent: "claude" }] });
+    signedIn({ ...STATUS, warnings: [{ code: "adapter_failed", message: "Off.", agent: "claude" }] });
     renderApp("/");
     const alerts = await screen.findByRole("region", { name: "Alerts" });
     expect(alerts.querySelector('[data-agent="claude"] img')).not.toBeNull();
@@ -73,7 +73,7 @@ describe("the shell", () => {
     signedIn({
       ...STATUS,
       warnings: [
-        { code: "version_untested", message: "Version 9.9.9 has not been tested.", agent: "claude" },
+        { code: "adapter_failed", message: "The adapter is off.", agent: "claude" },
         {
           code: "watcher_degraded",
           message: "File watching failed; the index is refreshed on a timer instead.",
@@ -84,7 +84,7 @@ describe("the shell", () => {
     renderApp("/");
     const alerts = await screen.findByRole("region", { name: "Alerts" });
     expect(within(alerts).getAllByRole("listitem")).toHaveLength(2);
-    expect(alerts).toHaveTextContent("Claude: Version 9.9.9 has not been tested.");
+    expect(alerts).toHaveTextContent("Claude: The adapter is off.");
     expect(alerts).toHaveTextContent("File watching failed");
   });
 

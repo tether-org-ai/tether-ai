@@ -13,7 +13,6 @@ const adapter = (over: Record<string, unknown>) => ({
   id: "claude",
   name: "Claude",
   version: "2.1.339",
-  version_status: "tested",
   tested_versions: ["2.1.339"],
   capabilities: ["sessions.read"],
   writable: false,
@@ -61,8 +60,8 @@ function server(
         ...STATUS,
         adapters: [
           adapter({}),
-          adapter({ id: "codex", name: "Codex", version: "0.177.4", version_status: "newer", profiles: 1 }),
-          adapter({ id: "opencode", name: "OpenCode", version: null, version_status: "unknown", profiles: 0 }),
+          adapter({ id: "codex", name: "Codex", version: "0.177.4", profiles: 1 }),
+          adapter({ id: "opencode", name: "OpenCode", version: null, profiles: 0 }),
         ],
         index: { ...STATUS.index, sessions: 1234, profiles: 3 },
         ...status,
@@ -127,19 +126,15 @@ describe("the welcome screen", () => {
 
   it("shows what needs attention in a box of its own, and nothing when nothing does", async () => {
     server({
-      warnings: [
-        { code: "version_untested", message: "Codex 0.177.4 is newer than the versions tested.", agent: "codex" },
-      ],
+      warnings: [{ code: "adapter_failed", message: "The Codex adapter is off.", agent: "codex" }],
     });
     const first = renderApp("/welcome");
-    expect(
-      (await screen.findByText("Codex 0.177.4 is newer than the versions tested.")).closest("[role=status]"),
-    ).not.toBeNull();
+    expect((await screen.findByText("The Codex adapter is off.")).closest("[role=status]")).not.toBeNull();
     first.unmount();
     server();
     renderApp("/welcome");
     await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByText(/is newer than the versions tested/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/adapter is off/)).not.toBeInTheDocument();
   });
 
   it("says that the first scan is still running", async () => {

@@ -50,7 +50,7 @@ def looks_secret(value: str) -> bool:
 
 
 _ASSIGNED = re.compile(
-    r"(?i)\b[\w.-]*(?:key|token|secret|passw(?:or)?d|passwd|pwd|bearer|credential)[\w.-]*[\"']?\s*[=:]\s*[\"']?"
+    r"(?i)\b([\w.-]*(?:key|token|secret|passw(?:or)?d|passwd|pwd|bearer|credential)[\w.-]*)[\"']?\s*[=:]\s*[\"']?"
     r"([^\s\"'`,;&)]{8,})"
 )
 _HEX = re.compile(r"[0-9a-fA-F]{32,}")
@@ -58,18 +58,54 @@ _HEX = re.compile(r"[0-9a-fA-F]{32,}")
 
 def find_secret_values(text: str) -> list[str]:
     """The values in a piece of free text that look like secrets, in order, each once: a known key format, a long
-    random-looking token (a commit hash is not one), or what follows `NAME=` or `"name":` when the name is
-    secret-like (FR-SHR-07, the rules of FR-MCP-03)."""
+    random-looking token, or what follows `NAME=` or `"name":` when the name is secret-like (FR-SHR-07, the rules of
+    FR-MCP-03). A commit hash, a UUID and a trace id are not tokens: the agents' records are made of them."""
     found: dict[str, None] = {}
     for match in _KNOWN_SECRET_SHAPES.finditer(text):
         found[match.group(0)] = None
     for match in _ASSIGNED.finditer(text):
-        found[match.group(1)] = None
+        name, value = match.group(1), match.group(2)
+        stripped = value.rstrip("}]>:")
+        if name.lower().endswith("tokens") and stripped.isdigit():
+            continue  # `"total_tokens": 12973}}` is a count in a record
+        if stripped != value and len(stripped) < 8:
+            continue  # `token: string]:` is a type in a note, not a value
+        found[value] = None
+        if stripped != value:
+            found[stripped] = None  # the value without a closing bracket after it, so hiding it covers both
     for match in _TOKEN_LIKE.finditer(text):
         token = match.group(0)
-        if not _HEX.fullmatch(token) and looks_secret(token):
+        if (
+            not _HEX.fullmatch(token.replace("-", "").replace("_", ""))
+            and not _is_identifier(token)
+            and looks_secret(token)
+        ):
             found[token] = None
     return list(found)
+
+
+_UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
+_STRUCTURAL = re.compile(rf"{_UUID}|[0-9a-f]{{2}}-[0-9a-f]{{32}}-[0-9a-f]{{16}}-[0-9a-f]{{2}}")
+"""A UUID, or a W3C trace parent: the ids the agents' records link their messages with."""
+_ID_PREFIXES = ("msg", "resp", "retained", "at", "call", "toolu", "req", "rs", "fc", "item", "thread", "run")
+_PREFIXED_ID = re.compile(rf"(?:{'|'.join(_ID_PREFIXES)})_(?:{_UUID}|[0-9a-f]{{32,}})")
+"""`msg_` or `retained_` and then a UUID or a hash, as Codex and the API write their ids."""
+_PLAIN_SEGMENT = re.compile(r"[a-z]+[0-9]{0,2}|[0-9]{1,13}")
+_CAMEL_NAME = re.compile(r"[a-z]+(?:[A-Z][a-z]+|[0-9]{1,2}[a-z](?=[A-Z]))+")
+_CAMEL_WORD = re.compile(r"[A-Z][a-z]{2,}")
+
+
+def _is_identifier(token: str) -> bool:
+    """A name or id the agents write rather than a random token: a UUID or trace parent, an id with a prefix they use
+    (`msg_01…`), a name made only of lower-case words and short numbers (a tool, a folder, a flag), or a field such as
+    `cacheCreationInputTokens` made only of capitalised words. A random token has none of these shapes except by
+    chance, and a value written after a secret-like name is found by its name, whatever it looks like."""
+    if _STRUCTURAL.fullmatch(token) or _PREFIXED_ID.fullmatch(token):
+        return True
+    segments = [part for part in re.split(r"[-_]+", token) if part]
+    if len(segments) > 1 and all(_PLAIN_SEGMENT.fullmatch(part) for part in segments):
+        return any(len(part) >= 3 and part.isalpha() for part in segments)
+    return bool(_CAMEL_NAME.fullmatch(token)) and len(_CAMEL_WORD.findall(token)) >= 3
 
 
 def mask_args(args: list[str]) -> list[str]:

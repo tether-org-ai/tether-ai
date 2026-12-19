@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast
 
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -40,15 +41,15 @@ def test_status_lists_the_adapters_the_index_and_no_secrets(api_over_fixtures: A
     assert str(api_over_fixtures.home) not in str(body), "no path of the user's machine is revealed"
 
 
-def test_an_agent_newer_than_the_tested_versions_is_reported_with_a_warning(api_over_fixtures: Api) -> None:
-    api_over_fixtures.services.gates["claude"] = type(api_over_fixtures.services.gates["claude"])(
-        "newer", "9.9.9", "2.1.339", "version 9.9.9 is newer than the newest tested version (2.1.339)"
-    )
+def test_an_agent_newer_than_the_tested_versions_is_shown_and_not_warned_about(
+    api_over_fixtures: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("tether.adapters.claude.adapter.run_version_command", lambda command: "9.9.9 (Claude Code)")
     body = get_status(api_over_fixtures.client)
     claude = next(a for a in body["adapters"] if a["id"] == "claude")
-    assert (claude["version"], claude["version_status"]) == ("9.9.9", "newer")
-    codes = [(w["code"], w["agent"]) for w in body["warnings"]]
-    assert ("version_untested", "claude") in codes
+    assert claude["version"] == "9.9.9 (Claude Code)"
+    assert "version_status" not in claude
+    assert body["warnings"] == []
 
 
 def test_an_adapter_that_failed_to_load_is_reported(api_over_fixtures: Api) -> None:

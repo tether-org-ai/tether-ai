@@ -96,7 +96,6 @@ const adapter = (id: string, name: string, profiles: number) => ({
   id,
   name,
   version: "1.0.0",
-  version_status: "tested",
   tested_versions: ["1.0.0"],
   capabilities: ["sessions.read"],
   writable: false,
@@ -126,7 +125,7 @@ function world(signedIn = true, setupRequired = false, extra: Record<string, () 
       json({
         ...STATUS,
         read_only: true,
-        warnings: [{ code: "version_untested", message: "Codex is newer than tested.", agent: "codex" }],
+        warnings: [{ code: "adapter_failed", message: "The Codex adapter is off.", agent: "codex" }],
         adapters: [adapter("claude", "Claude", 1), adapter("codex", "Codex", 1), adapter("opencode", "OpenCode", 0)],
       }),
     "/api/sessions": () => json({ items: [session], total: 1, next_cursor: null }),
