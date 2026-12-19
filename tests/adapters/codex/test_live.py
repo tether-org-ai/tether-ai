@@ -101,7 +101,7 @@ def test_a_running_codex_is_a_warning_for_a_change_to_sessions_and_blocks_nothin
     for sessions in ([], ["some-session"]):
         status = adapter.live_status(profile, sessions=sessions)
         assert (status.live, len(status.warnings)) == (False, 1)
-        assert "close Codex" in status.warnings[0]
+        assert "Restart it" in status.warnings[0]
     assert adapter.live_status(profile).live, "the files Codex rewrites for every session wait for any use of it"
 
 

@@ -158,7 +158,7 @@ class Adapter:
         warnings = []
         if (daemon is not None and (in_container or pid_alive(daemon))) or running:
             warnings.append(
-                "Codex is running, and it may write over what is written here. If that happens, close Codex and "
+                "Codex is running. Restart it to see this change. It may write over it; if it does, close Codex and "
                 "make the change again."
             )
         return LiveStatus(live=bool(reasons), reasons=reasons, warnings=warnings, process_check=running is not None)

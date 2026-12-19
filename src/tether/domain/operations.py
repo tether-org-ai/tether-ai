@@ -77,10 +77,9 @@ class GuardSpec(Model):
     agent: AgentId
     profile_id: str
     sessions: list[str] | None = None
-    """The sessions of the profile the plan changes. None: any use of the profile stops it, as for the files an agent
-    rewrites for every session and for settings, MCP servers and skills. A list: only a transcript of these sessions
-    that changed a moment ago stops it, and a running agent is a warning; an empty list is a plan that only makes new
-    ones."""
+    """The sessions of the profile the plan changes. None: any use of the profile stops it, as for settings, MCP servers
+    and skills. A list: only a transcript of these sessions that changed a moment ago stops it, and a running agent is
+    a note on the plan; an empty list is a plan that only makes new ones."""
 
 
 class LiveStatus(Model):
