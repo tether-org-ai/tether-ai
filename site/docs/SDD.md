@@ -27,7 +27,7 @@ The current site is Starlight showing our Markdown design records. It reads like
 
 - **No Markdown and no content pulled from `docs/`.** Every page is a React component written by hand.
 - **No server.** GitHub Pages serves files only. Nothing on the site needs a backend.
-- **No dark theme.** The app has one light theme with dark panels, and the site matches it. The privacy section is the one dark band.
+- **A light theme and a dark theme.** The site has both. The app has one light theme with dark panels; the site's light theme matches it, and the privacy section is its one dark band.
 - **No downloads, pricing or sign-up.** The app is not offered commercially. The calls to action are "Read the docs" and "View on GitHub".
 - **No versioned docs.** The site describes the whole app as if fully released, the way it will be. There is one version of every page.
 
@@ -146,7 +146,7 @@ The canvas "Tether.ai landing page" (boards Landing page, Feature illustration a
 7. **Install** (`#install`). "Install Tether.ai": tabs for uvx and Docker and for Linux, macOS and Windows (the system is guessed from the browser), numbered steps with a copy button on each command, the MIT line and a link to the install guide.
 8. **Footer.** Lockup, link columns (Product, Docs, Project, with the MIT license) and the non-affiliation notice.
 
-**Themes.** Every colour is a CSS variable (`--c-*`), light by default and dark under `[data-theme="dark"]`. A script in the head sets the theme from the visitor's saved choice (`localStorage`, key `tether-theme`) or the system setting before the first paint, so the page never flashes. The agent marks drawn in black use the theme's ink. Axe with contrast runs in both themes.
+**Themes.** Every colour is a CSS variable (`--c-*`), light by default and dark under `[data-theme="dark"]`. The visitor chooses System, Light or Dark. System is the default: it follows the operating system and changes with it while the page is open. Light and Dark are saved (`localStorage`, key `tether-theme`) and stay until the visitor goes back to System. On wide screens the header shows the three options; on narrow screens one button steps through them. A script in the head sets the theme from the saved choice or the system setting before the first paint, so the page never flashes, and the switch reads the system again when it loads. The agent marks drawn in black use the theme's ink. Axe with contrast runs in both themes.
 
 **Star count.** `scripts/fetch-stars.mjs` reads the repository's stars from GitHub when the site is built and writes `app/content/stars.json`; if GitHub cannot be reached it keeps the last count. A visitor's browser never contacts GitHub, so the site still makes no request to any other origin. The count is as of the last publish.
 
