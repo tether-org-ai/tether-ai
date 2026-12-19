@@ -1,4 +1,6 @@
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
+import { useLocale, useMessages, useRememberedLanguage } from "./i18n";
+import { dirOf } from "./i18n/locale";
 import type { Route } from "./+types/root";
 import { NotFoundContent } from "./components/NotFound";
 import { SiteFooter } from "./components/SiteFooter";
@@ -7,8 +9,10 @@ import { PRE_PAINT } from "./theme";
 import "./styles.css";
 
 export function Layout({ children }: { children: React.ReactNode }) {
+  const locale = useLocale();
+  const m = useMessages();
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} dir={dirOf(locale)} suppressHydrationWarning>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -20,9 +24,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <body>
         <a
           href="#main"
-          className="sr-only rounded-[10px] bg-ink px-4 py-3 text-surface focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50"
+          className="sr-only rounded-[10px] bg-ink px-4 py-3 text-surface focus:not-sr-only focus:absolute focus:top-2 focus:start-2 focus:z-50"
         >
-          Skip to content
+          {m.skip}
         </a>
         <SiteHeader />
         <main id="main" tabIndex={-1} className="outline-none">
@@ -42,6 +46,7 @@ export function HydrateFallback() {
 }
 
 export default function App() {
+  useRememberedLanguage();
   return <Outlet />;
 }
 

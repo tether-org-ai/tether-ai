@@ -29,9 +29,9 @@ export default function Tour() {
         <Screen
           src={sessionsList}
           width={1183}
-          height={701}
-          alt="The Sessions screen: a table of conversations from several agents, each with its account, project, size and age, under a yellow banner about a newer Codex version"
-          caption="Every session from every agent in one list. The yellow banner shows when an agent is newer than Tether.ai has been tested with: reading and search still work, and changes wait for an update."
+          height={647}
+          alt="The Sessions screen: a table of conversations from several agents, each with its account, project, size and age"
+          caption="Every session from every agent in one list. Filter it by agent, account, project, date or model, and open any row."
         />
       </Section>
       <Section id="viewer" title="A session">

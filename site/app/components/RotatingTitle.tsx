@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useMessages } from "../i18n";
 
 const SIZE = { height: "0.78em", "aria-hidden": true, className: "shrink-0" };
 
@@ -49,6 +50,7 @@ export const ROTATE_MS = 2000;
  * sentence once.
  */
 export function RotatingTitle({ paused = false }: { paused?: boolean }) {
+  const m = useMessages().hero;
   const [index, setIndex] = useState(0);
   const [hover, setHover] = useState(false);
   const [still, setStill] = useState(false);
@@ -74,10 +76,10 @@ export function RotatingTitle({ paused = false }: { paused?: boolean }) {
       onPointerLeave={() => setHover(false)}
       className="m-0 text-[clamp(34px,3.9vw,56px)] leading-[1.06] tracking-[-0.015em]"
     >
-      <span className="sr-only">Manage sessions, MCPs and skills for the agent you like in one place</span>
+      <span className="sr-only">{m.srTitle}</span>
       <span aria-hidden="true">
         <span className="block whitespace-nowrap">
-          Manage{" "}
+          {m.lead}{" "}
           <span className="inline-grid align-baseline" data-rotating>
           {WORDS.map((word, i) => (
             <span
@@ -89,13 +91,13 @@ export function RotatingTitle({ paused = false }: { paused?: boolean }) {
               }`}
             >
               {word.icon}
-              {word.text}
+              {m.words[i]}
             </span>
           ))}
           </span>
         </span>
-        <span className="block">for the agent you like</span>
-        <span className="mt-2 block text-[0.62em] leading-[1.1] text-quiet">in one place</span>
+        <span className="block">{m.line2}</span>
+        <span className="mt-2 block text-[0.62em] leading-[1.1] text-quiet">{m.line3}</span>
       </span>
     </h1>
   );

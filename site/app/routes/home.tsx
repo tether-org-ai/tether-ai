@@ -10,11 +10,12 @@ import type { HomeAnchors } from "../components/cord/types";
 import { SessionsScreen } from "../components/SessionsScreen";
 import { Station } from "../components/Station";
 import { stations } from "../content/stations";
+import { useHref, useMessages } from "../i18n";
+import { localeOfPath } from "../i18n/locale";
 import { LICENSE, REPO } from "../links";
 import { pageMeta } from "../meta";
-import { href } from "../site-map";
 
-export const meta = () => pageMeta("home");
+export const meta = ({ location }: { location: { pathname: string } }) => pageMeta("home", localeOfPath(location.pathname));
 
 const primary = "rounded-xl bg-ink px-6 py-[15px] font-medium text-surface no-underline";
 const secondary = "rounded-xl border border-track bg-surface px-[23px] py-[14px] font-medium text-ink no-underline";
@@ -28,15 +29,11 @@ function privacyPoint(title: string, body: string) {
   );
 }
 
-const notRunning = [
-  ["Works on their own files", "It sits in front of nothing and replaces nothing."],
-  ["Every agent in one place", "Search and manage the sessions, skills and MCP servers of all your agents together."],
-  ["Safe by default", "Every change is shown first, saved first, and can be undone."],
-] as const;
-
 const h2 = "m-0 text-[clamp(40px,5vw,60px)] leading-none";
 
 export default function Home() {
+  const m = useMessages();
+  const href = useHref();
   const anchors = useRef<HomeAnchors>({
     start: null,
     featuresTop: null,
@@ -79,15 +76,14 @@ export default function Home() {
         {/* On wide screens the title sits at the bottom of the row and the text drops by half the height difference, so both are centred on the same line. */}
         <div className="flex flex-col gap-6 min-[1400px]:translate-y-[35px]">
           <p className="m-0 text-[19px] leading-[1.6] text-body">
-            Tether.ai puts every coding agent's conversations, skills and MCP servers in one app. Search, share, and move
-            them between agents with one click.
+            {m.hero.description}
           </p>
           <div className="flex flex-wrap gap-3">
-            <a href="#install" className={primary}>Install</a>
-            <Link to={href("docs")} className={secondary}>Read the docs</Link>
+            <a href="#install" className={primary}>{m.hero.install}</a>
+            <Link to={href("docs")} className={secondary}>{m.hero.docs}</Link>
             <a href={REPO} className={`${secondary} inline-flex items-center gap-2`}>
               <GitHubMark size={17} />
-              View on GitHub
+              {m.hero.github}
             </a>
           </div>
           <p className="m-0 flex items-center gap-2 text-sm text-quiet">
@@ -96,8 +92,9 @@ export default function Home() {
               <path d="M9 12l2 2 4-4" />
             </svg>
             <span>
-              Open source under the <a href={LICENSE} className="text-ink underline underline-offset-2">MIT license</a>.
-              Runs on Linux, macOS and Windows.
+              {m.hero.license.before}
+              <a href={LICENSE} className="text-ink underline underline-offset-2">{m.hero.license.link}</a>
+              {m.hero.license.after}
             </span>
           </p>
         </div>
@@ -109,13 +106,12 @@ export default function Home() {
       <section id="features" className="mx-auto max-w-[1200px] px-5 pt-28 pb-10 md:px-10">
         <div className="cord-row" data-side="right">
           <div className="cord-text relative z-2 flex flex-col gap-[18px] py-10">
-            <h2 className={`${h2} max-w-[480px]`}>It doesn't run your agents</h2>
+            <h2 className={`${h2} max-w-[480px]`}>{m.notRunning.title}</h2>
             <p className="m-0 max-w-[440px] text-pretty text-lg leading-relaxed text-body">
-              Tether.ai isn't another place to launch or chat with agents. It manages what they leave on your computer:
-              sessions, skills, MCP servers and accounts. Keep using Claude Code, Codex or Desktop exactly as you do today.
+              {m.notRunning.body}
             </p>
             <dl className="m-0 flex max-w-[440px] flex-col gap-4">
-              {notRunning.map(([lead, text]) => (
+              {m.notRunning.points.map(([lead, text]) => (
                 <div key={lead} className="flex flex-col gap-1 border-t border-line pt-3">
                   <dt className="font-sans text-[17px] font-semibold">{lead}</dt>
                   <dd className="m-0 leading-relaxed text-body">{text}</dd>
@@ -136,10 +132,9 @@ export default function Home() {
         <div className="mx-auto max-w-[1200px] px-5 py-28 md:px-10">
           <div className="cord-row !items-stretch" data-side="right">
             <div className="cord-text relative z-2 flex flex-col justify-center gap-5">
-              <h2 id="privacy-title" className={`${h2} max-w-[460px]`}>Nothing leaves your machine</h2>
+              <h2 id="privacy-title" className={`${h2} max-w-[460px]`}>{m.privacyBand.title}</h2>
               <p className="m-0 max-w-[440px] text-lg leading-relaxed text-night-quiet">
-                The cord stays on your computer. Tether.ai reads the files your agents already keep and runs on your own
-                machine, opening in your browser. The one exception is a handoff you choose to have a model write.
+                {m.privacyBand.body}
               </p>
             </div>
             <div className="cord-gutter">
@@ -147,9 +142,7 @@ export default function Home() {
               <div ref={set.privacyBottom} aria-hidden="true" className="cord-anchor bottom-0" />
             </div>
             <div className="cord-demo relative z-2 flex !flex-col gap-8">
-              {privacyPoint("No cloud, no tracking", "No account with us and no analytics. Fonts and icons ship inside the app, so it makes no request to any other site.")}
-              {privacyPoint("Credentials stay closed", "Login and token files are on a list the app never opens. Secrets in a shared session are masked before the file is written.")}
-              {privacyPoint("A snapshot before every change", "Each write is planned, shown to you, saved first and checked after. If anything looks wrong, it rolls back on its own.")}
+              {m.privacyBand.points.map(([title, body]) => privacyPoint(title, body))}
             </div>
           </div>
         </div>
@@ -157,14 +150,13 @@ export default function Home() {
 
       <section className="mx-auto flex max-w-[1200px] flex-col items-center gap-[22px] px-5 pt-40 pb-36 text-center">
         <div ref={set.ring} data-ring aria-hidden="true" className="relative z-2 size-10 rounded-full border-[9px] border-mint bg-surface" />
-        <h2 className="relative z-2 m-0 mt-7 text-[clamp(40px,5vw,64px)] leading-none">It lands where you need it</h2>
+        <h2 className="relative z-2 m-0 mt-7 text-[clamp(40px,5vw,64px)] leading-none">{m.landing.title}</h2>
         <p className="relative z-2 m-0 max-w-[540px] text-lg leading-relaxed text-body">
-          Start with the guide, then pick the agents you use. Every feature has its own page, with the exact files it reads
-          and writes.
+          {m.landing.body}
         </p>
         <div className="relative z-2 mt-2 flex flex-wrap justify-center gap-3">
-          <Link to={href("docs")} className={primary}>Read the docs</Link>
-          <a href={REPO} className={secondary}>View on GitHub</a>
+          <Link to={href("docs")} className={primary}>{m.landing.docs}</Link>
+          <a href={REPO} className={secondary}>{m.landing.github}</a>
         </div>
       </section>
       <InstallSection />

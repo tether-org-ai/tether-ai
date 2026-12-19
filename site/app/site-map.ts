@@ -1,3 +1,5 @@
+import { englishPath, TRANSLATED } from "./i18n/locale";
+
 // Every page of the site. Routes, navigation, metadata, previous and next, and internal links all come from here.
 
 export type Section = "site" | "start" | "guides" | "agents" | "concepts" | "reference" | "contributing";
@@ -374,6 +376,16 @@ export const pages: readonly PageEntry[] = [
     order: 2,
   },
 ];
+
+/** The Arabic twins of the translated pages, at /ar/…: the same page file, shown in Arabic because of its path. */
+export const arabicPages: readonly PageEntry[] = pages
+  .filter((p) => TRANSLATED.includes(p.id))
+  .map((p) => ({ ...p, id: `${p.id}-ar`, path: `/ar${p.path}` }));
+
+/** The id of the page at an English router path, if there is one. */
+export function idOfPath(path: string): string | undefined {
+  return pages.find((p) => p.path === englishPath(path))?.id;
+}
 
 export function page(id: string): PageEntry {
   const found = pages.find((p) => p.id === id);

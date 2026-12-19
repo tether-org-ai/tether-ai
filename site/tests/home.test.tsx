@@ -80,7 +80,7 @@ describe("home hero", () => {
   it("shows the Sessions screen with a description, its size and first priority", () => {
     const image = screen.getByRole("img", { name: /Sessions screen/ });
     expect(image.getAttribute("width")).toBe("1183");
-    expect(image.getAttribute("height")).toBe("717");
+    expect(image.getAttribute("height")).toBe("663");
     expect(image.getAttribute("fetchpriority")).toBe("high");
     expect(screen.getByText(/Every conversation on your computer in one list/)).toBeTruthy();
   });

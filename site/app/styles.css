@@ -5,6 +5,9 @@
 @import "@fontsource/ibm-plex-sans-condensed/latin-600.css";
 @import "@fontsource/ibm-plex-mono/latin-400.css";
 @import "@fontsource/ibm-plex-mono/latin-500.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-400.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-500.css";
+@import "@fontsource/ibm-plex-sans-arabic/arabic-600.css";
 
 /* Local stand-ins with the widths and line metrics of IBM Plex, so the page does not move when Plex arrives.
    Liberation is the Linux twin of Arial. */
@@ -136,6 +139,19 @@
   --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 }
 
+/* Arabic pages set their text in IBM Plex Sans Arabic, which goes with the Latin Plex used everywhere else. It has no
+   condensed cut, so headings use the 600 weight. The font files are part of the site: nothing is loaded from another
+   address, and a page without Arabic letters never downloads them. */
+html[lang="ar"] {
+  --font-sans: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
+  --font-condensed: "IBM Plex Sans Arabic", "IBM Plex Sans", system-ui, sans-serif;
+}
+/* Arabic letters carry marks above and below the line, so headings need more room than the tight lines used for Latin. */
+html[lang="ar"] :is(h1, h2, h3) {
+  line-height: 1.32;
+  letter-spacing: 0;
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -216,7 +232,7 @@
 .cord-row[data-side="right"] > .cord-text {
   grid-column: 1;
   align-items: flex-end;
-  text-align: right;
+  text-align: end;
 }
 .cord-row[data-side="right"] > .cord-demo {
   grid-column: 3;
@@ -235,7 +251,8 @@
   box-sizing: border-box;
   width: 22px;
   height: 22px;
-  margin: -11px 0 0 -11px;
+  margin: -11px 0 0;
+  margin-inline-start: -11px;
   border: 4px solid var(--c-track);
   border-radius: 50%;
   background: var(--c-surface);
@@ -257,10 +274,10 @@
     0 0 36px 4px rgb(var(--glow-b) / calc(0.45 * var(--glow-strength)));
 }
 .cord-row[data-side="right"] .cord-node {
-  left: 216px;
+  inset-inline-start: 216px;
 }
 .cord-row[data-side="left"] .cord-node {
-  left: 24px;
+  inset-inline-start: 24px;
 }
 .cord-node[data-passed] {
   border-color: var(--c-ink);
@@ -274,6 +291,11 @@
 }
 
 /* Narrow: the cord runs down a gutter on the left, and everything else sits in one column beside it. */
+/* In Arabic the text beside the cord is aligned where Arabic starts, on the right, and not towards the cord. */
+html[dir="rtl"] .cord-row[data-side="right"] > .cord-text {
+  text-align: start;
+}
+
 @media (max-width: 860px) {
   .cord-row {
     grid-template-columns: 56px minmax(0, 1fr);
@@ -287,7 +309,7 @@
     grid-row: 1;
     align-items: flex-start;
     padding-bottom: 24px;
-    text-align: left;
+    text-align: start;
   }
   .cord-row[data-side] > .cord-demo {
     grid-column: 2;
@@ -297,7 +319,7 @@
   }
   .cord-row[data-side] .cord-node,
   .cord-anchor {
-    left: 28px;
+    inset-inline-start: 28px;
   }
 }
 /* The questions at the end of the page. Each box is small and shows its question. Where there is a pointer, the box grows
@@ -316,7 +338,8 @@
 .faq-sizer,
 .faq-q {
   box-sizing: border-box;
-  padding: 24px 60px 24px 26px;
+  padding-block: 24px;
+  padding-inline: 26px 60px;
   font-family: var(--font-condensed);
   font-size: 24px;
   font-weight: 600;
@@ -411,7 +434,7 @@
     display: block;
     position: absolute;
     top: 25px;
-    right: 24px;
+    inset-inline-end: 24px;
     color: var(--c-quiet);
     transition: opacity 0.25s;
   }
@@ -489,11 +512,11 @@
   }
   .doc ul {
     list-style: disc;
-    padding-left: 22px;
+    padding-inline-start: 22px;
   }
   .doc ol {
     list-style: decimal;
-    padding-left: 22px;
+    padding-inline-start: 22px;
   }
   .doc li {
     margin: 4px 0;
@@ -543,7 +566,7 @@
   .doc td {
     border-bottom: 1px solid var(--c-line);
     padding: 9px 10px;
-    text-align: left;
+    text-align: start;
     vertical-align: top;
   }
   .doc th {

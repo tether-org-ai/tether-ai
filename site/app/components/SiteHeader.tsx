@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import lockupDark from "../assets/tether-lockup-on-dark.svg";
 import lockup from "../assets/tether-lockup.svg";
+import { useHref, useMessages } from "../i18n";
 import { RELEASES, REPO } from "../links";
-import { href } from "../site-map";
 import { formatCount, STARS } from "../stars";
 import { GitHubMark } from "./GitHubMark";
+import { LanguageToggle } from "./LanguageToggle";
 import { ThemeToggle } from "./ThemeToggle";
 
 const link = "text-nav no-underline hover:text-ink";
@@ -19,6 +20,8 @@ function StarIcon() {
 }
 
 export function SiteHeader() {
+  const m = useMessages();
+  const href = useHref();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
 
@@ -35,35 +38,37 @@ export function SiteHeader() {
 
   const links = (
     <>
-      <Link to={href("home", "features")} onClick={() => setOpen(false)} className={link}>Features</Link>
-      <Link to={href("home", "install")} onClick={() => setOpen(false)} className={link}>Install</Link>
-      <Link to={href("privacy")} onClick={() => setOpen(false)} className={link}>Privacy</Link>
-      <Link to={href("docs")} onClick={() => setOpen(false)} className={link}>Docs</Link>
-      <a href={RELEASES} className={link}>Changelog</a>
+      <Link to={href("home", "features")} onClick={() => setOpen(false)} className={link}>{m.header.features}</Link>
+      <Link to={href("home", "install")} onClick={() => setOpen(false)} className={link}>{m.header.install}</Link>
+      <Link to={href("privacy")} onClick={() => setOpen(false)} className={link}>{m.header.privacy}</Link>
+      <Link to={href("docs")} onClick={() => setOpen(false)} className={link}>{m.header.docs}</Link>
+      {/* The top bar is full between 768 and 1023 px, with two buttons beside the GitHub one; the footer and the phone menu have it. */}
+      <a href={RELEASES} className={`${link} md:max-lg:hidden`}>{m.header.changelog}</a>
     </>
   );
 
   return (
     <header className="relative z-20 mx-auto w-full max-w-[1200px] px-5 py-5 md:px-10 md:py-6">
       <div className="flex items-center justify-between gap-3">
-        <Link to={href("home")} aria-label="Tether.ai home" className="flex shrink-0">
-          <img src={lockup} alt="" width={124} height={30} className="theme-light h-[26px] w-auto min-[400px]:h-[30px]" />
-          <img src={lockupDark} alt="" width={124} height={30} className="theme-dark h-[26px] w-auto min-[400px]:h-[30px]" />
+        <Link to={href("home")} aria-label={m.header.homeLabel} className="flex shrink-0">
+          <img src={lockup} alt="" width={124} height={30} className="theme-light h-[22px] w-auto min-[360px]:h-[26px] min-[400px]:h-[30px]" />
+          <img src={lockupDark} alt="" width={124} height={30} className="theme-dark h-[22px] w-auto min-[360px]:h-[26px] min-[400px]:h-[30px]" />
         </Link>
-        <nav aria-label="Main" className="hidden items-center gap-7 text-[15px] md:flex">{links}</nav>
-        <div className="flex items-center gap-1.5 min-[400px]:gap-2">
+        <nav aria-label={m.header.mainNav} className="hidden items-center gap-7 text-[15px] md:flex">{links}</nav>
+        <div className="flex items-center gap-1 min-[360px]:gap-1.5 min-[400px]:gap-2">
           <ThemeToggle />
+          <LanguageToggle />
           <a
             href={REPO}
-            className="flex h-10 items-center gap-2 rounded-[10px] border border-track bg-surface px-2.5 font-medium min-[400px]:gap-2.5 min-[400px]:px-3.5 text-ink no-underline"
+            className="flex h-10 items-center gap-2 rounded-[10px] border border-track bg-surface px-2 font-medium min-[360px]:px-2.5 min-[400px]:gap-2.5 min-[400px]:px-3.5 text-ink no-underline"
           >
             <GitHubMark />
-            <span className="sr-only sm:not-sr-only">GitHub</span>
+            <span className="sr-only sm:not-sr-only">{m.header.github}</span>
             {STARS > 0 && (
-              <span className="flex items-center gap-1 border-l border-line pl-2 text-sm text-quiet min-[400px]:pl-2.5">
+              <span className="flex items-center gap-1 border-s border-line ps-2 text-sm text-quiet min-[400px]:ps-2.5">
                 <StarIcon />
                 <span aria-hidden="true">{formatCount(STARS)}</span>
-                <span className="sr-only">{STARS === 1 ? "1 star" : `${STARS} stars`}</span>
+                <span className="sr-only">{m.header.stars(STARS)}</span>
               </span>
             )}
           </a>
@@ -72,7 +77,7 @@ export function SiteHeader() {
             type="button"
             aria-expanded={open}
             aria-controls="mobile-nav"
-            aria-label="Menu"
+            aria-label={m.header.menu}
             onClick={() => setOpen(!open)}
             className="flex size-10 items-center justify-center rounded-[10px] border border-track bg-surface text-ink md:hidden"
           >
@@ -83,7 +88,7 @@ export function SiteHeader() {
         </div>
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label="Main" className="mt-3 flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 text-base md:hidden">
+        <nav id="mobile-nav" aria-label={m.header.mainNav} className="mt-3 flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 text-base md:hidden">
           {links}
         </nav>
       )}
