@@ -181,11 +181,35 @@ def live_session_ids(root: Path) -> set[str]:
 
 
 def recently_written(
-    root: Path, now: float | None = None, window: float = RECENT_SECONDS, ignore: Collection[Path] = ()
+    root: Path,
+    now: float | None = None,
+    window: float = RECENT_SECONDS,
+    ignore: Collection[Path] = (),
+    only: Collection[str] | None = None,
 ) -> bool:
     """Any transcript changed within the last few seconds: something is probably writing to it. Transcripts in
-    `ignore` were last written by Tether.ai, so they do not count."""
-    return any_written_recently((p for p in transcripts(root) if p not in ignore), now, window)
+    `ignore` were last written by Tether.ai, so they do not count. With `only`, just the transcripts of those sessions
+    are looked at."""
+    found = (p for p in transcripts(root) if p not in ignore and (only is None or p.stem in only))
+    return any_written_recently(found, now, window)
+
+
+def claimed_sessions(root: Path) -> dict[str, int]:
+    """The session each running-process file (sessions/<pid>.json) names, with its pid, alive or not. The `.key` files
+    beside them hold a token and are never read."""
+    found: dict[str, int] = {}
+    folder = root / "sessions"
+    if not folder.is_dir():
+        return found
+    for path in sorted(folder.glob("*.json")):
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        pid, session = (data.get("pid"), data.get("sessionId")) if isinstance(data, dict) else (None, None)
+        if isinstance(pid, int) and isinstance(session, str):
+            found[session] = pid
+    return found
 
 
 def claimed_pids(root: Path) -> list[int]:

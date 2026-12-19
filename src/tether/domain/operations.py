@@ -76,6 +76,11 @@ class GuardSpec(Model):
 
     agent: AgentId
     profile_id: str
+    sessions: list[str] | None = None
+    """The sessions of the profile the plan changes. None: any use of the profile stops it, as for the files an agent
+    rewrites for every session and for settings, MCP servers and skills. A list: only a transcript of these sessions
+    that changed a moment ago stops it, and a running agent is a warning; an empty list is a plan that only makes new
+    ones."""
 
 
 class LiveStatus(Model):
@@ -83,6 +88,8 @@ class LiveStatus(Model):
 
     live: bool
     reasons: list[str] = Field(default_factory=list)
+    warnings: list[str] = Field(default_factory=list)
+    """Something that may be in use but is not proof: shown in the preview, and the user decides."""
     process_check: bool = True
     """False when running processes could not be looked at (inside a container, ADR-16)."""
 

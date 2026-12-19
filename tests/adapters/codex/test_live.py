@@ -88,3 +88,28 @@ def test_in_a_container_the_daemon_pid_file_counts_and_the_process_check_is_off(
 
     assert status.live
     assert status.process_check is False
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="ps")
+def test_a_running_codex_is_a_warning_for_a_change_to_sessions_and_blocks_nothing(
+    tmp_path: Path, codex_process: int
+) -> None:
+    idle_home(tmp_path)
+    adapter = adapter_for(tmp_path)
+    profile = only_profile(adapter)
+
+    for sessions in ([], ["some-session"]):
+        status = adapter.live_status(profile, sessions=sessions)
+        assert (status.live, len(status.warnings)) == (False, 1)
+        assert "close Codex" in status.warnings[0]
+    assert adapter.live_status(profile).live, "the files Codex rewrites for every session wait for any use of it"
+
+
+def test_a_rollout_just_written_stops_a_change_to_that_session_only(tmp_path: Path) -> None:
+    rollout = Rollout(tmp_path / ".codex").user("hi")  # written now
+    adapter = adapter_for(tmp_path)
+    profile = only_profile(adapter)
+
+    assert adapter.live_status(profile, sessions=[rollout.path.stem[-36:]]).live
+    assert not adapter.live_status(profile, sessions=["another-session"]).live
+    assert not adapter.live_status(profile, sessions=[]).live

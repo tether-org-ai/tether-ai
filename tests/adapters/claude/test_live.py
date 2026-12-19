@@ -105,3 +105,44 @@ def test_an_adapter_that_only_has_is_live_still_gets_a_status(tmp_path: Path) ->
 
     assert live_status_of(fake, profile, in_container=True).process_check is False
     assert live_status_of(fake, profile).live is fake.is_live(profile)
+
+
+OTHER = "11111111-2222-4333-8444-555555555555"
+
+
+def test_a_running_claude_code_is_a_warning_for_its_own_session_and_blocks_nothing(isolated_home: Path) -> None:
+    """A single-session change is stopped only by that session's transcript changing; a process or a stale pid file is a
+    warning the user may go ahead past."""
+    old(write_transcript(isolated_home, [user("hello")]))
+    claim(isolated_home, os.getpid())  # a running Claude Code, in session SID
+    adapter, profile = profile_of(isolated_home)
+
+    mine = adapter.live_status(profile, sessions=[SID])
+    elsewhere = adapter.live_status(profile, sessions=[OTHER])
+    makes_new = adapter.live_status(profile, sessions=[])
+
+    assert (mine.live, len(mine.warnings)) == (False, 1)
+    assert "may have this session open" in mine.warnings[0]
+    assert (elsewhere.live, elsewhere.warnings) == (False, [])
+    assert (makes_new.live, makes_new.warnings) == (False, [])
+    assert adapter.live_status(profile).live, "a change to settings still waits for any use of the profile"
+
+
+def test_a_transcript_just_written_stops_a_change_to_that_session_only(isolated_home: Path) -> None:
+    write_transcript(isolated_home, [user("hello")])  # written now, as SID
+    adapter, profile = profile_of(isolated_home)
+
+    assert adapter.live_status(profile, sessions=[SID]).live
+    assert not adapter.live_status(profile, sessions=[OTHER]).live
+    assert not adapter.live_status(profile, sessions=[]).live
+
+
+def test_in_a_container_a_stale_session_file_is_only_a_warning(isolated_home: Path) -> None:
+    old(write_transcript(isolated_home, [user("hello")]))
+    claim(isolated_home, DEAD)  # the pid cannot be checked from a container
+    adapter, profile = profile_of(isolated_home)
+
+    inside = adapter.live_status(profile, in_container=True, sessions=[SID])
+    assert (inside.live, len(inside.warnings), inside.process_check) == (False, 1, False)
+    assert adapter.live_status(profile, in_container=True, sessions=[OTHER]).warnings == []
+    assert adapter.live_status(profile, sessions=[SID]).warnings == [], "on the host the pid is checked, and it is gone"

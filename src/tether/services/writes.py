@@ -276,6 +276,7 @@ class WriteService:
             in_container=os.environ.get("TETHER_CONTAINER") == "1",
             window=window,
             ignore=self._own_recent_writes(window),
+            sessions=guard.sessions,
         )
 
     def _own_recent_writes(self, window: float) -> set[Path]:

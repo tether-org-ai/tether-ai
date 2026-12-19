@@ -69,7 +69,7 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "kind": "transfer",
             "title": f"Send “{meta.title or meta.ref.native_id}” to {target_name}",
             "actions": draft.actions,
-            "guards": [GuardSpec(agent=target.agent, profile_id=target.id)],
+            "guards": [GuardSpec(agent=target.agent, profile_id=target.id, sessions=[])],
             "verify": VerifySpec(sessions=[SessionCheck(ref=ref, title=title)]),
             "preview": [
                 PreviewItem(

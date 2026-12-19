@@ -12,7 +12,14 @@ from tether.adapters.claude.desktop import Pointer, read_pointers
 from tether.adapters.claude.fork import edit_text, fork_transcript
 from tether.adapters.claude.profiles import AGENT, desktop_data_dir, find_profiles
 from tether.adapters.claude.reader import read_transcript
-from tether.adapters.claude.sessions import claimed_pids, live_session_ids, meta_for, recently_written, transcripts
+from tether.adapters.claude.sessions import (
+    claimed_pids,
+    claimed_sessions,
+    live_session_ids,
+    meta_for,
+    recently_written,
+    transcripts,
+)
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
 from tether.adapters.sdk.live import pid_alive
 from tether.adapters.sdk.mcp_write import McpChange
@@ -59,7 +66,13 @@ class Adapter:
         return self.live_status(profile).live
 
     def live_status(
-        self, profile: Profile, *, in_container: bool = False, window: float = 10.0, ignore: Collection[Path] = ()
+        self,
+        profile: Profile,
+        *,
+        in_container: bool = False,
+        window: float = 10.0,
+        ignore: Collection[Path] = (),
+        sessions: Collection[str] | None = None,
     ) -> LiveStatus:
         if profile.kind != "config-dir":
             # Desktop accounts share the transcript store of the config folder. The Desktop app leaves no lock file,
@@ -71,6 +84,8 @@ class Adapter:
                     process_check=False,
                 )
             return LiveStatus(live=False)
+        if sessions is not None:
+            return self._session_status(profile, set(sessions), in_container, window, ignore)
         reasons = [
             f"Claude Code is running (pid {pid})" if not in_container else f"a session file names pid {pid}"
             for pid in claimed_pids(profile.root)
@@ -79,6 +94,23 @@ class Adapter:
         if recently_written(profile.root, window=window, ignore=ignore):
             reasons.append(f"a transcript changed in the last {window:g} seconds")
         return LiveStatus(live=bool(reasons), reasons=reasons, process_check=not in_container)
+
+    def _session_status(
+        self, profile: Profile, sessions: set[str], in_container: bool, window: float, ignore: Collection[Path]
+    ) -> LiveStatus:
+        """A change to these sessions is stopped only by a transcript of theirs that changed a moment ago, the one sign
+        of use that is also true in a container. A Claude Code that names one of them in `sessions/<pid>.json` is a
+        warning, since the file may be stale and the session idle. No sessions: the change only makes new ones."""
+        reasons: list[str] = []
+        if sessions and recently_written(profile.root, window=window, ignore=ignore, only=sessions):
+            reasons.append(f"the transcript changed in the last {window:g} seconds")
+        warnings: list[str] = []
+        if any(
+            session in sessions and (in_container or pid_alive(pid))
+            for session, pid in claimed_sessions(profile.root).items()
+        ):
+            warnings.append("Claude Code may have this session open. If you are unsure, close it before you go on.")
+        return LiveStatus(live=bool(reasons), reasons=reasons, warnings=warnings, process_check=not in_container)
 
     def _pointers(self, profiles: list[Profile] | None = None) -> list[Pointer]:
         found: list[Pointer] = []

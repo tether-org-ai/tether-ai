@@ -7,7 +7,7 @@ for the safe-write engine, which is the only code that changes an agent's files.
 import inspect
 from collections.abc import Collection, Iterator
 from pathlib import Path
-from typing import Literal, Protocol, runtime_checkable
+from typing import Any, Literal, Protocol, runtime_checkable
 
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft
 from tether.adapters.sdk.mcp_write import McpChange
@@ -128,11 +128,18 @@ class LiveReporter(Protocol):
     """An adapter that can say why an agent is in use, not only whether (optional: `is_live` is the fallback)."""
 
     def live_status(
-        self, profile: Profile, *, in_container: bool = False, window: float = 10.0, ignore: Collection[Path] = ()
+        self,
+        profile: Profile,
+        *,
+        in_container: bool = False,
+        window: float = 10.0,
+        ignore: Collection[Path] = (),
+        sessions: Collection[str] | None = None,
     ) -> LiveStatus:
         """A process, a pid or lock file, or a file changed in the last `window` seconds. From a container the
         processes of the host cannot be seen (ADR-16). Files in `ignore` were last written by Tether.ai itself, so
-        their fresh timestamp does not mean the agent is in use."""
+        their fresh timestamp does not mean the agent is in use. With `sessions`, only use of those sessions counts
+        (an empty collection: nothing existing is changed)."""
         ...
 
 
@@ -166,10 +173,15 @@ def live_status_of(
     in_container: bool = False,
     window: float = 10.0,
     ignore: Collection[Path] = (),
+    sessions: Collection[str] | None = None,
 ) -> LiveStatus:
     """The adapter's live status, or one built from `is_live` when it cannot say more."""
     if isinstance(adapter, LiveReporter):
-        if "ignore" in inspect.signature(adapter.live_status).parameters:
-            return adapter.live_status(profile, in_container=in_container, window=window, ignore=ignore)
-        return adapter.live_status(profile, in_container=in_container, window=window)
+        parameters = inspect.signature(adapter.live_status).parameters
+        extra: dict[str, Any] = {}
+        if "ignore" in parameters:
+            extra["ignore"] = ignore
+        if "sessions" in parameters:
+            extra["sessions"] = sessions
+        return adapter.live_status(profile, in_container=in_container, window=window, **extra)
     return LiveStatus(live=adapter.is_live(profile), process_check=not in_container)

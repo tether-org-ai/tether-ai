@@ -34,10 +34,21 @@ def _session_of(context: "WriteContext", params: dict[str, Any], method: str) ->
     return meta, cast(SessionWriter, adapter)
 
 
-def _guards(meta: SessionMeta) -> list[GuardSpec]:
-    """The profile that holds the session, and every Desktop account that lists it."""
+SHARED_FILES = frozenset({"state_5.sqlite", "session_index.jsonl", ".claude.json"})
+"""The files an agent rewrites for every session: a change to one of them waits for any use of the agent."""
+
+
+def _guards(meta: SessionMeta, actions: list[FileAction], *, changes_it: bool = True) -> list[GuardSpec]:
+    """The profile that holds the session, and every Desktop account that lists it. In the profile the plan waits for
+    the session's own transcript to be quiet (nothing, when it only makes a new session), and for any use of the agent
+    when it rewrites a file all sessions share."""
+    shared = changes_it and any(a.path.name in SHARED_FILES or a.kind == "sqlite" for a in actions)
+    own: list[str] | None = None if shared else ([meta.ref.native_id] if changes_it else [])
     profiles = dict.fromkeys([meta.ref.profile_id, *meta.listed_in])
-    return [GuardSpec(agent=meta.ref.agent, profile_id=profile) for profile in profiles]
+    return [
+        GuardSpec(agent=meta.ref.agent, profile_id=p, sessions=own if p == meta.ref.profile_id else None)
+        for p in profiles
+    ]
 
 
 def _name(meta: SessionMeta) -> str:
@@ -66,7 +77,7 @@ def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "kind": "delete",
             "title": f"Delete “{_name(meta)}”",
             "actions": actions,
-            "guards": _guards(meta),
+            "guards": _guards(meta, actions),
             "verify": VerifySpec(sessions=[SessionCheck(ref=meta.ref, exists=False)]),
             "preview": [_preview(action, days) for action in actions],
             "created_at": meta.updated_at,
@@ -87,7 +98,7 @@ def plan_rename(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "kind": "rename",
             "title": f"Rename “{title}”",
             "actions": actions,
-            "guards": _guards(meta),
+            "guards": _guards(meta, actions),
             "verify": VerifySpec(sessions=[SessionCheck(ref=meta.ref, title=title)]),
             "preview": [
                 PreviewItem(
@@ -146,7 +157,7 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "kind": "fork",
             "title": f"Fork “{meta.title or meta.ref.native_id}”",
             "actions": draft.actions,
-            "guards": _guards(meta),
+            "guards": _guards(meta, draft.actions, changes_it=False),
             "verify": VerifySpec(
                 sessions=[SessionCheck(ref=meta.ref.model_copy(update={"native_id": new_id}), title=title)]
             ),
@@ -186,7 +197,7 @@ def plan_edit(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "kind": "edit",
             "title": f"Edit a message in “{meta.title or meta.ref.native_id}”",
             "actions": actions,
-            "guards": _guards(meta),
+            "guards": _guards(meta, actions),
             "verify": VerifySpec(sessions=[SessionCheck(ref=meta.ref)]),
             "preview": [
                 PreviewItem(path=a.path, change="change", summary=f"Change the text of a {role} message")
