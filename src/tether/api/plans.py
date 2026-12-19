@@ -37,6 +37,9 @@ class PlanOut(BaseModel):
     title: str
     preview: list[PreviewOut]
     warnings: list[str]
+    """Points to consider that need no action."""
+    cautions: list[str] = []
+    """Points that need a look before Apply: an agent that may be using the files, or a change that is blocked."""
     expires_at: datetime
 
 
@@ -86,6 +89,7 @@ def plan_out(plan: WritePlan, settings: Settings) -> PlanOut:
             for item in plan.preview
         ],
         warnings=plan.warnings,
+        cautions=plan.cautions,
         expires_at=plan.expires_at,
     )
 

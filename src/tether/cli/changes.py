@@ -67,8 +67,10 @@ def show_plan(plan: WritePlan, services: Services) -> None:
     typer.echo(clean(plan.title))
     out = plan_out(plan, services.settings)
     print_table(None, ["Change", "File", "What"], [(i.change, i.path, i.summary) for i in out.preview])
-    for warning in out.warnings:
-        warn(f"Warning: {warning}")
+    for caution in out.cautions:
+        warn(f"Check first: {caution}")
+    for note in out.warnings:
+        warn(f"Note: {note}")
 
 
 def run_plan(services: Services, plan: WritePlan, *, yes: bool, dry_run: bool, as_json: bool) -> Operation | None:

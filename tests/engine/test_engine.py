@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from tether.domain.operations import FileAction, LiveStatus, WritePlan
-from tether.engine.engine import Engine, WriteFailed
+from tether.engine.engine import NO_PROCESS_CHECK, Engine, WriteFailed
 from tether.engine.executor import WriteLock, WriteLockBusy
 from tether.engine.files import state_of
 from tether.engine.guards import PlanRefused
@@ -109,9 +109,19 @@ def test_a_guard_failure_touches_nothing_and_is_not_journaled(rig: Rig) -> None:
 def test_a_note_about_the_process_check_does_not_block(rig: Rig) -> None:
     rig.status = LiveStatus(live=False, process_check=False)
 
-    notes = rig.engine.check(plan_of(create(rig.agent / "a")))
+    checked = rig.engine.check(plan_of(create(rig.agent / "a")))
 
-    assert notes == ["Running agents cannot be seen from here: only file age and lock files were checked."]
+    assert checked.notes == [NO_PROCESS_CHECK]
+    assert checked.cautions == []
+
+
+def test_what_an_adapter_says_may_be_in_use_is_a_caution_not_a_note(rig: Rig) -> None:
+    rig.status = LiveStatus(live=False, warnings=["Codex is running, and it may write over what is written here."])
+
+    checked = rig.engine.check(plan_of(create(rig.agent / "a")))
+
+    assert checked.cautions == ["Codex is running, and it may write over what is written here."]
+    assert checked.notes == []
 
 
 def test_a_failed_check_after_the_write_restores_every_file(rig: Rig) -> None:

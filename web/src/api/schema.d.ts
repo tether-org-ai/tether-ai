@@ -1140,6 +1140,11 @@ export interface components {
         /** PlanOut */
         PlanOut: {
             /**
+             * Cautions
+             * @default []
+             */
+            cautions: string[];
+            /**
              * Expires At
              * Format: date-time
              */

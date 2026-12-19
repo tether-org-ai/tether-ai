@@ -210,6 +210,7 @@ describe("a package someone sent", () => {
             },
           ],
           warnings: [],
+          cautions: [],
           expires_at: "2026-12-18T10:10:00Z",
         });
       },

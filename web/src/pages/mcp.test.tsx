@@ -335,6 +335,7 @@ describe("an MCP server's settings", () => {
           title: "Delete github (Claude)",
           preview: [{ path: "/home/me/.claude.json", change: "change", summary: "Delete github", diff: "- gone" }],
           warnings: [],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },
@@ -363,6 +364,7 @@ describe("an MCP server's settings", () => {
           title: "Copy github",
           preview: [{ path: "/home/me/.cursor/mcp.json", change: "change", summary: "Copy github", diff: null }],
           warnings: ["“remote” is a remote server (http); Codex cannot run it, so it was not copied."],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },
@@ -392,6 +394,7 @@ describe("an MCP server's settings", () => {
           title: "Edit github in Claude",
           preview: [{ path: "/home/me/.claude.json", change: "change", summary: "Edit", diff: null }],
           warnings: [],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },
