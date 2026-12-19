@@ -90,7 +90,7 @@ def test_the_site_is_built_by_the_shared_action() -> None:
 
 
 def test_the_build_gets_the_workflow_token_to_read_the_star_count() -> None:
-    """The build reads the repository's star count from GitHub; anonymous calls from a shared runner can be rate limited."""
+    """The build reads the star count from GitHub; anonymous calls from a shared runner can be rate limited."""
     action = load(".github/actions/build-site/action.yml")
     (build,) = [s for s in action["runs"]["steps"] if s.get("run") == "pnpm --dir site build"]
     assert build["env"] == {"GITHUB_TOKEN": "${{ github.token }}"}
