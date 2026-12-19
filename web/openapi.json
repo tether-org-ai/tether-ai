@@ -3964,6 +3964,60 @@
         ]
       }
     },
+    "/api/packages/{package_id}/export": {
+      "get": {
+        "description": "Download the session of an opened package as Markdown or UIR JSON, like a session of an agent.",
+        "operationId": "export_package_api_packages__package_id__export_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "package_id",
+            "required": true,
+            "schema": {
+              "title": "Package Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "md",
+              "enum": [
+                "md",
+                "uir"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {},
+              "text/markdown": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Package",
+        "tags": [
+          "packages"
+        ]
+      }
+    },
     "/api/packages/{package_id}/messages": {
       "get": {
         "description": "The session in the package, read-only, as the viewer draws any session.",

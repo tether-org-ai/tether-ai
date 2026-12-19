@@ -7,14 +7,21 @@ import { Button } from "../ui/button";
 import { useToast } from "../ui/use-toast";
 
 /** Export the session as a file: Markdown for reading, UIR JSON for keeping everything. */
-export function ExportMenu({ sessionKey }: { sessionKey: string }) {
+export function ExportMenu({
+  sessionKey,
+  source = "session",
+}: {
+  sessionKey: string;
+  /** A package that was opened but not added to an agent is exported from the inbox. */
+  source?: "session" | "package";
+}) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
   async function save(format: ExportFormat) {
     setBusy(true);
     try {
-      const { blob, name } = await fetchExport(sessionKey, format);
+      const { blob, name } = await fetchExport(sessionKey, format, source);
       saveFile(blob, name);
       toast.show(`Exported ${name}`);
     } catch (error) {

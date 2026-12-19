@@ -4,6 +4,7 @@ import { useState } from "react";
 
 import { AgentMark } from "../components/agent-mark";
 import { PlanPreviewDialog } from "../components/changes/plan-preview-dialog";
+import { ExportMenu } from "../components/sessions/export-menu";
 import { Timeline } from "../components/sessions/timeline";
 import { Banner } from "../components/ui/banner";
 import { Button } from "../components/ui/button";
@@ -105,19 +106,22 @@ export function PackagePage({ id }: { id: string }) {
         <Link to="/" className="w-fit text-[13px] text-quiet hover:underline">
           Sessions
         </Link>
-        <div className="min-w-[420px]">
-          <h1 className="font-display text-viewer-title font-semibold">{manifest.title ?? "Untitled session"}</h1>
-          <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-quiet">
-            <span>
-              Shared by <span className="text-ink">{manifest.shared_by}</span>, {formatStarted(manifest.shared_at)}
-            </span>
-            <span className="inline-flex items-center gap-2 text-ink">
-              <AgentMark agent={manifest.source.agent} className="rounded-[3px]" />
-              {agent}
-            </span>
-            <span>{formatCount(manifest.counts.messages ?? 0)} messages</span>
-            {manifest.redactions > 0 && <span>{formatCount(manifest.redactions)} values hidden by the sharer</span>}
+        <div className="flex flex-wrap items-start gap-4">
+          <div className="min-w-[420px] flex-1">
+            <h1 className="font-display text-viewer-title font-semibold">{manifest.title ?? "Untitled session"}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-quiet">
+              <span>
+                Shared by <span className="text-ink">{manifest.shared_by}</span>, {formatStarted(manifest.shared_at)}
+              </span>
+              <span className="inline-flex items-center gap-2 text-ink">
+                <AgentMark agent={manifest.source.agent} className="rounded-[3px]" />
+                {agent}
+              </span>
+              <span>{formatCount(manifest.counts.messages ?? 0)} messages</span>
+              {manifest.redactions > 0 && <span>{formatCount(manifest.redactions)} values hidden by the sharer</span>}
+            </div>
           </div>
+          <ExportMenu sessionKey={id} source="package" />
         </div>
         <Banner tone="caution" icon={null}>
           Not added to any agent yet. This is a copy to read first; nothing of {agent} has changed.

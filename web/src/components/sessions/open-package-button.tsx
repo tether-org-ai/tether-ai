@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 import { describeError } from "../../lib/problem";
 import { uploadPackage } from "../../lib/sharing";
@@ -7,8 +7,7 @@ import { Button } from "../ui/button";
 import { useToast } from "../ui/use-toast";
 
 /** Open a `.tether` file someone sent: it is checked and unpacked, then shown to read before it is added anywhere. */
-export function OpenPackageButton() {
-  const input = useRef<HTMLInputElement>(null);
+export function useOpenPackage() {
   const navigate = useNavigate();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
@@ -24,6 +23,13 @@ export function OpenPackageButton() {
       setBusy(false);
     }
   }
+  return { open, busy };
+}
+
+/** The Import button: choose a file. Dropping one on the Sessions screen does the same (`PackageDropZone`). */
+export function OpenPackageButton() {
+  const input = useRef<HTMLInputElement>(null);
+  const { open, busy } = useOpenPackage();
 
   return (
     <>
@@ -48,5 +54,26 @@ export function OpenPackageButton() {
         Import
       </Button>
     </>
+  );
+}
+
+/** A file dropped anywhere on the screen is opened as a package; anything that is not a file is left to the browser. */
+export function PackageDropZone({ children }: { children: ReactNode }) {
+  const { open } = useOpenPackage();
+  return (
+    <div
+      className="contents"
+      onDragOver={(event) => {
+        if (event.dataTransfer.types.includes("Files")) event.preventDefault();
+      }}
+      onDrop={(event) => {
+        const file = event.dataTransfer.files[0];
+        if (file === undefined) return;
+        event.preventDefault();
+        void open(file);
+      }}
+    >
+      {children}
+    </div>
   );
 }

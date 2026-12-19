@@ -197,9 +197,9 @@ SDD 9.5; FR-SHR-01 to 07.
 | 17.4.3 | [x] "Shared by" in the list and viewer, the "Shared with me" filter | 🤖 | web tests |
 | 17.4.4 | [x] The share dialog, the Import button and the package screen | 🤖 | web tests |
 | 17.4.5 | [x] AC-13 and AC-14 on the fixtures | 🤖 | `tests/api/test_import.py`, `tests/api/test_sharing.py` |
-| 17.5.1 | [ ] Remove inbox folders 30 days after their last import, in the job that applies snapshot retention (SDD 9.5) | 🤖 | `tether gc` removes an old one and keeps a recent one |
-| 17.5.2 | [ ] Open a package by dropping the file on the Sessions screen (FR-SHR-03) | 🤖 | web test |
-| 17.5.3 | [ ] Export and search work on an opened package, as the SDD says | 🤖 | tests |
+| 17.5.1 | [x] Remove inbox folders 30 days after their last import, in the job that applies snapshot retention (SDD 9.5) | 🤖 | `tether gc` removes an old one and keeps a recent one |
+| 17.5.2 | [x] Open a package by dropping the file on the Sessions screen (FR-SHR-03) | 🤖 | web test |
+| 17.5.3 | [x] Export (Markdown and UIR JSON) works on an opened package. Search over it is not done: a package is not in the index, and the SDD's "search works unchanged" waits for a reason to index it | 🤖 | API and web tests |
 | 17.5.4 | [ ] Share between two real computers, and resume the added session in Claude Code | 🧑 | the manual checklist of 18.4.3 |
 
 ## Tier 18 · Release v0.2.0

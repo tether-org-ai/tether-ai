@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -252,5 +252,27 @@ describe("a package someone sent", () => {
     await userEvent.upload(await screen.findByLabelText("Choose a .tether file"), new File(["zip"], "x.tether"));
     expect(await screen.findByRole("heading", { level: 1, name: "Fix the login bug" })).toBeInTheDocument();
     expect(screen.getByText(/Not added to any agent yet/)).toBeInTheDocument();
+  });
+});
+
+describe("opening by drop", () => {
+  it("opens a file dropped on the Sessions screen", async () => {
+    uploads.mockResolvedValueOnce({ manifest: MANIFEST, title: "Fix the login bug", opened_at: null });
+    stubApi({
+      "/api/auth/status": () => authStatus(false, "yasser"),
+      "/api/system/status": () => json(STATUS),
+      ...EMPTY_SESSIONS,
+      "/api/accounts": () => json({ accounts: [ACCOUNT] }),
+      "/api/packages/01J0000000000000000000000X": () =>
+        json({ manifest: MANIFEST, title: "Fix the login bug", opened_at: null }),
+      "/api/packages/01J0000000000000000000000X/messages": () => json(EMPTY_PAGE),
+      "/api/packages/01J0000000000000000000000X/clones": () => json({ repo: null, cwd: null, clones: [] }),
+    });
+    renderApp("/");
+    const heading = await screen.findByRole("heading", { level: 1, name: "Sessions" });
+    const file = new File(["zip"], "x.tether");
+    fireEvent.drop(heading, { dataTransfer: { files: [file], types: ["Files"] } });
+    expect(await screen.findByText(/Not added to any agent yet/)).toBeInTheDocument();
+    expect(uploads).toHaveBeenCalledWith(file);
   });
 });
