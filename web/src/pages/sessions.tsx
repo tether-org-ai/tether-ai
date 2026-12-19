@@ -2,6 +2,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 import { FilterChips } from "../components/sessions/filter-chips";
+import { OpenPackageButton } from "../components/sessions/open-package-button";
 import { SessionsTable } from "../components/sessions/sessions-table";
 import { Page } from "../components/shell/page";
 import { Button } from "../components/ui/button";
@@ -45,7 +46,7 @@ export function Sessions({ search, onSearch }: SessionsProps) {
       width={1240}
       actions={
         <>
-          <Button releaseTwo>Import</Button>
+          <OpenPackageButton />
           {/* The only export in this release is one session at a time, in the viewer. */}
           <Button releaseTwo>Export</Button>
           <Button variant="primary" releaseTwo>

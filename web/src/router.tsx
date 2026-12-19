@@ -17,6 +17,7 @@ import { Login } from "./pages/login";
 import { parseSessionSearch } from "./lib/sessions";
 import { AccountsPage } from "./pages/accounts";
 import { McpPage } from "./pages/mcp";
+import { PackagePage } from "./pages/package";
 import { HistoryPage } from "./pages/history";
 import { SettingsPage } from "./pages/settings";
 import { SkillsPage } from "./pages/skills";
@@ -112,6 +113,15 @@ const sessionRoute = createRoute({
   },
 });
 
+const packageRoute = createRoute({
+  getParentRoute: () => shellRoute,
+  path: "/packages/$id",
+  component: function PackageScreen() {
+    const { id } = packageRoute.useParams();
+    return <PackagePage key={id} id={id} />;
+  },
+});
+
 const searchRoute = createRoute({
   getParentRoute: () => shellRoute,
   path: "/search",
@@ -194,6 +204,7 @@ const routeTree = rootRoute.addChildren([
   shellRoute.addChildren([
     sessionsRoute,
     sessionRoute,
+    packageRoute,
     searchRoute,
     skillsRoute,
     skillRoute,

@@ -1,0 +1,256 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { ApiError } from "../lib/problem";
+import { authStatus, EMPTY_SESSIONS, json, nth, renderApp, STATUS, stubApi } from "../test-utils";
+
+// jsdom's File cannot be the body of a Request (Vitest cannot read its bytes), so the upload is stubbed at its edge.
+const uploads = vi.hoisted(() => vi.fn());
+vi.mock("../lib/sharing", async (original) => ({
+  ...(await original<typeof import("../lib/sharing")>()),
+  uploadPackage: uploads,
+}));
+
+const DETAIL = {
+  key: "abc123",
+  agent: "claude",
+  agent_name: "Claude",
+  profile_id: "claude:~/.claude",
+  profile_label: null,
+  account_email: "me@example.com",
+  account_name: null,
+  title: "Fix the login bug",
+  cwd: "/work/tether",
+  created_at: "2026-12-01T10:00:00Z",
+  updated_at: "2026-12-10T10:00:00Z",
+  message_count: 3,
+  size_bytes: 4096,
+  est_tokens: 1500,
+  models: [],
+  surfaces: ["cli"],
+  started_in: "cli",
+  archived: false,
+  listed_in: [],
+  live: false,
+  resume_command: null,
+  sources: [{ path: "/home/me/.claude/projects/-work-tether/abc123.jsonl", role: "transcript" }],
+};
+
+const CHECK = {
+  shared_by: "Dana",
+  cwd: "/work/tether",
+  repo: {
+    remote_url: "https://github.com/acme/billing.git",
+    remote_key: "github.com/acme/billing",
+    branch: "main",
+    commit: "a".repeat(40),
+    dirty: true,
+  },
+  media: [],
+  hits: [
+    { id: "h1", message_id: "m1", where: "text", occurrences: 2, shown: "••••CDEF" },
+    { id: "h2", message_id: "m2", where: "tool output", occurrences: 1, shown: "••••9z9z" },
+  ],
+};
+
+const EMPTY_PAGE = { items: [], total: 0, offset: 0, next_offset: null, prev_offset: null, focus: null };
+
+const MANIFEST = {
+  format: 1,
+  uir_version: "1.0",
+  package_id: "01J0000000000000000000000X",
+  shared_by: "Dana",
+  shared_at: "2026-12-18T10:00:00Z",
+  note: "Look at the retry loop",
+  source: { agent: "claude", agent_version: null, native_id: "n1", paths: [] },
+  title: "Fix the login bug",
+  cwd: "/home/dana/billing",
+  repo: {
+    remote_url: "https://github.com/acme/billing.git",
+    remote_key: "github.com/acme/billing",
+    branch: "main",
+    commit: "b".repeat(40),
+    dirty: false,
+  },
+  counts: { messages: 12 },
+  redactions: 1,
+  files: {},
+};
+
+const ACCOUNT = {
+  id: "claude:~/.claude",
+  agent: "claude",
+  kind: "config-dir",
+  root: "/home/me/.claude",
+  label: null,
+  email: null,
+  display_name: null,
+  account_uuid: null,
+  org_uuid: null,
+  agent_version: null,
+  sessions: 3,
+  writable: true,
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  uploads.mockReset();
+});
+
+describe("sharing a session", () => {
+  it("lists what looks like a secret and sends only the ids that stay hidden", async () => {
+    const bodies: unknown[] = [];
+    URL.createObjectURL = vi.fn(() => "blob:x");
+    URL.revokeObjectURL = vi.fn();
+    stubApi({
+      "/api/auth/status": () => authStatus(false, "yasser"),
+      "/api/system/status": () => json(STATUS),
+      ...EMPTY_SESSIONS,
+      "/api/sessions/abc123": () => json(DETAIL),
+      "/api/sessions/abc123/messages": () => json(EMPTY_PAGE),
+      "/api/sessions/abc123/share/check": () => json(CHECK),
+      "POST /api/sessions/abc123/share": async (request) => {
+        bodies.push(await request.json());
+        return new Response("zip", {
+          headers: { "content-disposition": 'attachment; filename="fix-the-login-bug.tether"' },
+        });
+      },
+    });
+    renderApp("/sessions/abc123");
+    await userEvent.click(await screen.findByRole("button", { name: "Share" }));
+    const dialog = await screen.findByRole("dialog", { name: "Share this session" });
+    expect(await within(dialog).findByText("github.com/acme/billing")).toBeInTheDocument();
+    expect(within(dialog).getByText(/changes that were not committed/)).toBeInTheDocument();
+    const boxes = within(dialog).getAllByRole("checkbox");
+    expect(boxes).toHaveLength(2);
+    expect(boxes.every((box) => (box as HTMLInputElement).checked)).toBe(true);
+    await userEvent.click(nth(boxes, 1));
+    await userEvent.type(within(dialog).getByLabelText("Note (optional)"), "see line 40");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save the file" }));
+    await waitFor(() => {
+      expect(bodies).toEqual([{ shared_by: "Dana", note: "see line 40", hide: ["h1"] }]);
+    });
+    expect(await screen.findByText("Saved fix-the-login-bug.tether")).toBeInTheDocument();
+  });
+
+  it("says so when nothing looks like a secret, and still lets the file be saved", async () => {
+    stubApi({
+      "/api/auth/status": () => authStatus(false, "yasser"),
+      "/api/system/status": () => json(STATUS),
+      ...EMPTY_SESSIONS,
+      "/api/sessions/abc123": () => json(DETAIL),
+      "/api/sessions/abc123/messages": () => json(EMPTY_PAGE),
+      "/api/sessions/abc123/share/check": () => json({ ...CHECK, hits: [], repo: null }),
+    });
+    renderApp("/sessions/abc123");
+    await userEvent.click(await screen.findByRole("button", { name: "Share" }));
+    const dialog = await screen.findByRole("dialog", { name: "Share this session" });
+    expect(await within(dialog).findByText(/None were found/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/not a git repository/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Save the file" })).toBeEnabled();
+  });
+});
+
+describe("a package someone sent", () => {
+  function server(extra: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
+    return stubApi({
+      "/api/auth/status": () => authStatus(false, "yasser"),
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      ...EMPTY_SESSIONS,
+      "/api/accounts": () => json({ accounts: [ACCOUNT] }),
+      "/api/packages/01J0000000000000000000000X": () =>
+        json({ manifest: MANIFEST, title: "Fix the login bug", opened_at: null }),
+      "/api/packages/01J0000000000000000000000X/messages": () => json(EMPTY_PAGE),
+      "/api/packages/01J0000000000000000000000X/clones": () =>
+        json({
+          repo: MANIFEST.repo,
+          cwd: MANIFEST.cwd,
+          clones: [
+            {
+              path: "/work/billing",
+              state: "behind",
+              branch: "main",
+              head: "c".repeat(40),
+              command: "git -C /work/billing checkout bbbbbbbbbb",
+            },
+          ],
+        }),
+      ...extra,
+    });
+  }
+
+  it("says who shared it, that it is not added anywhere, and where the repository is on this computer", async () => {
+    server();
+    renderApp("/packages/01J0000000000000000000000X");
+    expect(await screen.findByRole("heading", { level: 1, name: "Fix the login bug" })).toBeInTheDocument();
+    expect(screen.getByText(/Not added to any agent yet/)).toBeInTheDocument();
+    expect(screen.getByText("Dana")).toBeInTheDocument();
+    expect(screen.getByText("Look at the retry loop")).toBeInTheDocument();
+    expect(await screen.findByText("Behind the shared commit")).toBeInTheDocument();
+    expect(screen.getByText("git -C /work/billing checkout bbbbbbbbbb")).toBeInTheDocument();
+    expect(screen.getByLabelText("Your folder for this project")).toHaveValue("/work/billing");
+  });
+
+  it("adds it to the agent after a preview, with the folder the person chose", async () => {
+    const asked: unknown[] = [];
+    server({
+      "POST /api/plans/import": async (request) => {
+        asked.push(await request.json());
+        return json({
+          id: "p1",
+          kind: "import",
+          title: "Add “Fix the login bug” to Claude",
+          preview: [
+            {
+              path: "/home/me/.claude/projects/-work-billing/n.jsonl",
+              change: "create",
+              summary: "New session",
+              diff: null,
+            },
+          ],
+          warnings: [],
+          expires_at: "2026-12-18T10:10:00Z",
+        });
+      },
+      "POST /api/plans/p1/apply": () => json({ job_id: "j1" }, 202),
+      "/api/jobs/j1": () =>
+        json({ id: "j1", status: "done", result: { operation_id: "op-1" }, error: null, error_code: null }),
+    });
+    renderApp("/packages/01J0000000000000000000000X");
+    const folder = await screen.findByLabelText("Your folder for this project");
+    await waitFor(() => {
+      expect(folder).toHaveValue("/work/billing");
+    });
+    await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
+    const dialog = await screen.findByRole("dialog", { name: "Add “Fix the login bug” to Claude" });
+    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
+    expect(await screen.findByText("Session added")).toBeInTheDocument();
+    expect(asked).toEqual([
+      { package: "01J0000000000000000000000X", target: "claude:~/.claude", cwd: "/work/billing" },
+    ]);
+  });
+
+  it("tells the reason when a file is not a package", async () => {
+    uploads.mockRejectedValueOnce(
+      new ApiError({ status: 422, code: "PACKAGE_INVALID", message: "This file is not a zip." }),
+    );
+    stubApi({
+      "/api/auth/status": () => authStatus(false, "yasser"),
+      "/api/system/status": () => json(STATUS),
+      ...EMPTY_SESSIONS,
+    });
+    renderApp("/");
+    await userEvent.upload(await screen.findByLabelText("Choose a .tether file"), new File(["nope"], "x.tether"));
+    expect(await screen.findByText(/This file is not a zip\./)).toBeInTheDocument();
+  });
+
+  it("opens the package it was given and shows it", async () => {
+    uploads.mockResolvedValueOnce({ manifest: MANIFEST, title: "Fix the login bug", opened_at: null });
+    server();
+    renderApp("/");
+    await userEvent.upload(await screen.findByLabelText("Choose a .tether file"), new File(["zip"], "x.tether"));
+    expect(await screen.findByRole("heading", { level: 1, name: "Fix the login bug" })).toBeInTheDocument();
+    expect(screen.getByText(/Not added to any agent yet/)).toBeInTheDocument();
+  });
+});

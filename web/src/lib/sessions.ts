@@ -19,6 +19,8 @@ export interface SessionSearch {
   model: string[];
   after?: string;
   before?: string;
+  /** Only sessions added from a package someone shared (FR-SHR-06). */
+  shared?: true;
   sort: Sort;
   order: Order;
 }
@@ -48,6 +50,7 @@ export function parseSessionSearch(raw: Record<string, unknown>): SessionSearch 
     model: strings(raw.model),
     ...(after === undefined ? {} : { after }),
     ...(before === undefined ? {} : { before }),
+    ...(raw.shared === true || raw.shared === "true" ? { shared: true as const } : {}),
     sort,
     order: raw.order === "asc" || raw.order === "desc" ? raw.order : sort === "title" ? "asc" : DEFAULT_SORT.order,
   };
@@ -89,7 +92,8 @@ export function activeFilterCount(search: SessionSearch): number {
     search.project.length +
     search.model.length +
     (search.after === undefined ? 0 : 1) +
-    (search.before === undefined ? 0 : 1)
+    (search.before === undefined ? 0 : 1) +
+    (search.shared === true ? 1 : 0)
   );
 }
 
@@ -111,6 +115,7 @@ export function sessionsQuery(search: SessionSearch) {
               model: search.model,
               after: search.after,
               before: search.before,
+              shared: search.shared,
               sort: search.sort,
               order: search.order,
               cursor: pageParam,

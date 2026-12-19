@@ -146,3 +146,81 @@ def test_another_agents_session_is_refused_with_the_reason(api_over_fixtures: Ap
     assert refused.status_code == 422
     assert refused.json()["code"] == "UNSUPPORTED"
     assert "transfer between agents" in refused.json()["detail"]
+
+
+def test_ac13_a_session_shared_from_home_a_is_added_in_home_b_from_the_clone_there(
+    api_over_fixtures: Api, tmp_path: Path
+) -> None:
+    """AC-13: share from home A, open and add in home B where the repository is cloned at another path."""
+    import shutil
+    import subprocess
+    from datetime import UTC, datetime
+
+    from tests.api.conftest import signed_in_api
+    from tests.conftest import FIXTURES
+    from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
+    from tether.adapters.registry import LoadedAdapter, Registry
+    from tether.index.repo import Repo
+    from tether.services.sharing import build_package, repo_info
+
+    a = api_over_fixtures
+    key, _ = session_in(a, CLI)
+    with a.services.index() as conn:
+        meta = Repo(conn).get_session(key)
+    assert meta is not None
+    session = a.services.reader.read(meta)
+    sharer = tmp_path / "sharer" / "billing"
+    sharer.mkdir(parents=True)
+    for args in (["init", "-q", "-b", "main"], ["config", "user.email", "d@e.f"], ["config", "user.name", "Dana"]):
+        subprocess.run(["git", *args], cwd=sharer, check=True, capture_output=True)  # noqa: S603, S607
+    subprocess.run(["git", "remote", "add", "origin", "git@github.com:acme/billing.git"], cwd=sharer, check=True)  # noqa: S607
+    (sharer / "a.txt").write_text("a")
+    subprocess.run(["git", "add", "a.txt"], cwd=sharer, check=True)  # noqa: S607
+    subprocess.run(["git", "commit", "-q", "-m", "first"], cwd=sharer, check=True, capture_output=True)  # noqa: S607
+    shared_repo = repo_info(sharer)
+    assert shared_repo is not None
+    package = build_package(session, shared_by="Dana", repo=shared_repo, now=datetime(2026, 12, 18, tzinfo=UTC)).content
+    before_a = tree(a.home)
+
+    home_b = tmp_path / "home-b"
+    shutil.copytree(FIXTURES / "claude" / "2.1.339", home_b)
+    mine = tmp_path / "home-b-projects" / "billing-checkout"
+    subprocess.run(["git", "clone", "-q", str(sharer), str(mine)], check=True)  # noqa: S603, S607
+    subprocess.run(["git", "remote", "set-url", "origin", "https://github.com/Acme/Billing"], cwd=mine, check=True)  # noqa: S607
+    adapter = ClaudeAdapter(home=home_b, env={}, platform="linux")
+    registry = Registry(adapters={"claude": LoadedAdapter("claude", adapter, set(adapter.capabilities))})
+    with signed_in_api(registry, tmp_path / "b", home_b) as b:
+        b.services.settings.enable_writes = True
+        b.services.settings.sharing.project_roots = [tmp_path / "home-b-projects"]
+        _, profile_b = session_in(b, CLI)
+
+        opened = b.client.post("/api/packages", content=package)
+
+        assert opened.status_code == 201, opened.text
+        manifest = opened.json()["manifest"]
+        assert (manifest["shared_by"], manifest["source"]["agent"], manifest["repo"]["commit"]) == (
+            "Dana",
+            "claude",
+            shared_repo.commit,
+        )
+        package_id = manifest["package_id"]
+        assert b.client.get(f"/api/packages/{package_id}/messages").json()["total"] > 0
+        proposed = b.client.get(f"/api/packages/{package_id}/clones").json()["clones"]
+        assert [(c["path"], c["state"]) for c in proposed] == [(str(mine), "same")]
+
+        plan = b.client.post("/api/plans/import", json={"package": package_id, "target": profile_b, "cwd": str(mine)})
+        assert plan.status_code == 200, plan.text
+        assert wait(b, b.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+
+        folder = home_b / ".claude" / "projects" / str(mine).replace("/", "-").replace("_", "-").replace(".", "-")
+        (transcript,) = list(folder.glob("*.jsonl"))
+        records = lines(transcript)
+        assert session.cwd is not None
+        assert all(r["cwd"] == str(mine) for r in records if "cwd" in r)
+        assert not any(session.cwd in json.dumps(r) for r in records)
+        shared = b.client.get("/api/sessions", params={"shared": True}).json()["items"]
+        assert [(i["shared_by"], i["cwd"]) for i in shared] == [("Dana", str(mine))]
+        detail = b.client.get(f"/api/sessions/{shared[0]['key']}").json()
+        assert detail["resume_command"] is not None
+        assert transcript.stem in detail["resume_command"]
+    assert tree(a.home) == before_a

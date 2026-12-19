@@ -18,16 +18,26 @@ export const sessionQuery = (key: string) =>
     queryFn: async ({ signal }) => unwrap(await api.GET("/api/sessions/{key}", { params: { path: { key } }, signal })),
   });
 
-export const messagesPageQuery = (key: string, page: number) =>
+/** Where messages are read from: a session in an agent, or a package that has been opened but not added anywhere. */
+export type MessageSource = "session" | "package";
+
+export const messagesPageQuery = (key: string, page: number, source: MessageSource = "session") =>
   queryOptions({
-    queryKey: ["sessions", "messages", key, page],
+    queryKey: source === "package" ? ["packages", "messages", key, page] : ["sessions", "messages", key, page],
     queryFn: async ({ signal }) =>
-      unwrap(
-        await api.GET("/api/sessions/{key}/messages", {
-          params: { path: { key }, query: { offset: page * PAGE, limit: PAGE } },
-          signal,
-        }),
-      ),
+      source === "package"
+        ? unwrap(
+            await api.GET("/api/packages/{package_id}/messages", {
+              params: { path: { package_id: key }, query: { offset: page * PAGE, limit: PAGE } },
+              signal,
+            }),
+          )
+        : unwrap(
+            await api.GET("/api/sessions/{key}/messages", {
+              params: { path: { key }, query: { offset: page * PAGE, limit: PAGE } },
+              signal,
+            }),
+          ),
   });
 
 export type Slot =
@@ -37,9 +47,9 @@ export type Slot =
  * The messages of a session's active path, a page of 200 at a time, loaded as they come into view. The first page
  * says how many there are in all, so the timeline is as long as the session from the start and its scroll bar is true.
  */
-export function useMessages(key: string) {
+export function useMessages(key: string, source: MessageSource = "session") {
   const [wanted, setWanted] = useState<readonly number[]>([0]);
-  const results = useQueries({ queries: wanted.map((page) => messagesPageQuery(key, page)) });
+  const results = useQueries({ queries: wanted.map((page) => messagesPageQuery(key, page, source)) });
   const pages = new Map(wanted.flatMap((page, i) => (results[i] === undefined ? [] : [[page, results[i]] as const])));
   let total: number | undefined;
   for (const result of results) {

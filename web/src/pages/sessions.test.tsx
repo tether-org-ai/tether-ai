@@ -78,14 +78,15 @@ const page = (items: unknown[], total = items.length, next: string | null = null
   json({ items, total, next_cursor: next });
 
 describe("the sessions screen", () => {
-  it("says what is on this computer, and has the three buttons of the design, two of them for release 2", async () => {
+  it("says what is on this computer, and has the three buttons of the design: Import works, two are for release 2", async () => {
     server(() => page([row(1)]));
     renderApp("/");
     expect(await screen.findByRole("heading", { level: 1, name: "Sessions" })).toBeInTheDocument();
     expect(
       await screen.findByText("6 conversations from 2 agents and 3 profiles on this computer"),
     ).toBeInTheDocument();
-    for (const name of ["Import", "Export", "Select sessions"]) {
+    expect(screen.getByRole("button", { name: "Import" })).toBeEnabled();
+    for (const name of ["Export", "Select sessions"]) {
       expect(screen.getByRole("button", { name })).toBeDisabled();
       expect(screen.getByRole("button", { name })).toHaveAttribute("title", "Comes in release 2");
     }

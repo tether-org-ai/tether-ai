@@ -232,6 +232,14 @@ export function FilterChips({ search, facets, onChange }: FilterChipsProps) {
       >
         <FacetItems facets={models} selected={search.model} label={(facet) => facet.value} onToggle={toggle("model")} />
       </MenuChip>
+      <Chip
+        selected={search.shared === true}
+        onClick={() => {
+          onChange({ ...search, shared: search.shared === true ? undefined : true });
+        }}
+      >
+        Shared with me
+      </Chip>
       {activeFilterCount(search) > 0 && (
         <Button
           variant="quiet"
@@ -245,6 +253,7 @@ export function FilterChips({ search, facets, onChange }: FilterChipsProps) {
               model: [],
               after: undefined,
               before: undefined,
+              shared: undefined,
             });
           }}
         >
