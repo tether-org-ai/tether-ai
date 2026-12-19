@@ -1,5 +1,6 @@
 // The building blocks docs pages are written with.
 import { Children, isValidElement } from "react";
+import { useMessages } from "../../i18n";
 
 export type SectionEntry = { id: string; title: string; level: 2 | 3 };
 
@@ -40,18 +41,22 @@ export const Path = ({ children }: { children: React.ReactNode }) => <code class
 export const Steps = ({ children }: { children: React.ReactNode }) => <ol>{children}</ol>;
 
 /** For something the reader must not miss. Used sparingly. */
-export const Note = ({ children }: { children: React.ReactNode }) => (
-  <aside aria-label="Note" className="rounded-xl border border-line border-l-4 border-l-blue bg-surface px-4 py-3">
-    {children}
-  </aside>
-);
+export function Note({ children }: { children: React.ReactNode }) {
+  const m = useMessages().docs;
+  return (
+    <aside aria-label={m.note} className="rounded-xl border border-line border-s-4 border-s-blue bg-surface px-4 py-3">
+      {children}
+    </aside>
+  );
+}
 
 type TableProps = { label: string; head: React.ReactNode[]; rows: React.ReactNode[][] };
 
 export function Table({ label, head, rows }: TableProps) {
+  const m = useMessages().docs;
   // Focusable, so a wide table can be scrolled with the keyboard.
   return (
-    <div role="region" aria-label={`${label}, scrollable`} tabIndex={0} className="overflow-x-auto">
+    <div role="region" aria-label={m.scrollable(label)} tabIndex={0} className="overflow-x-auto">
       <table aria-label={label}>
         <thead>
           <tr>

@@ -142,7 +142,7 @@ describe("language button", () => {
   });
 
   it("goes from an English-only page to the Arabic home page", () => {
-    at("/docs/install/");
+    at("/docs/contributing/");
     expect(screen.getByRole("link", { name: "العربية" }).getAttribute("href")).toBe("/tether-ai/ar/");
   });
 

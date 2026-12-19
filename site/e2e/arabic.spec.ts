@@ -113,7 +113,7 @@ test.describe("the language button", () => {
   });
 
   test("sends a page with no Arabic twin to the Arabic home page", async ({ page }) => {
-    await page.goto("docs/install/");
+    await page.goto("docs/contributing/");
     await page.getByRole("link", { name: "العربية" }).click();
     await expect(page).toHaveURL(/\/tether-ai\/ar\/$/);
   });

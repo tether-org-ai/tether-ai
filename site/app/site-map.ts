@@ -1,4 +1,7 @@
-import { englishPath, TRANSLATED } from "./i18n/locale";
+import { DOCS_AR } from "./i18n/docs-ar";
+import { en } from "./i18n/en";
+import { ar } from "./i18n/ar";
+import { englishPath, TRANSLATED, type Locale } from "./i18n/locale";
 
 // Every page of the site. Routes, navigation, metadata, previous and next, and internal links all come from here.
 
@@ -377,10 +380,20 @@ export const pages: readonly PageEntry[] = [
   },
 ];
 
-/** The Arabic twins of the translated pages, at /ar/…: the same page file, shown in Arabic because of its path. */
+/** The page file of an Arabic twin: the home and privacy pages show Arabic from their path, a docs page has its own file. */
+const arabicFile = (p: PageEntry) => (p.section === "site" ? p.file : p.file.replace("routes/docs/", "routes/docs-ar/"));
+
+/** The title and description of a page in a language, from its own entry or the Arabic catalogs. */
+export function textOf(p: PageEntry, locale: Locale): { title: string; description: string } {
+  if (locale === "en") return p;
+  const site = (ar.meta as Record<string, { title: string; description: string }>)[p.id];
+  return DOCS_AR[p.id] ?? site ?? p;
+}
+
+/** The Arabic twins of the translated pages, at /ar/…. */
 export const arabicPages: readonly PageEntry[] = pages
   .filter((p) => TRANSLATED.includes(p.id))
-  .map((p) => ({ ...p, id: `${p.id}-ar`, path: `/ar${p.path}` }));
+  .map((p) => ({ ...p, ...textOf(p, "ar"), id: `${p.id}-ar`, path: `/ar${p.path}`, file: arabicFile(p) }));
 
 /** The id of the page at an English router path, if there is one. */
 export function idOfPath(path: string): string | undefined {
@@ -398,16 +411,27 @@ export function href(id: string, hash?: string): string {
   return hash ? `${page(id).path}#${hash}` : page(id).path;
 }
 
-export function docsNav(): { section: Section; title: string; pages: PageEntry[] }[] {
-  return SECTIONS.map(([section, title]) => ({
-    section,
-    title,
-    pages: pages.filter((p) => p.section === section).sort((a, b) => a.order - b.order),
+export type NavPage = { id: string; title: string; to: string; lang: Locale };
+
+/** The sidebar: in Arabic, every page with its Arabic title and address, and the pages still in English as they are. */
+export function docsNav(locale: Locale = "en"): { section: Section; title: string; pages: NavPage[] }[] {
+  const titles = locale === "ar" ? ar.docs.sections : en.docs.sections;
+  return SECTIONS.map(([section]) => ({
+    section: section as Exclude<Section, "site">,
+    title: titles[section as Exclude<Section, "site">],
+    pages: pages
+      .filter((p) => p.section === section)
+      .sort((a, b) => a.order - b.order)
+      .map((p) => {
+        const arabic = locale === "ar" && TRANSLATED.includes(p.id);
+        return { id: p.id, title: textOf(p, arabic ? "ar" : "en").title, to: arabic ? `/ar${p.path}` : p.path, lang: (arabic ? "ar" : "en") as Locale };
+      }),
   })).filter((group) => group.pages.length > 0);
 }
 
-export function prevNext(id: string): { prev?: PageEntry; next?: PageEntry } {
-  const all = docsNav().flatMap((group) => group.pages);
+/** The pages before and after one: in Arabic, only among the pages that have an Arabic twin. */
+export function prevNext(id: string, locale: Locale = "en"): { prev?: NavPage; next?: NavPage } {
+  const all = docsNav(locale).flatMap((group) => group.pages).filter((p) => locale === "en" || p.lang === "ar");
   const i = all.findIndex((p) => p.id === id);
   return i < 0 ? {} : { prev: all[i - 1], next: all[i + 1] };
 }

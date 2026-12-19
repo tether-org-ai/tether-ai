@@ -38,7 +38,7 @@ describe("language of a path", () => {
     expect(englishPath("/docs/")).toBe("/docs/");
     expect(twinPath("/", "ar", idOfPath)).toBe("/ar/");
     expect(twinPath("/privacy/", "ar", idOfPath)).toBe("/ar/privacy/");
-    expect(twinPath("/docs/install/", "ar", idOfPath)).toBe("/ar/");
+    expect(twinPath("/docs/contributing/", "ar", idOfPath)).toBe("/ar/");
     expect(twinPath("/ar/privacy/", "en", idOfPath)).toBe("/privacy/");
     expect(twinPath("/tether-ai/ar/", "en", idOfPath)).toBe("/");
   });
@@ -53,11 +53,11 @@ describe("language of a path", () => {
     }
     expect(twinPath("/ar/nope/", "en", idOfPath)).toBe("/");
     expect(localizedPath("/privacy/", "privacy", "ar")).toBe("/ar/privacy/");
-    expect(localizedPath("/docs/install/", "install", "ar")).toBe("/docs/install/");
+    expect(localizedPath("/docs/contributing/", "contributing", "ar")).toBe("/docs/contributing/");
   });
 
   it("has an Arabic route for each translated page, built from the page file that exists", () => {
-    expect(arabicPages.map((p) => p.path)).toEqual(TRANSLATED.map((id) => `/ar${page(id).path}`));
+    expect(arabicPages.map((p) => p.path).sort()).toEqual(TRANSLATED.map((id) => `/ar${page(id).path}`).sort());
     for (const p of arabicPages) expect(existsSync(resolve(import.meta.dirname, "../app", p.file)), p.file).toBe(true);
     expect(pages.some((p) => p.path.startsWith("/ar"))).toBe(false);
   });
@@ -127,10 +127,10 @@ describe("the page head", () => {
   });
 
   it("leaves a page with no twin as it was, in English", () => {
-    const meta = pageMeta("install");
+    const meta = pageMeta("contributing");
     expect(meta.filter((m) => (m as Record<string, unknown>).rel === "alternate")).toHaveLength(0);
     expect(find(meta, "property", "og:locale")!.content).toBe("en");
-    expect(find(meta, "title", "Install | Tether.ai")).toBeTruthy();
+    expect(find(meta, "title", "Contributing | Tether.ai")).toBeTruthy();
   });
 });
 
@@ -168,11 +168,11 @@ describe("the Arabic home page", () => {
     expect(leftovers).toEqual([]);
   });
 
-  it("links into the Arabic page where there is one and to the English docs where there is not", () => {
+  it("links into the Arabic pages", () => {
     const hrefs = (name: RegExp | string) => screen.getAllByRole("link", { name }).map((a) => a.getAttribute("href"));
-    expect(hrefs(ar.hero.docs)).toContain("/tether-ai/docs/");
-    expect(hrefs(ar.faq.more)).toEqual(["/tether-ai/docs/reference/faq/"]);
-    expect(hrefs(ar.install.license.guide)).toEqual(["/tether-ai/docs/install/"]);
+    expect(hrefs(ar.hero.docs)).toContain("/tether-ai/ar/docs/");
+    expect(hrefs(ar.faq.more)).toEqual(["/tether-ai/ar/docs/reference/faq/"]);
+    expect(hrefs(ar.install.license.guide)).toEqual(["/tether-ai/ar/docs/install/"]);
   });
 
   it("keeps the commands and the pictures of the app left to right", () => {
@@ -218,8 +218,8 @@ describe("the remembered language", () => {
 
   it("leaves English-only pages, Arabic addresses and visitors who chose nothing or English alone", () => {
     localStorage.setItem(LANG_KEY, "ar");
-    open("/docs/install/");
-    expect(screen.getByTestId("where").textContent).toBe("/docs/install/");
+    open("/docs/contributing/");
+    expect(screen.getByTestId("where").textContent).toBe("/docs/contributing/");
     cleanup();
     open("/ar/");
     expect(screen.getByTestId("where").textContent).toBe("/ar/");
