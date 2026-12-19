@@ -25,7 +25,22 @@ describe("agents", () => {
     const svg = container.querySelector("svg")!;
     expect(svg.getAttribute("aria-hidden")).toBe("true");
     expect(svg.getAttribute("width")).toBe("22");
+    if (id === "antigravity") return;
     expect(svg.querySelector("path")!.getAttribute("d")!.length).toBeGreaterThan(10);
+  });
+
+  it("draws antigravity as the brand file, with its four colours", () => {
+    const { container } = render(<AgentLogo id="antigravity" />);
+    const href = container.querySelector("image")!.getAttribute("href")!;
+    expect(href.startsWith("data:image/svg+xml")).toBe(true);
+    const svg = decodeURIComponent(href.replace(/^data:image\/svg\+xml[^,]*,/, ""));
+    for (const colour of ["#3186FF", "#FFE432", "#FC413D", "#00B95C"]) expect(svg).toContain(colour);
+  });
+
+  it("draws copilot with its face, not only its outline, and opencode with its inner block", () => {
+    const copilot = render(<AgentLogo id="copilot" />).container.querySelector("path")!.getAttribute("d")!;
+    expect(copilot.match(/[Mm]/g)!.length).toBeGreaterThanOrEqual(6);
+    expect(render(<AgentLogo id="opencode" />).container.querySelectorAll("path").length).toBe(2);
   });
 
   it.each(DARK)("draws %s in white on dark surfaces", (id) => {

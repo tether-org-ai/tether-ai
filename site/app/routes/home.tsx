@@ -100,15 +100,11 @@ export default function Home() {
       <AgentBand />
 
       <section id="features" className="mx-auto max-w-[1200px] px-5 pt-28 pb-10 md:px-10">
-        <div className="cord-row" data-side="right">
-          <div className="cord-text relative z-2 flex flex-col gap-[18px] py-10">
-            <h2 className={`${h2} max-w-[480px]`}>Follow one session down the cord</h2>
-            <p className="m-0 max-w-[440px] text-lg leading-relaxed text-body">
-              Scroll, and one session passes from agent to agent. Every station on the way is something Tether.ai does for it.
-            </p>
-          </div>
+        <h2 className="sr-only">What Tether.ai does</h2>
+        {/* Nothing is drawn here: this empty row only gives the cord a place to pass on its way to the first station. */}
+        <div className="cord-row h-16" data-side="right" aria-hidden="true">
           <div className="cord-gutter">
-            <div ref={set.featuresTop} aria-hidden="true" className="cord-anchor top-1/2" />
+            <div ref={set.featuresTop} className="cord-anchor top-1/2" />
           </div>
         </div>
         {stations.map((station, i) => (

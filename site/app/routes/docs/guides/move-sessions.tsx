@@ -4,6 +4,8 @@ import { CodeBlock } from "../../../components/docs/CodeBlock";
 import { DocPage } from "../../../components/docs/DocPage";
 import { pageMeta } from "../../../meta";
 import { href } from "../../../site-map";
+import sendReview from "../../../assets/screens/send-review.webp";
+import { Screen } from "../../../components/docs/Screen";
 
 export const meta = () => pageMeta("move-sessions");
 
@@ -17,13 +19,20 @@ export default function MoveSessions() {
       <Section id="send" title="Send a session to another agent">
         <Steps>
           <li>
-            Open the session and choose <strong>Transfer</strong>.
+            Open the session and choose <strong>Send to another agent</strong>.
           </li>
           <li>Pick the target agent and profile.</li>
           <li>Choose the whole conversation, or a short handoff (below), and the folder it should resume in.</li>
           <li>Check the preview: the files that will be written and anything that cannot be carried over.</li>
           <li>Apply, then copy the resume command from the result.</li>
         </Steps>
+        <Screen
+          src={sendReview}
+          width={754}
+          height={562}
+          alt="The last step of sending a session to another agent: what carries over as it is, what becomes text, what is left out, and the file that will be written"
+          caption="The last step before sending: what carries over, what changes, and the file that will be written. Nothing happens until you choose Send."
+        />
         <p>
           Some things belong to one provider, such as signed thinking blocks, or have no match in the other agent. They
           are left out or turned into text, and the report lists each one.

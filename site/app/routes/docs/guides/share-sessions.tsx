@@ -4,6 +4,9 @@ import { CodeBlock } from "../../../components/docs/CodeBlock";
 import { DocPage } from "../../../components/docs/DocPage";
 import { pageMeta } from "../../../meta";
 import { href } from "../../../site-map";
+import shareSession from "../../../assets/screens/share-session.webp";
+import addShared from "../../../assets/screens/add-shared.webp";
+import { Screen } from "../../../components/docs/Screen";
 
 export const meta = () => pageMeta("share-sessions");
 
@@ -25,6 +28,13 @@ export default function ShareSessions() {
             Choose <strong>Save package</strong>.
           </li>
         </Steps>
+        <Screen
+          src={shareSession}
+          width={796}
+          height={667}
+          alt="The share dialog: the file name and size, what the other person gets, the name they will see, a note, and two secret-looking values ticked to be hidden"
+          caption="Sharing writes one file. Values that look like secrets are ticked to be hidden; untick any you want to keep."
+        />
         <Note>
           The secret check is a help, not a guarantee. A session holds what you and the agent said and read: look at it
           before you send it.
@@ -35,6 +45,13 @@ export default function ShareSessions() {
           Import it, or drop it on the app. You see who shared it, when, from which agent and the state of the
           repository, and you can read the whole session before adding it anywhere.
         </p>
+        <Screen
+          src={addShared}
+          width={855}
+          height={698}
+          alt="The dialog for adding a shared session: who shared it, the agents it can be added to, where the code was found and what will change"
+          caption="Opening a package: who shared it, which of your agents can take it, and how your copy of the code compares with theirs."
+        />
         <p>
           If you have the same repository, Tether.ai proposes your folder and rewrites the paths to match. It tells you
           whether the shared commit is there and gives you the <Code>git</Code> command; it never changes your
