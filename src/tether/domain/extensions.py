@@ -58,8 +58,8 @@ _HEX = re.compile(r"[0-9a-fA-F]{32,}")
 
 def find_secret_values(text: str) -> list[str]:
     """The values in a piece of free text that look like secrets, in order, each once: a known key format, a long
-    random-looking token (a commit hash is not one), or what follows `NAME=` or `"name":` when the name is
-    secret-like (FR-SHR-07, the rules of FR-MCP-03)."""
+    random-looking token, or what follows `NAME=` or `"name":` when the name is secret-like (FR-SHR-07, the rules of
+    FR-MCP-03). A commit hash, a UUID and a trace id are not tokens: the agents' records are made of them."""
     found: dict[str, None] = {}
     for match in _KNOWN_SECRET_SHAPES.finditer(text):
         found[match.group(0)] = None
@@ -67,7 +67,7 @@ def find_secret_values(text: str) -> list[str]:
         found[match.group(1)] = None
     for match in _TOKEN_LIKE.finditer(text):
         token = match.group(0)
-        if not _HEX.fullmatch(token) and looks_secret(token):
+        if not _HEX.fullmatch(token.replace("-", "").replace("_", "")) and looks_secret(token):
             found[token] = None
     return list(found)
 
