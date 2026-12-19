@@ -36,10 +36,10 @@ export default function Install() {
         </p>
         <Steps>
           <li>
-            Create the data folder, so that it belongs to you, and fetch the Compose file.
+            Fetch the Compose file.
             <CodeBlock
               code={
-                "mkdir -p ~/.tether\ncurl -fsSL https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docker/compose.yaml -o compose.yaml"
+                "curl -fsSL https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docker/compose.yaml -o compose.yaml"
               }
               lang="shell"
             />

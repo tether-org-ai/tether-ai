@@ -20,7 +20,7 @@ const windowsUv: Step = { title: "Install uv, once", code: 'powershell -Executio
 const run: Step = { title: "Start Tether.ai", code: "uvx tether-hub", lang: "shell", note: OPENS };
 
 const unixDocker: Step[] = [
-  { title: "Create the data folder and download the Compose file", code: `mkdir -p ~/.tether\ncurl -fsSL ${COMPOSE} -o compose.yaml`, lang: "shell", note: "Remove from the file the mounts of agents you do not use." },
+  { title: "Download the Compose file", code: `curl -fsSL ${COMPOSE} -o compose.yaml`, lang: "shell", note: "Remove from the file the mounts of agents you do not use." },
   { title: "Start it as your own user", code: "TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d", lang: "shell" },
   { title: "Read the setup link", code: "docker compose logs tether", lang: "shell", note: "Open http://127.0.0.1:8765 with the one-time code from the log." },
 ];
@@ -35,7 +35,7 @@ export const INSTALL: Record<Method, Record<System, Step[]>> = {
       unixDocker[2]!,
     ],
     windows: [
-      { title: "Create the data folder and download the Compose file", code: `$env:HOME = $env:USERPROFILE\nmkdir $HOME\\.tether\ncurl.exe -fsSL ${COMPOSE} -o compose.yaml`, lang: "powershell", note: "Run it in PowerShell, with Docker Desktop running. Remove from the file the mounts of agents you do not use." },
+      { title: "Download the Compose file", code: `$env:HOME = $env:USERPROFILE\ncurl.exe -fsSL ${COMPOSE} -o compose.yaml`, lang: "powershell", note: "Run it in PowerShell, with Docker Desktop running. Remove from the file the mounts of agents you do not use." },
       { title: "Start it", code: "docker compose up -d", lang: "powershell" },
       { title: "Read the setup link", code: "docker compose logs tether", lang: "powershell", note: "Open http://127.0.0.1:8765 with the one-time code from the log." },
     ],
