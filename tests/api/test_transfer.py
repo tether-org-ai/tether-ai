@@ -240,5 +240,5 @@ def test_sending_to_a_running_codex_warns_and_goes_ahead_while_deleting_there_st
 
     delete = api.client.post("/api/plans/delete", json={"session": key_of(api, CODEX_SESSION)})
     assert delete.status_code == 200, delete.text
-    assert any("in use" in c or "Close it" in c for c in delete.json()["cautions"])
+    assert any("in use" in c and c.endswith(". Close it before you apply this.") for c in delete.json()["cautions"])
     assert api.client.post(f"/api/plans/{delete.json()['id']}/apply").status_code == 409

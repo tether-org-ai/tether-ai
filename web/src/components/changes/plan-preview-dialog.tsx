@@ -94,6 +94,8 @@ export function PlanPreviewDialog({ plan, onClose, onRebuild, onApplied }: PlanP
   const needsTyping = plan.preview.length > TYPED_CONFIRMATION_FILES && deletes > 0;
   const confirmed = !needsTyping || typed.trim().toLowerCase() === CONFIRM_WORD;
   const refusal = error instanceof ApiError ? error : null;
+  // A refusal says again why the change is blocked, in the red banner below: show the reason once.
+  const cautions = refusal === null ? plan.cautions : plan.cautions.filter((c) => !c.startsWith(refusal.message));
 
   async function apply(current: Plan) {
     setApplying(true);
@@ -157,7 +159,7 @@ export function PlanPreviewDialog({ plan, onClose, onRebuild, onApplied }: PlanP
           </li>
         ))}
       </ul>
-      <PointsToConsider cautions={plan.cautions} notes={plan.warnings} />
+      <PointsToConsider cautions={cautions} notes={plan.warnings} />
       {needsTyping ? (
         <label className="mt-3 block text-body">
           This deletes files. Type <b>{CONFIRM_WORD}</b> to go ahead.

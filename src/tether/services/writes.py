@@ -113,7 +113,7 @@ class WriteService:
         except PlanRefused as refused:
             if refused.code != "LIVE_TARGET":
                 raise
-            plan = plan.with_cautions(f"{refused} Close it before you apply this.")
+            plan = plan.with_cautions(f"{str(refused).rstrip('.')}. Close it before you apply this.")
         with self._lock:
             self._forget_stale(now)
             self._plans[plan.id] = plan

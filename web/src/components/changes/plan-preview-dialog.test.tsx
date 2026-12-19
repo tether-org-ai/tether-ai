@@ -141,6 +141,26 @@ describe("the plan preview", () => {
     expect(onRebuild).toHaveBeenCalled();
   });
 
+  it("says why a change is blocked once: the refusal replaces the caution that said the same", async () => {
+    const reason = "codex is in use: the Codex app server's pid file names pid 41";
+    stubApi({
+      "POST /api/plans/plan-1/apply": () =>
+        json({ title: "In use", status: 409, code: "LIVE_TARGET", detail: reason }, 409, {
+          "content-type": "application/problem+json",
+        }),
+    });
+    show({
+      ...PLAN,
+      warnings: ["996 messages carried over."],
+      cautions: [`${reason}. Close it before you apply this.`],
+    });
+    expect(screen.getByText(/Close it before you apply this/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Apply" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(reason);
+    expect(screen.getAllByText(new RegExp(reason))).toHaveLength(1);
+    expect(screen.getByText("996 messages carried over.")).toBeInTheDocument();
+  });
+
   it("says why a write that was rolled back failed", async () => {
     stubApi({
       "POST /api/plans/plan-1/apply": () => json({ job_id: "j1" }, 202),
