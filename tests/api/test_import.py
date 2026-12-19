@@ -120,7 +120,7 @@ def test_a_request_without_what_it_needs_is_refused(api_over_fixtures: Api, para
     assert refused.json()["code"] == code
 
 
-def test_another_agents_session_is_refused_with_the_reason(api_over_fixtures: Api) -> None:
+def test_another_agents_session_is_written_as_a_conversation_with_what_was_left_out(api_over_fixtures: Api) -> None:
     from datetime import UTC, datetime
 
     from tether.domain.uir import TextBlock, UIRMessage, UIRSession, UIRSource
@@ -141,11 +141,10 @@ def test_another_agents_session_is_refused_with_the_reason(api_over_fixtures: Ap
     opened = api.client.post("/api/packages", content=build_package(codex, shared_by="Dana", now=now).content)
     package = opened.json()["manifest"]["package_id"]
 
-    refused = api.client.post("/api/plans/import", json={"package": package, "target": profile})
+    plan = api.client.post("/api/plans/import", json={"package": package, "target": profile})
 
-    assert refused.status_code == 422
-    assert refused.json()["code"] == "UNSUPPORTED"
-    assert "transfer between agents" in refused.json()["detail"]
+    assert plan.status_code == 200, plan.text
+    assert any("messages carried over" in w for w in plan.json()["warnings"])
 
 
 def test_ac13_a_session_shared_from_home_a_is_added_in_home_b_from_the_clone_there(

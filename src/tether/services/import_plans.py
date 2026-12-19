@@ -44,14 +44,6 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         )
     manifest, session = opened.manifest, opened.session
     notes: list[str] = []
-    if manifest.source.agent != target.agent:
-        was = AGENT_NAMES.get(manifest.source.agent, manifest.source.agent)
-        to = AGENT_NAMES.get(target.agent, target.agent)
-        raise PlanRefused(
-            "UNSUPPORTED",
-            f"This session was written by {was}. Adding it to {to} needs the transfer between agents, "
-            "which is not here yet.",
-        )
     wanted = _text(params, "cwd") or session.cwd
     if wanted is None:
         raise PlanRefused("INVALID_REQUEST", 'The session has no working folder. Say which one: {"cwd": <folder>}.')
@@ -66,14 +58,18 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         draft = cast(SessionImporter, adapter).plan_import(session, target, wanted, new_id, title)
     except ImportRefused as error:
         raise PlanRefused("UNSUPPORTED", str(error)) from error
-    ref = SessionRef(agent=target.agent, profile_id=target.id, native_id=new_id)
+    ref = SessionRef(agent=target.agent, profile_id=target.id, native_id=draft.native_id)
     key = session_key(ref.agent, ref.profile_id, ref.native_id)
     when = manifest.shared_at.date().isoformat()
     preview = [
         PreviewItem(
             path=a.path,
-            change="create",
-            summary=f"New session “{title}”, shared by {manifest.shared_by} on {when}",
+            change="create" if a.kind == "create" else "change",
+            summary=(
+                f"New session “{title}”, shared by {manifest.shared_by} on {when}"
+                if a.kind == "create"
+                else "Give the new session its name in the agent's list"
+            ),
         )
         for a in draft.actions
     ]

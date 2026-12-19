@@ -203,14 +203,17 @@ class Adapter:
         """A new transcript for a session from a package, under `new_id` in the project folder of `cwd` (FR-SHR-04).
         Claude Code lists it for that folder; Claude Desktop gets no pointer, as with a fork."""
         try:
-            built = importer.rebuild(session, new_id, title)
+            built = importer.rebuild(session, new_id, title, cwd=cwd, version=self.installed_version() or "2.1.339")
         except importer.CannotImport as error:
             raise ImportRefused(str(error)) from error
         path = importer.transcript_path(profile.root, cwd, new_id)
         return ImportDraft(
             native_id=new_id,
             actions=[FileAction(kind="create", path=path, content=built.content)],
-            notes=["Sub-agent notes and saved tool outputs of the original are not part of a package."],
+            notes=[
+                *built.notes,
+                "Sub-agent notes and saved tool outputs of the original are not part of a package.",
+            ],
         )
 
     def _pointer_in(self, meta: SessionMeta, account: Profile) -> Path:

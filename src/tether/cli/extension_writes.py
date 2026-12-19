@@ -229,3 +229,31 @@ def import_package(
     if title:
         params["title"] = title
     _build(services, "import", params, yes, dry_run, as_json)
+
+
+def transfer(
+    key: Annotated[str, typer.Argument(help="A session key from `tether list`, or the start of one (6 or more).")],
+    to: Annotated[str, typer.Option("--to", help="The other agent or profile to send it to (claude or codex).")],
+    cwd: Annotated[
+        str | None, typer.Option("--cwd", help="The project folder there; the session's own by default.")
+    ] = None,
+    title: Annotated[str | None, typer.Option("--title", help="A title for the new session.")] = None,
+    yes: Yes = False,
+    dry_run: DryRun = False,
+    as_json: JsonOption = False,
+    no_scan: NoScan = False,
+) -> None:
+    """Send a session to another agent as a new session there. The original stays as it is; what could not be carried
+    over (thinking, images, tool calls told as text) is listed in the preview."""
+    services = ready_services()
+    require_writes(services)
+    if not no_scan:
+        refresh_index(services)
+    with services.index() as conn:
+        full = resolve_key(conn, key)
+    params: dict[str, object] = {"session": full, "target": _profile(services, to, "config-dir")}
+    if cwd:
+        params["cwd"] = cwd
+    if title:
+        params["title"] = title
+    _build(services, "transfer", params, yes, dry_run, as_json)

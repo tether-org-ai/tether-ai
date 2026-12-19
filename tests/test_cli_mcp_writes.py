@@ -209,3 +209,22 @@ def test_open_shows_a_package_note_with_escape_codes_as_visible_text(fixture_hom
     assert opened.exit_code == 0, opened.output
     assert "\x1b" not in opened.output
     assert "\\x1b" in opened.output
+
+
+def test_transfer_sends_a_claude_session_to_codex_and_says_what_it_left_out(
+    fixture_home: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tether.domain.identity import session_key
+
+    monkeypatch.setenv("TETHER_ENABLE_WRITES", "1")
+    home = fixture_home("claude/2.1.339", "codex/0.177.4")
+    key = session_key("claude", "claude:~/.claude", "2cd4a07e-aabd-4749-a76c-ff895fd69b29")
+
+    dry = runner.invoke(cli, ["transfer", key, "--to", "codex", "--dry-run"])
+
+    assert dry.exit_code == 0, dry.output
+    assert "Dry run: nothing was changed." in dry.output
+    assert not list((home / ".codex" / "sessions").rglob("*from-claude*"))
+    same = runner.invoke(cli, ["transfer", key, "--to", "claude", "--dry-run"])
+    assert same.exit_code == 1
+    assert "fork" in same.output

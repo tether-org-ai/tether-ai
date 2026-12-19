@@ -6,6 +6,7 @@ import { AgentMark } from "../components/agent-mark";
 import { PlanPreviewDialog } from "../components/changes/plan-preview-dialog";
 import { ExportMenu } from "../components/sessions/export-menu";
 import { ShareButton } from "../components/sessions/share-dialog";
+import { TransferButton } from "../components/sessions/transfer-dialog";
 import type { PruneChoice } from "../components/sessions/message-view";
 import { Timeline } from "../components/sessions/timeline";
 import { AlertsSlot } from "../components/shell/alerts-slot";
@@ -271,9 +272,12 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
               listedIn={s.listed_in}
               disabledReason={canWrite ? undefined : "Changing sessions is not switched on yet"}
             />
-            <Button size="viewer" variant="primary" releaseTwo>
-              Send to another agent
-            </Button>
+            <TransferButton
+              sessionKey={sessionKey}
+              agent={s.agent}
+              cwd={s.cwd}
+              disabledReason={canWrite ? undefined : "Changing sessions is switched off on this server"}
+            />
           </div>
         </div>
       </header>

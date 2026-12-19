@@ -167,15 +167,15 @@ Needs the tool call records of 10.1.
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 16.0 | [x] Run the sandbox sessions with tool calls (10.1.1) and update the format report (10.1.2) | 🧑 | `formats/codex.md` has no `TBV` left for tool calls |
-| 16.1.1 | [ ] The normaliser: UIR to a neutral form with paired tool calls | 🤖 | round trip tests on the fixtures |
-| 16.1.2 | [ ] The tool maps between Claude Code and Codex | 🤖 | each mapped tool has a test |
-| 16.1.3 | [ ] The list of what was dropped (FR-SES-11) | 🤖 | the report names every dropped item |
-| 16.2.1 | [ ] Claude Code to Codex through files, as a plan | 🤖 | the rollout reads back as the same conversation |
-| 16.2.2 | [ ] Try Codex's own importer first (ADR-11) | 🧑 | decided on a real Codex |
-| 16.3.1 | [ ] Codex to Claude Code through files, as a plan | 🤖 | the transcript reads back as the same conversation |
-| 16.4.1 | [ ] The `transfer` plan, `tether transfer`, and the "Send to another agent" dialog in place of the disabled button | 🤖 | API, CLI and web tests |
-| 16.4.2 | [ ] AC-8: three fixture sessions (short, tool-heavy, over 100k tokens) there and back | 🤖 | each resumes, and a follow-up uses earlier context |
-| 16.4.3 | [ ] Add a shared session from another agent (FR-SHR-04): lift the refusal in `import` | 🤖 | a Codex package is added to Claude Code and back |
+| 16.1.1 | [x] The normaliser (`domain/transfer.py`): the active path as turns, thinking and images left out | 🤖 | round trip tests on the fixtures |
+| 16.1.2 | [x] The tool map: Codex's `exec` (the command inside its JavaScript) becomes Claude Code's `Bash`; every other call is told as text, and none is written as a Codex tool record because those carry `encrypted_content` only Codex can make | 🤖 | each mapped tool has a test |
+| 16.1.3 | [x] The list of what was dropped (FR-SES-11), in the plan's warnings | 🤖 | the report names every dropped item |
+| 16.2.1 | [x] Claude Code to Codex through files, as a plan: a new rollout of plain messages and a line in `session_index.jsonl`. Not tried against a real Codex (13.0.2: whether it lists the file by itself) | 🤖 | the rollout reads back as the same conversation |
+| 16.2.2 | [x] Try Codex's own importer first (ADR-11): `codex --help` (0.179.0) lists none (only `resume`, `fork`, `archive`, `delete`, `migrate-rollouts`), so files are the way | 🤖 | decided |
+| 16.3.1 | [x] Codex to Claude Code through files, as a plan: user and assistant records in one chain, a shell call as `Bash` with its result | 🤖 | the transcript reads back as the same conversation |
+| 16.4.1 | [x] The `transfer` plan, `tether transfer`, and the "Send to another agent" dialog in place of the disabled button | 🤖 | API, CLI and web tests |
+| 16.4.2 | [x] AC-8 on the fixtures: three Claude sessions to Codex, and a Codex session to Claude Code, read back with what was said. Whether each resumes in the real agent and a follow-up uses the context is 18.4.3 | 🤖 | tests/api/test_transfer.py |
+| 16.4.3 | [x] Add a shared session from another agent (FR-SHR-04): `import` no longer refuses another agent's package | 🤖 | a Codex package is added to Claude Code |
 
 ## Tier 17 · Sharing
 

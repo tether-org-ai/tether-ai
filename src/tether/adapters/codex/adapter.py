@@ -8,11 +8,11 @@ from collections.abc import Collection, Iterator, Mapping
 from datetime import UTC, datetime
 from pathlib import Path
 
-from tether.adapters.codex import extensions
+from tether.adapters.codex import extensions, importer
 from tether.adapters.codex.fork import edit_text, fork_rollout
 from tether.adapters.codex.profiles import AGENT, find_profiles
 from tether.adapters.codex.rollout import is_subagent, native_id, read_rollout, rollouts, scan_rollout, surface_of
-from tether.adapters.sdk.forking import ForkDraft
+from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
 from tether.adapters.sdk.jsonl import read_jsonl
 from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
 from tether.adapters.sdk.mcp_write import McpChange
@@ -226,6 +226,42 @@ class Adapter:
         rollout = next(s.path for s in meta.sources if s.role == "transcript")
         content, role = edit_text(rollout, message, text, block)
         return [FileAction(kind="replace", path=rollout, content=content, expected_hash=state_of(rollout))], role
+
+    def plan_import(
+        self, session: UIRSession, profile: Profile, cwd: str, new_id: str, title: str | None
+    ) -> ImportDraft:
+        """A new rollout for a session from a package or from another agent, under a new id of the kind Codex uses, and
+        a line in `session_index.jsonl` so it has a name (FR-SHR-04, FR-SES-11)."""
+        native = importer.uuid7()
+        try:
+            built = importer.rebuild(session, native, cwd=cwd, version=self.installed_version() or "0.177.4")
+        except importer.CannotImport as error:
+            raise ImportRefused(str(error)) from error
+        path = importer.rollout_path(profile.root, native, datetime.now(UTC))
+        actions = [FileAction(kind="create", path=path, content=built.content)]
+        if title:
+            index = profile.root / "session_index.jsonl"
+            stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+            record = {"id": native, "thread_name": title, "updated_at": stamp}
+            line = json.dumps(record, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+            if index.is_file():
+                body = index.read_bytes()
+                if body and not body.endswith(b"\n"):
+                    body += b"\n"
+                actions.append(
+                    FileAction(kind="replace", path=index, content=body + line, expected_hash=state_of(index))
+                )
+            else:
+                actions.append(FileAction(kind="create", path=index, content=line))
+        return ImportDraft(
+            native_id=native,
+            actions=actions,
+            notes=[
+                *built.notes,
+                "Not tried against a real Codex yet: if it does not list the session, restart Codex, then run "
+                f"`codex resume {native}`.",
+            ],
+        )
 
     def plan_fork(
         self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
