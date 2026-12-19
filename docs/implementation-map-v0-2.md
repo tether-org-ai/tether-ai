@@ -3,7 +3,7 @@
 The plan for **v0.2, safe writes** (release R2 of the [SRS](SRS.md), section 12). It follows on from the [v0.1 map](implementation-map.md) and uses its rules: each task is **one commit** on `dev` that ticks its own box here, and each phase ends with **one pull request** from `dev` to `main`, merged with a merge commit once CI is green. Pull request titles are plain text, so release-please does not count the merge as a second change. A release is merged only with the maintainer's go-ahead.
 
 - **Owner:** 🤖 Claude (implementation), 🧑 maintainer (accounts, decisions, manual checks).
-- **Detail:** Tiers 9 to 11 are broken into tasks. Tiers 12 to 18 are listed by phase and are broken down when they start.
+- **Detail:** every tier is broken into tasks. A task ticked here is done on `main`; a box left open says what is missing and who has to do it.
 - **Source of truth:** [SRS](SRS.md) for what, [SDD](SDD.md) for how, [agent formats](formats/README.md) for each agent's files.
 - **Order:** [agreed on 17 December 2026](superpowers/specs/2026-12-17-v0-2-order-design.md): Codex reading, then the safety engine, then one write feature at a time.
 
@@ -104,58 +104,122 @@ Goal: one way to change files that ends either fully applied or byte for byte as
 
 Goal: preview, apply and undo, the same in every client (SDD 11.3, 12 and 13.4; NFR-USE-02).
 
-- [x] 12.1 `/api/plans`, apply as a job on a queue of one, `/api/operations`, undo, the error codes, the `TETHER_ENABLE_WRITES` gate. Done when a test plan goes through preview, apply and undo over HTTP.
-- [x] 12.2 CLI: confirmation, `--yes`, `--dry-run` (FR-SAFE-07), `history`, `undo`, exit codes 3 and 4.
-- [x] 12.3 Web: the plan preview dialog with diffs and warnings, the History screen, the undo toast.
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 12.1.1 | [x] `POST /api/plans/{kind}` builds a plan from a registered builder, `GET /api/plans/{id}` reads it; a plan is kept for ten minutes | 🤖 | a plan is previewed over HTTP and nothing is written |
+| 12.1.2 | [x] `POST /api/plans/{id}/apply` runs the write as a job on a queue of one; `/api/jobs` reports it | 🤖 | a test plan is applied over HTTP |
+| 12.1.3 | [x] `/api/operations`, and undo as a job | 🤖 | apply then undo over HTTP leaves identical bytes |
+| 12.1.4 | [x] The error codes (`LIVE_TARGET`, `HASH_CONFLICT`, `PLAN_EXPIRED`, `UNSUPPORTED`, `PATH_NOT_ALLOWED`, ...) and the `TETHER_ENABLE_WRITES` gate; read-only mode refuses every write route | 🤖 | every code has a test, and the route-table test names each write route |
+| 12.2.1 | [x] CLI plan prompt shared by every write command: the preview, the question, `--yes`, `--dry-run` (FR-SAFE-07), `--json` | 🤖 | a dry run changes nothing |
+| 12.2.2 | [x] `tether history` and `tether undo` (`last` or the start of an id); exit codes 3 (refused) and 4 (conflict) | 🤖 | CLI tests |
+| 12.3.1 | [x] The plan preview dialog with diffs and warnings, and a rebuild when the plan went stale | 🤖 | web tests |
+| 12.3.2 | [x] The History screen, with Undo and the forced undo | 🤖 | web tests |
+| 12.3.3 | [x] The undo toast after each change | 🤖 | web tests |
 
 ## Tier 13 · Session writes (Claude Code, Claude Desktop, Codex)
 
-One feature per phase: adapter plan, service, API, CLI, screen.
+One feature per phase: adapter plan, service, API, CLI, screen. Compaction is a test case in each.
 
-- 13.0 Write contract: an unchanged write is byte identical (NFR-REL-01), and UIR records keep their file order and original text. Find out whether Codex lists a new rollout file by itself or needs a row in its database.
-- [x] 13.1 Delete to trash and restore (FR-SES-08). Done when AC-6 passes. Done for Claude Code and Codex; Claude Desktop pointers go with the transcript. Codex's database row is removed only when the table and row are there (unverified against a real Codex).
-- [x] 13.2 Rename (FR-SES-15). Claude Code appends a `custom-title` record; Codex appends to `session_index.jsonl` and sets the database name when the row has one. Claude Desktop keeps its pointer title.
-- [x] 13.3 Fork and prune, with token counts and tool call pairing (FR-SES-09, FR-SES-10). Done when AC-7 passes. API (`remove`, `trim_outputs`), `tether fork` and a Fork button that copies the whole session are done for Claude Code and Codex; a way to pick messages in the viewer, and resuming a fork in the real agents (AC-7), are still to do.
-- [x] 13.4 Edit message text (FR-SES-14). API (`edit`), `tether edit` and an Edit button on each message; an assistant message edit warns. Only the one line changes; every other line keeps its bytes.
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 13.0.1 | [x] Write contract: an unchanged write is byte identical (NFR-REL-01); the records keep their file order and original text | 🤖 | contract tests |
+| 13.0.2 | [ ] Find out whether Codex lists a new rollout file by itself or needs a row in its database | 🧑 | checked on a real Codex; the adapter does what it needs |
+| 13.1.1 | [x] Delete to the trash for Claude Code: the transcript, its Desktop pointers and side folders | 🤖 | delete plan tests |
+| 13.1.2 | [x] Delete for Codex: the rollout, the index line, and the database row only when the table and the row are there | 🤖 | delete plan tests; the row is unverified on a real Codex |
+| 13.1.3 | [x] `tether delete`, restore from History | 🤖 | AC-6 on the fixtures |
+| 13.1.4 | [x] Delete button in the viewer with the undo toast | 🤖 | web tests |
+| 13.2.1 | [x] Rename: Claude Code appends a `custom-title` record; Codex appends to `session_index.jsonl` and sets the database name when the row has one | 🤖 | rename plan tests |
+| 13.2.2 | [x] `tether rename` and Rename in the viewer | 🤖 | CLI and web tests |
+| 13.2.3 | [ ] Claude Desktop shows the new title: change the title in the pointer file too | 🤖 | the pointer's title changes in the plan and the Desktop listing shows it |
+| 13.3.1 | [x] Fork on the source file's own lines, with messages removed and tool outputs shortened; a call and its result go together; token counts | 🤖 | fork tests on Claude and Codex, including a compacted session |
+| 13.3.2 | [x] `remove` and `trim_outputs` in the API, `tether fork`, and a Fork button that copies the whole session | 🤖 | API, CLI and web tests |
+| 13.3.3 | [ ] Pick the messages to remove or shorten in the viewer, with the saving shown before the plan | 🤖 | web tests; the plan has the chosen ids |
+| 13.3.4 | [ ] Resume a fork in Claude Code and in Codex (AC-7) | 🧑 | both resume without error, the original's hash unchanged |
+| 13.4.1 | [x] Edit the text of one message; only that line changes; an assistant message edit warns | 🤖 | edit tests |
+| 13.4.2 | [x] `tether edit` and an Edit button on each message | 🤖 | CLI and web tests |
 
 ## Tier 14 · MCP and skills writes
 
-- [x] 14.1 Surgical JSON and TOML writers that keep every other key, the order and the comments (FR-MCP-07).
-- [x] 14.2 MCP edit, copy, delete and disable, with the transport check (FR-MCP-04 to 08). Done when AC-9 passes. API (`mcp_edit`, `mcp_copy`, `mcp_delete`, `mcp_enable`), `tether mcp copy|delete|enable|disable|edit` and buttons on the MCP page. AC-9 is a test over a Claude and a Codex home. Claude Code has no switch for user and local servers, so those refuse to switch off; a shared `.mcp.json` server is switched off in the project state.
-- [x] 14.3 Skill copy (real copy or symlink), compatibility warnings, delete (FR-SKL-04 to 06). API (`skill_copy`, `skill_delete`), `tether skills copy|delete`, and Copy to and Remove on the skills page. A copy over a skill that is there needs overwrite; a plan may delete a folder and put a copy in its place, and undo gives back the old folder without what the copy brought.
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 14.1.1 | [x] Surgical JSON and TOML writers that keep every other key, the order and the comments (FR-MCP-07); the engine takes single config files such as `~/.claude.json` | 🤖 | byte comparison tests |
+| 14.2.1 | [x] MCP plans: edit, copy with the transport check, delete, switch on and off; secrets masked in the preview | 🤖 | AC-9 over a Claude and a Codex home |
+| 14.2.2 | [x] `tether mcp copy`, `delete`, `enable`, `disable`, `edit` | 🤖 | CLI tests |
+| 14.2.3 | [x] Buttons and dialogs on the MCP page | 🤖 | web tests |
+| 14.2.4 | [ ] Check on a real Claude Code how a switched-off user server is stored (the adapter refuses to switch off user and local servers today) | 🧑 | decided and written in the adapter |
+| 14.3.1 | [x] Skill copy as a folder or a link, overwrite when asked, compatibility warnings (FR-SKL-04, FR-SKL-05) | 🤖 | skill plan tests; undo gives back the old folder |
+| 14.3.2 | [x] Skill delete (FR-SKL-06) | 🤖 | skill plan tests |
+| 14.3.3 | [x] `tether skills copy` and `delete`, and Copy to and Remove on the skills page | 🤖 | CLI and web tests |
 
 ## Tier 15 · Accounts
 
-🧑 needs two Claude Desktop accounts with sandbox sessions.
-
-- [x] 15.1 Move a Desktop session to another account (FR-ACC-04). API `account_move`, `tether accounts move`, and Other account… in the viewer. Tested on the fixture home; not tried against two real Desktop accounts.
-- [x] 15.2 Copy it to another account under a new id (FR-ACC-07). API `account_copy`, `tether accounts copy`, the same dialog. The pointer fields reset in a copy are the four the SDD lists; whether Desktop needs others is still to be seen on real accounts.
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 15.1.1 | [x] Move a Desktop session to another account: the pointer moves, the transcript stays (FR-ACC-04) | 🤖 | account plan tests |
+| 15.1.2 | [x] Copy it under a new id, resetting the four pointer fields the SDD lists (FR-ACC-07) | 🤖 | account plan tests |
+| 15.1.3 | [x] `tether accounts move` and `copy`, and Other account… in the viewer | 🤖 | CLI and web tests |
+| 15.2.1 | [ ] Try move and copy on two real Desktop accounts, and note any pointer field Desktop needs reset | 🧑 | both sessions open in the right account |
 
 ## Tier 16 · Transfer between Claude Code and Codex
 
 Needs the tool call records of 10.1.
 
-- 16.1 Normaliser and tool maps; the list of what was dropped (FR-SES-11).
-- 16.2 Claude Code to Codex: Codex's own importer first, files as the fallback (ADR-11).
-- 16.3 Codex to Claude Code.
-- 16.4 API, CLI and the transfer dialog. Done when AC-8 passes.
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 16.0 | [ ] Run the sandbox sessions with tool calls (10.1.1) and update the format report (10.1.2) | 🧑 | `formats/codex.md` has no `TBV` left for tool calls |
+| 16.1.1 | [ ] The normaliser: UIR to a neutral form with paired tool calls | 🤖 | round trip tests on the fixtures |
+| 16.1.2 | [ ] The tool maps between Claude Code and Codex | 🤖 | each mapped tool has a test |
+| 16.1.3 | [ ] The list of what was dropped (FR-SES-11) | 🤖 | the report names every dropped item |
+| 16.2.1 | [ ] Claude Code to Codex through files, as a plan | 🤖 | the rollout reads back as the same conversation |
+| 16.2.2 | [ ] Try Codex's own importer first (ADR-11) | 🧑 | decided on a real Codex |
+| 16.3.1 | [ ] Codex to Claude Code through files, as a plan | 🤖 | the transcript reads back as the same conversation |
+| 16.4.1 | [ ] The `transfer` plan, `tether transfer`, and the "Send to another agent" dialog in place of the disabled button | 🤖 | API, CLI and web tests |
+| 16.4.2 | [ ] AC-8: three fixture sessions (short, tool-heavy, over 100k tokens) there and back | 🤖 | each resumes, and a follow-up uses earlier context |
+| 16.4.3 | [ ] Add a shared session from another agent (FR-SHR-04): lift the refusal in `import` | 🤖 | a Codex package is added to Claude Code and back |
 
 ## Tier 17 · Sharing
 
 SDD 9.5; FR-SHR-01 to 07.
 
-- [x] 17.1 Package writer, repository info, secret check. `GET /api/sessions/{key}/share/check`, `POST /api/sessions/{key}/share` and `tether share`. A key planted in a session is listed masked and is in no file of the package once hidden (AC-14 on the backend; the dialog comes with 17.4). The package keeps every native record with its line, so a same-agent import can write them back in order.
-- [x] 17.2 Package reader with archive safety checks, read before adding. `POST /api/packages` (the file as the body), `GET /api/packages`, `/api/packages/{id}` and `/messages`. Refused with the reason: a file that is not a zip, over the size limit or expanding like a bomb, an entry outside its folder, a link, a name Tether.ai does not know, a file the manifest does not list or that changed since, and a manifest that does not come first. Opening writes only to the inbox. The viewer screen for it comes with 17.4.
-- [x] 17.3 Find the local clone; path rewriting. `GET /api/packages/{id}/clones` looks in the folders sessions ran in, `[sharing] project_roots` and what is next to them, matches remotes without regard to case, and compares the shared commit read-only (same, ahead, behind, diverged, missing), with the command to run when it is missing. `rewrite_paths` swaps the sharer's folder for the local one in the folder field, the messages and the agent's records, and leaves `/home/dana/api2` alone. Used by the import in 17.4.
-- [x] 17.4 Add to an agent, the "Shared by" label and filter, share dialog and package screen. Done when AC-13 and AC-14 pass. `POST /api/plans/import` (`tether import`) writes the native records back in file order under a new id in the folder the person picked, with the sharer's folder swapped for it; the package comes from `tether open` or the Import button. Who shared it is kept in `history.db` (`shared_imports`, migration 0003), copied into the index on each scan, shown as "Shared by" in the list and viewer, and filterable with "Shared with me". Undo removes the session and its row. AC-13 and AC-14 are `tests/api/test_import.py` and `tests/api/test_sharing.py`; they run on the fixtures, not two real computers. Another agent's session is refused with the reason until Tier 16.
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 17.1.1 | [x] The package writer: a zip with the manifest first, the UIR with native records and their file lines, real pictures only | 🤖 | package tests |
+| 17.1.2 | [x] Repository info with read-only git, credentials taken out of the remote (FR-SHR-02) | 🤖 | tests on a real repository |
+| 17.1.3 | [x] The secret check over text, tool inputs and outputs, the agent's own records, the title and the folder; hidden unless kept (FR-SHR-07) | 🤖 | AC-14: a planted key is in no file of the package |
+| 17.1.4 | [x] `GET /api/sessions/{key}/share/check`, `POST /api/sessions/{key}/share`, `tether share` | 🤖 | API and CLI tests |
+| 17.2.1 | [x] The package reader with archive checks: size, zip bombs, entry names, links, hashes, manifest first | 🤖 | one test per refusal |
+| 17.2.2 | [x] `POST /api/packages`, `GET /api/packages`, `/api/packages/{id}` and `/messages`; `tether open` | 🤖 | opening changes nothing outside the inbox |
+| 17.3.1 | [x] Find the local clone: remotes matched without regard to case in session folders and `[sharing] project_roots` | 🤖 | clone tests |
+| 17.3.2 | [x] The commit state (same, ahead, behind, diverged, missing) with read-only git and the quoted command to run | 🤖 | no `status`, `fetch` or `checkout` ever runs |
+| 17.3.3 | [x] Path rewriting from the sharer's folder to the local one | 🤖 | `/home/dana/api2` is left alone |
+| 17.4.1 | [x] The `import` plan: native records back in file order under a new id (FR-SHR-04, same agent) | 🤖 | the records match the original apart from the id and the folder |
+| 17.4.2 | [x] Who shared it in `history.db` (`shared_imports`, migration 0003), copied into the index; undo removes both | 🤖 | the label survives an index rebuild |
+| 17.4.3 | [x] "Shared by" in the list and viewer, the "Shared with me" filter | 🤖 | web tests |
+| 17.4.4 | [x] The share dialog, the Import button and the package screen | 🤖 | web tests |
+| 17.4.5 | [x] AC-13 and AC-14 on the fixtures | 🤖 | `tests/api/test_import.py`, `tests/api/test_sharing.py` |
+| 17.5.1 | [ ] Remove inbox folders 30 days after their last import, in the job that applies snapshot retention (SDD 9.5) | 🤖 | `tether gc` removes an old one and keeps a recent one |
+| 17.5.2 | [ ] Open a package by dropping the file on the Sessions screen (FR-SHR-03) | 🤖 | web test |
+| 17.5.3 | [ ] Export and search work on an opened package, as the SDD says | 🤖 | tests |
+| 17.5.4 | [ ] Share between two real computers, and resume the added session in Claude Code | 🧑 | the manual checklist of 18.4.3 |
 
 ## Tier 18 · Release v0.2.0
 
-- 18.1 Test against the current agent versions and raise `tested_versions`.
-- 18.2 Docker: writable mounts for the agent folders in the sample Compose file, and what the live check cannot do there.
-- 18.3 Turn writes on (remove `TETHER_ENABLE_WRITES`); README, docs and SDD say what v0.2 does.
-- 18.4 AC-6 to AC-10, AC-13 and AC-14 in `make accept`; the manual resume checklist with real agents (🧑).
-- 18.5 🧑 Release.
+Staged on `dev` and merged to `main` together with the release, because the sample Compose file on `main` is what people download.
+
+| ID | Task | Owner | Done when |
+|---|---|---|---|
+| 18.1.1 | [ ] Run the current Claude Code and Codex on the sandbox and note their versions | 🧑 | versions written down |
+| 18.1.2 | [ ] Raise `tested_versions` and refresh the fixtures if a format moved | 🤖 | the contract suites pass |
+| 18.2.1 | [ ] Sample Compose file: the agent folders writable, for Claude Code and Codex only | 🤖 | the Compose file validates; a write works in the image |
+| 18.2.2 | [ ] The preview says the process check is not available in a container (D2), and Claude Desktop writes are refused there | 🤖 | tests for both messages |
+| 18.2.3 | [ ] Docker docs say what the live check cannot do | 🤖 | `tests/test_docs.py` passes |
+| 18.3.1 | [ ] Turn writes on: remove `TETHER_ENABLE_WRITES`; `--read-only` still stops everything | 🤖 | tests; every write route is still named in the route-table test |
+| 18.3.2 | [ ] README, quick start, FAQ, SDD and SRS say what v0.2 does | 🤖 | `tests/test_docs.py` passes |
+| 18.3.3 | [ ] The website says the same, in a site-only change | 🤖 | the site's checks pass |
+| 18.4.1 | [ ] AC-6 to AC-10 in `make accept` | 🤖 | `make accept` passes |
+| 18.4.2 | [ ] AC-13 and AC-14 in `make accept` | 🤖 | `make accept` passes |
+| 18.4.3 | [ ] The manual resume checklist with real agents: delete and restore, fork, transfer, import, account move | 🧑 | every line ticked |
+| 18.5 | [ ] Release: merge the release pull request | 🧑 | 0.2.0 on PyPI and GHCR |
 
 ## Not in v0.2
 
