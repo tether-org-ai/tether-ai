@@ -6,6 +6,7 @@ import { AgentMark } from "../components/agent-mark";
 import { PlanPreviewDialog } from "../components/changes/plan-preview-dialog";
 import { ExportMenu } from "../components/sessions/export-menu";
 import { ShareButton } from "../components/sessions/share-dialog";
+import type { PruneChoice } from "../components/sessions/message-view";
 import { Timeline } from "../components/sessions/timeline";
 import { AlertsSlot } from "../components/shell/alerts-slot";
 import { Badge } from "../components/ui/badge";
@@ -37,6 +38,14 @@ function Detail({ label, mono = false, children }: { label: string; mono?: boole
 }
 
 /** `/sessions/$key`: one session, with its facts, the command that resumes it and its messages (SDD 13.2). */
+/** A copy of the set with `id` put in, or taken out when it was there. */
+function toggled(set: ReadonlySet<string>, id: string): ReadonlySet<string> {
+  const next = new Set(set);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
+}
+
 export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; messageId?: string | undefined }) {
   const router = useRouter();
   const toast = useToast();
@@ -53,6 +62,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   const [editing, setEditing] = useState<{ id: string; text: string; assistant: boolean } | null>(null);
   const [lastEdit, setLastEdit] = useState<{ id: string; text: string } | null>(null);
   const [lastTitle, setLastTitle] = useState("");
+  const [pruning, setPruning] = useState<{ removed: ReadonlySet<string>; shortened: ReadonlySet<string> } | null>(null);
   const [applied, setApplied] = useState<"delete" | "rename" | "fork" | "edit">("delete");
 
   async function planChange(kind: "delete" | "rename" | "fork" | "edit", params: Record<string, unknown> = {}) {
@@ -64,7 +74,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
       setPlan(await buildPlan(kind, { session: sessionKey, ...params }));
       setRenaming(null);
       setEditing(null);
-      setEditing(null);
+      setPruning(null);
     } catch (error) {
       toast.show(describeError(error), "error");
     } finally {
@@ -97,6 +107,20 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
     void queryClient.invalidateQueries();
     if (applied === "delete") void router.navigate({ to: "/" });
   }
+
+  const prune: PruneChoice | undefined =
+    pruning === null
+      ? undefined
+      : {
+          removed: pruning.removed,
+          shortened: pruning.shortened,
+          toggleRemoved: (id) => {
+            setPruning((now) => (now === null ? now : { ...now, removed: toggled(now.removed, id) }));
+          },
+          toggleShortened: (id) => {
+            setPruning((now) => (now === null ? now : { ...now, shortened: toggled(now.shortened, id) }));
+          },
+        };
 
   function startEdit(message: Message) {
     const text = message.blocks.flatMap((block) => (block.type === "text" ? [block.text] : []))[0] ?? "";
@@ -224,6 +248,16 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             </Button>
             <Button
               size="viewer"
+              disabled={!canWrite}
+              title={canWrite ? "Choose messages to leave out, then fork" : "Changing sessions is not switched on yet"}
+              onClick={() => {
+                setPruning(pruning === null ? { removed: new Set(), shortened: new Set() } : null);
+              }}
+            >
+              {pruning === null ? "Prune…" : "Stop pruning"}
+            </Button>
+            <Button
+              size="viewer"
               variant="danger"
               disabled={!canWrite}
               busy={planning}
@@ -257,6 +291,29 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
               {describeError(link.error)}
             </p>
           )}
+          {pruning !== null && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-3 rounded-button border border-line bg-surface px-3 py-2 text-body"
+            >
+              <span className="flex-1">
+                Tick what the fork leaves out: {formatCount(pruning.removed.size)}{" "}
+                {pruning.removed.size === 1 ? "message" : "messages"} removed, {formatCount(pruning.shortened.size)}{" "}
+                {pruning.shortened.size === 1 ? "output" : "outputs"} shortened. The original is not changed.
+              </span>
+              <Button
+                variant="primary"
+                size="sm"
+                busy={planning}
+                disabled={pruning.removed.size === 0 && pruning.shortened.size === 0}
+                onClick={() => {
+                  void planChange("fork", { remove: [...pruning.removed], trim_outputs: [...pruning.shortened] });
+                }}
+              >
+                Preview the fork
+              </Button>
+            </div>
+          )}
           {messages.isPending && <Spinner label="Loading messages" />}
           {messages.firstPageError !== null && (
             <div role="alert" className="flex items-center gap-3 text-danger">
@@ -275,6 +332,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
               scrollTo={link.state === "found" ? link.index : undefined}
               onCopyLink={copyLink}
               onEdit={canWrite ? startEdit : undefined}
+              prune={prune}
             />
           )}
         </section>

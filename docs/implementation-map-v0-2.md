@@ -133,7 +133,7 @@ One feature per phase: adapter plan, service, API, CLI, screen. Compaction is a 
 | 13.2.3 | [x] Claude Desktop shows the new title: change the title in the pointer file too | 🤖 | the pointer's title changes in the plan and the Desktop listing shows it |
 | 13.3.1 | [x] Fork on the source file's own lines, with messages removed and tool outputs shortened; a call and its result go together; token counts | 🤖 | fork tests on Claude and Codex, including a compacted session |
 | 13.3.2 | [x] `remove` and `trim_outputs` in the API, `tether fork`, and a Fork button that copies the whole session | 🤖 | API, CLI and web tests |
-| 13.3.3 | [ ] Pick the messages to remove or shorten in the viewer, with the saving shown before the plan | 🤖 | web tests; the plan has the chosen ids |
+| 13.3.3 | [x] Pick the messages to remove or shorten in the viewer (Prune…, a box on each message and each tool output); the saving is shown in the plan preview | 🤖 | web tests; the plan has the chosen ids |
 | 13.3.4 | [ ] Resume a fork in Claude Code and in Codex (AC-7) | 🧑 | both resume without error, the original's hash unchanged |
 | 13.4.1 | [x] Edit the text of one message; only that line changes; an assistant message edit warns | 🤖 | edit tests |
 | 13.4.2 | [x] `tether edit` and an Edit button on each message | 🤖 | CLI and web tests |

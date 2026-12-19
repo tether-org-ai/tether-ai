@@ -5,7 +5,7 @@ import type { Message, Slot } from "../../lib/messages";
 import { describeError } from "../../lib/problem";
 import { Button } from "../ui/button";
 import { Spinner } from "../ui/spinner";
-import { MessageView } from "./message-view";
+import { MessageView, type PruneChoice } from "./message-view";
 
 const ESTIMATE = 160;
 
@@ -23,13 +23,25 @@ interface TimelineProps {
   /** Copy the address of a message (the "link to this message" button). */
   onCopyLink?: ((messageId: string) => void) | undefined;
   onEdit?: ((message: Message) => void) | undefined;
+  /** Set while choosing what to leave out of a fork. */
+  prune?: PruneChoice | undefined;
 }
 
 /**
  * The messages of the active path as a virtual list: only the ones in view are rendered, and each is measured, since
  * messages differ in height. A message whose page has not arrived yet shows as a placeholder of the same flow.
  */
-export function Timeline({ total, at, want, speaker, highlightId, scrollTo, onCopyLink, onEdit }: TimelineProps) {
+export function Timeline({
+  total,
+  at,
+  want,
+  speaker,
+  highlightId,
+  scrollTo,
+  onCopyLink,
+  onEdit,
+  prune,
+}: TimelineProps) {
   const scroller = useRef<HTMLDivElement>(null);
   // The React Compiler cannot memoize this hook's functions, so it skips this component: that is the safe outcome.
   // eslint-disable-next-line react-hooks/incompatible-library
@@ -84,6 +96,7 @@ export function Timeline({ total, at, want, speaker, highlightId, scrollTo, onCo
                   highlighted={slot.message.id === highlightId}
                   onCopyLink={onCopyLink}
                   onEdit={onEdit}
+                  prune={prune}
                 />
               ) : slot.state === "failed" ? (
                 <div
