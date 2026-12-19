@@ -18,6 +18,13 @@ export default function Faq() {
           asks first. See <Link to={href("privacy")}>privacy</Link>.
         </p>
       </Section>
+      <Section id="t3" title="Is Tether.ai like T3 Code?">
+        <p>
+          No. T3 Code is a front end for running agents. Tether.ai doesn't run agents. It manages the sessions, skills,
+          MCP servers and accounts they leave on your computer, and it works on the agents' own files, so you keep using
+          Claude Code, Codex or Desktop as you do today. The two do different jobs and can be used together.
+        </p>
+      </Section>
       <Section id="break" title="Can it break my agents' files?">
         <p>
           Every change is checked, copied first and read back, and can be undone. See{" "}

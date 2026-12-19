@@ -27,6 +27,12 @@ function privacyPoint(title: string, body: string) {
   );
 }
 
+const notRunning = [
+  ["Works on their own files", "It sits in front of nothing and replaces nothing."],
+  ["Every agent in one place", "Search and manage the sessions, skills and MCP servers of all your agents together."],
+  ["Safe by default", "Every change is shown first, saved first, and can be undone."],
+] as const;
+
 const h2 = "m-0 text-[clamp(40px,5vw,60px)] leading-none";
 
 export default function Home() {
@@ -100,11 +106,24 @@ export default function Home() {
       <AgentBand />
 
       <section id="features" className="mx-auto max-w-[1200px] px-5 pt-28 pb-10 md:px-10">
-        <h2 className="sr-only">What Tether.ai does</h2>
-        {/* Nothing is drawn here: this empty row only gives the cord a place to pass on its way to the first station. */}
-        <div className="cord-row h-16" data-side="right" aria-hidden="true">
+        <div className="cord-row" data-side="right">
+          <div className="cord-text relative z-2 flex flex-col gap-[18px] py-10">
+            <h2 className={`${h2} max-w-[480px]`}>It doesn't run your agents</h2>
+            <p className="m-0 max-w-[440px] text-pretty text-lg leading-relaxed text-body">
+              Tether.ai isn't another place to launch or chat with agents. It manages what they leave on your computer:
+              sessions, skills, MCP servers and accounts. Keep using Claude Code, Codex or Desktop exactly as you do today.
+            </p>
+            <dl className="m-0 flex max-w-[440px] flex-col gap-4">
+              {notRunning.map(([lead, text]) => (
+                <div key={lead} className="flex flex-col gap-1 border-t border-line pt-3">
+                  <dt className="font-sans text-[17px] font-semibold">{lead}</dt>
+                  <dd className="m-0 leading-relaxed text-body">{text}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
           <div className="cord-gutter">
-            <div ref={set.featuresTop} className="cord-anchor top-1/2" />
+            <div ref={set.featuresTop} aria-hidden="true" className="cord-anchor top-1/2 max-[860px]:top-12" />
           </div>
         </div>
         {stations.map((station, i) => (

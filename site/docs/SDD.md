@@ -140,11 +140,12 @@ The canvas "Tether.ai landing page" (boards Landing page, Feature illustration a
 1. **Header.** Lockup, then the links Features, Install, Privacy, Docs and Changelog (to GitHub Releases), a dark/light switch and the GitHub button with its mark and star count (top right). Below 768 px the links move into a menu button. A "Skip to content" link comes first.
 2. **Hero.** The h1 "Manage {sessions | MCPs | Skills} for the agent you like", then "in one place". The word in braces changes every two seconds, each with its own icon and colour (blue, teal, violet; lighter in dark mode), in one grid cell so the width never moves; it stops while the pointer is on the title or focus is in the hero, and stays on "sessions" under reduced motion. Beside it the lead paragraph, the buttons Install, Read the docs and View on GitHub, and the line "Open source under the MIT license. Runs on Linux, macOS and Windows." Below them, centred and at most 880 px wide, the real Sessions screen in a quiet browser frame with the address `127.0.0.1:8765/sessions` and its caption. The cord starts at a blue node on the middle of the screen's lower edge.
 3. **Agent band.** The line "Works with the most popular coding agents" on a pill that sits on the cord, then all nine agents as logos with their names, moving right to left in a loop, with no strip or pills and faded edges. It pauses on hover and focus.
-4. **Stations.** Six stations alternating right, left, right, and so on (no visible heading before them, only a screen-reader heading "What Tether.ai does"), each with a title, a short paragraph and a live HTML illustration (`FeatureDemo`): find any conversation, read them all the same way, continue in another agent, keep skills and MCP servers matching, share a session with a teammate, undo any change. Agent names in the text carry their logos. A station's node glows while the pointer or focus is in its row.
-5. **Privacy band** (dark). "Nothing leaves your machine", with three points: no cloud and no tracking, credentials stay closed, a snapshot before every change. The cord crosses it in white, in the centre gutter.
-6. **Landing.** The mint ring where the cord ends, "It lands where you need it", and two buttons.
-7. **Install** (`#install`). "Install Tether.ai": tabs for uvx and Docker and for Linux, macOS and Windows (the system is guessed from the browser), numbered steps with a copy button on each command, the MIT line and a link to the install guide.
-8. **Footer.** Lockup, link columns (Product, Docs, Project, with the MIT license) and the non-affiliation notice.
+4. **It doesn't run your agents.** A short message before the stations, so nobody takes Tether.ai for a front end that launches agents: the heading "It doesn't run your agents", one paragraph, and three points (works on their own files, every agent in one place, safe by default). It names no other product; the FAQ answers "Is Tether.ai like T3 Code?" instead.
+5. **Stations.** Six stations alternating right, left, right, and so on, each with a title, a short paragraph and a live HTML illustration (`FeatureDemo`): find any conversation, read them all the same way, continue in another agent, keep skills and MCP servers matching, share a session with a teammate, undo any change. Agent names in the text carry their logos. A station's node glows while the pointer or focus is in its row.
+6. **Privacy band** (dark). "Nothing leaves your machine", with three points: no cloud and no tracking, credentials stay closed, a snapshot before every change. The cord crosses it in white, in the centre gutter.
+7. **Landing.** The mint ring where the cord ends, "It lands where you need it", and two buttons.
+8. **Install** (`#install`). "Install Tether.ai": tabs for uvx and Docker and for Linux, macOS and Windows (the system is guessed from the browser), numbered steps with a copy button on each command, the MIT line and a link to the install guide.
+9. **Footer.** Lockup, link columns (Product, Docs, Project, with the MIT license) and the non-affiliation notice.
 
 **Themes.** Every colour is a CSS variable (`--c-*`), light by default and dark under `[data-theme="dark"]`. The visitor chooses System, Light or Dark. System is the default: it follows the operating system and changes with it while the page is open. Light and Dark are saved (`localStorage`, key `tether-theme`) and stay until the visitor goes back to System. On wide screens the header shows the three options; on narrow screens one button steps through them. A script in the head sets the theme from the saved choice or the system setting before the first paint, so the page never flashes, and the switch reads the system again when it loads. The agent marks drawn in black use the theme's ink. Axe with contrast runs in both themes.
 
@@ -161,7 +162,8 @@ Content is 1200 px wide with 40 px side padding. The stations and the privacy ba
  │ ●──┌──────── Sessions screen (browser frame) ──────────┐ │
  │    └───────────────────────────────────────────────────┘ │
  ├──────────── agent band (scrolls sideways) ───────────────┤
- │    title + text                         ●   [demo]       │
+ │    It doesn't run your agents          ╲                 │
+ │    paragraph + three points             ●   [demo]       │
  │    [demo]                           ●       title + text │
  │    …                                                     │
  ├─────────── privacy band (dark), cord in white ───────────┤
