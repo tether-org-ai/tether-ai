@@ -46,3 +46,35 @@ test.describe("without JavaScript", () => {
     for (const heading of await page.locator("h2, h3").all()) await expect(heading).toBeVisible();
   });
 });
+
+test.describe("the questions at the end of the page", () => {
+  test("show the answer when the pointer or keyboard focus is on a box, and keep the page still", async ({ page }) => {
+    await page.goto("");
+    const section = page.getByRole("region", { name: "Questions people ask" });
+    await section.scrollIntoViewIfNeeded();
+    const box = section.getByRole("group", { name: "Can it break my agents' files?" });
+    const answer = box.locator("[data-faq-answer]");
+    const opacity = () => answer.evaluate((el) => getComputedStyle(el).opacity);
+    expect(await opacity()).toBe("0");
+    const before = await box.boundingBox();
+    await box.hover();
+    await expect.poll(opacity).toBe("1");
+    expect(await box.boundingBox()).toEqual(before);
+    await page.mouse.move(0, 0);
+    await expect.poll(opacity).toBe("0");
+    await box.focus();
+    await expect.poll(opacity).toBe("1");
+    await expect(answer).toBeVisible();
+  });
+
+  test("show every answer where there is no hover, as on a phone", async ({ browser }) => {
+    const context = await browser.newContext({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await page.goto("");
+    const answers = page.locator("[data-faq-answer]");
+    await expect(answers).toHaveCount(4);
+    for (const answer of await answers.all()) expect(await answer.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await context.close();
+  });
+});

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import { AgentBand } from "../components/AgentBand";
+import { FaqSection } from "../components/FaqSection";
 import { GitHubMark } from "../components/GitHubMark";
 import { InstallSection } from "../components/InstallSection";
 import { RotatingTitle } from "../components/RotatingTitle";
@@ -167,6 +168,7 @@ export default function Home() {
         </div>
       </section>
       <InstallSection />
+      <FaqSection />
     </div>
   );
 }

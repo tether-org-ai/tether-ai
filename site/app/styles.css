@@ -300,6 +300,62 @@
     left: 28px;
   }
 }
+/* The questions at the end of the page. Where there is a pointer, a box shows its question and the answer is unveiled
+   (from the top down, rising a little) while the pointer or keyboard focus is on the box; the answer keeps its space,
+   so nothing around it moves. Where there is no hover, as on a phone, every answer is simply shown. */
+.faq-card {
+  cursor: default;
+  transition:
+    border-color 0.3s,
+    box-shadow 0.3s;
+}
+.faq-card:hover,
+.faq-card:focus-within {
+  border-color: var(--c-blue);
+  box-shadow:
+    0 0 0 4px rgb(var(--glow-a) / calc(0.2 * var(--glow-strength))),
+    0 0 36px 4px rgb(var(--glow-b) / calc(0.45 * var(--glow-strength)));
+}
+/* A small plus on a closed box says there is more; it is only shown where hovering is possible. */
+.faq-cue {
+  display: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .faq-cue {
+    display: block;
+    position: absolute;
+    right: 24px;
+    bottom: 22px;
+    color: var(--c-quiet);
+    transition: opacity 0.25s;
+  }
+  .faq-card:hover .faq-cue,
+  .faq-card:focus-within .faq-cue {
+    opacity: 0;
+  }
+  .faq-answer {
+    opacity: 0;
+    transform: translateY(14px);
+    clip-path: inset(0 0 100% 0);
+    transition:
+      opacity 0.35s ease,
+      transform 0.35s ease,
+      clip-path 0.45s ease;
+  }
+  .faq-card:hover .faq-answer,
+  .faq-card:focus-within .faq-answer {
+    opacity: 1;
+    transform: none;
+    clip-path: inset(0 0 -2px 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .faq-card,
+  .faq-cue,
+  .faq-answer {
+    transition: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .cord-node,
   .station-card {
