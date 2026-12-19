@@ -112,16 +112,13 @@ describe("the session viewer", () => {
     expect(back).toHaveAttribute("href", "/");
   });
 
-  it("has Export and Share, which work, and the button of release 2, shown disabled", async () => {
+  it("has Export and Share, which work, and Send to another agent, off while changes are off", async () => {
     server();
     renderApp("/sessions/abc123");
     await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
     expect(screen.getByRole("button", { name: "Export" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Share" })).toBeEnabled();
-    for (const name of ["Send to another agent"]) {
-      expect(screen.getByRole("button", { name })).toBeDisabled();
-      expect(screen.getByRole("button", { name })).toHaveAttribute("title", "Comes in release 2");
-    }
+    expect(screen.getByRole("button", { name: "Send to another agent" })).toBeDisabled();
   });
 
   it("has Delete switched off, with the reason, while changes are not switched on", async () => {
@@ -183,6 +180,54 @@ describe("the session viewer", () => {
     await userEvent.click(preview);
     await screen.findByRole("dialog", { name: "Fork “Fix the login bug”" });
     expect(asked).toEqual(['{"session":"abc123","remove":["m2"],"trim_outputs":["c1"]}']);
+  });
+
+  it("sends the session to another agent after a preview, with the folder it ran in", async () => {
+    const asked: string[] = [];
+    const account = (id: string, agent: string) => ({
+      id,
+      agent,
+      kind: "config-dir",
+      root: `/home/me/.${agent}`,
+      label: null,
+      email: null,
+      display_name: null,
+      account_uuid: null,
+      org_uuid: null,
+      agent_version: null,
+      sessions: 1,
+      writable: true,
+    });
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "/api/accounts": () =>
+        json({ accounts: [account("claude:~/.claude", "claude"), account("codex:~/.codex", "codex")] }),
+      "POST /api/plans/transfer": async (request) => {
+        asked.push(JSON.stringify(await request.json()));
+        return json({
+          id: "p3",
+          kind: "transfer",
+          title: "Send “Fix the login bug” to Codex",
+          preview: [{ path: "/home/me/.codex/sessions/x.jsonl", change: "create", summary: "New", diff: null }],
+          warnings: ["2 thinking blocks left out: the agent that wrote them locks them."],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+    });
+    renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    const open = await screen.findByRole("button", { name: "Send to another agent" });
+    await waitFor(() => {
+      expect(open).toBeEnabled();
+    });
+    await userEvent.click(open);
+    const choose = await screen.findByRole("dialog", { name: "Send this session to another agent" });
+    expect(within(choose).queryByRole("option", { name: /Claude/ })).not.toBeInTheDocument();
+    expect(within(choose).getByLabelText("Project folder there")).toHaveValue("/work/tether");
+    await userEvent.click(within(choose).getByRole("button", { name: "Preview" }));
+    const dialog = await screen.findByRole("dialog", { name: "Send “Fix the login bug” to Codex" });
+    expect(within(dialog).getByText(/2 thinking blocks left out/)).toBeInTheDocument();
+    expect(asked).toEqual(['{"session":"abc123","target":"codex:~/.codex","cwd":"/work/tether"}']);
   });
 
   it("deletes after a preview, offers Undo in a toast and undoes it", async () => {

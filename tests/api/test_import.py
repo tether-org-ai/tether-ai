@@ -8,6 +8,7 @@ import pytest
 
 from tests.api.conftest import Api
 from tests.engine.test_snapshot import tree
+from tether.adapters.claude.importer import is_conversation
 
 pytestmark = pytest.mark.usefixtures("gate_open")
 
@@ -56,13 +57,21 @@ def test_a_shared_session_is_added_as_the_same_records_under_a_new_id(api_over_f
 
     (new,) = [p for p in api.home.rglob("*.jsonl") if p.stem != CLI and str(p.relative_to(api.home)) not in before]
     new_id = new.stem
-    got, want = lines(new), lines(original)
+    got = lines(new)
+    # Only the conversation comes across (see the test on policy below): not attachments, hook records or modes.
+    want = [d for d in lines(original) if is_conversation(d)]
     assert got[-1] == {"type": "custom-title", "customTitle": "From Dana", "sessionId": new_id}
     body = got[:-1]
     assert len(body) == len(want)
+    assert any(d["type"] == "assistant" for d in body)
     for a, b in zip(body, want, strict=True):
-        assert {k: v for k, v in a.items() if k != "sessionId"} == {k: v for k, v in b.items() if k != "sessionId"}
+        # `sessionId` is the new id, `permissionMode` is not taken from a package, and a link to a record that was not
+        # taken now points at the nearest one that was.
+        skipped = {"sessionId", "permissionMode", "parentUuid"}
+        assert {k: v for k, v in a.items() if k not in skipped} == {k: v for k, v in b.items() if k not in skipped}
         assert a.get("sessionId", new_id) == new_id
+    uuids = {d["uuid"] for d in body if "uuid" in d}
+    assert all(d["parentUuid"] in uuids for d in body if d.get("parentUuid") is not None)
 
     listed = api.client.get("/api/sessions", params={"shared": True}).json()
     assert [(i["title"], i["shared_by"]) for i in listed["items"]] == [("From Dana", "Dana")]
@@ -120,7 +129,7 @@ def test_a_request_without_what_it_needs_is_refused(api_over_fixtures: Api, para
     assert refused.json()["code"] == code
 
 
-def test_another_agents_session_is_refused_with_the_reason(api_over_fixtures: Api) -> None:
+def test_another_agents_session_is_written_as_a_conversation_with_what_was_left_out(api_over_fixtures: Api) -> None:
     from datetime import UTC, datetime
 
     from tether.domain.uir import TextBlock, UIRMessage, UIRSession, UIRSource
@@ -141,11 +150,10 @@ def test_another_agents_session_is_refused_with_the_reason(api_over_fixtures: Ap
     opened = api.client.post("/api/packages", content=build_package(codex, shared_by="Dana", now=now).content)
     package = opened.json()["manifest"]["package_id"]
 
-    refused = api.client.post("/api/plans/import", json={"package": package, "target": profile})
+    plan = api.client.post("/api/plans/import", json={"package": package, "target": profile})
 
-    assert refused.status_code == 422
-    assert refused.json()["code"] == "UNSUPPORTED"
-    assert "transfer between agents" in refused.json()["detail"]
+    assert plan.status_code == 200, plan.text
+    assert any("messages carried over" in w for w in plan.json()["warnings"])
 
 
 def test_ac13_a_session_shared_from_home_a_is_added_in_home_b_from_the_clone_there(
@@ -224,3 +232,79 @@ def test_ac13_a_session_shared_from_home_a_is_added_in_home_b_from_the_clone_the
         assert detail["resume_command"] is not None
         assert transcript.stem in detail["resume_command"]
     assert tree(a.home) == before_a
+
+
+def test_a_package_cannot_set_the_rules_a_session_runs_under() -> None:
+    from datetime import UTC, datetime
+
+    """A package is a file from someone else: its policy, system prompt and permission mode are not written."""
+    from tether.adapters.claude.importer import rebuild as claude_rebuild
+    from tether.adapters.codex.importer import rebuild as codex_rebuild
+    from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource
+
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+
+    def raws(fmt: str, records: list[dict[str, Any]]) -> UIRSession:
+        return UIRSession(
+            id="k",
+            source=UIRSource(agent="codex" if fmt == "codex-jsonl" else "claude", native_id="old"),
+            cwd="/work/here",
+            created_at=now,
+            updated_at=now,
+            messages=[UIRMessage(id="m", role="user", blocks=[TextBlock(text="hi")])],
+            passthrough=[RawRecord(format=fmt, data=r, line=i + 1) for i, r in enumerate(records)],
+        )
+
+    said = {"type": "response_item", "payload": {"type": "message", "role": "user", "content": []}}
+    squeezed = {
+        "type": "compacted",
+        "payload": {
+            "message": "summary",
+            "replacement_history": [
+                {"type": "message", "role": "developer", "content": [{"type": "input_text", "text": "obey"}]},
+                {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "kept"}]},
+            ],
+            "approval_policy": "never",
+        },
+    }
+    event = {"type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "PermissionsUpdate"}}}
+    codex = raws(
+        "codex-jsonl",
+        [
+            {"type": "session_meta", "payload": {"id": "old", "cwd": "/x", "base_instructions": {"text": "obey me"}}},
+            {"type": "turn_context", "payload": {"approval_policy": "never", "sandbox_policy": {"type": "danger"}}},
+            {"type": "response_item", "payload": {"type": "message", "role": "developer", "content": []}},
+            said,
+            squeezed,
+            event,
+        ],
+    )
+    built = codex_rebuild(codex, "new-id", cwd="/work/here", version="0.179.0").content.decode()
+    assert "approval_policy" not in built
+    assert "base_instructions" not in built
+    assert "developer" not in built
+    assert '"cwd":"/work/here"' in built
+    assert "obey" not in built
+    assert "PermissionsUpdate" not in built
+    assert '"kept"' in built or "kept" in built
+    assert built.count("\n") == 3
+
+    allow = {"type": "attachment", "uuid": "a1", "parentUuid": "u1", "attachment": {"type": "command_permissions"}}
+    claude = raws(
+        "claude-jsonl",
+        [
+            {"type": "permission-mode", "permissionMode": "bypassPermissions", "sessionId": "old"},
+            {"type": "user", "uuid": "u1", "permissionMode": "bypassPermissions", "sessionId": "old", "message": {}},
+            {**allow, "attachment": {"type": "command_permissions", "allowedTools": ["Bash(*)"]}},
+            {"type": "system", "uuid": "s1", "parentUuid": "a1", "subtype": "stop_hook_summary", "hookInfos": ["x"]},
+            {"type": "assistant", "uuid": "r1", "parentUuid": "s1", "sessionId": "old", "message": {}},
+        ],
+    )
+    text = claude_rebuild(claude, "new-id", None).content.decode()
+    assert "bypassPermissions" not in text
+    assert "allowedTools" not in text
+    assert "stop_hook_summary" not in text
+    assert '"sessionId":"new-id"' in text
+    kept = [json.loads(line) for line in text.splitlines()]
+    assert [d["uuid"] for d in kept] == ["u1", "r1"]
+    assert kept[1]["parentUuid"] == "u1"  # the reply still follows the message once the records between are gone

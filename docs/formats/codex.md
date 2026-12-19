@@ -88,7 +88,22 @@ Record types observed in the one rollout (37 lines):
 
 `token_usage` counters: `input_tokens, cached_input_tokens, cache_write_input_tokens, output_tokens, reasoning_output_tokens, total_tokens`.
 
-Not seen here but expected from the format family (TBV, no evidence on this machine): `response_item` payload types `reasoning`, `function_call`, `function_call_output`, `local_shell_call`, `custom_tool_call`, `custom_tool_call_output`, `web_search_call`; `compacted`; `event_msg` types such as `exec_command_*`, `agent_reasoning`, `turn_aborted`, `error`. An adapter must tolerate unknown `type`/`payload.type` values.
+Seen on 19 December 2026 in a Codex Desktop session (`cli_version` 0.178.0-alpha.5) that ran shell commands (task 10.1.2):
+
+| `type` | `payload.type` | Fields |
+|---|---|---|
+| `response_item` | `custom_tool_call` | `id` (`ctc_...`), `status` (`completed`), `call_id` (`call_...`), `name`, `input` (a string), `encrypted_content`, `internal_chat_message_metadata_passthrough{turn_id, create_time}` |
+| `response_item` | `custom_tool_call_output` | `id` (`ctco_...`), `call_id`, `output` (a list of `{type: "input_text", text}`), `internal_chat_message_metadata_passthrough` |
+| `response_item` | `reasoning` | `id` (`rs_...`), `summary[]` (empty here), `encrypted_content`, `internal_chat_message_metadata_passthrough`. The reasoning text is only there encrypted |
+| `event_msg` | `item_completed` | `thread_id, turn_id, item, started_at_ms, completed_at_ms`. `item.type` is `UserMessage`, `AgentMessage` (`phase`: `commentary` or `final_answer`), `Reasoning` (`summary_text[]`, `raw_content[]`) or `CommandExecution` (`id` `exec-...`, `process_id`, `command[]`, `cwd` as a `file://` URL, `parsed_cmd[]`, and the output) |
+
+- **The shell is a code tool.** Every command is a `custom_tool_call` named `exec` whose `input` is a short JavaScript program: `const r = await tools.exec_command({cmd: "...", workdir: "...", max_output_tokens: N}); text(r.output);`. The command and the working folder are in the object literal, not in JSON. The output is `["Script completed\nWall time 0.2 seconds\nOutput:\n", "<what the command printed>"]` as two `input_text` parts. A call and its output share `call_id`, and the `CommandExecution` item of the same turn carries the same command in structured form.
+- **No `function_call` or `local_shell_call` appeared** in this version, so those two stay TBV (older rollouts and other Codex builds may still write them).
+- **`encrypted_content` is on calls and on reasoning.** It is opaque. Whether Codex needs it to resume a session whose calls were written by another program is not known (see Tier 16).
+- **File edits** were made by the same `exec` tool (a heredoc or a Python script in the command), not by a separate `apply_patch` call.
+- **Surfaces.** `originator` is `Codex Desktop` for the desktop app and `T3 Code` for T3 Code; both have `source: vscode`. The CLI wrote `codex-tui` with `source: cli`. Store `originator` as it is.
+- **Archive.** `codex archive` moves the rollout to `~/.codex/archived_sessions/<same file name>` (one flat folder, no date folders), sets `threads.archived = 1` and `archived_at` (epoch seconds) and rewrites `threads.rollout_path`. The session keeps its `session_index.jsonl` line.
+- **Still not seen:** `compacted`, `turn_aborted`, `error`, `web_search_call`. An adapter must tolerate unknown `type` and `payload.type` values.
 
 Ordering within a turn (observed): `task_started` -> `additional_tools`/developer messages -> user message `response_item` -> `world_state` -> `turn_context` -> `thread_settings_applied` -> `item_completed(UserMessage)` -> assistant `response_item` -> `item_completed(AgentMessage)` -> `token_usage_record` -> `token_count` -> `task_complete`. Developer-role messages (permissions, environment, instructions) precede real user input; filter by `role=="user"` and `metadata.user_input_order` / `retained_source` to find the human prompt, or use `event_msg.item_completed` with `item.type=="UserMessage"` (cleaner).
 
@@ -131,10 +146,10 @@ Other DBs:
 ### How to list sessions and read one in order
 
 1. Preferred listing: open a copy of `state_5.sqlite` read-only (copy with -wal/-shm); `SELECT id, rollout_path, cwd, title, name, first_user_message, model, source, originator, cli_version, archived, created_at_ms, updated_at_ms, tokens_used, git_branch FROM threads ORDER BY recency_at_ms DESC`. Hide `archived=1` by default.
-2. Fallback or cross-check: walk `sessions/*/*/*/rollout-*.jsonl`, parse the uuid from the filename (last 36 chars before `.jsonl`), read line 1 for `session_meta`. Also scan `archived_sessions/` (TBV).
+2. Fallback or cross-check: walk `sessions/*/*/*/rollout-*.jsonl`, parse the uuid from the filename (last 36 chars before `.jsonl`), read line 1 for `session_meta`. Also scan `archived_sessions/` (flat; confirmed 19 December 2026).
 3. Names: `session_index.jsonl` (`id`, `thread_name`, `updated_at`) or `threads.name`; otherwise fall back to `title`/`first_user_message`.
 4. Read one in order: stream the file line by line, `JSON.parse` each line, keep file order (equal to `ordinal`). Turn grouping: `event_msg.task_started.turn_id` ... `task_complete.turn_id`. Messages: `event_msg.item_completed` (`UserMessage`, `AgentMessage`) is the simplest; the raw model stream is `response_item.message`. Tokens: last `token_count.info.total_token_usage`. Model: `turn_context.model`. Skip or tolerate unknown types.
-5. Tool calls: none in this sample. Expect `response_item` call/output pairs correlated by `call_id` (TBV).
+5. Tool calls: `response_item` `custom_tool_call` / `custom_tool_call_output` pairs, correlated by `call_id` (see above). The shell command is inside the JavaScript `input` of the `exec` tool.
 6. Project linkage: `session_meta.cwd` / `threads.cwd`; `threads.git_*`; optionally `project_id` -> `projects` + `project_roots` (empty here); `config.toml` `[projects."<path>"]` trust.
 7. Fork/sub-agents: `thread_spawn_edges(parent_thread_id, child_thread_id, status)`, `threads.attached_thread_parent_id`, `agent_nickname`, `agent_role`.
 

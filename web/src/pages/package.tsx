@@ -58,9 +58,10 @@ export function PackagePage({ id }: { id: string }) {
   const { manifest } = info.data;
   const agent = agentName(manifest.source.agent);
   const canWrite = status.data?.writes_enabled === true;
-  const profiles = (accounts.data ?? []).filter(
-    (account) => account.kind === "config-dir" && account.agent === manifest.source.agent,
-  );
+  // The agent that wrote the session first: the same agent takes it back as it was, another one as a conversation.
+  const profiles = (accounts.data ?? [])
+    .filter((account) => account.kind === "config-dir" && (account.agent === "claude" || account.agent === "codex"))
+    .sort((a, b) => Number(b.agent === manifest.source.agent) - Number(a.agent === manifest.source.agent));
   const chosenTarget = target === "" ? (profiles[0]?.id ?? "") : target;
   const found = clones.data?.clones ?? [];
   const suggested = found[0]?.path;
@@ -202,7 +203,7 @@ export function PackagePage({ id }: { id: string }) {
             )}
           </Panel>
           <Panel className="flex flex-col gap-3 p-4">
-            <h2 className="text-[15px] font-semibold">Add it to {agent}</h2>
+            <h2 className="text-[15px] font-semibold">Add it to an agent</h2>
             <Field
               label="Your folder for this project"
               value={chosenFolder}
@@ -222,15 +223,13 @@ export function PackagePage({ id }: { id: string }) {
               >
                 {profiles.map((account) => (
                   <option key={account.id} value={account.id}>
-                    {accountTitle(account)}
+                    {agentName(account.agent)}: {accountTitle(account)}
                   </option>
                 ))}
               </select>
             </label>
             {profiles.length === 0 && (
-              <p className="text-quiet">
-                {agent} has no folder on this computer to add it to. A session from another agent comes later.
-              </p>
+              <p className="text-quiet">No Claude Code or Codex folder was found on this computer to add it to.</p>
             )}
             <Button
               variant="primary"

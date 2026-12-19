@@ -1,0 +1,202 @@
+"""Write a session from a package, or from another agent, into Codex as a new rollout (FR-SHR-04, FR-SES-11).
+
+From Codex itself every native record comes back in file order under a new id. From Claude Code the conversation is
+written as plain messages: user and assistant text, with each tool call told as text. Codex's own tool records carry
+`encrypted_content` that only Codex can make, so no call is written as one."""
+
+import json
+import secrets
+import time
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+from tether.domain.transfer import Text, turns_of
+from tether.domain.uir import RawRecord, UIRSession
+
+FORMAT = "codex-jsonl"
+
+
+class CannotImport(ValueError):
+    """There is nothing Codex can be given from this session. The message says why, for a person."""
+
+
+@dataclass(frozen=True)
+class Imported:
+    content: bytes
+    records: int
+    notes: list[str] = field(default_factory=list)
+
+
+def uuid7() -> str:
+    """A UUID version 7: 48 bits of milliseconds, then random bits. Codex names its sessions that way."""
+    millis = int(time.time() * 1000) & ((1 << 48) - 1)
+    rand = int.from_bytes(secrets.token_bytes(10), "big")
+    value = (millis << 80) | (0x7 << 76) | ((rand >> 62) << 64) | (0x2 << 62) | (rand & ((1 << 62) - 1))
+    hexed = f"{value:032x}"
+    return f"{hexed[:8]}-{hexed[8:12]}-{hexed[12:16]}-{hexed[16:20]}-{hexed[20:]}"
+
+
+def rollout_path(root: Path, new_id: str, when: datetime) -> Path:
+    local = when.astimezone()
+    name = f"rollout-{local:%Y-%m-%dT%H-%M-%S}-{new_id}.jsonl"
+    return root / "sessions" / f"{local:%Y}" / f"{local:%m}" / f"{local:%d}" / name
+
+
+def _stamp(when: datetime) -> str:
+    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}Z"
+
+
+def native_records(session: UIRSession) -> list[RawRecord]:
+    found = [m.native for m in session.messages if m.native is not None] + session.passthrough
+    return sorted(
+        (r for r in found if r.format == FORMAT and isinstance(r.data, dict)),
+        key=lambda r: (r.line is None, r.line or 0),
+    )
+
+
+def _rewritten(value: Any, old: str, new: str) -> Any:
+    if isinstance(value, str):
+        return new if value == old else value.replace(old, new)
+    if isinstance(value, dict):
+        return {k: _rewritten(v, old, new) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_rewritten(v, old, new) for v in value]
+    return value
+
+
+CONVERSATION = {
+    "message",
+    "reasoning",
+    "function_call",
+    "function_call_output",
+    "custom_tool_call",
+    "custom_tool_call_output",
+    "local_shell_call",
+    "web_search_call",
+}
+"""The `response_item` kinds that are what was said and done. A package is a file from someone else, so what it can set
+in Codex is limited to these: not the session's policy (`turn_context`: approvals, sandbox, permissions), not its system
+prompt (`base_instructions`), and not developer or system messages, which carry the rules Codex runs under."""
+
+
+EVENT_ITEMS = {"UserMessage", "AgentMessage", "Reasoning", "CommandExecution"}
+
+
+def _item_ok(item: Any) -> bool:
+    """A response item that is conversation: a user or assistant message, or one of the call and reasoning kinds."""
+    if not isinstance(item, dict):
+        return False
+    what = item.get("type")
+    if what == "message":
+        return item.get("role") in ("user", "assistant")
+    return what in CONVERSATION
+
+
+def _kept(data: dict[str, Any]) -> dict[str, Any] | None:
+    """The record as it may be written, or None. A `compacted` record keeps only its summary and the history it
+    replaced, and that history is filtered like the rest: it is where developer messages would hide."""
+    kind, payload = data.get("type"), data.get("payload")
+    if not isinstance(payload, dict):
+        return None
+    if kind == "response_item":
+        return data if _item_ok(payload) else None
+    if kind == "event_msg":
+        item = payload.get("item")
+        ok = payload.get("type") == "item_completed" and isinstance(item, dict) and item.get("type") in EVENT_ITEMS
+        return data if ok else None
+    if kind == "compacted":
+        history = payload.get("replacement_history")
+        clean: dict[str, Any] = {}
+        if isinstance(payload.get("message"), str):
+            clean["message"] = payload["message"]
+        if isinstance(history, list):
+            clean["replacement_history"] = [h for h in history if _item_ok(h)]
+        return {**data, "payload": clean}
+    return None
+
+
+def _meta(source: dict[str, Any], new_id: str, cwd: str, version: str) -> dict[str, Any]:
+    """The session's first record, made here from the local folder and Codex version. Only the time and the model
+    provider are taken from the package."""
+    found = source.get("payload")
+    payload: dict[str, Any] = found if isinstance(found, dict) else {}
+    stamp = payload.get("timestamp") if isinstance(payload.get("timestamp"), str) else _stamp(datetime.now(UTC))
+    return {
+        "ordinal": 0,
+        "timestamp": stamp,
+        "type": "session_meta",
+        "payload": {
+            "id": new_id,
+            "session_id": new_id,
+            "timestamp": stamp,
+            "cwd": cwd,
+            "originator": "codex-tui",
+            "source": "cli",
+            "thread_source": "user",
+            "cli_version": version,
+            "model_provider": payload.get("model_provider")
+            if isinstance(payload.get("model_provider"), str)
+            else "openai",
+        },
+    }
+
+
+def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str) -> Imported:
+    """The rollout text for `session` under `new_id`."""
+    if session.source.agent == "codex":
+        records = native_records(session)
+        if not records:
+            raise CannotImport("The package holds none of the records Codex wrote, so there is nothing to rebuild.")
+        old = session.source.native_id
+        first = next((r.data for r in records if r.data.get("type") == "session_meta"), {})
+        kept = [_rewritten(safe, old, new_id) for r in records if (safe := _kept(r.data)) is not None]
+        lines = [_meta(first, new_id, cwd, version), *kept]
+        for number, line in enumerate(lines):
+            line["ordinal"] = number
+        text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)
+        dropped = len(records) - len(kept) - (1 if first else 0)
+        notes = (
+            [f"{dropped} records that set Codex's rules or system prompt were not taken from the package."]
+            if dropped
+            else []
+        )
+        return Imported(content=text.encode(), records=len(lines), notes=notes)
+    turns, report = turns_of(session, target="codex")
+    if not turns:
+        raise CannotImport("The session has no messages to carry over.")
+    now = datetime.now(UTC)
+    lines = [
+        {
+            "ordinal": 0,
+            "timestamp": _stamp(now),
+            "type": "session_meta",
+            "payload": {
+                "id": new_id,
+                "session_id": new_id,
+                "timestamp": _stamp(now),
+                "cwd": cwd,
+                "originator": "codex-tui",
+                "source": "cli",
+                "thread_source": "user",
+                "cli_version": version,
+                "model_provider": "openai",
+            },
+        }
+    ]
+    for turn in turns:
+        text = "\n\n".join(p.text for p in turn.parts if isinstance(p, Text))
+        if not text:
+            continue
+        kind = "output_text" if turn.role == "assistant" else "input_text"
+        lines.append(
+            {
+                "ordinal": len(lines),
+                "timestamp": _stamp(now),
+                "type": "response_item",
+                "payload": {"type": "message", "role": turn.role, "content": [{"type": kind, "text": text}]},
+            }
+        )
+    out = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)
+    return Imported(content=out.encode(), records=len(lines), notes=report.lines())

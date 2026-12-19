@@ -7,9 +7,12 @@ so signed thinking blocks and records Tether.ai does not read come through as th
 import json
 import re
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
+from tether.domain.transfer import Call, Text, turns_of
 from tether.domain.uir import RawRecord, UIRSession
 
 FORMAT = "claude-jsonl"
@@ -33,6 +36,19 @@ def project_folder_name(cwd: str) -> str:
     return _UNSAFE.sub("-", cwd)
 
 
+# What a package may write into a Claude Code transcript: the conversation and its titles. Attachments (they carry
+# allowed tools, hook output, instructions), `system` records, permission modes and anything else are not taken from a
+# file someone else made, the same way the Codex import writes only conversation records.
+KEPT_TYPES = frozenset({"user", "assistant", "summary", "custom-title", "ai-title", "agent-name", "last-prompt"})
+
+
+def is_conversation(data: dict[str, Any]) -> bool:
+    kind = data.get("type")
+    if kind == "system":
+        return data.get("subtype") == "compact_boundary"  # the line that says where a compaction happened
+    return kind in KEPT_TYPES
+
+
 def native_records(session: UIRSession) -> list[RawRecord]:
     """Every Claude record the package kept, in the order they were in the file."""
     found = [m.native for m in session.messages if m.native is not None]
@@ -41,20 +57,41 @@ def native_records(session: UIRSession) -> list[RawRecord]:
     return sorted(records, key=lambda r: (r.line is None, r.line or 0))
 
 
-def rebuild(session: UIRSession, new_id: str, title: str | None) -> Imported:
-    """The transcript text for `session` under `new_id`. Raises `CannotImport` when the package came from another
-    agent or holds no Claude records."""
+def rebuild(
+    session: UIRSession, new_id: str, title: str | None, *, cwd: str = "", version: str = "2.1.339"
+) -> Imported:
+    """The transcript text for `session` under `new_id`. From Claude Code itself every native record comes back in file
+    order; from another agent the conversation is written as new records (FR-SES-11). Raises `CannotImport` when there
+    is nothing to write."""
     if session.source.agent != "claude":
-        raise CannotImport("This session was written by another agent; adding it to Claude Code comes later.")
+        return from_other_agent(session, new_id, title, cwd=cwd or session.cwd or "", version=version)
     records = native_records(session)
     if not records:
         raise CannotImport("The package holds none of the records Claude Code wrote, so there is nothing to rebuild.")
+    data = [r.data for r in records]
+    dropped = {str(d["uuid"]) for d in data if isinstance(d.get("uuid"), str) and not is_conversation(d)}
+    parent_of = {str(d["uuid"]): d.get("parentUuid") for d in data if isinstance(d.get("uuid"), str)}
+
+    def nearestis_conversation(uuid: object) -> object:
+        seen: set[object] = set()
+        while uuid in dropped and uuid not in seen:
+            seen.add(uuid)
+            uuid = parent_of.get(uuid)
+        return uuid
+
     lines: list[dict[str, Any]] = []
-    for record in records:
-        data = dict(record.data)
-        if "sessionId" in data:
-            data["sessionId"] = new_id
-        lines.append(data)
+    for original in data:
+        if not is_conversation(original):
+            continue
+        line = {k: v for k, v in original.items() if k != "permissionMode"}
+        if "sessionId" in line:
+            line["sessionId"] = new_id
+        for key in ("parentUuid", "logicalParentUuid"):
+            if line.get(key) in dropped:
+                line[key] = nearestis_conversation(line[key])
+        lines.append(line)
+    if not lines:
+        raise CannotImport("The package holds no conversation Claude Code wrote, so there is nothing to rebuild.")
     if title:
         lines.append({"type": "custom-title", "customTitle": title, "sessionId": new_id})
     text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)
@@ -63,3 +100,67 @@ def rebuild(session: UIRSession, new_id: str, title: str | None) -> Imported:
 
 def transcript_path(root: Path, cwd: str, new_id: str) -> Path:
     return root / "projects" / project_folder_name(cwd) / f"{new_id}.jsonl"
+
+
+def _stamp(index: int, given: str | None, base: datetime) -> str:
+    when = datetime.fromisoformat(given) if given else base + timedelta(seconds=index)
+    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}Z"
+
+
+def from_other_agent(session: UIRSession, new_id: str, title: str | None, *, cwd: str, version: str) -> Imported:
+    """Claude Code records for a conversation another agent had: user and assistant records in one chain. A shell call
+    Claude Code can run again stays a `Bash` call with its result; everything else is told as text (domain/transfer)."""
+    turns, report = turns_of(session, target="claude")
+    if not turns:
+        raise CannotImport("The session has no messages to carry over.")
+    base = session.created_at
+    lines: list[dict[str, Any]] = []
+    parent: str | None = None
+    for index, turn in enumerate(turns):
+        uuid = str(uuid4())
+        blocks: list[dict[str, Any]] = []
+        for part in turn.parts:
+            if isinstance(part, Text):
+                blocks.append({"type": "text", "text": part.text})
+            elif isinstance(part, Call):
+                blocks.append({"type": "tool_use", "id": part.call_id, "name": part.name, "input": part.input})
+            else:
+                blocks.append(
+                    {
+                        "type": "tool_result",
+                        "tool_use_id": part.call_id,
+                        "content": part.text,
+                        "is_error": part.is_error,
+                    }
+                )
+        record: dict[str, Any] = {
+            "parentUuid": parent,
+            "isSidechain": False,
+            "userType": "external",
+            "cwd": cwd,
+            "sessionId": new_id,
+            "version": version,
+            "type": turn.role,
+            "uuid": uuid,
+            "timestamp": _stamp(index, turn.timestamp, base),
+        }
+        if turn.role == "user":
+            only_text = len(blocks) == 1 and blocks[0]["type"] == "text"
+            record["message"] = {"role": "user", "content": blocks[0]["text"] if only_text else blocks}
+        else:
+            record["message"] = {
+                "id": f"msg_{uuid4().hex[:24]}",
+                "type": "message",
+                "role": "assistant",
+                "model": "<synthetic>",
+                "content": blocks,
+                "stop_reason": "tool_use" if any(b["type"] == "tool_use" for b in blocks) else "end_turn",
+                "stop_sequence": None,
+                "usage": {"input_tokens": 0, "output_tokens": 0},
+            }
+        lines.append(record)
+        parent = uuid
+    if title:
+        lines.append({"type": "custom-title", "customTitle": title, "sessionId": new_id})
+    text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)
+    return Imported(content=text.encode(), records=len(lines), notes=report.lines())

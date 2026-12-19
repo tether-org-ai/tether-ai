@@ -1,0 +1,220 @@
+"""Send a session from Claude Code to Codex and back (FR-SES-11, AC-8 on the fixtures)."""
+
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from tests.api.conftest import Api, signed_in_api
+from tests.engine.test_snapshot import tree
+from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
+from tether.adapters.codex.adapter import Adapter as CodexAdapter
+from tether.adapters.registry import LoadedAdapter, Registry
+from tether.domain.uir import TextBlock, ThinkingBlock, ToolCallBlock, ToolResultBlock
+from tether.domain.uir_rules import active_path
+
+pytestmark = pytest.mark.usefixtures("gate_open")
+
+CLAUDE_SESSIONS = (
+    "dd7f4159-a88b-4efd-aa97-b13ae13160f9",
+    "d7afa19a-b296-4261-aa15-53e5ff43b65e",
+    "2cd4a07e-aabd-4749-a76c-ff895fd69b29",
+)
+CODEX_SESSION = "df788154-dfb4-4390-ada7-a1908d86f60e"
+
+
+@pytest.fixture
+def both(fixture_home: Callable[..., Path], tmp_path: Path) -> Iterator[Api]:
+    home = fixture_home("claude/2.1.339", "codex/0.177.4")
+    claude, codex = ClaudeAdapter(home=home, env={}, platform="linux"), CodexAdapter(home=home, env={})
+    registry = Registry(
+        adapters={
+            "claude": LoadedAdapter("claude", claude, set(claude.capabilities)),
+            "codex": LoadedAdapter("codex", codex, set(codex.capabilities)),
+        }
+    )
+    with signed_in_api(registry, tmp_path, home) as api:
+        api.services.settings.enable_writes = True
+        yield api
+
+
+def wait(api: Api, response: Any) -> dict[str, Any]:
+    assert response.status_code == 202, response.text
+    job = api.services.jobs.wait(response.json()["job_id"], timeout=60)
+    assert job is not None
+    return api.client.get(f"/api/jobs/{job.id}").json()  # type: ignore[no-any-return]
+
+
+def key_of(api: Api, native_id: str) -> str:
+    with api.services.index() as conn:
+        return str(conn.execute("SELECT key FROM sessions WHERE native_id = ?", (native_id,)).fetchone()[0])
+
+
+def profile_of(api: Api, agent: str) -> str:
+    with api.services.index() as conn:
+        row = conn.execute("SELECT id FROM profiles WHERE agent = ? AND kind = 'config-dir'", (agent,)).fetchone()
+    return str(row[0])
+
+
+def spoken(api: Api, key: str) -> list[tuple[str, str]]:
+    """What was said on the active path, as (role, text): the part of a session that has to survive a transfer."""
+    with api.services.index() as conn:
+        from tether.index.repo import Repo
+
+        meta = Repo(conn).get_session(key)
+    assert meta is not None
+    session = api.services.reader.read(meta)
+    said: list[tuple[str, str]] = []
+    for message in active_path(session):
+        text = "\n".join(b.text for b in message.blocks if isinstance(b, TextBlock) and b.text.strip())
+        if text and message.role in ("user", "assistant"):
+            said.append((message.role, text))
+    return said
+
+
+def new_sessions(api: Api, before: set[str]) -> list[str]:
+    api.client.get("/api/sessions")
+    with api.services.index() as conn:
+        return [str(r[0]) for r in conn.execute("SELECT key FROM sessions") if r[0] not in before]
+
+
+def all_keys(api: Api) -> set[str]:
+    with api.services.index() as conn:
+        return {str(r[0]) for r in conn.execute("SELECT key FROM sessions")}
+
+
+@pytest.mark.parametrize("native_id", CLAUDE_SESSIONS)
+def test_a_claude_session_sent_to_codex_keeps_what_was_said_and_undo_removes_it(both: Api, native_id: str) -> None:
+    api = both
+    key = key_of(api, native_id)
+    before_keys, before = all_keys(api), tree(api.home)
+    said = spoken(api, key)
+
+    plan = api.client.post("/api/plans/transfer", json={"session": key, "target": profile_of(api, "codex")})
+
+    assert plan.status_code == 200, plan.text
+    assert tree(api.home) == before
+    assert any("is not changed" in w for w in plan.json()["warnings"])
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+    (new,) = new_sessions(api, before_keys)
+    assert new != key
+    got = spoken(api, new)
+    assert [t for _, t in said if t in {x for _, x in got}], "some text came across unchanged"
+    assert {r for r, _ in got} <= {"user", "assistant"}
+    (operation,) = api.client.get("/api/operations").json()["operations"]
+    assert wait(api, api.client.post(f"/api/operations/{operation['id']}/undo", json={}))["status"] == "done"
+    assert tree(api.home) == before
+
+
+def test_thinking_is_reported_as_left_out_and_tool_calls_are_told_as_text(both: Api) -> None:
+    api = both
+    key = key_of(api, CLAUDE_SESSIONS[0])
+    with api.services.index() as conn:
+        from tether.index.repo import Repo
+
+        meta = Repo(conn).get_session(key)
+    assert meta is not None
+    blocks = [b for m in active_path(api.services.reader.read(meta)) for b in m.blocks]
+    thinking = sum(isinstance(b, ThinkingBlock) for b in blocks)
+    calls = sum(isinstance(b, ToolCallBlock) for b in blocks)
+
+    plan = api.client.post("/api/plans/transfer", json={"session": key, "target": profile_of(api, "codex")}).json()
+
+    warnings = " ".join(plan["warnings"])
+    assert (f"{thinking} thinking blocks left out" in warnings) == (thinking > 0)
+    assert (f"{calls} tool calls told as text" in warnings) == (calls > 0)
+
+
+def test_a_codex_session_sent_to_claude_code_is_a_transcript_claude_code_reads_back(both: Api) -> None:
+    api = both
+    key = key_of(api, CODEX_SESSION)
+    before_keys = all_keys(api)
+    said = spoken(api, key)
+
+    plan = api.client.post("/api/plans/transfer", json={"session": key, "target": profile_of(api, "claude")})
+
+    assert plan.status_code == 200, plan.text
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+    (new,) = new_sessions(api, before_keys)
+    assert [t for _, t in spoken(api, new)] == [t for _, t in said]
+    assert [r for r, _ in spoken(api, new)] == [r for r, _ in said]
+
+
+def test_a_session_cannot_be_sent_to_its_own_agent(both: Api) -> None:
+    refused = both.client.post(
+        "/api/plans/transfer", json={"session": key_of(both, CODEX_SESSION), "target": profile_of(both, "codex")}
+    )
+
+    assert (refused.status_code, refused.json()["code"]) == (422, "UNSUPPORTED")
+    assert "fork" in refused.json()["detail"]
+
+
+def test_a_shared_codex_session_can_be_added_to_claude_code(both: Api) -> None:
+    from datetime import UTC, datetime
+
+    from tether.index.repo import Repo
+    from tether.services.sharing import build_package
+
+    api = both
+    with api.services.index() as conn:
+        meta = Repo(conn).get_session(key_of(api, CODEX_SESSION))
+    assert meta is not None
+    session = api.services.reader.read(meta)
+    package = api.client.post(
+        "/api/packages",
+        content=build_package(session, shared_by="Dana", now=datetime(2026, 12, 18, tzinfo=UTC)).content,
+    ).json()["manifest"]["package_id"]
+
+    plan = api.client.post(
+        "/api/plans/import", json={"package": package, "target": profile_of(api, "claude"), "cwd": "/work/here"}
+    )
+
+    assert plan.status_code == 200, plan.text
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+    shared = api.client.get("/api/sessions", params={"shared": True}).json()["items"]
+    assert [(i["agent"], i["shared_by"]) for i in shared] == [("claude", "Dana")]
+
+
+def test_a_codex_shell_call_becomes_a_bash_call_and_other_calls_become_text() -> None:
+    from datetime import UTC, datetime
+
+    from tether.domain.transfer import Call, Result, Text, turns_of
+    from tether.domain.uir import UIRMessage, UIRSession, UIRSource
+
+    now = datetime(2026, 12, 19, tzinfo=UTC)
+    script = 'const r = await tools.exec_command({cmd:"python3 hello.py",workdir:"/w"});\ntext(r.output);\n'
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="codex", native_id="n"),
+        created_at=now,
+        updated_at=now,
+        messages=[
+            UIRMessage(id="1", role="user", blocks=[TextBlock(text="run it")]),
+            UIRMessage(
+                id="2",
+                parent_id="1",
+                role="assistant",
+                blocks=[
+                    ToolCallBlock(call_id="c1", name="exec", input={"input": script}),
+                    ToolCallBlock(call_id="c2", name="update_plan", input={"plan": ["a"]}),
+                ],
+            ),
+            UIRMessage(
+                id="3",
+                parent_id="2",
+                role="tool",
+                blocks=[ToolResultBlock(call_id="c1", output="bye\n"), ToolResultBlock(call_id="c2", output="ok")],
+            ),
+        ],
+    )
+
+    turns, report = turns_of(session, target="claude")
+
+    parts = [p for t in turns for p in t.parts]
+    assert Call("c1", "Bash", {"command": "python3 hello.py", "description": "Run a shell command"}) in parts
+    assert Result("c1", "bye\n") in parts
+    assert any(isinstance(p, Text) and "update_plan" in p.text for p in parts)
+    assert (report.calls_kept, report.calls_as_text) == (1, 1)
+    to_codex, _ = turns_of(session, target="codex")
+    assert not [p for t in to_codex for p in t.parts if isinstance(p, (Call, Result))]
