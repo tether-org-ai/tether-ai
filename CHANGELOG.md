@@ -1,5 +1,63 @@
 # Changelog
 
+## [0.2.0](https://github.com/tether-org-ai/tether-ai/compare/v0.1.2...v0.2.0) (2026-12-19)
+
+
+### Features
+
+* **accounts:** move or copy a Desktop session to another account ([09d608a](https://github.com/tether-org-ai/tether-ai/commit/09d608a9d81e7214f25800af852a2beadb5dc0ca))
+* **adapters:** say why Claude or Codex is in use, from the host or a container ([ddd6cce](https://github.com/tether-org-ai/tether-ai/commit/ddd6cce8c64460d40db04b76b67abc6daab16ca4))
+* **api:** preview, apply and undo a plan over HTTP, with the writes gate ([e161900](https://github.com/tether-org-ai/tether-ai/commit/e161900afd5e7a932ba19b1487971166ec99c9b7))
+* **cli:** add history and undo, and the plan prompt every write command shares ([1f543cc](https://github.com/tether-org-ai/tether-ai/commit/1f543ccc7dc886296e0d2b5a30b178972e4eb9c9))
+* **cli:** add tether mcp copy, delete, enable, disable and edit ([0b7ac4a](https://github.com/tether-org-ai/tether-ai/commit/0b7ac4a09e0cbd049df317f4b3e5e69f68692f8b))
+* **docker:** make the data folder for the user, so there is no mkdir step ([fd48431](https://github.com/tether-org-ai/tether-ai/commit/fd484314680e245a22cce46c8b54bcc3ede2b7b9))
+* **domain:** add write plans and operations ([87ccd3d](https://github.com/tether-org-ai/tether-ai/commit/87ccd3d127ed097109efd156c8b4ea57fe81b932))
+* **engine:** add snapshots that restore what a write changed ([099e8a4](https://github.com/tether-org-ai/tether-ai/commit/099e8a4c1d82887176767092ed9ddcb7776e473d))
+* **engine:** add the executor and the lock that keeps two writers apart ([e3f4b48](https://github.com/tether-org-ai/tether-ai/commit/e3f4b48351908836b84b842b5736df7317447845))
+* **engine:** add the guards that stop a plan before it touches anything ([578eb52](https://github.com/tether-org-ai/tether-ai/commit/578eb527a5c5cfda89c3a1e8ac43655242330340))
+* **engine:** add the journal of changes ([c43bfec](https://github.com/tether-org-ai/tether-ai/commit/c43bfecab1e925edcf7370a5074328e2d77f07bc))
+* **engine:** add the TETHER_FAULT hook and the crash-at-every-point suite ([33ebf0e](https://github.com/tether-org-ai/tether-ai/commit/33ebf0e525c528acadaef1ff2fe993e6b65d38d2))
+* **engine:** apply a plan, verify it, roll back on failure, recover after a crash ([f9172f6](https://github.com/tether-org-ai/tether-ai/commit/f9172f6947a11707f0421681aacfe2f355199a76))
+* **engine:** keep snapshots for 30 days or 2 GB, and add tether gc ([deb0ff3](https://github.com/tether-org-ai/tether-ai/commit/deb0ff32c248465a2f240f513c5b9bacd82c1d03))
+* **engine:** undo an operation from its snapshot, naming files changed since ([95cac54](https://github.com/tether-org-ai/tether-ai/commit/95cac54da8ea459bbbe998efb41e6d88a9b5f41a))
+* **mcp:** edit, copy, delete and switch off MCP servers with a masked preview ([64512d3](https://github.com/tether-org-ai/tether-ai/commit/64512d3071367f521ab2ac1281b7a514cc629a1a))
+* **sdk:** add surgical JSON and TOML writers that leave every other byte alone ([7c811a1](https://github.com/tether-org-ai/tether-ai/commit/7c811a1f253b0999f644fc043f7a99facc446cf1))
+* **sessions:** delete a session to the trash and restore it, for Claude and Codex ([f8ed830](https://github.com/tether-org-ai/tether-ai/commit/f8ed830a39045031412d8a46dcb12c3ae8456c9a))
+* **sessions:** edit the words of a message, from the API, the CLI and the viewer ([9740e6a](https://github.com/tether-org-ai/tether-ai/commit/9740e6a774e304785553979fd5f6d6283cf4ec68))
+* **sessions:** fork a session, with messages removed or outputs shortened ([cf8c04f](https://github.com/tether-org-ai/tether-ai/commit/cf8c04f90307774672aa72982875388c979caf67))
+* **sessions:** rename a session for Claude and Codex, and ignore our own fresh writes ([87da424](https://github.com/tether-org-ai/tether-ai/commit/87da424492af993fc95717a35896f5b968b101d5))
+* **sessions:** rename a session in the Desktop pointer too, so Desktop lists the new title ([6b19592](https://github.com/tether-org-ai/tether-ai/commit/6b1959253b0d32fab70c26a4089f5b0a45ce8cfb))
+* **sharing:** add a shared session to an agent, remember who shared it, and filter on it ([b3c830d](https://github.com/tether-org-ai/tether-ai/commit/b3c830d60fdcd5d2f0b94e8e0d4976dc1c5cf62e))
+* **sharing:** drop a file to open it, export an opened package, and clear old packages with gc ([7b79e8d](https://github.com/tether-org-ai/tether-ai/commit/7b79e8d1c7f521bea659688c5aea83faf8e15a83))
+* **sharing:** find the local clone of a shared repository and rewrite the sharer's paths to it ([9f281e4](https://github.com/tether-org-ai/tether-ai/commit/9f281e4fce2a65073aac3d2b545ac0fee157322f))
+* **sharing:** open a .tether package after checking the archive, and read it before adding it ([3984e0f](https://github.com/tether-org-ai/tether-ai/commit/3984e0f5dabbf60854ec212d680e450c82a4c3e9))
+* **sharing:** open a .tether package after checking the archive, and read it before adding it ([45c51b3](https://github.com/tether-org-ai/tether-ai/commit/45c51b36e3cb1d74f745fa40d272d52b4d6ab800))
+* **sharing:** share dialog, package screen, Shared by label and filter, and AC-13 on the fixtures ([858b67b](https://github.com/tether-org-ai/tether-ai/commit/858b67b458104778b10764765d073f9be1bfe8b1))
+* **sharing:** write a session to a .tether package with a repository check and a secret check ([94a6bd1](https://github.com/tether-org-ai/tether-ai/commit/94a6bd1846064aae812c4a843064e45b2d667b98))
+* **skills:** copy a skill as a folder or a link, name what the target ignores, and delete ([ba9ebb2](https://github.com/tether-org-ai/tether-ai/commit/ba9ebb2c7ce19063cccf15013ce8b9f5bd4d618e))
+* **transfer:** send a session between Claude Code and Codex ([6c7b112](https://github.com/tether-org-ai/tether-ai/commit/6c7b112a1cac7276a34ba610425c2670230ab0cb))
+* **transfer:** send a session between Claude Code and Codex, with a report of what was left out ([be20025](https://github.com/tether-org-ai/tether-ai/commit/be20025dd2d65a50d90e71f421eb16057923ef9c))
+* **web:** delete a session from its page, with an undo toast, and restore from History ([456542c](https://github.com/tether-org-ai/tether-ai/commit/456542c02f274261ab3efc73f09038e796928fa1))
+* **web:** edit, copy, switch off and delete an MCP server from its page ([b50f0f4](https://github.com/tether-org-ai/tether-ai/commit/b50f0f404c6b5a94448c21d50afca288c389c074))
+* **web:** pick the messages and tool outputs a fork leaves out, from the viewer ([8c4718a](https://github.com/tether-org-ai/tether-ai/commit/8c4718ab3fc7a8830b64f996e46479d7a9840329))
+* **web:** rename a session from its page, and tether rename in the CLI ([0a3f7d0](https://github.com/tether-org-ai/tether-ai/commit/0a3f7d0dc529a19c7a320105ad637834b1297682))
+* **web:** show plans before they apply, list the history, and undo from it ([871d9f2](https://github.com/tether-org-ai/tether-ai/commit/871d9f2b26208d324c1d018249ce15373fc1be50))
+
+
+### Bug fixes
+
+* **engine:** keep SQL parameters and preview diffs out of the journal ([6ec9d88](https://github.com/tether-org-ai/tether-ai/commit/6ec9d88d5d89fde5476de956999f897085c77ddc))
+* **sharing:** do not take a UUID or trace id for a secret, which cut a shared session in pieces ([823daeb](https://github.com/tether-org-ai/tether-ai/commit/823daeb6c58f66a8f8f416fab4fe4ed71d6a06a1))
+* **sharing:** do not take policy, system prompt or permission mode from a package ([fb3c81b](https://github.com/tether-org-ai/tether-ai/commit/fb3c81b5cdf94be275753b8ea8336b0004839db2))
+* **sharing:** embed only real pictures, and look for secrets in the agent's own records too ([4f0d6a7](https://github.com/tether-org-ai/tether-ai/commit/4f0d6a7c1a0ececc65a232ef26edd753b289cec3))
+* **sharing:** filter the history inside a compacted record and the event items too ([0e3d107](https://github.com/tether-org-ai/tether-ai/commit/0e3d107b7f0fa354a8a68ccec57ec79d9460a030))
+* **sharing:** never run a program a repository's config names, and quote the git commands shown ([470f291](https://github.com/tether-org-ai/tether-ai/commit/470f2910e13847ac059ce48d09b165fa74ced70d))
+* **sharing:** read a Codex package back, and hide a secret with or without its closing bracket ([07f91c3](https://github.com/tether-org-ai/tether-ai/commit/07f91c331570d9b954c17b48c77f1e4e480ad221))
+* **sharing:** show a package's text on the terminal as visible escapes, and describe the upload ([5dc8fbc](https://github.com/tether-org-ai/tether-ai/commit/5dc8fbc7756a392d49b3f40febe742d28404792e))
+* **sharing:** skip only known id prefixes and plain names when hiding secrets ([f4afcbb](https://github.com/tether-org-ai/tether-ai/commit/f4afcbbd7ebe93ee29292ffdc18e8bca7fdeb6d6))
+* **sharing:** skip only the ids and names agents write, and still find a secret dressed as one ([76b89f1](https://github.com/tether-org-ai/tether-ai/commit/76b89f14a5694b1d464c815feca4e2666b511ee6))
+* **sharing:** write only the conversation from a Claude package, and keep the chain linked ([cf053ea](https://github.com/tether-org-ai/tether-ai/commit/cf053eaab366e8116f6d39e30d07180a084bf2d7))
+
 ## [0.1.2](https://github.com/tether-org-ai/tether-ai/compare/v0.1.1...v0.1.2) (2026-12-18)
 
 
