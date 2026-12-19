@@ -43,11 +43,11 @@ export function Dialog({
             setOpener(null);
           }}
           className={cn(
-            "fixed top-1/2 left-1/2 w-[min(32rem,92vw)] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-dialog border border-line bg-surface",
+            "fixed top-1/2 left-1/2 flex max-h-[calc(100dvh-2rem)] w-[min(32rem,92vw)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-dialog border border-line bg-surface",
             className,
           )}
         >
-          <div className={cn("px-6 pt-6", flush && "px-0 pt-0")}>
+          <div className={cn("shrink-0 px-6 pt-6", flush && "px-0 pt-0")}>
             <Primitive.Title className={cn("font-display text-title font-semibold", flush && "sr-only")}>
               {title}
             </Primitive.Title>
@@ -55,9 +55,9 @@ export function Dialog({
               <Primitive.Description className="mt-1 text-body text-quiet">{description}</Primitive.Description>
             )}
           </div>
-          <div className={cn("px-6 pt-4 pb-6", flush && "p-0")}>{children}</div>
+          <div className={cn("min-h-0 flex-1 overflow-y-auto px-6 pt-4 pb-6", flush && "p-0")}>{children}</div>
           {footer === undefined ? null : (
-            <div data-dialog-footer className="flex justify-end gap-2 border-t border-line bg-hover px-6 py-4">
+            <div data-dialog-footer className="flex shrink-0 justify-end gap-2 border-t border-line bg-hover px-6 py-4">
               {footer}
             </div>
           )}
