@@ -66,6 +66,61 @@ def _rewritten(value: Any, old: str, new: str) -> Any:
     return value
 
 
+CONVERSATION = {
+    "message",
+    "reasoning",
+    "function_call",
+    "function_call_output",
+    "custom_tool_call",
+    "custom_tool_call_output",
+    "local_shell_call",
+    "web_search_call",
+}
+"""The `response_item` kinds that are what was said and done. A package is a file from someone else, so what it can set
+in Codex is limited to these: not the session's policy (`turn_context`: approvals, sandbox, permissions), not its system
+prompt (`base_instructions`), and not developer or system messages, which carry the rules Codex runs under."""
+
+
+def _kept(data: dict[str, Any]) -> bool:
+    kind, payload = data.get("type"), data.get("payload")
+    if not isinstance(payload, dict):
+        return False
+    if kind == "response_item":
+        what = payload.get("type")
+        if what == "message":
+            return payload.get("role") in ("user", "assistant")
+        return what in CONVERSATION
+    if kind == "event_msg":
+        return payload.get("type") == "item_completed"
+    return kind == "compacted"
+
+
+def _meta(source: dict[str, Any], new_id: str, cwd: str, version: str) -> dict[str, Any]:
+    """The session's first record, made here from the local folder and Codex version. Only the time and the model
+    provider are taken from the package."""
+    found = source.get("payload")
+    payload: dict[str, Any] = found if isinstance(found, dict) else {}
+    stamp = payload.get("timestamp") if isinstance(payload.get("timestamp"), str) else _stamp(datetime.now(UTC))
+    return {
+        "ordinal": 0,
+        "timestamp": stamp,
+        "type": "session_meta",
+        "payload": {
+            "id": new_id,
+            "session_id": new_id,
+            "timestamp": stamp,
+            "cwd": cwd,
+            "originator": "codex-tui",
+            "source": "cli",
+            "thread_source": "user",
+            "cli_version": version,
+            "model_provider": payload.get("model_provider")
+            if isinstance(payload.get("model_provider"), str)
+            else "openai",
+        },
+    }
+
+
 def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str) -> Imported:
     """The rollout text for `session` under `new_id`."""
     if session.source.agent == "codex":
@@ -73,9 +128,19 @@ def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str) -> Impo
         if not records:
             raise CannotImport("The package holds none of the records Codex wrote, so there is nothing to rebuild.")
         old = session.source.native_id
-        lines = [_rewritten(dict(r.data), old, new_id) for r in records]
+        first = next((r.data for r in records if r.data.get("type") == "session_meta"), {})
+        kept = [_rewritten(dict(r.data), old, new_id) for r in records if _kept(r.data)]
+        lines = [_meta(first, new_id, cwd, version), *kept]
+        for number, line in enumerate(lines):
+            line["ordinal"] = number
         text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)
-        return Imported(content=text.encode(), records=len(lines))
+        dropped = len(records) - len(kept) - (1 if first else 0)
+        notes = (
+            [f"{dropped} records that set Codex's rules or system prompt were not taken from the package."]
+            if dropped
+            else []
+        )
+        return Imported(content=text.encode(), records=len(lines), notes=notes)
     turns, report = turns_of(session, target="codex")
     if not turns:
         raise CannotImport("The session has no messages to carry over.")

@@ -57,7 +57,9 @@ def rebuild(
         raise CannotImport("The package holds none of the records Claude Code wrote, so there is nothing to rebuild.")
     lines: list[dict[str, Any]] = []
     for record in records:
-        data = dict(record.data)
+        if record.data.get("type") == "permission-mode":
+            continue  # how the sharer ran Claude Code (even "bypass permissions") is not something a file can set here
+        data = {k: v for k, v in record.data.items() if k != "permissionMode"}
         if "sessionId" in data:
             data["sessionId"] = new_id
         lines.append(data)
