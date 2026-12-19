@@ -144,3 +144,36 @@ def test_the_listing_counts_the_same_messages_as_the_reader(tmp_path: Path) -> N
     assert scan.messages == len(read(rollout).messages) == 4
     assert scan.first_prompt == "first prompt"
     assert scan.models == ["m1"]
+
+
+def test_a_desktop_shell_call_as_codex_0_178_writes_it(tmp_path: Path) -> None:
+    """Task 10.1.2: the shell is a `custom_tool_call` named `exec` with a JavaScript `input`, and its output is a list
+    of `input_text` parts (docs/formats/codex.md, 19 December 2026)."""
+    script = 'const r = await tools.exec_command({cmd:"python3 hello.py",workdir:"/work/app"});\ntext(r.output);\n'
+    rollout = Rollout(tmp_path, originator="Codex Desktop", source="vscode", cli_version="0.178.0-alpha.5").user(
+        "run it"
+    )
+    rollout.item(
+        "custom_tool_call", call_id="call_1", name="exec", input=script, status="completed", encrypted_content="gAAA"
+    )
+    rollout.item(
+        "custom_tool_call_output",
+        call_id="call_1",
+        output=[
+            {"type": "input_text", "text": "Script completed\nWall time 0.4 seconds\nOutput:\n"},
+            {"type": "input_text", "text": "bye\n"},
+        ],
+    )
+
+    session = read(rollout)
+
+    assert [m.role for m in session.messages] == ["user", "assistant", "tool"]
+    assert session.messages[1].blocks == [ToolCallBlock(call_id="call_1", name="exec", input={"input": script})]
+    (result,) = session.messages[2].blocks
+    assert isinstance(result, ToolResultBlock)
+    assert result.call_id == "call_1"
+    assert [b.text for b in result.output if isinstance(b, TextBlock)] == [
+        "Script completed\nWall time 0.4 seconds\nOutput:\n",
+        "bye\n",
+    ]
+    assert problems(session) == []

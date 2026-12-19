@@ -47,8 +47,8 @@ On 17 December the maintainer's Codex folder already held sessions from the desk
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 10.1.1 | [ ] 🧑 In `~/tether-sandbox`, run prompts A, B and C of [test-sessions.md](formats/test-sessions.md) in the ChatGPT desktop app (Codex mode) and B in the CLI; archive one | 🧑 | "sessions are ready" |
-| 10.1.2 | [ ] Re-inspect and update the report: tool call and result records, `originator` and `source` values, reasoning, aborted turns, archive, compaction | 🤖 | no open item left that blocks reading |
+| 10.1.1 | [x] 🧑 In `~/tether-sandbox`, run prompts A, B and C of [test-sessions.md](formats/test-sessions.md) in the ChatGPT desktop app (Codex mode) and B in the CLI; archive one | 🧑 | "sessions are ready" |
+| 10.1.2 | [x] Re-inspect and update the report: tool call and result records, `originator` and `source` values, reasoning, archive (done 19 December: `docs/formats/codex.md`). Aborted turns and compaction were not in the sessions and stay open, but do not block reading | 🤖 | no open item left that blocks reading |
 | 10.1.3 | [x] Scrubbed Codex fixture home, from sandbox sessions only; `base_instructions` and `world_state` text never kept | 🤖 | the leftover check passes |
 
 ### Phase 10.2 · Codex adapter (`tether.adapters.codex`)
@@ -166,7 +166,7 @@ Needs the tool call records of 10.1.
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 16.0 | [ ] Run the sandbox sessions with tool calls (10.1.1) and update the format report (10.1.2) | 🧑 | `formats/codex.md` has no `TBV` left for tool calls |
+| 16.0 | [x] Run the sandbox sessions with tool calls (10.1.1) and update the format report (10.1.2) | 🧑 | `formats/codex.md` has no `TBV` left for tool calls |
 | 16.1.1 | [ ] The normaliser: UIR to a neutral form with paired tool calls | 🤖 | round trip tests on the fixtures |
 | 16.1.2 | [ ] The tool maps between Claude Code and Codex | 🤖 | each mapped tool has a test |
 | 16.1.3 | [ ] The list of what was dropped (FR-SES-11) | 🤖 | the report names every dropped item |
