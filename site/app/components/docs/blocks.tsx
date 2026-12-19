@@ -31,11 +31,11 @@ export function collectSections(children: React.ReactNode): SectionEntry[] {
   });
 }
 
-export const Code = ({ children }: { children: React.ReactNode }) => <code>{children}</code>;
+export const Code = ({ children }: { children: React.ReactNode }) => <code dir="ltr">{children}</code>;
 
-export const Kbd = ({ children }: { children: React.ReactNode }) => <kbd>{children}</kbd>;
+export const Kbd = ({ children }: { children: React.ReactNode }) => <kbd dir="ltr">{children}</kbd>;
 
-export const Path = ({ children }: { children: React.ReactNode }) => <code className="path">{children}</code>;
+export const Path = ({ children }: { children: React.ReactNode }) => <code dir="ltr" className="path">{children}</code>;
 
 /** Numbered steps, only where the order matters. */
 export const Steps = ({ children }: { children: React.ReactNode }) => <ol>{children}</ol>;

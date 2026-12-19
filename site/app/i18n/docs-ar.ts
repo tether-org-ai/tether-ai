@@ -38,12 +38,12 @@ export const DOCS_AR: Record<string, PageText> = {
     description: "أرسل محادثة إلى وكيل أو حساب آخر، كاملة أو في ملخص تسليم قصير، وتابعها هناك.",
   },
   "prune-and-fork": {
-    title: "التقليم والنسخ",
+    title: "التقليم والتفريع",
     description: "احذف مخرجات الأدوات الطويلة من محادثة واحفظ نسخة نظيفة، وتبقى الأصلية كما كانت.",
   },
   "share-sessions": {
     title: "شارك محادثة",
-    description: "سلّم محادثة لزميل في ملف .tether واحد مع إخفاء الأسرار، وافتح ما يصلك من ملفات.",
+    description: "سلّم محادثة لزميل في ملف ⁦.tether⁩ واحد مع إخفاء الأسرار، وافتح ما يصلك من ملفات.",
   },
   skills: {
     title: "المهارات",
@@ -104,10 +104,10 @@ export const DOCS_AR: Record<string, PageText> = {
   },
   "data-folder": {
     title: "مجلد البيانات",
-    description: "ما يحتفظ به Tether.ai في ~/.tether، وما يمكن حذفه بأمان، وكيف تنسخه احتياطيًا.",
+    description: "ما يحتفظ به Tether.ai في ⁦~/.tether⁩، وما يمكن حذفه بأمان، وكيف تنسخه احتياطيًا.",
   },
   "tether-file": {
-    title: "صيغة .tether",
+    title: "صيغة ⁦.tether⁩",
     description: "ما داخل حزمة المحادثة المشاركة: بيانها والمحادثة والصور والفحوص عند الفتح.",
   },
   uir: {

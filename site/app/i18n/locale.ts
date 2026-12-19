@@ -4,7 +4,42 @@
 export type Locale = "en" | "ar";
 export const LOCALES: readonly Locale[] = ["en", "ar"];
 /** The documentation pages that have an Arabic twin: each is in docs-ar.ts and has its page file under routes/docs-ar/. */
-export const DOCS_TRANSLATED: readonly string[] = ["docs", "install", "first-run", "tour", "faq"];
+export const DOCS_TRANSLATED: readonly string[] = [
+  "docs",
+  "install",
+  "first-run",
+  "tour",
+  "faq",
+  "find-sessions",
+  "read-sessions",
+  "move-sessions",
+  "prune-and-fork",
+  "share-sessions",
+  "skills",
+  "mcp-servers",
+  "accounts",
+  "undo",
+  "docker",
+  "sign-in",
+  "agents",
+  "agent-claude",
+  "agent-codex",
+  "agent-cursor",
+  "agent-cursor-cli",
+  "agent-opencode",
+  "agent-antigravity",
+  "agent-antigravity-cli",
+  "agent-copilot-cli",
+  "agent-copilot",
+  "safe-changes",
+  "one-format",
+  "the-index",
+  "cli",
+  "configuration",
+  "data-folder",
+  "tether-file",
+  "uir",
+];
 /** The pages that have an Arabic twin under /ar/. Every other page is English only, for now. */
 export const TRANSLATED: readonly string[] = ["home", "privacy", ...DOCS_TRANSLATED];
 /** The language the visitor last chose, kept in the browser. */

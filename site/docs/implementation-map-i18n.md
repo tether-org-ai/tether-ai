@@ -32,16 +32,17 @@ stay in English until they are translated. See `SDD.md`, "Languages".
       axe in both themes, no sideways scroll from 320 to 1920 px, the cord through every station and never through text,
       the language button.
 
-## Phase 2: the docs in Arabic (not started)
+## Phase 2: the docs in Arabic
 
-Each docs page gets an Arabic twin over time, and `TRANSLATED` grows with it. Needed first:
-
-- [ ] The docs layout in Arabic: sidebar, page titles, previous and next, the table of contents, the search dialog.
-- [ ] Search: one index per language (Pagefind reads each page's `lang`); check how well it handles Arabic before relying on it.
-- [ ] Batches: install, first run and the FAQ; then the guides; then agents, concepts and reference.
-- [ ] The Arabic twin of a page can differ in length: check that anchors (`#reads`, `#never`, …) are the same in both.
+- [x] The docs shell in Arabic: sidebar, menu, search (Pagefind reads each page's `lang`, so Arabic search finds Arabic pages), "on this page", previous and next, copy, screenshots.
+- [x] Titles and descriptions in `app/i18n/docs-ar.ts`; the sentences of the nine agents in `app/content/agents-ar.ts`.
+- [x] Batch 1: the docs home, install, first run, the tour, the questions.
+- [x] Batch 2: the eleven guides.
+- [x] Batch 3: the agents (index and nine pages), concepts, reference (commands, configuration, data folder, the .tether format, the session format).
+- [x] The contributor pages stay in English, by decision: they are for people who write code.
+- [x] Tests: each translated page has its catalog entry and page file, the same section ids as the English page, no English sentence outside code and the app's labels, the sidebar on the right, Arabic search, the language button on a docs page.
 
 ## Phase 3: review
 
-- [ ] The maintainer reads the Arabic of each batch before it is published.
+- [ ] A native reader goes over the Arabic of the docs batch by batch; the word lists to check first are in `ar.ts`, `docs-ar.ts` and `agents-ar.ts`.
 - [ ] Screenshots of the app in Arabic, if the app itself gets an Arabic interface.

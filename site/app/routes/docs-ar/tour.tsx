@@ -5,7 +5,7 @@ import search from "../../assets/screens/search.webp";
 import sessionPrune from "../../assets/screens/session-prune.webp";
 import sessionsList from "../../assets/screens/sessions-list.webp";
 import skills from "../../assets/screens/skills.webp";
-import { Kbd, Section } from "../../components/docs/blocks";
+import { Code, Kbd, Section } from "../../components/docs/blocks";
 import { DocPage } from "../../components/docs/DocPage";
 import { Screen } from "../../components/docs/Screen";
 import { useHref } from "../../i18n";
@@ -24,7 +24,7 @@ export default function Tour() {
       <Section id="sessions" title="المحادثات">
         <p>
           كل محادثة على جهازك، الأحدث أولًا. صفِّها حسب الوكيل والحساب والمشروع والتاريخ والنموذج، أو اعرض ما شُورك
-          معك فقط. حدّد عدة محادثات لتنفيذ إجراء عليها معًا، أو أسقط ملف <code>.tether</code> في أي مكان لفتحه.
+          معك فقط. حدّد عدة محادثات لتنفيذ إجراء عليها معًا، أو أسقط ملف <Code>.tether</Code> في أي مكان لفتحه.
         </p>
         <Screen
           src={sessionsList}
