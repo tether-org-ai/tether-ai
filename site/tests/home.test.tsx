@@ -36,6 +36,36 @@ describe("home hero", () => {
     expect(screen.queryByText(/What Tether.ai manages|Follow one session down the cord/)).toBeNull();
   });
 
+  it("ends with four questions, each in its own focusable box with the answer in the page", () => {
+    const section = screen.getByRole("region", { name: "Questions people ask" });
+    expect(section.className).toContain("faq");
+    const boxes = within(section).getAllByRole("group");
+    expect(boxes).toHaveLength(4);
+    for (const box of boxes) {
+      expect(box.getAttribute("tabindex")).toBe("0");
+      expect(within(box).getByRole("heading", { level: 3 })).toBeTruthy();
+      // The answer is real text, so screen readers and search read it even while it is not shown.
+      expect(box.querySelector("[data-faq-answer]")!.textContent!.length).toBeGreaterThan(40);
+    }
+    const questions = boxes.map((box) => within(box).getByRole("heading", { level: 3 }).textContent);
+    expect(questions).toEqual([
+      "Does it do the same thing as T3 Code?",
+      "Which agents does it work with?",
+      "Does anything leave my machine?",
+      "Does it cost anything?",
+    ]);
+    // The first answer says what each one is, and claims nothing about what the other lacks.
+    const first = boxes[0]!.querySelector("[data-faq-answer]")!.textContent!;
+    expect(first).toMatch(/front end for running agents/);
+    expect(first).toMatch(/Tether\.ai doesn't run agents/);
+    expect(first).not.toMatch(/doesn't (do|have|offer)|lacks|no cross-agent/i);
+    const install = document.getElementById("install")!;
+    expect(install.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(section).getByRole("link", { name: "More answers in the docs" }).getAttribute("href")).toBe(
+      "/tether-ai/docs/reference/faq/",
+    );
+  });
+
   it("offers the install, the docs and GitHub, and says it is MIT licensed", () => {
     expect(screen.getAllByRole("link", { name: "Install" }).some((a) => a.getAttribute("href") === "#install")).toBe(true);
     expect(screen.getAllByRole("link", { name: "Read the docs" })[0]!.getAttribute("href")).toBe("/tether-ai/docs/");
