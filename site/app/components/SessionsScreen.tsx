@@ -1,11 +1,13 @@
 import png from "../assets/screens/sessions.png";
+import { useMessages } from "../i18n";
 import webp from "../assets/screens/sessions.webp";
 
 export function SessionsScreen({ startRef }: { startRef?: (element: HTMLElement | null) => void }) {
+  const m = useMessages().hero;
   return (
     <figure className="relative z-2 mx-auto flex w-full max-w-[880px] flex-col gap-4">
       {/* No overflow clipping: the start node sits on the lower edge of the frame, and the cord leaves from there. */}
-      <div className="relative rounded-[18px] border border-track bg-surface">
+      <div dir="ltr" className="relative rounded-[18px] border border-track bg-surface">
         <div
           aria-hidden="true"
           className="flex h-11 items-center gap-2 rounded-t-[17px] border-b border-line bg-chip px-4"
@@ -24,7 +26,7 @@ export function SessionsScreen({ startRef }: { startRef?: (element: HTMLElement 
               width={1183}
               height={717}
               fetchPriority="high"
-              alt="The Tether.ai Sessions screen: 1,476 conversations from 9 agents in one table, with each conversation's agent, account, project, tokens and last update"
+              alt={m.screenAlt}
               className="block h-auto w-full rounded-b-[17px]"
             />
           </picture>
@@ -36,7 +38,7 @@ export function SessionsScreen({ startRef }: { startRef?: (element: HTMLElement 
         />
       </div>
       <figcaption className="order-first text-sm text-quiet min-[861px]:order-last min-[861px]:max-w-[calc(50%-32px)]">
-        Every conversation on your computer in one list, whichever agent and account it came from.
+        {m.screenCaption}
       </figcaption>
     </figure>
   );

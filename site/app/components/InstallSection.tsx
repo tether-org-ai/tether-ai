@@ -8,13 +8,15 @@ import {
   type Method,
   type System,
 } from "../content/install";
+import { useHref, useMessages } from "../i18n";
 import { LICENSE } from "../links";
-import { href } from "../site-map";
 import { CodeBlock } from "./docs/CodeBlock";
 import { Tabs } from "./Tabs";
 
 /** Two ways to start Tether.ai on each of the three systems. Every combination is in the page; one is shown. */
 export function InstallSection() {
+  const tx = useMessages().install;
+  const href = useHref();
   const [method, setMethod] = useState<Method>("uvx");
   const [system, setSystem] = useState<System>("linux");
   useEffect(() => setSystem(guessSystem(navigator.userAgent)), []);
@@ -31,16 +33,15 @@ export function InstallSection() {
             id="install-title"
             className="m-0 text-[clamp(36px,4.5vw,52px)] leading-none"
           >
-            Install Tether.ai
+            {tx.title}
           </h2>
           <p className="m-0 text-lg leading-relaxed text-body">
-            One command starts it on your own machine and opens it in your
-            browser.
+            {tx.description}
           </p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Tabs
-            label="Install with"
+            label={tx.method}
             tabs={METHODS}
             value={method}
             onChange={setMethod}
@@ -48,7 +49,7 @@ export function InstallSection() {
             controls={`install-${method}-${system}`}
           />
           <Tabs
-            label="Your system"
+            label={tx.system}
             tabs={SYSTEMS}
             value={system}
             onChange={setSystem}
@@ -66,7 +67,7 @@ export function InstallSection() {
               role="tabpanel"
               aria-labelledby={`method-${m.id}`}
               hidden={m.id !== method || s.id !== system}
-              className="rounded-[20px] border border-line bg-surface p-6 text-left md:p-8"
+              className="rounded-[20px] border border-line bg-surface p-6 text-start md:p-8"
             >
               <ol className="m-0 flex list-none flex-col gap-6 p-0">
                 {INSTALL[m.id][s.id].map((step, i) => (
@@ -82,12 +83,12 @@ export function InstallSection() {
                     </span>
                     <div className="min-w-0">
                       <p className="m-0 mb-2.5 pt-0.5 font-semibold">
-                        {step.title}
+                        {tx.titles[step.title] ?? step.title}
                       </p>
                       <CodeBlock code={step.code} lang={step.lang} />
                       {step.note && (
                         <p className="m-0 -mt-1 text-sm leading-relaxed text-quiet">
-                          {step.note}
+                          {tx.notes[step.note] ?? step.note}
                         </p>
                       )}
                     </div>
@@ -98,18 +99,15 @@ export function InstallSection() {
           )),
         )}
         <p className="m-0 mt-6 max-w-[620px] text-[15px] leading-relaxed text-quiet">
-          Free and open source under the{" "}
+          {tx.license.before}
           <a href={LICENSE} className="text-focus underline underline-offset-2">
-            MIT license
+            {tx.license.link}
           </a>
-          . More ways to install, and what to do next, are in the{" "}
-          <Link
-            to={href("install")}
-            className="text-focus underline underline-offset-2"
-          >
-            install guide
+          {tx.license.middle}
+          <Link to={href("install")} className="text-focus underline underline-offset-2">
+            {tx.license.guide}
           </Link>
-          .
+          {tx.license.after}
         </p>
       </div>
     </section>

@@ -1,5 +1,7 @@
+export type StationKind = "search" | "read" | "move" | "sync" | "share" | "undo";
+
 export type Station = {
-  kind: "search" | "read" | "move" | "sync" | "share" | "undo";
+  kind: StationKind;
   title: string;
   body: string;
 };

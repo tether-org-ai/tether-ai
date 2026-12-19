@@ -1,5 +1,5 @@
 export type Theme = "light" | "dark";
-/** What the visitor chose. "system" (the default) follows the operating system, live. */
+/** What the visitor chose. "system" (the default, and what is kept when nothing was chosen) follows the operating system, live. */
 export type Preference = Theme | "system";
 export const THEME_KEY = "tether-theme";
 
@@ -35,4 +35,14 @@ export function choosePreference(preference: Preference): void {
     // Storage can be blocked; the choice then lasts until the page is closed.
   }
   applyPreference(preference);
+}
+
+/**
+ * The theme button: shows the other theme than the one on screen. A theme the system does not have is remembered; the
+ * theme the system has is not, so the page goes back to following the system.
+ */
+export function toggleTheme(): Theme {
+  const target: Theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  choosePreference(target === systemTheme() ? "system" : target);
+  return target;
 }
