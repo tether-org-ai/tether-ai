@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { useMessages } from "../../i18n";
 
 /** A command or a file, with a Copy button. */
 export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
   const text = code.replace(/\n+$/, "");
-  const [label, setLabel] = useState("Copy");
+  const m = useMessages().docs;
+  const [state, setState] = useState<"copy" | "copied" | "failed">("copy");
+  const label = { copy: m.copy, copied: m.copied, failed: m.copyFailed }[state];
   // The button needs JavaScript, so it appears only once the page is running.
   const [mounted, setMounted] = useState(false);
   const timer = useRef(0);
@@ -15,12 +18,12 @@ export function CodeBlock({ code, lang }: { code: string; lang?: string }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
-      setLabel("Copied");
+      setState("copied");
     } catch {
-      setLabel("Copy failed");
+      setState("failed");
     }
     window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setLabel("Copy"), 2000);
+    timer.current = window.setTimeout(() => setState("copy"), 2000);
   }
 
   return (

@@ -67,6 +67,32 @@ export type Messages = {
     titles: Record<string, string>;
     notes: Record<string, string>;
   };
+  /** The furniture of the documentation pages: sidebar, search, "on this page", previous and next, screenshots, copy. */
+  docs: {
+    nav: string;
+    menu: string;
+    close: string;
+    search: string;
+    searchTitle: string;
+    results: string;
+    searchDev: string;
+    searchFailed: string;
+    resultCount: (count: number) => string;
+    noResults: (term: string) => string;
+    onThisPage: string;
+    prevNext: string;
+    previous: string;
+    next: string;
+    edit: string;
+    note: string;
+    scrollable: (label: string) => string;
+    openFull: string;
+    screenshot: string;
+    copy: string;
+    copied: string;
+    copyFailed: string;
+    sections: Record<"start" | "guides" | "agents" | "concepts" | "reference" | "contributing", string>;
+  };
   faq: {
     title: string;
     more: string;

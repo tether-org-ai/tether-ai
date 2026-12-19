@@ -1,16 +1,14 @@
 import type { MetaDescriptor } from "react-router";
-import { MESSAGES } from "./i18n";
 import { TRANSLATED, type Locale } from "./i18n/locale";
-import { page } from "./site-map";
+import { page, textOf } from "./site-map";
 
 export const SITE_URL = "https://tether-org-ai.github.io/tether-ai/";
 
 /** The head of a page. A page with an Arabic twin names both languages to the search engines. */
 export function pageMeta(id: string, locale: Locale = "en"): MetaDescriptor[] {
-  const { path, title, description } = page(id);
-  const text = locale === "ar" ? (MESSAGES.ar.meta as Record<string, { title: string; description: string }>)[id] : undefined;
-  const name = text?.title ?? title;
-  const summary = text?.description ?? description;
+  const entry = page(id);
+  const { path } = entry;
+  const { title: name, description: summary } = textOf(entry, locale);
   const fullTitle = id === "home" ? "Tether.ai" : `${name} | Tether.ai`;
   const english = `${SITE_URL}${path.slice(1)}`;
   const url = locale === "ar" ? `${SITE_URL}ar${path}` : english;
