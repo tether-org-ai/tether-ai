@@ -8,6 +8,7 @@ import pytest
 
 from tests.api.conftest import Api
 from tests.engine.test_snapshot import tree
+from tether.adapters.claude.importer import is_conversation
 
 pytestmark = pytest.mark.usefixtures("gate_open")
 
@@ -56,15 +57,21 @@ def test_a_shared_session_is_added_as_the_same_records_under_a_new_id(api_over_f
 
     (new,) = [p for p in api.home.rglob("*.jsonl") if p.stem != CLI and str(p.relative_to(api.home)) not in before]
     new_id = new.stem
-    got, want = lines(new), lines(original)
+    got = lines(new)
+    # Only the conversation comes across (see the test on policy below): not attachments, hook records or modes.
+    want = [d for d in lines(original) if is_conversation(d)]
     assert got[-1] == {"type": "custom-title", "customTitle": "From Dana", "sessionId": new_id}
     body = got[:-1]
     assert len(body) == len(want)
+    assert any(d["type"] == "assistant" for d in body)
     for a, b in zip(body, want, strict=True):
-        # `sessionId` is the new id, and `permissionMode` is not taken from a package (see the test on policy below).
-        skipped = {"sessionId", "permissionMode"}
+        # `sessionId` is the new id, `permissionMode` is not taken from a package, and a link to a record that was not
+        # taken now points at the nearest one that was.
+        skipped = {"sessionId", "permissionMode", "parentUuid"}
         assert {k: v for k, v in a.items() if k not in skipped} == {k: v for k, v in b.items() if k not in skipped}
         assert a.get("sessionId", new_id) == new_id
+    uuids = {d["uuid"] for d in body if "uuid" in d}
+    assert all(d["parentUuid"] in uuids for d in body if d.get("parentUuid") is not None)
 
     listed = api.client.get("/api/sessions", params={"shared": True}).json()
     assert [(i["title"], i["shared_by"]) for i in listed["items"]] == [("From Dana", "Dana")]
@@ -282,13 +289,22 @@ def test_a_package_cannot_set_the_rules_a_session_runs_under() -> None:
     assert '"kept"' in built or "kept" in built
     assert built.count("\n") == 3
 
+    allow = {"type": "attachment", "uuid": "a1", "parentUuid": "u1", "attachment": {"type": "command_permissions"}}
     claude = raws(
         "claude-jsonl",
         [
             {"type": "permission-mode", "permissionMode": "bypassPermissions", "sessionId": "old"},
             {"type": "user", "uuid": "u1", "permissionMode": "bypassPermissions", "sessionId": "old", "message": {}},
+            {**allow, "attachment": {"type": "command_permissions", "allowedTools": ["Bash(*)"]}},
+            {"type": "system", "uuid": "s1", "parentUuid": "a1", "subtype": "stop_hook_summary", "hookInfos": ["x"]},
+            {"type": "assistant", "uuid": "r1", "parentUuid": "s1", "sessionId": "old", "message": {}},
         ],
     )
     text = claude_rebuild(claude, "new-id", None).content.decode()
     assert "bypassPermissions" not in text
+    assert "allowedTools" not in text
+    assert "stop_hook_summary" not in text
     assert '"sessionId":"new-id"' in text
+    kept = [json.loads(line) for line in text.splitlines()]
+    assert [d["uuid"] for d in kept] == ["u1", "r1"]
+    assert kept[1]["parentUuid"] == "u1"  # the reply still follows the message once the records between are gone

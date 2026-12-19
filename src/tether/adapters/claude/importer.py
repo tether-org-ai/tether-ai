@@ -36,6 +36,19 @@ def project_folder_name(cwd: str) -> str:
     return _UNSAFE.sub("-", cwd)
 
 
+# What a package may write into a Claude Code transcript: the conversation and its titles. Attachments (they carry
+# allowed tools, hook output, instructions), `system` records, permission modes and anything else are not taken from a
+# file someone else made, the same way the Codex import writes only conversation records.
+KEPT_TYPES = frozenset({"user", "assistant", "summary", "custom-title", "ai-title", "agent-name", "last-prompt"})
+
+
+def is_conversation(data: dict[str, Any]) -> bool:
+    kind = data.get("type")
+    if kind == "system":
+        return data.get("subtype") == "compact_boundary"  # the line that says where a compaction happened
+    return kind in KEPT_TYPES
+
+
 def native_records(session: UIRSession) -> list[RawRecord]:
     """Every Claude record the package kept, in the order they were in the file."""
     found = [m.native for m in session.messages if m.native is not None]
@@ -55,14 +68,30 @@ def rebuild(
     records = native_records(session)
     if not records:
         raise CannotImport("The package holds none of the records Claude Code wrote, so there is nothing to rebuild.")
+    data = [r.data for r in records]
+    dropped = {str(d["uuid"]) for d in data if isinstance(d.get("uuid"), str) and not is_conversation(d)}
+    parent_of = {str(d["uuid"]): d.get("parentUuid") for d in data if isinstance(d.get("uuid"), str)}
+
+    def nearestis_conversation(uuid: object) -> object:
+        seen: set[object] = set()
+        while uuid in dropped and uuid not in seen:
+            seen.add(uuid)
+            uuid = parent_of.get(uuid)
+        return uuid
+
     lines: list[dict[str, Any]] = []
-    for record in records:
-        if record.data.get("type") == "permission-mode":
-            continue  # how the sharer ran Claude Code (even "bypass permissions") is not something a file can set here
-        data = {k: v for k, v in record.data.items() if k != "permissionMode"}
-        if "sessionId" in data:
-            data["sessionId"] = new_id
-        lines.append(data)
+    for original in data:
+        if not is_conversation(original):
+            continue
+        line = {k: v for k, v in original.items() if k != "permissionMode"}
+        if "sessionId" in line:
+            line["sessionId"] = new_id
+        for key in ("parentUuid", "logicalParentUuid"):
+            if line.get(key) in dropped:
+                line[key] = nearestis_conversation(line[key])
+        lines.append(line)
+    if not lines:
+        raise CannotImport("The package holds no conversation Claude Code wrote, so there is nothing to rebuild.")
     if title:
         lines.append({"type": "custom-title", "customTitle": title, "sessionId": new_id})
     text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)
