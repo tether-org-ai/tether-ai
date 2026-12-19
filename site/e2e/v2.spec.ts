@@ -24,29 +24,33 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("the theme follows the system live until a theme is pinned, and System goes back to following it", async ({ page }) => {
+test("the theme follows the system live until the button is used, and a click on the system's theme goes back to following it", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("");
   const html = page.locator("html");
-  const theme = page.getByRole("radiogroup", { name: "Theme" });
+  const button = page.getByRole("button", { name: /^Switch to (dark|light) theme$/ });
+  await expect(page.getByRole("radiogroup")).toHaveCount(0);
   await expect(html).toHaveAttribute("data-theme", "light");
-  await expect(theme.getByRole("radio", { name: "System" })).toBeChecked();
+  await expect(button).toHaveAccessibleName("Switch to dark theme");
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(button).toHaveAccessibleName("Switch to light theme");
   await page.emulateMedia({ colorScheme: "light" });
   await expect(html).toHaveAttribute("data-theme", "light");
 
-  await theme.getByRole("radio", { name: "Dark" }).click();
+  await button.click(); // dark, which the system (light) does not have: remembered
   await expect(html).toHaveAttribute("data-theme", "dark");
-  await page.reload();
   // The script in the head sets the theme before any paint, so it is there by the time the page has parsed.
+  await page.reload();
   expect(await page.evaluate(() => document.documentElement.dataset.theme)).toBe("dark");
-  await expect(theme.getByRole("radio", { name: "Dark" })).toBeChecked();
+  await expect(button).toHaveAccessibleName("Switch to light theme");
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.emulateMedia({ colorScheme: "light" });
   await expect(html).toHaveAttribute("data-theme", "dark");
 
-  await theme.getByRole("radio", { name: "System" }).click();
+  await button.click(); // light is the system's own theme: back to following the system
   await expect(html).toHaveAttribute("data-theme", "light");
+  expect(await page.evaluate(() => localStorage.getItem("tether-theme"))).toBeNull();
   await page.emulateMedia({ colorScheme: "dark" });
   await expect(html).toHaveAttribute("data-theme", "dark");
 });
@@ -125,18 +129,12 @@ test("a screenshot in the docs opens full size and closes with Escape", async ({
   await expect(dialog).toBeHidden();
 });
 
-test("on a phone one button steps through System, Light and Dark", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+test("the theme button and the language button fit the header on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
   await page.emulateMedia({ colorScheme: "light" });
   await page.goto("");
-  const html = page.locator("html");
-  await expect(page.getByRole("radiogroup", { name: "Theme" })).toBeHidden();
-  await page.getByRole("button", { name: "Theme: System. Switch to Light" }).click();
-  await page.getByRole("button", { name: "Theme: Light. Switch to Dark" }).click();
-  await expect(html).toHaveAttribute("data-theme", "dark");
-  await page.getByRole("button", { name: "Theme: Dark. Switch to System" }).click();
-  await page.emulateMedia({ colorScheme: "dark" });
-  await expect(html).toHaveAttribute("data-theme", "dark");
-  await page.emulateMedia({ colorScheme: "light" });
-  await expect(html).toHaveAttribute("data-theme", "light");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Switch to dark theme" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("button", { name: "Switch to light theme" })).toBeVisible();
 });

@@ -1,8 +1,8 @@
 import { Link } from "react-router";
 import lockupDark from "../assets/tether-lockup-on-dark.svg";
 import lockup from "../assets/tether-lockup.svg";
+import { useHref, useMessages } from "../i18n";
 import { LICENSE, RELEASES, REPO, SECURITY } from "../links";
-import { href } from "../site-map";
 
 const link = "text-nav no-underline hover:text-ink";
 
@@ -16,6 +16,8 @@ function Column({ title, children }: { title: string; children: React.ReactNode 
 }
 
 export function SiteFooter() {
+  const m = useMessages();
+  const href = useHref();
   return (
     <footer className="relative z-2 border-t border-line bg-surface">
       <div className="mx-auto flex max-w-[1200px] flex-col gap-10 px-5 py-14 md:px-10">
@@ -23,33 +25,30 @@ export function SiteFooter() {
           <div className="flex max-w-xs flex-col gap-3.5">
             <img src={lockup} alt="Tether.ai" width={116} height={28} className="theme-light h-7 w-auto self-start" />
             <img src={lockupDark} alt="Tether.ai" width={116} height={28} className="theme-dark h-7 w-auto self-start" />
-            <p className="m-0 text-sm leading-relaxed text-quiet">
-              One place for your coding agents' sessions, skills and MCP servers, on your own machine.
-            </p>
+            <p className="m-0 text-sm leading-relaxed text-quiet">{m.footer.tagline}</p>
           </div>
           <div className="grid grid-cols-2 gap-x-10 gap-y-8 text-sm sm:grid-cols-3 sm:gap-12">
-            <Column title="Product">
-              <Link to={href("home", "features")} className={link}>Features</Link>
-              <Link to={href("home", "install")} className={link}>Install</Link>
-              <Link to={href("privacy")} className={link}>Privacy</Link>
-              <a href={RELEASES} className={link}>Changelog</a>
+            <Column title={m.footer.product}>
+              <Link to={href("home", "features")} className={link}>{m.header.features}</Link>
+              <Link to={href("home", "install")} className={link}>{m.header.install}</Link>
+              <Link to={href("privacy")} className={link}>{m.header.privacy}</Link>
+              <a href={RELEASES} className={link}>{m.header.changelog}</a>
             </Column>
-            <Column title="Docs">
-              <Link to={href("install")} className={link}>Getting started</Link>
-              <Link to={href("find-sessions")} className={link}>Guides</Link>
-              <Link to={href("cli")} className={link}>Reference</Link>
+            <Column title={m.footer.docs}>
+              <Link to={href("install")} className={link}>{m.footer.gettingStarted}</Link>
+              <Link to={href("find-sessions")} className={link}>{m.footer.guides}</Link>
+              <Link to={href("cli")} className={link}>{m.footer.reference}</Link>
             </Column>
-            <Column title="Project">
-              <a href={REPO} className={link}>GitHub</a>
-              <Link to={href("contributing")} className={link}>Contributing</Link>
-              <a href={SECURITY} className={link}>Security</a>
-              <a href={LICENSE} className={link}>MIT license</a>
+            <Column title={m.footer.project}>
+              <a href={REPO} className={link}>{m.header.github}</a>
+              <Link to={href("contributing")} className={link}>{m.footer.contributing}</Link>
+              <a href={SECURITY} className={link}>{m.footer.security}</a>
+              <a href={LICENSE} className={link}>{m.footer.license}</a>
             </Column>
           </div>
         </div>
         <p className="m-0 border-t border-line pt-6 text-[13px] leading-relaxed text-quiet">
-          Tether.ai is an independent project, not affiliated with or endorsed by Anthropic, OpenAI, Anysphere, Google,
-          GitHub, Microsoft or the OpenCode project. Their names and logos identify the agents Tether.ai works with. The sparkle icon in the home page title is by emiliolonardo_design, from the Noun Project.
+          {m.footer.disclaimer}
         </p>
       </div>
     </footer>
