@@ -220,11 +220,11 @@ def test_a_codex_shell_call_becomes_a_bash_call_and_other_calls_become_text() ->
     assert not [p for t in to_codex for p in t.parts if isinstance(p, (Call, Result))]
 
 
-def test_sending_to_a_running_codex_warns_and_goes_ahead_while_deleting_there_still_waits(
+def test_a_running_codex_warns_about_a_send_and_a_delete_and_blocks_neither(
     both: Api, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A running Codex may write over a new session, so the preview says so and the user decides. The files it rewrites
-    for every session (its database and name index) are another matter: a delete waits for it to be closed."""
+    """A running Codex may write over what Tether.ai wrote, so the preview says so ("restart Codex to see it") and the
+    user decides; both changes are snapshotted and can be undone."""
     api = both
     monkeypatch.setattr("tether.adapters.codex.adapter.processes_named", lambda name: [4242])
     before = all_keys(api)
@@ -234,11 +234,11 @@ def test_sending_to_a_running_codex_warns_and_goes_ahead_while_deleting_there_st
         json={"session": key_of(api, CLAUDE_SESSIONS[0]), "target": profile_of(api, "codex"), "cwd": "/work/here"},
     )
     assert plan.status_code == 200, plan.text
-    assert any("close Codex" in c for c in plan.json()["cautions"])
+    assert any("Restart it" in c for c in plan.json()["cautions"])
     assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
     assert new_sessions(api, before)
 
     delete = api.client.post("/api/plans/delete", json={"session": key_of(api, CODEX_SESSION)})
     assert delete.status_code == 200, delete.text
-    assert any("in use" in c and c.endswith(". Close it before you apply this.") for c in delete.json()["cautions"])
-    assert api.client.post(f"/api/plans/{delete.json()['id']}/apply").status_code == 409
+    assert any("Restart it" in c for c in delete.json()["cautions"])
+    assert wait(api, api.client.post(f"/api/plans/{delete.json()['id']}/apply"))["status"] == "done"
