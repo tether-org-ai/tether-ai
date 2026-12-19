@@ -52,7 +52,9 @@ def steps_of(job: dict[str, Any]) -> list[dict[str, Any]]:
 
 def test_docs_workflow_publishes_only_from_main() -> None:
     docs = load("docs.yml")
-    assert set(docs["on"]) == {"pull_request", "push", "workflow_dispatch"}
+    assert set(docs["on"]) == {"pull_request", "push", "schedule", "workflow_dispatch"}
+    assert len(docs["on"]["schedule"]) == 1, "one daily rebuild, so the star count on the site does not go stale"
+    assert re.fullmatch(r"\d+ \d+ \* \* \*", docs["on"]["schedule"][0]["cron"]), "once a day"
     assert docs["on"]["push"]["branches"] == ["main"]
     for trigger in (docs["on"]["pull_request"], docs["on"]["push"]):
         assert "site/**" in trigger["paths"]
@@ -85,6 +87,13 @@ def test_the_site_is_built_by_the_shared_action() -> None:
     assert uploads[0]["with"]["path"] == "site/dist"
     docs = load("docs.yml")
     assert any(s.get("uses") == "./.github/actions/build-site" for job in docs["jobs"].values() for s in steps_of(job))
+
+
+def test_the_build_gets_the_workflow_token_to_read_the_star_count() -> None:
+    """The build reads the repository's star count from GitHub; anonymous calls from a shared runner can be rate limited."""
+    action = load(".github/actions/build-site/action.yml")
+    (build,) = [s for s in action["runs"]["steps"] if s.get("run") == "pnpm --dir site build"]
+    assert build["env"] == {"GITHUB_TOKEN": "${{ github.token }}"}
 
 
 def test_publish_no_longer_publishes_the_site() -> None:
