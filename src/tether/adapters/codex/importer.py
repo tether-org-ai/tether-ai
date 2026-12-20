@@ -215,7 +215,9 @@ def with_turns(records: list[dict[str, Any]], *, written_here: bool = False) -> 
 
     for record in records[1:]:
         when = record.get("timestamp", when)
-        hidden = bool(record.pop(HIDDEN, False))
+        # only a record this module built may be hidden: a package is a file from someone else, and a marker in it must
+        # not keep a message the model reads off the screen
+        hidden = bool(record.pop(HIDDEN, False)) and written_here
         is_message = record.get("type") == "response_item" and record.get("payload", {}).get("type") == "message"
         said = _text_of(record, written_here=written_here) if is_message and not hidden else None
         if said is not None and said[0] == "user":

@@ -266,3 +266,17 @@ def test_a_new_session_id_is_a_version_7_uuid_whatever_the_random_bits() -> None
     for _ in range(500):
         made = UUID(uuid7())
         assert (made.version, made.variant) == (7, "specified in RFC 4122")
+
+
+def test_a_package_cannot_hide_a_message_from_the_screen_with_a_marker_of_its_own(tmp_path: Path) -> None:
+    """The marker that keeps a tool call off the screen is made here; one inside a package is only data, and dropped."""
+    source = Rollout(tmp_path).user("add goodbye()").reply("Done.")
+    session = rollout.read_rollout(source.path, "k", None)
+    for raw in session.passthrough + [m.native for m in session.messages if m.native]:
+        if raw.data.get("type") == "response_item":
+            raw.data["_hidden"] = True
+    built = rebuild(session, "new-id", cwd="/w", version="0.179.0").content.decode()
+    records = records_of(built)
+    assert "_hidden" not in built
+    said = [r["payload"]["message"] for r in records if r["type"] == "event_msg" and "message" in r["payload"]]
+    assert said == ["add goodbye()", "Done."]
