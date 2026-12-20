@@ -16,7 +16,7 @@ const TARGETS = new Set(["claude", "codex"]);
 
 /**
  * Send the session to another agent as a new session there (FR-SES-11). The preview names what could not be carried over
- * (thinking, pictures, tool calls told as text), and Undo removes the new session; the original is never changed.
+ * (thinking, pictures, how tool calls were carried), and Undo removes the new session; the original is never changed.
  */
 export function TransferButton({
   sessionKey,

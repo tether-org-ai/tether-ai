@@ -107,7 +107,7 @@ def test_a_claude_session_sent_to_codex_keeps_what_was_said_and_undo_removes_it(
     assert tree(api.home) == before
 
 
-def test_thinking_is_reported_as_left_out_and_tool_calls_are_told_as_text(both: Api) -> None:
+def test_thinking_is_reported_as_left_out_and_tool_calls_as_hidden_assistant_context(both: Api) -> None:
     api = both
     key = key_of(api, CLAUDE_SESSIONS[0])
     with api.services.index() as conn:
@@ -123,7 +123,7 @@ def test_thinking_is_reported_as_left_out_and_tool_calls_are_told_as_text(both: 
 
     warnings = " ".join(plan["warnings"])
     assert (f"{thinking} thinking blocks left out" in warnings) == (thinking > 0)
-    assert (f"{calls} tool calls told as text" in warnings) == (calls > 0)
+    assert (f"{calls} tool calls carried as hidden assistant context" in warnings) == (calls > 0)
 
 
 def test_a_codex_session_sent_to_claude_code_is_a_transcript_claude_code_reads_back(both: Api) -> None:
@@ -176,7 +176,7 @@ def test_a_shared_codex_session_can_be_added_to_claude_code(both: Api) -> None:
     assert [(i["agent"], i["shared_by"]) for i in shared] == [("claude", "Dana")]
 
 
-def test_a_codex_shell_call_becomes_a_bash_call_and_other_calls_become_text() -> None:
+def test_a_codex_shell_call_becomes_a_bash_call_and_other_calls_become_assistant_text_never_a_user_message() -> None:
     from datetime import UTC, datetime
 
     from tether.domain.transfer import Call, Result, Text, turns_of
@@ -215,9 +215,23 @@ def test_a_codex_shell_call_becomes_a_bash_call_and_other_calls_become_text() ->
     assert Call("c1", "Bash", {"command": "python3 hello.py", "description": "Run a shell command"}) in parts
     assert Result("c1", "bye\n") in parts
     assert any(isinstance(p, Text) and "update_plan" in p.text for p in parts)
-    assert (report.calls_kept, report.calls_as_text) == (1, 1)
-    to_codex, _ = turns_of(session, target="codex")
+    # the call and its output that Claude Code cannot run again are assistant text; its result record is a user's
+    # tool_result and nothing else is said by the user
+    assert [(t.role, [type(p).__name__ for p in t.parts]) for t in turns] == [
+        ("user", ["Text"]),
+        ("assistant", ["Call", "Text"]),
+        ("user", ["Result"]),
+        ("assistant", ["Text"]),
+    ]
+    assert any(isinstance(p, Text) and p.hidden and p.text == "Output:\nok" for p in parts)
+    assert not any(isinstance(p, Text) and "It printed" in p.text for p in parts)
+    assert report.lines()[-1].endswith("(it has no way to hide them).")
+    assert (report.calls_kept, report.calls_as_context) == (1, 1)
+    to_codex, codex_report = turns_of(session, target="codex")
     assert not [p for t in to_codex for p in t.parts if isinstance(p, (Call, Result))]
+    assert [t.role for t in to_codex] == ["user", "assistant"]  # the outputs are not another message from the user
+    assert all(p.hidden for p in to_codex[1].parts if isinstance(p, Text))
+    assert "2 tool calls carried as hidden assistant context" in " ".join(codex_report.lines())
 
 
 def test_a_running_codex_warns_about_a_send_and_a_delete_and_blocks_neither(

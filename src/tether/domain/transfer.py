@@ -1,8 +1,11 @@
 """A session as one agent's conversation for another (FR-SES-11, SDD 9.2): the active path, reduced to what both agents
 understand, and the report of what did not make it across.
 
-Thinking is signed or encrypted by the agent that wrote it and cannot move; images are left out; a tool call is kept as
-a call and its result when the target can run it (`TOOL_MAP`) and told as plain text when it cannot."""
+Thinking is signed or encrypted by the agent that wrote it and cannot move; images are left out. A tool call is kept as
+a call with its result when the target can run it again, and is otherwise carried as what the assistant did and what
+came back, in the assistant's own voice: never as a message from the user, so the target shows only what was typed and
+answered. Where the target can keep such content out of the conversation it is marked `hidden` (the model reads it, the
+person does not)."""
 
 import json
 import re
@@ -20,7 +23,7 @@ from tether.domain.uir import (
 from tether.domain.uir_rules import active_path
 
 RESULT_LIMIT = 8000
-"""A tool output longer than this is cut when it is told as text, and the report says so."""
+"""A tool output longer than this is cut when it is carried as text, and the report says so."""
 
 _CMD = re.compile(r'\bcmd\s*:\s*("(?:[^"\\]|\\.)*")')
 _WORKDIR = re.compile(r'\bworkdir\s*:\s*("(?:[^"\\]|\\.)*")')
@@ -29,6 +32,8 @@ _WORKDIR = re.compile(r'\bworkdir\s*:\s*("(?:[^"\\]|\\.)*")')
 @dataclass(frozen=True)
 class Text:
     text: str
+    hidden: bool = False
+    """Assistant context for the model (a tool call, what it printed): not part of the conversation the person reads."""
 
 
 @dataclass(frozen=True)
@@ -68,15 +73,25 @@ class TransferReport:
 
     messages: int = 0
     calls_kept: int = 0
-    calls_as_text: int = 0
+    calls_as_context: int = 0
+    hidden: bool = False
+    """Whether the target keeps tool content out of the conversation it shows."""
     dropped: list[Dropped] = field(default_factory=list)
 
     def lines(self) -> list[str]:
         out = [f"{self.messages} messages carried over."]
         if self.calls_kept:
             out.append(f"{self.calls_kept} tool calls kept as calls.")
-        if self.calls_as_text:
-            out.append(f"{self.calls_as_text} tool calls told as text, because the target cannot run them again.")
+        if self.calls_as_context and self.hidden:
+            out.append(
+                f"{self.calls_as_context} tool calls carried as hidden assistant context: the model reads them and "
+                "the conversation does not show them."
+            )
+        elif self.calls_as_context:
+            out.append(
+                f"{self.calls_as_context} tool calls carried as assistant text, which this agent shows "
+                "(it has no way to hide them)."
+            )
         out += [f"{d.count} {d.what} left out: {d.note}" for d in self.dropped]
         return out
 
@@ -102,9 +117,9 @@ def exec_command(call: ToolCallBlock) -> dict[str, Any] | None:
 def _as_text(call: ToolCallBlock) -> str:
     shell = exec_command(call)
     if shell is not None:
-        return f"I ran `{shell['command']}`"
+        return f"I ran `{shell['command']}`."
     detail = json.dumps(call.input, ensure_ascii=False, default=str)
-    return f"I called {call.name or 'a tool'} with {detail[:600]}"
+    return f"I called {call.name or 'a tool'} with {detail[:600]}."
 
 
 def _result_text(block: ToolResultBlock) -> str:
@@ -114,21 +129,22 @@ def _result_text(block: ToolResultBlock) -> str:
 
 
 def turns_of(session: UIRSession, *, target: Literal["claude", "codex"]) -> tuple[list[Turn], TransferReport]:
-    """The conversation as turns for `target`. Calls the target can run again stay calls; the rest become text."""
-    report = TransferReport()
+    """The conversation as turns for `target`. Calls the target can run again stay calls (their result is the user's
+    record that Claude Code needs); every other call and result is assistant text, hidden where the target can hide it
+    (Codex). No tool output is ever a user message."""
+    hides = target == "codex"
+    report = TransferReport(hidden=hides)
     thinking = images = 0
-    turns: list[Turn] = []
+    items: list[tuple[Literal["user", "assistant"], Part, str | None]] = []
     runnable: set[str] = set()
     for message in active_path(session):
         stamp = message.timestamp.isoformat() if message.timestamp else None
         role: Literal["user", "assistant"] = "assistant" if message.role == "assistant" else "user"
-        turn = Turn(role=role, timestamp=stamp)
         for block in message.blocks:
             if isinstance(block, TextBlock):
                 text = block.text
-                turn.parts.append(
-                    Text(f"[Summary of the earlier conversation]\n{text}" if message.role == "system" else text)
-                )
+                said = Text(f"[Summary of the earlier conversation]\n{text}" if message.role == "system" else text)
+                items.append((role, said, stamp))
             elif isinstance(block, ThinkingBlock):
                 thinking += 1
             elif isinstance(block, ImageBlock):
@@ -136,24 +152,27 @@ def turns_of(session: UIRSession, *, target: Literal["claude", "codex"]) -> tupl
             elif isinstance(block, ToolCallBlock):
                 shell = exec_command(block) if target == "claude" else None
                 if shell is not None:
-                    turn.parts.append(Call(block.call_id, "Bash", shell))
+                    items.append(("assistant", Call(block.call_id, "Bash", shell), stamp))
                     runnable.add(block.call_id)
                     report.calls_kept += 1
                 else:
-                    turn.parts.append(Text(_as_text(block)))
-                    report.calls_as_text += 1
+                    items.append(("assistant", Text(_as_text(block), hidden=True), stamp))
+                    report.calls_as_context += 1
             elif isinstance(block, ToolResultBlock):
                 body = _result_text(block)
                 if block.call_id in runnable:
-                    turn.parts.append(Result(block.call_id, body, block.is_error))
+                    items.append(("user", Result(block.call_id, body, block.is_error), stamp))
                 else:
                     cut = body[:RESULT_LIMIT] + ("\n[cut]" if len(body) > RESULT_LIMIT else "")
-                    turn.parts.append(Text(f"It printed:\n{cut}" if cut else "It printed nothing."))
-        if turn.parts:
-            if turns and turns[-1].role == turn.role and not any(isinstance(p, (Call, Result)) for p in turn.parts):
-                turns[-1].parts.extend(turn.parts)
-            else:
-                turns.append(turn)
+                    items.append(
+                        ("assistant", Text(f"Output:\n{cut}" if cut else "It printed nothing.", hidden=True), stamp)
+                    )
+    turns: list[Turn] = []
+    for role, part, stamp in items:
+        if turns and turns[-1].role == role:
+            turns[-1].parts.append(part)
+        else:
+            turns.append(Turn(role=role, parts=[part], timestamp=stamp))
     report.messages = len(turns)
     if thinking:
         report.dropped.append(

@@ -180,3 +180,14 @@ Parse all lines, keep `user`, `assistant`, `attachment` and `system` records, bu
 - `claude_desktop_config.json` `mcpServers` shape and extension (DXT) config, because none is configured here.
 - `CLAUDE_CONFIG_DIR` layout on a machine with several profiles (documented, not seen here).
 - Whether `session-owner` is written by all Claude Code versions from a given release (present in 5 of 23 transcripts).
+
+## Records the interface does not show (read 20 December 2026; not tried against a running Claude Code)
+
+- `isMeta: true` appears only on `user` records (the `<local-command-caveat>` note, pasted image paths) and on `system`
+  records; the model gets them and the chat does not show them. `isVisibleInTranscriptOnly` is on the compaction summary
+  (`isCompactSummary`), also a `user` record.
+- No `assistant` record carries such a flag in any transcript on this machine. So a transfer into Claude Code cannot keep
+  tool calls out of the conversation as assistant content. Claude Code shows a real `tool_use` as its own tool line, so a
+  shell call stays a `Bash` call with its result; any other call and its output is assistant text, and the plan says that
+  Claude Code shows it. Hiding it with `isMeta` would make it a user-role record, which the rule for transfers forbids, and
+  it could not be tried here without a login.

@@ -2,7 +2,7 @@
 
 `{"session": <key>, "target": <profile id>, "cwd": <optional folder>, "title": <optional>}`. The source session is read
 and never changed. The target agent writes the conversation in its own format; what could not be carried over is in the
-plan's warnings (thinking, images, tool calls told as text)."""
+plan's warnings (thinking, images, how tool calls were carried)."""
 
 import uuid
 from pathlib import Path

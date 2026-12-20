@@ -64,7 +64,7 @@ describe("the plan preview", () => {
       ...PLAN,
       warnings: [
         "996 messages carried over.",
-        "482 tool calls told as text, because the target cannot run them again.",
+        "482 tool calls carried as hidden assistant context: the model reads them and the conversation does not show them.",
         "The original Codex session stays as it is.",
       ],
     });
