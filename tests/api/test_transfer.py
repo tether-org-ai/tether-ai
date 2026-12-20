@@ -19,6 +19,7 @@ from tether.adapters.codex.adapter import Adapter as CodexAdapter
 from tether.adapters.registry import LoadedAdapter, Registry
 from tether.domain.uir import TextBlock, ThinkingBlock, ToolCallBlock, ToolResultBlock
 from tether.domain.uir_rules import active_path
+from tether.infra.settings import HomeMap
 
 pytestmark = pytest.mark.usefixtures("gate_open")
 
@@ -414,3 +415,21 @@ def test_a_session_sent_to_codex_gets_the_row_the_clients_list_it_from_and_updat
     assert [r for r in rows() if r[0] not in known] == [(made[0], "/first")]
     assert wait(api, api.client.post(f"/api/operations/{operations[1]['id']}/undo", json={}))["status"] == "done"
     assert {r[0] for r in rows()} == known, "undoing the first send takes its row away"
+
+
+def test_in_a_container_the_row_names_the_rollout_by_the_host_path(both: Api) -> None:
+    """Codex lists a session by the rollout path in its row; `/host-home/...` is a path only the container has."""
+    api = both
+    database = api.home / ".codex" / "state_5.sqlite"
+    with closing(sqlite3.connect(database)) as conn:
+        conn.execute(f"CREATE TABLE threads ({THREADS_COLUMNS})")
+        conn.commit()
+    api.services.settings.home_map = HomeMap(Path("/home/me"), api.home)
+
+    plan = _send(api, CLAUDE_SESSIONS[0], cwd="/first")
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+
+    with closing(sqlite3.connect(database)) as conn:
+        (stored,) = conn.execute("SELECT rollout_path FROM threads").fetchone()
+    assert stored.startswith("/home/me/.codex/sessions/")
+    assert (api.home / stored.removeprefix("/home/me/")).is_file(), "the same file, seen from the container"

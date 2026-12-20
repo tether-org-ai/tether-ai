@@ -9,6 +9,7 @@ import os
 import re
 import subprocess
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -19,7 +20,7 @@ from tether.domain.identity import AGENT_NAMES, SessionRef, session_key
 from tether.domain.operations import FileAction, GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
 from tether.engine.guards import PlanRefused
 from tether.infra.fingerprint import state_of
-from tether.services import transfers
+from tether.services import host_paths, transfers
 from tether.services.reader import SessionUnreadable
 
 if TYPE_CHECKING:
@@ -154,6 +155,7 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
                 )
     except ImportRefused as error:
         raise PlanRefused("UNSUPPORTED", str(error)) from error
+    draft = replace(draft, actions=host_paths.on_host(context.services.settings, draft.actions))
     ref = SessionRef(agent=target.agent, profile_id=target.id, native_id=draft.native_id)
     rollout = next((a for a in draft.actions if _is_rollout(a)), None)
     return WritePlan.model_validate(
