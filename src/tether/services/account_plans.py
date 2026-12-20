@@ -62,9 +62,12 @@ def _plan(kind: str, title: str, meta: SessionMeta, **fields: Any) -> WritePlan:
     return WritePlan.model_validate({"id": "", "kind": kind, "title": title, "created_at": meta.updated_at, **fields})
 
 
-def _guards(meta: SessionMeta, *profiles: Profile) -> list[GuardSpec]:
+def _guards(meta: SessionMeta, *profiles: Profile, sessions: list[str]) -> list[GuardSpec]:
+    """Only these sessions of the accounts are touched, so only they count: a copy makes a new one (`[]`), a move
+    changes this one. A Claude Desktop or Claude Code that is open is a caution, not a reason to stop."""
     return [
-        GuardSpec(agent=meta.ref.agent, profile_id=profile_id) for profile_id in dict.fromkeys(p.id for p in profiles)
+        GuardSpec(agent=meta.ref.agent, profile_id=profile_id, sessions=sessions)
+        for profile_id in dict.fromkeys(p.id for p in profiles)
     ]
 
 
@@ -92,7 +95,7 @@ def plan_move(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         f"Move “{_name(meta)}” to {_who(target)}",
         meta,
         actions=actions,
-        guards=_guards(meta, source, target),
+        guards=_guards(meta, source, target, sessions=[meta.ref.native_id]),
         verify=VerifySpec(sessions=[SessionCheck(ref=meta.ref.model_copy(update={"profile_id": target.id}))]),
         preview=preview,
         warnings=_org_warning(source, target),
@@ -122,7 +125,7 @@ def plan_copy(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         f"Copy “{_name(meta)}” to {_who(target)} ({AGENT_NAMES.get(meta.ref.agent, meta.ref.agent)})",
         meta,
         actions=draft.actions,
-        guards=_guards(meta, source, target),
+        guards=_guards(meta, target, sessions=[]),
         verify=VerifySpec(sessions=[SessionCheck(ref=ref)]),
         preview=preview,
         warnings=[*_org_warning(source, target), *draft.notes],
