@@ -37,6 +37,57 @@ class Imported:
     notes: list[str] = field(default_factory=list)
 
 
+def thread_row(content: bytes, path: Path) -> dict[str, Any]:
+    """The `threads` row of Codex's `state_5.sqlite` for a rollout written here: what Codex itself stores when it finds
+    such a rollout (read from a real Codex). The terminal and the desktop app list from that table without reading the
+    rollout folder, so a session without its row is only listed after `codex resume <id>` has made one."""
+    records = [json.loads(line) for line in content.decode().splitlines() if line.strip()]
+    meta = next(r["payload"] for r in records if r.get("type") == "session_meta")
+    first = ""
+    for record in records:
+        payload = record.get("payload") or {}
+        if record.get("type") == "event_msg" and payload.get("type") == "user_message":
+            first = str(payload.get("message", ""))
+            break
+    when = parse_time(str(meta.get("timestamp", ""))) or datetime.now(UTC)
+    millis = int(when.timestamp() * 1000)
+    return {
+        "id": meta["id"],
+        "rollout_path": str(path),
+        "created_at": millis // 1000,
+        "updated_at": millis // 1000,
+        "created_at_ms": millis,
+        "updated_at_ms": millis,
+        "recency_at": millis // 1000,
+        "recency_at_ms": millis,
+        "source": str(meta.get("source", "cli")),
+        "model_provider": str(meta.get("model_provider", "openai")),
+        "cwd": str(meta.get("cwd", "")),
+        "title": first,
+        "first_user_message": first,
+        "preview": first,
+        "sandbox_policy": THREAD_SANDBOX,
+        "approval_mode": "on-request",
+        "cli_version": str(meta.get("cli_version", "")),
+        "thread_source": str(meta.get("thread_source", "user")),
+        "originator": str(meta.get("originator", "codex-tui")),
+        "history_mode": "legacy",
+        "memory_mode": "enabled",
+        "tokens_used": 0,
+        "has_user_event": 0,
+        "archived": 0,
+        "is_pinned": 0,
+    }
+
+
+THREAD_SANDBOX = (
+    '{"type":"managed","file_system":{"type":"restricted","entries":[{"path":{"type":"special","value":'
+    '{"kind":"root"}},"access":"read"}]},"network":"restricted"}'
+)
+"""The sandbox Codex gives a thread it builds from a rollout alone, which has no settings of its own: read only, no
+network. A person who resumes the session sets what they want, as for any session."""
+
+
 def uuid7() -> str:
     """A UUID version 7: 48 bits of milliseconds, then random bits. Codex names its sessions that way."""
     millis = int(time.time() * 1000) & ((1 << 48) - 1)

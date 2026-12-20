@@ -2,13 +2,16 @@
 
 import json
 import os
+import sqlite3
 import time
 from collections.abc import Callable, Iterator
+from contextlib import closing
 from pathlib import Path
 from typing import Any
 
 import pytest
 
+from tests.adapters.codex.test_thread_row import COLUMNS as THREADS_COLUMNS
 from tests.api.conftest import Api, signed_in_api
 from tests.engine.test_snapshot import tree
 from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
@@ -380,3 +383,34 @@ def test_a_session_whose_copy_is_gone_is_sent_as_a_new_one(both: Api) -> None:
 
     again = _send(api, CLAUDE_SESSIONS[0])
     assert again.json()["title"].startswith("Send "), again.json()["title"]
+
+
+def test_a_session_sent_to_codex_gets_the_row_the_clients_list_it_from_and_update_and_undo_keep_it_right(
+    both: Api,
+) -> None:
+    """The terminal and the desktop app list from `threads` in `state_5.sqlite`, not from the rollout folder."""
+    api = both
+    database = api.home / ".codex" / "state_5.sqlite"
+    with closing(sqlite3.connect(database)) as conn:  # the database a Codex that has run before has
+        conn.execute(f"CREATE TABLE threads ({THREADS_COLUMNS})")
+        conn.commit()
+
+    def rows() -> list[tuple[str, str]]:
+        with closing(sqlite3.connect(database)) as conn:
+            return [(str(r[0]), str(r[1])) for r in conn.execute("SELECT id, cwd FROM threads")]
+
+    known = {r[0] for r in rows()}
+    first = _send(api, CLAUDE_SESSIONS[0], cwd="/first")
+    assert wait(api, api.client.post(f"/api/plans/{first.json()['id']}/apply"))["status"] == "done"
+    (made,) = [r for r in rows() if r[0] not in known]
+    assert made[1] == "/first"
+
+    again = _send(api, CLAUDE_SESSIONS[0], cwd="/second")
+    assert wait(api, api.client.post(f"/api/plans/{again.json()['id']}/apply"))["status"] == "done"
+    assert [r for r in rows() if r[0] not in known] == [(made[0], "/second")], "one row, moved to the new folder"
+
+    operations = api.client.get("/api/operations").json()["operations"]
+    assert wait(api, api.client.post(f"/api/operations/{operations[0]['id']}/undo", json={}))["status"] == "done"
+    assert [r for r in rows() if r[0] not in known] == [(made[0], "/first")]
+    assert wait(api, api.client.post(f"/api/operations/{operations[1]['id']}/undo", json={}))["status"] == "done"
+    assert {r[0] for r in rows()} == known, "undoing the first send takes its row away"
