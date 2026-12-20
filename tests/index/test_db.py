@@ -72,6 +72,54 @@ def test_a_damaged_or_foreign_file_is_replaced(tmp_path: Path) -> None:
         conn.close()
 
 
+@pytest.mark.parametrize("message", ["database is locked", "disk I/O error", "unable to open database file"])
+def test_a_busy_or_failing_index_is_left_alone_not_deleted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, message: str
+) -> None:
+    """Another process may hold the index (the server while a command runs): a lock or an I/O error says nothing about
+    the file, so it must not be deleted and rebuilt under the process that has it open."""
+    path = tmp_path / "index.db"
+    conn = open_index(path)
+    conn.execute("INSERT INTO meta (key, value) VALUES ('kept', 'yes')")
+    conn.close()
+
+    def busy(_conn: sqlite3.Connection) -> int:
+        raise sqlite3.OperationalError(message)
+
+    monkeypatch.setattr("tether.index.db._version", busy)
+    with pytest.raises(sqlite3.OperationalError, match=message):
+        open_index(path)
+    monkeypatch.undo()
+
+    again = open_index(path)
+    try:
+        assert again.execute("SELECT value FROM meta WHERE key = 'kept'").fetchone()[0] == "yes"
+    finally:
+        again.close()
+
+
+def test_a_corrupt_index_is_still_replaced(tmp_path: Path) -> None:
+    path = tmp_path / "index.db"
+    open_index(path).close()
+    data = bytearray(path.read_bytes())
+    data[100:200] = b"\xff" * 100  # the header after the magic string: a file SQLite calls malformed or not a database
+    path.write_bytes(bytes(data))
+    for suffix in ("-wal", "-shm"):
+        Path(f"{path}{suffix}").unlink(missing_ok=True)
+
+    conn = open_index(path)
+    try:
+        assert "sessions" in tables(conn)
+    finally:
+        conn.close()
+
+
+def test_the_busy_timeout_is_set_before_the_first_statement_that_can_wait() -> None:
+    from tether.index.schema import PRAGMAS
+
+    assert PRAGMAS[0].startswith("PRAGMA busy_timeout")
+
+
 def test_the_full_text_table_matches_words_without_regard_to_accents(tmp_path: Path) -> None:
     conn = open_index(tmp_path / "index.db")
     try:

@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import threading
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -11,7 +12,7 @@ from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
 from tether.adapters.registry import LoadedAdapter, Registry
 from tether.domain.identity import Profile
 from tether.index.db import open_index
-from tether.services.events import INDEX_CHANGED, EventBus
+from tether.services.events import INDEX_CHANGED, WATCHER_RECOVERED, EventBus
 from tether.services.scanner import Scanner
 from tether.services.watcher import Target, Watcher, route, targets_of
 
@@ -222,3 +223,75 @@ def test_a_failing_watch_falls_back_to_full_scans_and_says_so(world: tuple[Watch
     assert second is not None
     assert second.type == INDEX_CHANGED
     assert second.data["changed"] == 1
+
+
+def test_a_failed_watch_is_tried_again_and_says_so_when_it_works(
+    world: tuple[Watcher, EventBus, Path, Scanner],
+) -> None:
+    """One transient error must not leave file watching off until the app restarts."""
+    watcher, bus, home, scanner = world
+    transcript = next((home / ".claude" / "projects").glob("*/*.jsonl"))
+    attempts: list[int] = []
+
+    def flaky(*roots: str, **options: Any) -> Iterator[set[tuple[Any, str]]]:
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise sqlite3.DatabaseError("database disk image is malformed")
+        yield set()  # a quiet tick: watching works
+        with transcript.open("a") as handle:
+            handle.write(json.dumps({"type": "user", "uuid": "r", "message": {"role": "user", "content": "x"}}) + "\n")
+        yield changed(transcript)
+
+    db_path = scanner.conn.execute("PRAGMA database_list").fetchone()[2]
+    opened: list[Scanner] = []
+
+    def factory() -> Scanner:
+        opened.append(Scanner(open_index(Path(db_path)), scanner.registry))
+        return opened[-1]
+
+    watcher.scanner_factory = factory
+    watcher.watch_fn = flaky
+    watcher.fallback_interval = 0.02
+    watcher.retry_interval = 0.1
+    stop = threading.Event()
+    with bus.subscribe() as events:
+        runner = threading.Thread(target=watcher.run, args=(stop,))
+        runner.start()
+        try:
+            seen: list[str] = []
+            while WATCHER_RECOVERED not in seen:
+                event = events.get(5)
+                assert event is not None, seen
+                seen.append(event.type)
+            changes = events.get(5)
+        finally:
+            stop.set()
+            runner.join(5)
+    assert seen[0] == "watcher.degraded"
+    assert not watcher.degraded
+    assert len(opened) == 2  # the second attempt has a connection of its own
+    assert changes is not None
+    assert changes.type == INDEX_CHANGED
+
+
+def test_a_scanner_that_cannot_be_opened_is_tried_again(world: tuple[Watcher, EventBus, Path, Scanner]) -> None:
+    watcher, bus, _home, scanner = world
+    calls: list[int] = []
+
+    def factory() -> Scanner:
+        calls.append(1)
+        if len(calls) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        return scanner
+
+    def quiet(*roots: str, **options: Any) -> Iterator[set[tuple[Any, str]]]:
+        yield set()
+
+    watcher.scanner_factory = factory
+    watcher.watch_fn = quiet
+    watcher.retry_interval = 0.05
+    with bus.subscribe() as events:
+        watcher.run(threading.Event())
+        types = [e.type for e in iter(lambda: events.get(0.05), None)]
+    assert types == ["watcher.degraded", "watcher.recovered"]
+    assert len(calls) == 2
