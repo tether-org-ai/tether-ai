@@ -669,6 +669,20 @@ CREATE TABLE shared_imports (
 
 The scanner copies `shared_by` and `shared_at` into the `sessions` row of the index, which drives the "Shared with me" filter and the label in lists and viewer (FR-SHR-06). Undoing the import operation deletes the session and its `shared_imports` row. Inbox folders are removed 30 days after the last import from them, by the same job that applies snapshot retention.
 
+#### Sending a session again
+
+A transfer (section 9.2) writes `transfers` in `history.db`, one row for each applied transfer, so that sending the same session to the same profile again finds the session it made (`transfers.previous`):
+
+```sql
+CREATE TABLE transfers (
+  operation_id TEXT PRIMARY KEY REFERENCES operations(id),
+  source_key TEXT, target_profile_id TEXT, target_key TEXT,
+  content_hash TEXT,               -- of the transcript as Tether.ai wrote it
+  transferred_at TEXT);
+```
+
+When the adapter can write over a session (`SessionReimporter.plan_reimport`, Codex today) and the earlier target is still in the index, the plan replaces its transcript under the same id: no second session, and the closing note is written again, not stacked. A `content_hash` that no longer matches means the session was continued in the target, which the preview names as a caution. The guard asks for a quiet transcript for 20 seconds (`GuardSpec.window_seconds`), longer than the usual window, and a running agent is a caution. Undoing a transfer removes its row, so the one before it answers again.
+
 ## 10. Skills and MCP services
 
 **Shared configuration files.** Skills and MCP servers are modelled per **configuration file**, not per agent. Each adapter declares the files it reads (`config_sources`), and the services merge agents that declare the same file into one column, labelled with every agent that uses it (for example "Antigravity + Antigravity CLI" for `~/.gemini/config/mcp_config.json`, "Cursor + Cursor CLI" for `~/.cursor/mcp.json`). A change is one plan on one file, and it shows under every agent that reads that file. Files that only one app reads (Antigravity's per-app `builtin/skills/`, the CLI's `hooks.json`) stay in that agent's own column. Claude is the reverse case: one agent, two MCP files (Claude Code's `~/.claude.json` and Desktop's `claude_desktop_config.json`), so it gets two columns.

@@ -1,6 +1,8 @@
 """Send a session from Claude Code to Codex and back (FR-SES-11, AC-8 on the fixtures)."""
 
 import json
+import os
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -293,3 +295,88 @@ def test_a_session_from_a_worktree_goes_to_the_project_with_a_note_at_the_end(bo
         json={"session": key_of(api, CLAUDE_SESSIONS[0]), "target": profile_of(api, "codex"), "cwd": "/elsewhere"},
     )
     assert any("/elsewhere" in w for w in explicit.json()["warnings"])
+
+
+def _send(api: Api, native_id: str, **params: str) -> Any:
+    return api.client.post(
+        "/api/plans/transfer",
+        json={"session": key_of(api, native_id), "target": profile_of(api, "codex"), **params},
+    )
+
+
+def _rollouts(api: Api) -> list[Path]:
+    return sorted(p for p in (api.home / ".codex" / "sessions").rglob("rollout-*.jsonl") if "dd7f4159" not in p.name)
+
+
+def test_sending_the_same_session_again_updates_the_session_it_made_and_undo_brings_the_old_one_back(
+    both: Api,
+) -> None:
+    api = both
+    before = all_keys(api)
+
+    first = _send(api, CLAUDE_SESSIONS[0], cwd="/first")
+    assert first.json()["title"].startswith("Send ")
+    assert wait(api, api.client.post(f"/api/plans/{first.json()['id']}/apply"))["status"] == "done"
+    (new,) = new_sessions(api, before)
+    rollout = max(_rollouts(api), key=lambda p: p.stat().st_mtime)
+    text_before = rollout.read_bytes()
+    notes_before = text_before.count(b"was transferred from")
+    assert notes_before >= 2  # the message, its event and the end of its turn
+
+    again = _send(api, CLAUDE_SESSIONS[0], cwd="/second")
+    assert again.status_code == 200, again.text
+    assert again.json()["title"].startswith("Update the Codex session made from")
+    assert any("updated, not a second one" in w for w in again.json()["warnings"])
+    assert not any("continued" in c for c in again.json()["cautions"])
+    assert wait(api, api.client.post(f"/api/plans/{again.json()['id']}/apply"))["status"] == "done"
+    assert new_sessions(api, before) == [new], "no second session was made"
+
+    text_after = rollout.read_bytes()
+    assert text_after.count(b"was transferred from") == notes_before, "the old note is replaced, notes do not pile up"
+    assert b"/second" in text_after
+    assert b"changed from" in text_after
+    assert text_after != text_before
+
+    operations = api.client.get("/api/operations").json()["operations"]
+    assert wait(api, api.client.post(f"/api/operations/{operations[0]['id']}/undo", json={}))["status"] == "done"
+    assert rollout.read_bytes() == text_before
+    third = _send(api, CLAUDE_SESSIONS[0], cwd="/second")
+    assert third.json()["title"].startswith("Update the Codex"), "undoing the update leaves the first transfer known"
+
+
+def test_a_session_continued_in_codex_is_a_caution_and_one_written_a_moment_ago_is_refused(both: Api) -> None:
+    api = both
+    before = all_keys(api)
+    first = _send(api, CLAUDE_SESSIONS[0], cwd="/first")
+    assert wait(api, api.client.post(f"/api/plans/{first.json()['id']}/apply"))["status"] == "done"
+    assert new_sessions(api, before)
+    rollout = max(_rollouts(api), key=lambda p: p.stat().st_mtime)
+
+    with rollout.open("ab") as handle:
+        handle.write(b'{"type":"event_msg","payload":{"type":"agent_message","message":"continued in Codex"}}\n')
+    later = time.time() + 3  # after Tether.ai finished its own write: this one is Codex's
+    os.utime(rollout, (later, later))
+    again = _send(api, CLAUDE_SESSIONS[0], cwd="/second")
+    assert any("continued after it was sent" in c for c in again.json()["cautions"])
+    # written just now by Codex, not by Tether.ai: wait for it to be quiet
+    assert api.client.post(f"/api/plans/{again.json()['id']}/apply").status_code == 409
+
+    quiet = time.time() - 120
+    os.utime(rollout, (quiet, quiet))
+    again = _send(api, CLAUDE_SESSIONS[0], cwd="/second")
+    assert wait(api, api.client.post(f"/api/plans/{again.json()['id']}/apply"))["status"] == "done"
+    assert b"continued in Codex" not in rollout.read_bytes()
+
+
+def test_a_session_whose_copy_is_gone_is_sent_as_a_new_one(both: Api) -> None:
+    api = both
+    before = all_keys(api)
+    first = _send(api, CLAUDE_SESSIONS[0])
+    assert wait(api, api.client.post(f"/api/plans/{first.json()['id']}/apply"))["status"] == "done"
+    (new,) = new_sessions(api, before)
+    delete = api.client.post("/api/plans/delete", json={"session": new})
+    assert wait(api, api.client.post(f"/api/plans/{delete.json()['id']}/apply"))["status"] == "done"
+    api.client.get("/api/sessions")
+
+    again = _send(api, CLAUDE_SESSIONS[0])
+    assert again.json()["title"].startswith("Send "), again.json()["title"]
