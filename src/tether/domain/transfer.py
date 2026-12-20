@@ -25,6 +25,22 @@ from tether.domain.uir_rules import active_path
 RESULT_LIMIT = 8000
 """A tool output longer than this is cut when it is carried as text, and the report says so."""
 
+_PASTED = re.compile(r"<pasted_content(?:\s[^>]*)?>(.*?)</pasted_content(?:\s[^>]*)?>", re.DOTALL)
+_ADDED = (
+    "system-reminder",
+    "task-notification",
+    "local-command-caveat",
+    "local-command-stdout",
+    "tools-used-before-summary",
+    "side-sessions-event",
+    "ide_opened_file",
+    "ide_selection",
+)
+_ADDED_BLOCK = re.compile(rf"<({'|'.join(_ADDED)})(?:\s[^>]*)?>.*?</\1(?:\s[^>]*)?>", re.DOTALL)
+_COMMAND_MESSAGE = re.compile(r"<command-message>.*?</command-message>\s*", re.DOTALL)
+_COMMAND_NAME = re.compile(r"<command-name>(.*?)</command-name>", re.DOTALL)
+_COMMAND_ARGS = re.compile(r"\s*<command-args>(.*?)</command-args>", re.DOTALL)
+
 _CMD = re.compile(r'\bcmd\s*:\s*("(?:[^"\\]|\\.)*")')
 _WORKDIR = re.compile(r'\bworkdir\s*:\s*("(?:[^"\\]|\\.)*")')
 
@@ -114,6 +130,25 @@ def exec_command(call: ToolCallBlock) -> dict[str, Any] | None:
     return {"command": command, "description": "Run a shell command"}
 
 
+def user_words(text: str) -> tuple[str, int]:
+    """What the person typed in a user message, and how many blocks the agent added around it were taken out.
+
+    Claude Code puts its own notes in the user's turn: reminders, task notices, the output of a local command, what the
+    editor had open. They are for the model and the person never typed them, so the other agent must not show them as
+    the person's words. What was pasted stays (its wrapper goes), and a slash command is the command that was typed."""
+    text = _PASTED.sub(lambda found: found.group(1), text)
+    removed = 0
+    while True:
+        text, count = _ADDED_BLOCK.subn("", text)
+        if not count:
+            break
+        removed += count
+    text = _COMMAND_MESSAGE.sub("", text)
+    text = _COMMAND_NAME.sub(lambda found: found.group(1).strip(), text)
+    text = _COMMAND_ARGS.sub(lambda found: f" {found.group(1).strip()}", text)
+    return re.sub(r"\n{3,}", "\n\n", text).strip(), removed
+
+
 def _as_text(call: ToolCallBlock) -> str:
     shell = exec_command(call)
     if shell is not None:
@@ -138,7 +173,7 @@ def turns_of(
     by the agent and not typed by the user."""
     hides = target == "codex"
     report = TransferReport(hidden=hides)
-    thinking = images = 0
+    thinking = images = added = 0
     items: list[tuple[Literal["user", "assistant"], Part, str | None]] = []
     runnable: set[str] = set()
     for message in active_path(session):
@@ -147,6 +182,11 @@ def turns_of(
         for block in message.blocks:
             if isinstance(block, TextBlock):
                 text = block.text
+                if message.role == "user":
+                    text, gone = user_words(text)
+                    added += gone
+                    if not text:
+                        continue  # the agent's own note and nothing the person typed
                 said = Text(f"[Summary of the earlier conversation]\n{text}" if message.role == "system" else text)
                 items.append((role, said, stamp))
             elif isinstance(block, ThinkingBlock):
@@ -180,6 +220,10 @@ def turns_of(
     report.messages = len(turns)
     if closing_note and turns:
         turns.append(Turn(role="assistant", parts=[Text(closing_note)]))
+    if added:
+        report.dropped.append(
+            Dropped(what="reminders and task notices", count=added, note="the agent added them; you did not type them")
+        )
     if thinking:
         report.dropped.append(
             Dropped(what="thinking blocks", count=thinking, note="the agent that wrote them locks them")
