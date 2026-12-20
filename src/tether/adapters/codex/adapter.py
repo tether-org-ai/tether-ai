@@ -289,8 +289,8 @@ class Adapter:
             actions=actions,
             notes=[
                 *built.notes,
-                "Not tried against a real Codex yet: if it does not list the session, restart Codex, then run "
-                f"`codex resume {native}`.",
+                "Codex lists a session written this way by itself (checked against Codex 0.179). If the app does not "
+                f"show it yet, restart Codex, then run `codex resume {native}`.",
             ],
         )
 

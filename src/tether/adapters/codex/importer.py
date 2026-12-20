@@ -2,7 +2,12 @@
 
 From Codex itself every native record comes back in file order under a new id. From Claude Code the conversation is
 written as plain messages: user and assistant text, with each tool call told as text. Codex's own tool records carry
-`encrypted_content` that only Codex can make, so no call is written as one."""
+`encrypted_content` that only Codex can make, so no call is written as one.
+
+Either way the rollout is a `legacy` one (no `history_mode`), and Codex shows a legacy rollout from its event records
+(`task_started`, `user_message`, `agent_message`, `task_complete`), not from the `response_item` records, which are only
+what the model is sent. Without the events the session resumes under its name and folder with an empty conversation
+(found with a real 522-message session), so `with_turns` writes them next to every message."""
 
 import json
 import secrets
@@ -13,8 +18,9 @@ from pathlib import Path
 from typing import Any
 
 from tether.adapters.codex import rollout
+from tether.adapters.sdk.text import parse_time
 from tether.domain.transfer import Text, turns_of
-from tether.domain.uir import RawRecord, UIRSession
+from tether.domain.uir import RawRecord, TextBlock, UIRSession
 
 FORMAT = rollout.FORMAT
 
@@ -33,8 +39,8 @@ class Imported:
 def uuid7() -> str:
     """A UUID version 7: 48 bits of milliseconds, then random bits. Codex names its sessions that way."""
     millis = int(time.time() * 1000) & ((1 << 48) - 1)
-    rand = int.from_bytes(secrets.token_bytes(10), "big")
-    value = (millis << 80) | (0x7 << 76) | ((rand >> 62) << 64) | (0x2 << 62) | (rand & ((1 << 62) - 1))
+    rand = int.from_bytes(secrets.token_bytes(10), "big")  # 80 bits: 12 for the first random field, 62 for the second
+    value = (millis << 80) | (0x7 << 76) | (((rand >> 62) & 0xFFF) << 64) | (0x2 << 62) | (rand & ((1 << 62) - 1))
     hexed = f"{value:032x}"
     return f"{hexed[:8]}-{hexed[8:12]}-{hexed[12:16]}-{hexed[16:20]}-{hexed[20:]}"
 
@@ -144,6 +150,88 @@ def _meta(source: dict[str, Any], new_id: str, cwd: str, version: str) -> dict[s
     }
 
 
+def _text_of(record: dict[str, Any], *, written_here: bool) -> tuple[str, str] | None:
+    """The role and text of a message Codex shows as said or typed, or None for anything else. In a rollout from Codex
+    its own notes under the user's role (environment, AGENTS.md) are not shown; what this module wrote is all said."""
+    payload = record.get("payload", {})
+    if written_here:
+        if payload.get("role") not in ("user", "assistant"):
+            return None
+        role = payload["role"]
+        text = "\n\n".join(b.get("text", "") for b in payload.get("content", []))
+        return (role, text) if text.strip() else None
+    turn = rollout.blocks_of(record)
+    if turn is None or turn[0] not in ("user", "assistant"):
+        return None
+    text = "\n\n".join(b.text for b in turn[1] if isinstance(b, TextBlock))
+    return (turn[0], text) if text.strip() else None
+
+
+def _event(when: str, kind: str, **fields: Any) -> dict[str, Any]:
+    return {"timestamp": when, "type": "event_msg", "payload": {"type": kind, **fields}}
+
+
+def _seconds(stamp: object) -> int:
+    parsed = parse_time(stamp)
+    return int((parsed or datetime.now(UTC)).timestamp())
+
+
+def with_turns(records: list[dict[str, Any]], *, written_here: bool = False) -> list[dict[str, Any]]:
+    """`records` (the `session_meta` first) with the events Codex builds a legacy rollout's turns from. Each thing the
+    user typed opens a turn and each reply is said in it; a turn closes when the next one opens and at the end. The
+    other records (calls, reasoning, the rest) stay where they are, inside the turn that was open."""
+    out: list[dict[str, Any]] = [records[0]]
+    turn: str | None = None
+    last_said: str | None = None
+    when = records[0].get("timestamp", "")
+
+    def close() -> None:
+        nonlocal turn, last_said
+        if turn is not None:
+            end = _seconds(when)
+            out.append(
+                _event(
+                    when,
+                    "task_complete",
+                    turn_id=turn,
+                    root_turn_id=turn,
+                    last_agent_message=last_said,
+                    completed_at=end,
+                )
+            )
+        turn, last_said = None, None
+
+    def open_turn() -> None:
+        nonlocal turn
+        turn = uuid7()
+        out.append(_event(when, "task_started", turn_id=turn, root_turn_id=turn, started_at=_seconds(when)))
+
+    for record in records[1:]:
+        when = record.get("timestamp", when)
+        is_message = record.get("type") == "response_item" and record.get("payload", {}).get("type") == "message"
+        said = _text_of(record, written_here=written_here) if is_message else None
+        if said is not None and said[0] == "user":
+            close()
+        if said is not None and turn is None:
+            open_turn()
+        out.append(record)
+        if said is None:
+            continue
+        if said[0] == "user":
+            out.append(_event(when, "user_message", message=said[1], images=[], local_images=[], text_elements=[]))
+        else:
+            last_said = said[1]
+            out.append(_event(when, "agent_message", message=said[1], phase="final_answer"))
+    close()
+    return out
+
+
+def _numbered(lines: list[dict[str, Any]]) -> bytes:
+    for number, line in enumerate(lines):
+        line["ordinal"] = number
+    return "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines).encode()
+
+
 def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str) -> Imported:
     """The rollout text for `session` under `new_id`."""
     if session.source.agent == "codex":
@@ -153,22 +241,19 @@ def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str) -> Impo
         old = session.source.native_id
         first = next((r.data for r in records if r.data.get("type") == "session_meta"), {})
         kept = [_rewritten(safe, old, new_id) for r in records if (safe := _kept(r.data)) is not None]
-        lines = [_meta(first, new_id, cwd, version), *kept]
-        for number, line in enumerate(lines):
-            line["ordinal"] = number
-        text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)
+        rolled = with_turns([_meta(first, new_id, cwd, version), *kept])
         dropped = len(records) - len(kept) - (1 if first else 0)
         notes = (
             [f"{dropped} records that set Codex's rules or system prompt were not taken from the package."]
             if dropped
             else []
         )
-        return Imported(content=text.encode(), records=len(lines), notes=notes)
+        return Imported(content=_numbered(rolled), records=len(rolled), notes=notes)
     turns, report = turns_of(session, target="codex")
     if not turns:
         raise CannotImport("The session has no messages to carry over.")
     now = datetime.now(UTC)
-    lines = [
+    lines: list[dict[str, Any]] = [
         {
             "ordinal": 0,
             "timestamp": _stamp(now),
@@ -199,5 +284,5 @@ def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str) -> Impo
                 "payload": {"type": "message", "role": turn.role, "content": [{"type": kind, "text": text}]},
             }
         )
-    out = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)
-    return Imported(content=out.encode(), records=len(lines), notes=report.lines())
+    lines = with_turns(lines, written_here=True)
+    return Imported(content=_numbered(lines), records=len(lines), notes=report.lines())
