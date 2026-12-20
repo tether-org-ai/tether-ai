@@ -58,13 +58,21 @@ def native_records(session: UIRSession) -> list[RawRecord]:
 
 
 def rebuild(
-    session: UIRSession, new_id: str, title: str | None, *, cwd: str = "", version: str = "2.1.339"
+    session: UIRSession,
+    new_id: str,
+    title: str | None,
+    *,
+    cwd: str = "",
+    version: str = "2.1.339",
+    closing_note: str | None = None,
 ) -> Imported:
     """The transcript text for `session` under `new_id`. From Claude Code itself every native record comes back in file
     order; from another agent the conversation is written as new records (FR-SES-11). Raises `CannotImport` when there
     is nothing to write."""
     if session.source.agent != "claude":
-        return from_other_agent(session, new_id, title, cwd=cwd or session.cwd or "", version=version)
+        return from_other_agent(
+            session, new_id, title, cwd=cwd or session.cwd or "", version=version, closing_note=closing_note
+        )
     records = native_records(session)
     if not records:
         raise CannotImport("The package holds none of the records Claude Code wrote, so there is nothing to rebuild.")
@@ -107,11 +115,13 @@ def _stamp(index: int, given: str | None, base: datetime) -> str:
     return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}Z"
 
 
-def from_other_agent(session: UIRSession, new_id: str, title: str | None, *, cwd: str, version: str) -> Imported:
+def from_other_agent(
+    session: UIRSession, new_id: str, title: str | None, *, cwd: str, version: str, closing_note: str | None = None
+) -> Imported:
     """Claude Code records for a conversation another agent had: user and assistant records in one chain. A shell call
     Claude Code can run again stays a `Bash` call with its result; everything else is assistant text (domain/transfer),
     which Claude Code cannot hide."""
-    turns, report = turns_of(session, target="claude")
+    turns, report = turns_of(session, target="claude", closing_note=closing_note)
     if not turns:
         raise CannotImport("The session has no messages to carry over.")
     base = session.created_at

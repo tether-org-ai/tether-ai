@@ -128,10 +128,14 @@ def _result_text(block: ToolResultBlock) -> str:
     return "\n".join(b.text for b in block.output if isinstance(b, TextBlock))
 
 
-def turns_of(session: UIRSession, *, target: Literal["claude", "codex"]) -> tuple[list[Turn], TransferReport]:
+def turns_of(
+    session: UIRSession, *, target: Literal["claude", "codex"], closing_note: str | None = None
+) -> tuple[list[Turn], TransferReport]:
     """The conversation as turns for `target`. Calls the target can run again stay calls (their result is the user's
     record that Claude Code needs); every other call and result is assistant text, hidden where the target can hide it
-    (Codex). No tool output is ever a user message."""
+    (Codex). No tool output is ever a user message. `closing_note` is one more assistant message after the last turn
+    (never joined to the one before it): what Tether.ai wants the person to read at the end of the conversation, as said
+    by the agent and not typed by the user."""
     hides = target == "codex"
     report = TransferReport(hidden=hides)
     thinking = images = 0
@@ -174,6 +178,8 @@ def turns_of(session: UIRSession, *, target: Literal["claude", "codex"]) -> tupl
         else:
             turns.append(Turn(role=role, parts=[part], timestamp=stamp))
     report.messages = len(turns)
+    if closing_note and turns:
+        turns.append(Turn(role="assistant", parts=[Text(closing_note)]))
     if thinking:
         report.dropped.append(
             Dropped(what="thinking blocks", count=thinking, note="the agent that wrote them locks them")

@@ -259,13 +259,21 @@ class Adapter:
         return [FileAction(kind="replace", path=rollout, content=content, expected_hash=state_of(rollout))], role
 
     def plan_import(
-        self, session: UIRSession, profile: Profile, cwd: str, new_id: str, title: str | None
+        self,
+        session: UIRSession,
+        profile: Profile,
+        cwd: str,
+        new_id: str,
+        title: str | None,
+        closing_note: str | None = None,
     ) -> ImportDraft:
         """A new rollout for a session from a package or from another agent, under a new id of the kind Codex uses, and
         a line in `session_index.jsonl` so it has a name (FR-SHR-04, FR-SES-11)."""
         native = importer.uuid7()
         try:
-            built = importer.rebuild(session, native, cwd=cwd, version=self.installed_version() or "0.177.4")
+            built = importer.rebuild(
+                session, native, cwd=cwd, version=self.installed_version() or "0.177.4", closing_note=closing_note
+            )
         except importer.CannotImport as error:
             raise ImportRefused(str(error)) from error
         path = importer.rollout_path(profile.root, native, datetime.now(UTC))
@@ -289,8 +297,8 @@ class Adapter:
             actions=actions,
             notes=[
                 *built.notes,
-                "Codex lists a session written this way by itself (checked against Codex 0.179). If the app does not "
-                f"show it yet, restart Codex, then run `codex resume {native}`.",
+                f"Open it in Codex with `codex resume {native}`, or close it there and reopen it in the app. Codex "
+                "lists a new session by itself; a window that already has the session open keeps its own copy.",
             ],
         )
 

@@ -242,7 +242,7 @@ def _numbered(lines: list[dict[str, Any]]) -> bytes:
     return "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines).encode()
 
 
-def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str) -> Imported:
+def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str, closing_note: str | None = None) -> Imported:
     """The rollout text for `session` under `new_id`."""
     if session.source.agent == "codex":
         records = native_records(session)
@@ -259,7 +259,7 @@ def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str) -> Impo
             else []
         )
         return Imported(content=_numbered(rolled), records=len(rolled), notes=notes)
-    turns, report = turns_of(session, target="codex")
+    turns, report = turns_of(session, target="codex", closing_note=closing_note)
     if not turns:
         raise CannotImport("The session has no messages to carry over.")
     now = datetime.now(UTC)
