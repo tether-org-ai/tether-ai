@@ -80,6 +80,9 @@ class GuardSpec(Model):
     """The sessions of the profile the plan changes. None: any use of the profile stops it, as for settings, MCP servers
     and skills. A list: only a transcript of these sessions that changed a moment ago stops it, and a running agent is
     a note on the plan; an empty list is a plan that only makes new ones."""
+    window_seconds: float | None = None
+    """A longer wait than the usual `live_window_seconds`, for a plan that replaces a session wholesale. The larger of
+    the two counts."""
 
 
 class LiveStatus(Model):

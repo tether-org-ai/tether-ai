@@ -302,6 +302,36 @@ class Adapter:
             ],
         )
 
+    def plan_reimport(
+        self,
+        session: UIRSession,
+        profile: Profile,
+        existing: SessionMeta,
+        cwd: str,
+        closing_note: str | None = None,
+    ) -> ImportDraft:
+        """The rollout of a session made earlier from `session`, written again under the same id: Codex lists one
+        session and not two, and the name in `session_index.jsonl` stays as it is (FR-SES-11)."""
+        native = existing.ref.native_id
+        path = next((s.path for s in existing.sources if s.role == "transcript" and s.path.is_file()), None)
+        if path is None:
+            raise ImportRefused("The Codex session made earlier has no rollout file left to update.")
+        try:
+            built = importer.rebuild(
+                session, native, cwd=cwd, version=self.installed_version() or "0.177.4", closing_note=closing_note
+            )
+        except importer.CannotImport as error:
+            raise ImportRefused(str(error)) from error
+        return ImportDraft(
+            native_id=native,
+            actions=[FileAction(kind="replace", path=path, content=built.content, expected_hash=state_of(path))],
+            notes=[
+                *built.notes,
+                f"Open it in Codex with `codex resume {native}`, or close it there and reopen it in the app. A window "
+                "that already has the session open keeps its own copy.",
+            ],
+        )
+
     def plan_fork(
         self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
     ) -> ForkDraft:

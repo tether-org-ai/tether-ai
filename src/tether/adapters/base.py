@@ -131,6 +131,24 @@ class SessionImporter(Protocol):
 
 
 @runtime_checkable
+class SessionReimporter(Protocol):
+    """An adapter that can write a conversation over a session it made earlier from another agent's, instead of making
+    a second one (FR-SES-11). Like every writer it returns actions and writes nothing."""
+
+    def plan_reimport(
+        self,
+        session: UIRSession,
+        profile: Profile,
+        existing: SessionMeta,
+        cwd: str,
+        closing_note: str | None = None,
+    ) -> ImportDraft:
+        """`existing` rewritten from `session`: the same session id, so the agent lists one session and not two.
+        Raises `ImportRefused` when there is no transcript of it left to replace."""
+        ...
+
+
+@runtime_checkable
 class LiveReporter(Protocol):
     """An adapter that can say why an agent is in use, not only whether (optional: `is_live` is the fallback)."""
 
