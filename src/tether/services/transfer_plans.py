@@ -4,6 +4,9 @@
 and never changed. The target agent writes the conversation in its own format; what could not be carried over is in the
 plan's warnings (thinking, images, how tool calls were carried)."""
 
+import os
+import re
+import subprocess
 import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
@@ -23,6 +26,38 @@ if TYPE_CHECKING:
 def _text(params: dict[str, Any], key: str) -> str | None:
     value = params.get(key)
     return value if isinstance(value, str) and value.strip() else None
+
+
+_WORKTREE = re.compile(r"^(?P<repo>.+?)[/\\]\.claude[/\\]worktrees[/\\][^/\\]+[/\\]?$")
+
+
+def project_of_worktree(folder: str) -> str | None:
+    """The project folder of a session that ran in a Claude Code worktree (`<repo>/.claude/worktrees/<name>`), or None
+    for any other folder, a folder inside the worktree included. When the worktree is still there, git has to agree
+    that it belongs to that project: its common git folder is `<repo>/.git` (read only, `git rev-parse
+    --git-common-dir`)."""
+    found = _WORKTREE.match(folder)
+    if found is None:
+        return None
+    repo = found.group("repo")
+    if Path(folder).is_dir():
+        try:
+            done = subprocess.run(  # noqa: S603 - fixed arguments, no shell
+                ["git", "-C", folder, "rev-parse", "--git-common-dir"],  # noqa: S607
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+                env={"GIT_OPTIONAL_LOCKS": "0", "PATH": os.environ.get("PATH", "")},
+            )
+        except (OSError, subprocess.SubprocessError):
+            return repo
+        common = done.stdout.strip()
+        if done.returncode == 0 and common:
+            where = Path(common) if Path(common).is_absolute() else Path(folder) / common
+            if where.resolve() != (Path(repo) / ".git").resolve():
+                return None
+    return repo
 
 
 def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
@@ -46,20 +81,30 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         session = context.services.reader.read(meta)
     except SessionUnreadable as error:
         raise PlanRefused("SESSION_UNREADABLE", str(error)) from error
-    folder = _text(params, "cwd") or (str(meta.cwd) if meta.cwd else None)
+    own = str(meta.cwd) if meta.cwd else None
+    folder = _text(params, "cwd") or (project_of_worktree(own) if own else None) or own
     if folder is None:
         raise PlanRefused("INVALID_REQUEST", 'The session has no working folder. Say which one: {"cwd": <folder>}.')
     notes: list[str] = []
+    closing_note: str | None = None
     if session.cwd and folder != session.cwd:
         from tether.services.clones import rewrite_paths
 
-        session = rewrite_paths(session, session.cwd, folder)
-        notes.append(f"Paths under {meta.cwd} now point into {folder}.")
+        was = session.cwd
+        session = rewrite_paths(session, was, folder)
+        notes.append(f"Paths under {was} now point into {folder}.")
+        closing_note = (
+            f"This conversation was transferred from {source_name} to {target_name}. "
+            f"The working folder changed from {was} to {folder}."
+        )
+        notes.append("A note at the end of the conversation says the working folder changed.")
     if not Path(folder).is_dir():
         notes.append(f"{folder} is not a folder on this computer. {target_name} lists the session for that path.")
     title = clean_title(_text(params, "title") or f"{meta.title or meta.ref.native_id} (from {source_name})")
     try:
-        draft = cast(SessionImporter, adapter).plan_import(session, target, folder, str(uuid.uuid4()), title)
+        draft = cast(SessionImporter, adapter).plan_import(
+            session, target, folder, str(uuid.uuid4()), title, closing_note=closing_note
+        )
     except ImportRefused as error:
         raise PlanRefused("UNSUPPORTED", str(error)) from error
     ref = SessionRef(agent=target.agent, profile_id=target.id, native_id=draft.native_id)

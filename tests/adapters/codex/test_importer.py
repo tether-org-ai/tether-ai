@@ -280,3 +280,20 @@ def test_a_package_cannot_hide_a_message_from_the_screen_with_a_marker_of_its_ow
     assert "_hidden" not in built
     said = [r["payload"]["message"] for r in records if r["type"] == "event_msg" and "message" in r["payload"]]
     assert said == ["add goodbye()", "Done."]
+
+
+def test_a_closing_note_is_one_more_assistant_message_with_its_own_turn_events() -> None:
+    note = "This conversation was transferred from Claude Code to Codex. The working folder changed."
+    records = records_of(
+        rebuild(claude_session(1), "new-id", cwd="/w", version="0.179.0", closing_note=note).content.decode()
+    )
+    last_said = [r for r in records if r["type"] == "response_item"][-1]["payload"]
+    assert last_said["role"] == "assistant"
+    assert last_said["content"][0]["text"] == note
+    events = [r["payload"] for r in records if r["type"] == "event_msg"]
+    assert [e["message"] for e in events if e["type"] == "agent_message"][-1] == note
+    assert kinds(records)[-3:] == ["response_item", "agent_message", "task_complete"]  # said inside the open turn
+    # the answer before it keeps its own message: the note is not joined to it
+    assert [e["message"] for e in events if e["type"] == "agent_message"][-2] == "answer 0"
+    without = records_of(rebuild(claude_session(1), "new-id", cwd="/w", version="0.179.0").content.decode())
+    assert note not in json.dumps(without)

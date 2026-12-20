@@ -1,5 +1,6 @@
 """Send a session from Claude Code to Codex and back (FR-SES-11, AC-8 on the fixtures)."""
 
+import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -256,3 +257,39 @@ def test_a_running_codex_warns_about_a_send_and_a_delete_and_blocks_neither(
     assert delete.status_code == 200, delete.text
     assert any("Restart it" in c for c in delete.json()["cautions"])
     assert wait(api, api.client.post(f"/api/plans/{delete.json()['id']}/apply"))["status"] == "done"
+
+
+def test_a_session_from_a_worktree_goes_to_the_project_with_a_note_at_the_end(both: Api) -> None:
+    """The project folder, paths pointing into it, and one closing message from the assistant that Codex shows."""
+    api = both
+    worktree = "/work/api/.claude/worktrees/fix-login"
+    with api.services.index() as conn:
+        conn.execute("UPDATE sessions SET cwd = ? WHERE native_id = ?", (worktree, CLAUDE_SESSIONS[0]))
+    before = all_keys(api)
+
+    plan = api.client.post(
+        "/api/plans/transfer", json={"session": key_of(api, CLAUDE_SESSIONS[0]), "target": profile_of(api, "codex")}
+    )
+    assert plan.status_code == 200, plan.text
+    assert any("working folder changed" in w for w in plan.json()["warnings"])
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+
+    (new,) = new_sessions(api, before)
+    with api.services.index() as conn:
+        folder = str(conn.execute("SELECT cwd FROM sessions WHERE key = ?", (new,)).fetchone()[0])
+    assert folder == "/work/api"
+    texts = [
+        json.loads(line)["payload"]["message"]
+        for p in (api.home / ".codex" / "sessions").rglob("*.jsonl")
+        for line in p.read_text().splitlines()
+        if '"agent_message"' in line and "was transferred from" in line
+    ]
+    assert len(texts) == 1
+    assert texts[0].endswith(" to /work/api.")
+    assert "The working folder changed from " in texts[0]
+
+    explicit = api.client.post(
+        "/api/plans/transfer",
+        json={"session": key_of(api, CLAUDE_SESSIONS[0]), "target": profile_of(api, "codex"), "cwd": "/elsewhere"},
+    )
+    assert any("/elsewhere" in w for w in explicit.json()["warnings"])

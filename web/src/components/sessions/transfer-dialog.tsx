@@ -11,6 +11,9 @@ import { Dialog } from "../ui/dialog";
 import { Field } from "../ui/field";
 import { useToast } from "../ui/use-toast";
 
+/** A folder Claude Code made for a session: `<project>/.claude/worktrees/<name>`. The project is where it goes. */
+const WORKTREE = /^(.+?)[/\\]\.claude[/\\]worktrees[/\\][^/\\]+[/\\]?$/;
+
 /** The agents that can take a session from another agent. */
 const TARGETS = new Set(["claude", "codex"]);
 
@@ -47,10 +50,14 @@ export function TransferButton({
     (account) => account.kind === "config-dir" && account.agent !== agent && TARGETS.has(account.agent),
   );
   const chosen = target === "" ? (choices[0]?.id ?? "") : target;
-  const where = folder ?? cwd ?? "";
+  const project = cwd === null ? null : (WORKTREE.exec(cwd)?.[1] ?? null);
+  const where = folder ?? project ?? cwd ?? "";
+  const targetAgent = choices.find((account) => account.id === chosen)?.agent;
 
   async function preview() {
-    const params = { session: sessionKey, target: chosen, ...(where === "" ? {} : { cwd: where }) };
+    // From a worktree the server picks the project folder itself (and checks it with git) unless a folder was chosen.
+    const sent = folder ?? (project === null ? cwd : null);
+    const params = { session: sessionKey, target: chosen, ...(sent === null || sent === "" ? {} : { cwd: sent }) };
     setBusy(true);
     setError(null);
     try {
@@ -65,7 +72,8 @@ export function TransferButton({
   }
 
   function applied(operationId: string) {
-    toast.show("Session sent", "info", {
+    const there = targetAgent === undefined ? "the other agent" : agentName(targetAgent);
+    toast.show(`Session sent. Reopen it in ${there} to see it.`, "info", {
       label: "Undo",
       onClick: () => {
         undoNow(operationId)
@@ -148,11 +156,35 @@ export function TransferButton({
           <Field
             label="Project folder there"
             value={where}
-            hint="Paths in the session that point into its own folder will point here."
+            hint={
+              project !== null && where === project
+                ? "This session ran in a Claude Code worktree, so it goes to the project folder. Paths in it will point here."
+                : "Paths in the session that point into its own folder will point here."
+            }
             onChange={(event) => {
               setFolder(event.target.value);
             }}
           />
+          {project !== null && cwd !== null && where === project && (
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setFolder(cwd);
+              }}
+            >
+              Use the worktree folder instead
+            </Button>
+          )}
+          {project !== null && where !== project && (
+            <Button
+              variant="quiet"
+              onClick={() => {
+                setFolder(null);
+              }}
+            >
+              Use the project folder
+            </Button>
+          )}
         </div>
         {error !== null && (
           <p role="alert" className="mt-2 text-danger">

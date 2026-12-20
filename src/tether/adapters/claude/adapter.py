@@ -230,12 +230,25 @@ class Adapter:
         )
 
     def plan_import(
-        self, session: UIRSession, profile: Profile, cwd: str, new_id: str, title: str | None
+        self,
+        session: UIRSession,
+        profile: Profile,
+        cwd: str,
+        new_id: str,
+        title: str | None,
+        closing_note: str | None = None,
     ) -> ImportDraft:
         """A new transcript for a session from a package, under `new_id` in the project folder of `cwd` (FR-SHR-04).
         Claude Code lists it for that folder; Claude Desktop gets no pointer, as with a fork."""
         try:
-            built = importer.rebuild(session, new_id, title, cwd=cwd, version=self.installed_version() or "2.1.339")
+            built = importer.rebuild(
+                session,
+                new_id,
+                title,
+                cwd=cwd,
+                version=self.installed_version() or "2.1.339",
+                closing_note=closing_note,
+            )
         except importer.CannotImport as error:
             raise ImportRefused(str(error)) from error
         path = importer.transcript_path(profile.root, cwd, new_id)

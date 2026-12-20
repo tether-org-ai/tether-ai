@@ -116,10 +116,17 @@ class SessionImporter(Protocol):
     returns actions and writes nothing."""
 
     def plan_import(
-        self, session: UIRSession, profile: Profile, cwd: str, new_id: str, title: str | None
+        self,
+        session: UIRSession,
+        profile: Profile,
+        cwd: str,
+        new_id: str,
+        title: str | None,
+        closing_note: str | None = None,
     ) -> ImportDraft:
         """A new session in `profile`, for the project folder `cwd`. Raises `ImportRefused` when this agent cannot take
-        the session (it came from another agent, or it holds nothing to write)."""
+        the session (it came from another agent, or it holds nothing to write). `closing_note` is one more assistant
+        message written after the conversation, when the plan has something to tell the person at its end."""
         ...
 
 
