@@ -81,3 +81,31 @@ def test_an_assistant_message_is_never_cleaned() -> None:
     said = session(("user", "q"), ("assistant", f"I will show {REMINDER} as an example"))
     turns, _ = turns_of(said, target="codex")
     assert "<system-reminder>" in turns[1].parts[0].text  # type: ignore[union-attr]
+
+
+def test_text_the_agent_injected_is_hidden_assistant_context_and_never_the_users() -> None:
+    now = datetime(2026, 12, 20, tzinfo=UTC)
+    said = UIRSession(
+        id="k",
+        source=UIRSource(agent="claude", native_id="n"),
+        created_at=now,
+        updated_at=now,
+        messages=[
+            UIRMessage(id="0", role="user", blocks=[TextBlock(text="first question")]),
+            UIRMessage(id="1", parent_id="0", role="assistant", blocks=[TextBlock(text="first answer")]),
+            UIRMessage(
+                id="2", parent_id="1", role="system", blocks=[TextBlock(text="Base directory for this skill: /x")]
+            ),
+            UIRMessage(id="3", parent_id="2", role="system", blocks=[TextBlock(text="  ")]),
+            UIRMessage(id="4", parent_id="3", role="user", blocks=[TextBlock(text="second question")]),
+        ],
+    )
+
+    turns, report = turns_of(said, target="codex")
+
+    assert [t.role for t in turns] == ["user", "assistant", "user"]
+    assert [p.text for p in turns[0].parts] == ["first question"]  # type: ignore[union-attr]
+    context = [p for p in turns[1].parts if p.hidden]  # type: ignore[union-attr]
+    assert [p.text for p in context] == ["[Context from the earlier conversation]\nBase directory for this skill: /x"]  # type: ignore[union-attr]
+    assert [p.text for p in turns[2].parts] == ["second question"]  # type: ignore[union-attr]
+    assert any("1 notes the agent injected" in line and "hidden" in line for line in report.lines())
