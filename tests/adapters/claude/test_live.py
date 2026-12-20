@@ -99,6 +99,22 @@ def test_claude_desktop_cannot_be_checked_from_a_container_so_its_writes_are_ref
     assert not adapter.live_status(account).live
 
 
+def test_a_change_to_named_sessions_of_a_desktop_account_goes_ahead_with_a_caution_in_a_container(
+    fixture_home: Callable[..., Path],
+) -> None:
+    home = fixture_home("claude/2.1.339")
+    adapter = Adapter(home=home, env={}, platform="linux")
+    (account,) = [p for p in adapter.detect() if p.kind == "desktop-account"][:1]
+
+    for sessions in ([], ["a-session"]):
+        inside = adapter.live_status(account, in_container=True, sessions=sessions)
+        assert not inside.live
+        assert any("restart it" in w for w in inside.warnings)
+        outside = adapter.live_status(account, sessions=sessions)
+        assert not outside.live
+        assert outside.warnings == []
+
+
 def test_an_adapter_that_only_has_is_live_still_gets_a_status(tmp_path: Path) -> None:
     fake = FakeAdapter(tmp_path)
     (profile,) = fake.detect()
