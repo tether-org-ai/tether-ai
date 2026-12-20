@@ -860,6 +860,7 @@ Errors use RFC 9457 `application/problem+json` with a stable `code`:
 | `READ_ONLY_MODE`   | 403  | Server started with `--read-only`                                   |
 | `WRITES_DISABLED`  | 403  | Writes are not switched on (`TETHER_ENABLE_WRITES=1`, until 0.2.0)  |
 | `PATH_NOT_ALLOWED` | 403  | The plan touches a file outside the agents' folders and the data folder |
+| `NOT_WRITABLE`     | 403  | A folder the plan writes in is read-only (a mount without write access), found before anything is written |
 | `WRITE_LOCK_BUSY`  | 409  | Another change is being written (the server's or the CLI's)         |
 | `VERIFY_FAILED`    | 500  | Write rolled back after the verify step                             |
 

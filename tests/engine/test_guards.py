@@ -1,5 +1,6 @@
 """Guards: what stops a plan before anything is touched (SDD 8.1)."""
 
+import os
 from datetime import timedelta
 from pathlib import Path
 
@@ -142,3 +143,25 @@ def test_a_folder_is_planned_over_one_the_plan_deletes_first(root: Path) -> None
 
     check(plan_of(delete, copy), root)
     assert refused(plan_of(copy), root).code == "HASH_CONFLICT"
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can write in a folder whatever its mode")
+def test_a_plan_that_writes_where_nothing_can_be_written_is_refused_before_it_starts(root: Path) -> None:
+    """A folder mounted read-only (Claude Desktop's, in the sample Compose file) is found when the plan is built, not
+    when the write fails halfway."""
+    locked = root / "sessions"
+    locked.mkdir()
+    locked.chmod(0o500)
+    try:
+        for action in (create(locked / "a.json"), create(locked / "deeper" / "a.json")):
+            refusal = refused(plan_of(action), root)
+
+            assert refusal.code == "NOT_WRITABLE"
+            assert refusal.paths == [locked]
+            assert "read-only" in str(refusal)
+    finally:
+        locked.chmod(0o700)
+
+
+def test_a_plan_that_writes_where_it_can_is_not_refused_for_a_folder_that_does_not_exist_yet(root: Path) -> None:
+    check(plan_of(create(root / "new" / "deeper" / "a.json")), root)

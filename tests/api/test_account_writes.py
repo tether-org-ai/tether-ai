@@ -1,6 +1,7 @@
 """Move and copy a Claude Desktop session to the other account (FR-ACC-04, FR-ACC-07)."""
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -106,6 +107,31 @@ def test_a_move_to_an_account_that_has_the_session_or_to_a_config_folder_is_refu
     assert (same.status_code, same.json()["code"]) == (422, "INVALID_REQUEST")
     assert (config.status_code, config.json()["code"]) == (422, "UNSUPPORTED")
     assert (none.status_code, none.json()["code"]) == (422, "INVALID_REQUEST")
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can write in a folder whatever its mode")
+def test_a_copy_to_an_account_whose_folder_is_read_only_is_refused_when_planned_and_changes_nothing(
+    api_over_fixtures: Api,
+) -> None:
+    """Claude Desktop's folder is read-only in the sample Compose file: the plan says so and nothing is half-written."""
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    second = profile_of(api, SECOND)
+    key = session_in(api, CLI)
+    before = tree(api.home)
+    folders = {folder: folder.stat().st_mode for folder in (api.home / SESSIONS / SECOND).iterdir()}
+    for folder in folders:
+        folder.chmod(0o500)
+    try:
+        plan = api.client.post("/api/plans/account_copy", json={"session": key, "target": second})
+    finally:
+        for folder, mode in folders.items():
+            folder.chmod(mode)
+
+    assert (plan.status_code, plan.json()["code"]) == (403, "NOT_WRITABLE")
+    assert str(api.home / SESSIONS / SECOND) in plan.json()["detail"]
+    assert "read-only" in plan.json()["detail"]
+    assert tree(api.home) == before
 
 
 def test_a_copy_to_a_desktop_account_from_a_container_goes_ahead_with_a_caution(

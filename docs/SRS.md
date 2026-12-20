@@ -251,6 +251,7 @@ Every write (delete, prune, fork, transfer, skill or MCP change) runs these step
 | FR-SAFE-07 | **Dry run.** Every write in the CLI and API accepts `--dry-run` and returns the plan without changing anything.                                                      | Must     | R2      |
 | FR-SAFE-08 | **Retention.** Snapshots are kept for 30 days or up to 2 GB by default. Both limits are configurable.                                                                | Should   | R2      |
 | FR-SAFE-09 | **No credentials.** Snapshots, logs and exports never include auth tokens or credential files.                                                                       | Must     | R1      |
+| FR-SAFE-10 | **A folder that cannot be written is found first.** A plan that writes in a read-only folder (a Docker mount without write access, or one that is not the user's) is refused when it is built, with the folder named and how to allow it, so that no write starts and fails halfway. A rollback does not report a file as left behind when it was never made. | Must     | R2      |
 
 ### 8.3 Access control (single admin)
 
