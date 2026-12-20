@@ -1,7 +1,8 @@
 """Write a session from a package, or from another agent, into Codex as a new rollout (FR-SHR-04, FR-SES-11).
 
 From Codex itself every native record comes back in file order under a new id. From Claude Code the conversation is
-written as plain messages: user and assistant text, with each tool call told as text. Codex's own tool records carry
+written as plain messages: what was typed and answered, and each tool call and its output as an assistant message
+with no event (so the model reads it and the conversation does not show it). Codex's own tool records carry
 `encrypted_content` that only Codex can make, so no call is written as one.
 
 Either way the rollout is a `legacy` one (no `history_mode`), and Codex shows a legacy rollout from its event records
@@ -167,6 +168,10 @@ def _text_of(record: dict[str, Any], *, written_here: bool) -> tuple[str, str] |
     return (turn[0], text) if text.strip() else None
 
 
+HIDDEN = "_hidden"
+"""A key `with_turns` reads and removes: the record is a message only the model reads."""
+
+
 def _event(when: str, kind: str, **fields: Any) -> dict[str, Any]:
     return {"timestamp": when, "type": "event_msg", "payload": {"type": kind, **fields}}
 
@@ -179,7 +184,9 @@ def _seconds(stamp: object) -> int:
 def with_turns(records: list[dict[str, Any]], *, written_here: bool = False) -> list[dict[str, Any]]:
     """`records` (the `session_meta` first) with the events Codex builds a legacy rollout's turns from. Each thing the
     user typed opens a turn and each reply is said in it; a turn closes when the next one opens and at the end. The
-    other records (calls, reasoning, the rest) stay where they are, inside the turn that was open."""
+    other records (calls, reasoning, the rest) stay where they are, inside the turn that was open. A record marked
+    `HIDDEN` is a message only the model reads (a tool call told as text, what it printed): it is written in place and
+    gets no event, so Codex keeps it out of the conversation it shows and still sends it to the model."""
     out: list[dict[str, Any]] = [records[0]]
     turn: str | None = None
     last_said: str | None = None
@@ -208,8 +215,11 @@ def with_turns(records: list[dict[str, Any]], *, written_here: bool = False) -> 
 
     for record in records[1:]:
         when = record.get("timestamp", when)
+        # only a record this module built may be hidden: a package is a file from someone else, and a marker in it must
+        # not keep a message the model reads off the screen
+        hidden = bool(record.pop(HIDDEN, False)) and written_here
         is_message = record.get("type") == "response_item" and record.get("payload", {}).get("type") == "message"
-        said = _text_of(record, written_here=written_here) if is_message else None
+        said = _text_of(record, written_here=written_here) if is_message and not hidden else None
         if said is not None and said[0] == "user":
             close()
         if said is not None and turn is None:
@@ -272,17 +282,30 @@ def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str) -> Impo
         }
     ]
     for turn in turns:
-        text = "\n\n".join(p.text for p in turn.parts if isinstance(p, Text))
-        if not text:
-            continue
         kind = "output_text" if turn.role == "assistant" else "input_text"
-        lines.append(
-            {
+        # what the person reads and what only the model reads are separate messages: the second kind gets no event,
+        # so Codex keeps it out of the conversation it shows (see `with_turns`)
+        runs: list[tuple[bool, list[str]]] = []
+        for part in turn.parts:
+            if not isinstance(part, Text) or not part.text:
+                continue
+            if runs and runs[-1][0] == part.hidden:
+                runs[-1][1].append(part.text)
+            else:
+                runs.append((part.hidden, [part.text]))
+        for hidden, texts in runs:
+            record: dict[str, Any] = {
                 "ordinal": len(lines),
                 "timestamp": _stamp(now),
                 "type": "response_item",
-                "payload": {"type": "message", "role": turn.role, "content": [{"type": kind, "text": text}]},
+                "payload": {
+                    "type": "message",
+                    "role": turn.role,
+                    "content": [{"type": kind, "text": "\n\n".join(texts)}],
+                },
             }
-        )
+            if hidden:
+                record[HIDDEN] = True
+            lines.append(record)
     lines = with_turns(lines, written_here=True)
     return Imported(content=_numbered(lines), records=len(lines), notes=report.lines())

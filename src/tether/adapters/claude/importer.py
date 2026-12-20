@@ -109,7 +109,8 @@ def _stamp(index: int, given: str | None, base: datetime) -> str:
 
 def from_other_agent(session: UIRSession, new_id: str, title: str | None, *, cwd: str, version: str) -> Imported:
     """Claude Code records for a conversation another agent had: user and assistant records in one chain. A shell call
-    Claude Code can run again stays a `Bash` call with its result; everything else is told as text (domain/transfer)."""
+    Claude Code can run again stays a `Bash` call with its result; everything else is assistant text (domain/transfer),
+    which Claude Code cannot hide."""
     turns, report = turns_of(session, target="claude")
     if not turns:
         raise CannotImport("The session has no messages to carry over.")

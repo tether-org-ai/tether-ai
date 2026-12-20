@@ -76,22 +76,45 @@ def test_every_message_of_a_claude_session_comes_with_the_events_codex_builds_it
     records = records_of(built.content.decode())
     events = [r["payload"] for r in records if r["type"] == "event_msg"]
     asked = [e["message"] for e in events if e["type"] == "user_message"]
-    assert asked == [
-        "question 0",
-        "It printed:\nfiles 0",
-        "question 1",
-        "It printed:\nfiles 1",
-        "question 2",
-        "It printed:\nfiles 2",
-    ]
+    assert asked == ["question 0", "question 1", "question 2"]  # only what was typed: no tool output as a user message
     said = [e["message"] for e in events if e["type"] == "agent_message"]
-    assert len(said) == 6  # a tool call is told as text, and its output comes back as the next thing "said" to Codex
-    assert said[0].startswith("let me look 0")
-    assert "I called Bash" in said[0]
-    # one Codex turn for each message to the model, opened before it and closed after its reply
-    assert kinds(records).count("task_started") == kinds(records).count("task_complete") == 6
+    assert said == ["let me look 0", "answer 0", "let me look 1", "answer 1", "let me look 2", "answer 2"]
+    # one Codex turn for each thing typed, opened before it and closed after the last reply
+    assert kinds(records).count("task_started") == kinds(records).count("task_complete") == 3
     assert kinds(records)[:4] == ["session_meta", "task_started", "response_item", "user_message"]
     assert kinds(records)[-1] == "task_complete"
+
+
+def test_a_tool_call_and_its_output_are_assistant_messages_the_model_reads_and_no_event_shows() -> None:
+    records = records_of(rebuild(claude_session(2), "new-id", cwd="/w", version="0.179.0").content.decode())
+    said = {r["payload"]["message"] for r in records if r["type"] == "event_msg" and "message" in r["payload"]}
+    hidden = [
+        r for r in records if r["type"] == "response_item" and "I called Bash" in r["payload"]["content"][0]["text"]
+    ]
+    assert len(hidden) == 2
+    for record in hidden:
+        assert record["payload"]["role"] == "assistant"
+        text = record["payload"]["content"][0]["text"]
+        assert "Output:\nfiles" in text  # the call and what it printed are one message
+        assert text not in said
+    assert not [
+        r for r in records if r["type"] == "response_item" and r["payload"]["role"] == "user" and "Output" in str(r)
+    ]
+    assert all("_hidden" not in r for r in records)
+    # the model reads the call before the answer that follows it, inside the same turn
+    first_turn = records[: kinds(records).index("task_complete")]
+    order = [r["payload"]["content"][0]["text"][:13] for r in first_turn if r["type"] == "response_item"]
+    assert order == ["question 0", "let me look 0", "I called Bash", "answer 0"]
+
+
+def test_a_turn_that_holds_only_hidden_content_still_opens_and_closes_cleanly() -> None:
+    session = claude_session(1).model_copy(update={"messages": claude_session(1).messages[:3]})
+    # a question, a reply that only runs a tool, and its output
+    records = records_of(rebuild(session, "new-id", cwd="/w", version="0.179.0").content.decode())
+    assert kinds(records)[-1] == "task_complete"
+    assert kinds(records).count("task_started") == 1
+    complete = records[-1]["payload"]
+    assert complete["last_agent_message"] == "let me look 0"
 
 
 def test_a_turn_is_opened_before_its_messages_and_closed_by_the_same_id() -> None:
@@ -110,7 +133,7 @@ def test_a_turn_is_opened_before_its_messages_and_closed_by_the_same_id() -> Non
         elif r["type"] in ("response_item", "event_msg"):
             assert open_turn is not None, "a message outside any turn"
     assert open_turn is None
-    assert len(set(ids)) == 8  # an exchange is two turns: the question, and the tool output that follows it
+    assert len(set(ids)) == 4  # one turn for each question, whatever tools ran inside it
 
 
 def test_the_ordinals_run_without_a_gap_and_the_first_record_names_no_history_mode() -> None:
@@ -124,7 +147,7 @@ def test_the_events_add_no_message_when_tether_reads_the_rollout_again(tmp_path:
     path = tmp_path / "rollout-2026-12-19T21-36-04-01a2903b-bfdb-7715-af32-52b30a9fbe7e.jsonl"
     path.write_bytes(built.content)
     session = rollout.read_rollout(path, "k", None)
-    assert [m.role for m in session.messages] == ["user", "assistant"] * 4
+    assert [m.role for m in session.messages] == ["user", "assistant"] * 2
     assert rollout.scan_rollout(path).first_prompt == "question 0"
 
 
@@ -147,7 +170,7 @@ def test_a_codex_session_gets_the_events_for_what_was_typed_and_said_and_not_for
     assert kinds(records).count("task_started") == 2
 
 
-def _resume(home: Path, thread: str) -> dict[str, int]:
+def _resume(home: Path, thread: str) -> tuple[int, list[tuple[str, str]]]:
     """What a real Codex shows for the thread: it is asked, as the terminal and the desktop app ask it, to resume it,
     and then for its turns."""
     process = subprocess.Popen(  # noqa: S603 - the Codex found on PATH, with a throwaway home
@@ -194,7 +217,16 @@ def _resume(home: Path, thread: str) -> dict[str, int]:
             cursor = page.get("nextCursor")
             if not cursor:
                 break
-        return {"turns": len(turns), "items": sum(len(t["items"]) for t in turns)}
+        shown: list[tuple[str, str]] = []
+        for turn in turns:
+            for item in turn["items"]:
+                text = (
+                    item["text"]
+                    if item["type"] == "agentMessage"
+                    else "".join(c.get("text", "") for c in item["content"])
+                )
+                shown.append((item["type"], text))
+        return len(turns), shown
     finally:
         process.terminate()
         process.wait(timeout=10)
@@ -211,9 +243,18 @@ def test_a_real_codex_resumes_a_big_transferred_session_with_its_history(tmp_pat
     folder = tmp_path / "sessions" / "2026" / "12" / "19"
     folder.mkdir(parents=True)
     (folder / f"rollout-2026-12-19T21-36-04-{thread}.jsonl").write_bytes(built.content)
-    shown = _resume(tmp_path, thread)
-    assert shown["turns"] == 240  # a question and a tool output for each of the 120 exchanges
-    assert shown["items"] == 480  # and one reply to each
+    turns, shown = _resume(tmp_path, thread)
+    assert turns == 120  # one for each question
+    # what the person reads is what was typed and what was answered, and nothing the tools did
+    assert [t for k, t in shown if k == "userMessage"] == [f"question {n}" for n in range(120)]
+    assert [t for k, t in shown if k == "agentMessage"] == [
+        x for n in range(120) for x in (f"let me look {n}", f"answer {n}")
+    ]
+    assert not [t for _, t in shown if "Output:" in t or "I called" in t]
+    # while the model still gets them: the rollout keeps every call and what it printed
+    written = (folder / f"rollout-2026-12-19T21-36-04-{thread}.jsonl").read_text()
+    assert written.count("Output:\\nfiles") == 120
+    assert written.count('"role":"assistant"') >= 360
 
 
 def test_a_new_session_id_is_a_version_7_uuid_whatever_the_random_bits() -> None:
@@ -225,3 +266,17 @@ def test_a_new_session_id_is_a_version_7_uuid_whatever_the_random_bits() -> None
     for _ in range(500):
         made = UUID(uuid7())
         assert (made.version, made.variant) == (7, "specified in RFC 4122")
+
+
+def test_a_package_cannot_hide_a_message_from_the_screen_with_a_marker_of_its_own(tmp_path: Path) -> None:
+    """The marker that keeps a tool call off the screen is made here; one inside a package is only data, and dropped."""
+    source = Rollout(tmp_path).user("add goodbye()").reply("Done.")
+    session = rollout.read_rollout(source.path, "k", None)
+    for raw in session.passthrough + [m.native for m in session.messages if m.native]:
+        if raw.data.get("type") == "response_item":
+            raw.data["_hidden"] = True
+    built = rebuild(session, "new-id", cwd="/w", version="0.179.0").content.decode()
+    records = records_of(built)
+    assert "_hidden" not in built
+    said = [r["payload"]["message"] for r in records if r["type"] == "event_msg" and "message" in r["payload"]]
+    assert said == ["add goodbye()", "Done."]
