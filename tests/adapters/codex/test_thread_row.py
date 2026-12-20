@@ -165,3 +165,16 @@ def test_a_real_codex_lists_a_sent_session_from_its_database_only_with_the_row(t
         process.wait(timeout=10)
         process.stdin.close()  # type: ignore[union-attr]
         process.stdout.close()  # type: ignore[union-attr]
+
+
+def test_an_update_moves_the_row_to_the_top_of_what_codex_lists_by_recency(tmp_path: Path) -> None:
+    db = database(tmp_path)
+    first = row_of(db)
+    run(_thread_row_actions(db, str(first["id"]), first, update=False))
+    time.sleep(0.01)
+    second = row_of(db)
+    assert second["recency_at_ms"] > first["recency_at_ms"]
+    run(_thread_row_actions(db, str(second["id"]), second, update=True))
+    with closing(sqlite3.connect(db)) as conn:
+        got = conn.execute("SELECT updated_at_ms, recency_at, recency_at_ms FROM threads").fetchone()
+    assert got == (second["updated_at_ms"], second["recency_at"], second["recency_at_ms"])

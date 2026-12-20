@@ -100,10 +100,38 @@ def rebuild(
         lines.append(line)
     if not lines:
         raise CannotImport("The package holds no conversation Claude Code wrote, so there is nothing to rebuild.")
+    lines.append(_sent(lines, new_id, cwd, version))
     if title:
         lines.append({"type": "custom-title", "customTitle": title, "sessionId": new_id})
     text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)
     return Imported(content=text.encode(), records=len(lines))
+
+
+def _sent(lines: list[dict[str, Any]], new_id: str, cwd: str, version: str) -> dict[str, Any]:
+    """The last record of a transcript made here: the time it was added. Claude Code lists a session by its newest
+    record, and the messages keep the times they were written at (they are history), so a session sent from elsewhere
+    would sit far down the list. This is the record Claude Code itself ends a turn with (`turn_duration`), which it
+    reads and shows nothing for."""
+    last: dict[str, Any] = next((d for d in reversed(lines) if isinstance(d.get("uuid"), str)), {})
+    return {
+        "parentUuid": last.get("uuid"),
+        "isSidechain": False,
+        "type": "system",
+        "subtype": "turn_duration",
+        "durationMs": 0,
+        "messageCount": len(lines),
+        "timestamp": _iso(datetime.now(UTC)),
+        "uuid": str(uuid4()),
+        "isMeta": False,
+        "userType": "external",
+        "cwd": last.get("cwd") or cwd,
+        "sessionId": new_id,
+        "version": last.get("version") or version,
+    }
+
+
+def _iso(when: datetime) -> str:
+    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}Z"
 
 
 def transcript_path(root: Path, cwd: str, new_id: str) -> Path:
@@ -111,8 +139,7 @@ def transcript_path(root: Path, cwd: str, new_id: str) -> Path:
 
 
 def _stamp(index: int, given: str | None, base: datetime) -> str:
-    when = datetime.fromisoformat(given) if given else base + timedelta(seconds=index)
-    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}Z"
+    return _iso(datetime.fromisoformat(given) if given else base + timedelta(seconds=index))
 
 
 def from_other_agent(
@@ -171,6 +198,7 @@ def from_other_agent(
             }
         lines.append(record)
         parent = uuid
+    lines.append(_sent(lines, new_id, cwd, version))
     if title:
         lines.append({"type": "custom-title", "customTitle": title, "sessionId": new_id})
     text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)

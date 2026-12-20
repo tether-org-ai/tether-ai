@@ -61,7 +61,9 @@ def test_a_shared_session_is_added_as_the_same_records_under_a_new_id(api_over_f
     # Only the conversation comes across (see the test on policy below): not attachments, hook records or modes.
     want = [d for d in lines(original) if is_conversation(d)]
     assert got[-1] == {"type": "custom-title", "customTitle": "From Dana", "sessionId": new_id}
-    body = got[:-1]
+    sent = got[-2]  # the time it was added, so it is listed first (see tests/api/test_sent_session_first.py)
+    assert (sent["type"], sent["subtype"], sent["sessionId"]) == ("system", "turn_duration", new_id)
+    body = got[:-2]
     assert len(body) == len(want)
     assert any(d["type"] == "assistant" for d in body)
     for a, b in zip(body, want, strict=True):
@@ -306,5 +308,6 @@ def test_a_package_cannot_set_the_rules_a_session_runs_under() -> None:
     assert "stop_hook_summary" not in text
     assert '"sessionId":"new-id"' in text
     kept = [json.loads(line) for line in text.splitlines()]
-    assert [d["uuid"] for d in kept] == ["u1", "r1"]
+    assert [d["uuid"] for d in kept[:2]] == ["u1", "r1"]
+    assert kept[2]["subtype"] == "turn_duration"  # the time it was added, nothing from the package
     assert kept[1]["parentUuid"] == "u1"  # the reply still follows the message once the records between are gone

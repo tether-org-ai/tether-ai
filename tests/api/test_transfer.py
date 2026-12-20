@@ -6,6 +6,7 @@ import sqlite3
 import time
 from collections.abc import Callable, Iterator
 from contextlib import closing
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -433,3 +434,70 @@ def test_in_a_container_the_row_names_the_rollout_by_the_host_path(both: Api) ->
         (stored,) = conn.execute("SELECT rollout_path FROM threads").fetchone()
     assert stored.startswith("/home/me/.codex/sessions/")
     assert (api.home / stored.removeprefix("/home/me/")).is_file(), "the same file, seen from the container"
+
+
+def _newest_first(api: Api) -> dict[str, Any]:
+    """The session the list shows first, newest update first, as the web app and the CLI ask for it."""
+    first = api.client.get("/api/sessions", params={"sort": "updated", "order": "desc"}).json()["items"][0]
+    assert isinstance(first, dict)
+    return first
+
+
+@pytest.mark.parametrize(
+    ("source", "target"), [(CLAUDE_SESSIONS[0], "codex"), (CODEX_SESSION, "claude")], ids=["to-codex", "to-claude"]
+)
+def test_a_session_sent_to_the_other_agent_is_listed_first_updated_when_it_was_sent(
+    both: Api, source: str, target: str
+) -> None:
+    """It is new in the target, as if made now, whenever the original was last used. Its messages keep their times."""
+    api = both
+    before = all_keys(api)
+    assert _newest_first(api)["key"] in before
+    plan = api.client.post(
+        "/api/plans/transfer", json={"session": key_of(api, source), "target": profile_of(api, target)}
+    )
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+    (new,) = new_sessions(api, before)
+
+    first = _newest_first(api)
+
+    assert first["key"] == new
+    assert abs(datetime.fromisoformat(first["updated_at"]) - datetime.now(UTC)) < timedelta(seconds=30)
+
+
+def test_sending_a_session_again_lists_it_first_and_moves_the_codex_row_up(both: Api) -> None:
+    """Codex lists from `threads` by recency, not by the rollout: its row has to move with the update."""
+    api = both
+    database = api.home / ".codex" / "state_5.sqlite"
+    with closing(sqlite3.connect(database)) as conn:
+        conn.execute(f"CREATE TABLE threads ({THREADS_COLUMNS})")
+        conn.commit()
+
+    def times(native: str) -> tuple[int, int, int]:
+        with closing(sqlite3.connect(database)) as conn:
+            row = conn.execute(
+                "SELECT updated_at_ms, recency_at_ms, created_at_ms FROM threads WHERE id = ?", (native,)
+            ).fetchone()
+        return (int(row[0]), int(row[1]), int(row[2]))
+
+    before = all_keys(api)
+    first = _send(api, CLAUDE_SESSIONS[0], cwd="/first")
+    assert wait(api, api.client.post(f"/api/plans/{first.json()['id']}/apply"))["status"] == "done"
+    (new,) = new_sessions(api, before)
+    with api.services.index() as conn:
+        native = str(conn.execute("SELECT native_id FROM sessions WHERE key = ?", (new,)).fetchone()[0])
+    updated, recency, created = times(native)
+    assert updated == recency == created
+
+    time.sleep(0.05)
+    other = _send(api, CLAUDE_SESSIONS[1], cwd="/other")  # another session is sent, and is the newest
+    assert wait(api, api.client.post(f"/api/plans/{other.json()['id']}/apply"))["status"] == "done"
+    assert _newest_first(api)["key"] != new
+    time.sleep(0.05)
+    again = _send(api, CLAUDE_SESSIONS[0], cwd="/third")
+    assert wait(api, api.client.post(f"/api/plans/{again.json()['id']}/apply"))["status"] == "done"
+
+    later_updated, later_recency, later_created = times(native)
+    assert later_updated == later_recency > updated
+    assert later_created == created
+    assert _newest_first(api)["key"] == new

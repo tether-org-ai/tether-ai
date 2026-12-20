@@ -9,7 +9,7 @@ import json
 import shutil
 import subprocess
 import time
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -297,3 +297,19 @@ def test_a_closing_note_is_one_more_assistant_message_with_its_own_turn_events()
     assert [e["message"] for e in events if e["type"] == "agent_message"][-2] == "answer 0"
     without = records_of(rebuild(claude_session(1), "new-id", cwd="/w", version="0.179.0").content.decode())
     assert note not in json.dumps(without)
+
+
+def test_a_session_added_from_a_codex_package_starts_now_and_keeps_the_times_of_its_messages(tmp_path: Path) -> None:
+    source = Rollout(tmp_path).user("add goodbye()").reply("Done.")  # written on 13 December 2026
+    session = rollout.read_rollout(source.path, "k", None)
+    assert (session.updated_at.year, session.updated_at.day) == (2026, 13)
+
+    built = rebuild(session, "new-id", cwd="/work/here", version="0.179.0")
+
+    records = records_of(built.content.decode())
+    assert abs(datetime.fromisoformat(records[0]["timestamp"]) - datetime.now(UTC)) < timedelta(seconds=30)
+    assert any(r["timestamp"].startswith("2026-12-13") for r in records[1:]), "the messages are history"
+    path = tmp_path / "rollout-2026-12-20T10-00-00-01a29000-0000-7000-8000-000000000001.jsonl"
+    path.write_bytes(built.content)
+    again = rollout.read_rollout(path, "k", None)
+    assert abs(again.updated_at - datetime.now(UTC)) < timedelta(seconds=30)
