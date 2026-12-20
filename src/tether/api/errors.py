@@ -28,6 +28,7 @@ CODES: dict[str, tuple[int, str]] = {
     "READ_ONLY_MODE": (403, "The server was started read-only"),
     "WRITES_DISABLED": (403, "Changing agent files is not switched on in this version"),
     "PATH_NOT_ALLOWED": (403, "The plan touches a file outside the agents' folders"),
+    "NOT_WRITABLE": (403, "A folder the plan writes in is read-only"),
     "WRITE_LOCK_BUSY": (409, "Another change is being written"),
     "VERIFY_FAILED": (500, "The write was rolled back after the check"),
     "UNAUTHENTICATED": (401, "Sign in first"),
