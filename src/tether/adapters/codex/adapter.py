@@ -93,7 +93,17 @@ def _thread_row_actions(database: Path, native: str, row: dict[str, object], *, 
     if update:
         decided = [
             k
-            for k in ("cwd", "title", "first_user_message", "preview", "updated_at", "updated_at_ms", "cli_version")
+            for k in (
+                "cwd",
+                "title",
+                "first_user_message",
+                "preview",
+                "updated_at",
+                "updated_at_ms",
+                "recency_at",
+                "recency_at_ms",
+                "cli_version",
+            )
             if k in values
         ]
         statements.append(

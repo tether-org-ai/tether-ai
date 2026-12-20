@@ -576,6 +576,8 @@ class TransferRequest(Model):
 7. **Verify.** The target adapter reads the new session back. The engine compares message counts and block types with the plan's expectation.
 8. **Report.** `TransferReport`: new session key, resume command, counts by block type, the `dropped` list, warnings.
 
+*Times.* A session written here is new in the target: its own time is the time of the write, so it is listed first. Codex: the rollout's `session_meta` timestamp, and the `threads` row's `created_at`, `updated_at` and `recency_at` (a send again moves `updated_at` and `recency_at`, not `created_at`), which Codex lists by. Claude Code: a last `system`/`turn_duration` record carrying the write time, the record Claude Code itself ends a turn with, and the file time. The messages keep their own times, which are history.
+
 ### 9.3 Handoff
 
 A handoff replaces the long history with one short brief. It is the better choice for very long sessions or for agents with small context windows.
