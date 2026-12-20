@@ -4,10 +4,11 @@ no migrations."""
 SCHEMA_VERSION = 4  # 4: compaction summaries are system text, neither searched nor used as a preview
 
 PRAGMAS = (
+    "PRAGMA busy_timeout = 30000",  # the scan, the watcher and requests share the file; wait for each other. First,
+    # so that the statements below wait too when another process (the server, a command) has the file
     "PRAGMA journal_mode = WAL",
     "PRAGMA synchronous = NORMAL",  # a cache: speed over durability
     "PRAGMA foreign_keys = ON",
-    "PRAGMA busy_timeout = 30000",  # the scan, the watcher and requests share the file; wait for each other
 )
 
 TABLES = (

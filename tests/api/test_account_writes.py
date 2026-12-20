@@ -132,3 +132,20 @@ def test_a_copy_to_an_account_whose_folder_is_read_only_is_refused_when_planned_
     assert str(api.home / SESSIONS / SECOND) in plan.json()["detail"]
     assert "read-only" in plan.json()["detail"]
     assert tree(api.home) == before
+
+
+def test_a_copy_to_a_desktop_account_from_a_container_goes_ahead_with_a_caution(
+    api_over_fixtures: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Claude Desktop cannot be seen from a container; a copy only makes new files, so it is a caution, not a stop."""
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    monkeypatch.setenv("TETHER_CONTAINER", "1")
+    second = profile_of(api, SECOND)
+    key = session_in(api, CLI)
+
+    plan = api.client.post("/api/plans/account_copy", json={"session": key, "target": second})
+
+    assert plan.status_code == 200, plan.text
+    assert any("Claude Desktop cannot be checked from a container" in c for c in plan.json()["cautions"])
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"

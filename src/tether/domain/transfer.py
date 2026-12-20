@@ -90,6 +90,8 @@ class TransferReport:
     messages: int = 0
     calls_kept: int = 0
     calls_as_context: int = 0
+    notes_as_context: int = 0
+    """Notes the agent injected (instructions, summaries): assistant context, not the person's words."""
     hidden: bool = False
     """Whether the target keeps tool content out of the conversation it shows."""
     dropped: list[Dropped] = field(default_factory=list)
@@ -107,6 +109,16 @@ class TransferReport:
             out.append(
                 f"{self.calls_as_context} tool calls carried as assistant text, which this agent shows "
                 "(it has no way to hide them)."
+            )
+        if self.notes_as_context and self.hidden:
+            out.append(
+                f"{self.notes_as_context} notes the agent injected (instructions, summaries) carried as hidden "
+                "assistant context: the model reads them and the conversation does not show them."
+            )
+        elif self.notes_as_context:
+            out.append(
+                f"{self.notes_as_context} notes the agent injected (instructions, summaries) carried as assistant "
+                "text, which this agent shows (it has no way to hide them)."
             )
         out += [f"{d.count} {d.what} left out: {d.note}" for d in self.dropped]
         return out
@@ -187,8 +199,16 @@ def turns_of(
                     added += gone
                     if not text:
                         continue  # the agent's own note and nothing the person typed
-                said = Text(f"[Summary of the earlier conversation]\n{text}" if message.role == "system" else text)
-                items.append((role, said, stamp))
+                if message.role == "system":
+                    # text the agent injected (a skill's instructions, a message from another session, a summary of
+                    # what was compacted): the model reads it, as assistant context, and it is not the person's
+                    if text.strip():
+                        items.append(
+                            ("assistant", Text(f"[Context from the earlier conversation]\n{text}", hidden=True), stamp)
+                        )
+                        report.notes_as_context += 1
+                    continue
+                items.append((role, Text(text), stamp))
             elif isinstance(block, ThinkingBlock):
                 thinking += 1
             elif isinstance(block, ImageBlock):

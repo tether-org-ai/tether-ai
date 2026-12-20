@@ -177,11 +177,12 @@ def _kept(data: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def _meta(source: dict[str, Any], new_id: str, cwd: str, version: str) -> dict[str, Any]:
-    """The session's first record, made here from the local folder and Codex version. Only the time and the model
-    provider are taken from the package."""
+    """The session's first record, made here from the local folder and Codex version. Only the model provider is taken
+    from the package. The session starts now, whenever the original did: it is new in this Codex, so it is listed first
+    and its time is the time it was added. The messages keep their own times (they are history)."""
     found = source.get("payload")
     payload: dict[str, Any] = found if isinstance(found, dict) else {}
-    stamp = payload.get("timestamp") if isinstance(payload.get("timestamp"), str) else _stamp(datetime.now(UTC))
+    stamp = _stamp(datetime.now(UTC))
     return {
         "ordinal": 0,
         "timestamp": stamp,
