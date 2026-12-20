@@ -16,7 +16,7 @@ import watchfiles
 from tether.adapters.registry import LoadedAdapter
 from tether.domain.identity import Profile
 from tether.infra.logs import get_logger
-from tether.services.events import INDEX_CHANGED, WATCHER_DEGRADED, Event, EventBus
+from tether.services.events import INDEX_CHANGED, WATCHER_DEGRADED, WATCHER_RECOVERED, Event, EventBus
 from tether.services.scanner import Scanner, ScanReport
 
 log = get_logger(__name__)
@@ -29,6 +29,8 @@ LIVE_WINDOW_S = 10.0
 """A session counts as live for this long after its file was last written (SDD 7.3)."""
 FALLBACK_INTERVAL_S = 60.0
 """When watching is impossible, a full fingerprint scan runs this often instead."""
+RETRY_INTERVAL_S = 30.0
+"""After watching failed, it is tried again this often, with a new connection to the index."""
 TICK_MS = 1000
 """How often the watch loop wakes with no changes, to run timers."""
 
@@ -88,6 +90,7 @@ class Watcher:
         scanner_factory: Callable[[], Scanner] | None = None,
         debounce_ms: int = DEBOUNCE_MS,
         fallback_interval: float = FALLBACK_INTERVAL_S,
+        retry_interval: float = RETRY_INTERVAL_S,
         watch_fn: WatchFn = watchfiles.watch,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
@@ -100,11 +103,12 @@ class Watcher:
         self.bus = bus
         self.debounce_ms = debounce_ms
         self.fallback_interval = fallback_interval
+        self.retry_interval = retry_interval
         self.watch_fn = watch_fn
         self.clock = clock
         self._last_scan: dict[str, float] = {}
         self.degraded = False
-        """True once watching failed and the watcher fell back to scanning on a timer."""
+        """True while watching has failed and the watcher scans on a timer instead, until a retry works."""
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
 
@@ -160,10 +164,25 @@ class Watcher:
             self._last_scan[profile_id] = now
         return report
 
-    def fallback(self, scanner: Scanner, stop: threading.Event, interval: float = FALLBACK_INTERVAL_S) -> None:
-        """Watching failed: scan every profile by fingerprint every `interval` seconds until stopped."""
+    def fallback(
+        self,
+        scanner: Scanner,
+        stop: threading.Event,
+        interval: float = FALLBACK_INTERVAL_S,
+        retry_after: float | None = None,
+    ) -> None:
+        """Watching failed: scan every profile by fingerprint every `interval` seconds until stopped, or until
+        `retry_after` seconds have passed, when the caller tries to watch again. A scan that fails ends it too: the
+        connection may be the broken part, and the caller opens a new one."""
+        deadline = None if retry_after is None else self.clock() + retry_after
         while not stop.wait(interval):
-            report = scanner.scan_all()
+            try:
+                report = scanner.scan_all()
+            except Exception as exc:
+                log.warning("fallback_scan_failed", error=f"{type(exc).__name__}: {exc}")
+                return
+            if deadline is not None and self.clock() >= deadline:
+                return
             if report.new or report.changed or report.removed:
                 self.bus.publish(
                     Event(
@@ -174,21 +193,47 @@ class Watcher:
 
     # --- the loop --------------------------------------------------------------------------------
 
-    def run(self, stop: threading.Event | None = None) -> None:
-        stop = stop or self._stop
-        scanner = self.scanner_factory() if self.scanner_factory else self._scanner(None)
-        try:
-            self._loop(scanner, stop)
-        finally:
-            if self.scanner_factory:
-                scanner.conn.close()
+    def _degrade(self, error: Exception) -> None:
+        """Watching, or the connection it needs, failed. Say so once; a retry that fails again is not news."""
+        log.warning("watcher_failed", error=f"{type(error).__name__}: {error}")
+        if not self.degraded:
+            self.degraded = True
+            self.bus.publish(Event(WATCHER_DEGRADED, {"reason": type(error).__name__}))
 
-    def _loop(self, scanner: Scanner, stop: threading.Event) -> None:
+    def _recover(self) -> None:
+        if self.degraded:
+            self.degraded = False
+            log.info("watcher_recovered")
+            self.bus.publish(Event(WATCHER_RECOVERED, {}))
+
+    def run(self, stop: threading.Event | None = None) -> None:
+        """Watch until stopped. When watching fails, scan on a timer, and every `retry_interval` seconds open a new
+        connection and watch again: one failed batch (a busy index, a dropped connection) must not leave the app
+        without file watching until it is restarted."""
+        stop = stop or self._stop
+        while not stop.is_set():
+            try:
+                scanner = self.scanner_factory() if self.scanner_factory else self._scanner(None)
+            except Exception as exc:
+                self._degrade(exc)
+                if stop.wait(self.retry_interval):
+                    return
+                continue
+            try:
+                if self._loop(scanner, stop):
+                    return
+                self.fallback(scanner, stop, self.fallback_interval, self.retry_interval)
+            finally:
+                if self.scanner_factory:
+                    scanner.conn.close()
+
+    def _loop(self, scanner: Scanner, stop: threading.Event) -> bool:
+        """Watch until stopped. False when watching failed and the caller should scan on a timer for a while."""
         loaded = list(scanner.registry.adapters.values())
         targets = targets_of(loaded)
         roots = sorted({str(p) for t in targets for p in t.paths})
         if not roots:
-            return
+            return True
         try:
             for changes in self.watch_fn(
                 *roots,
@@ -198,15 +243,15 @@ class Watcher:
                 stop_event=stop,
                 raise_interrupt=False,
             ):
+                self._recover()  # the watch yields: it works
                 if changes:
                     self.handle(changes, targets, scanner)
                 else:
                     self.clear_stale_live_flags(scanner)
         except Exception as exc:
-            log.warning("watcher_failed", error=f"{type(exc).__name__}: {exc}")
-            self.degraded = True
-            self.bus.publish(Event(WATCHER_DEGRADED, {"reason": type(exc).__name__}))
-            self.fallback(scanner, stop, self.fallback_interval)
+            self._degrade(exc)
+            return False
+        return True
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():

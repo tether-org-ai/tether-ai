@@ -445,7 +445,8 @@ If `meta.schema_version` does not match the code, the app deletes `index.db` and
 - Events are debounced for 1 second, mapped to the owning profile, and turned into a targeted rescan of those paths.
 - A session whose transcript changed in the last 10 seconds is marked `live`. A timer clears the flag.
 - Each change emits an `index.changed` event on the server's event stream, so the UI refreshes (section 11).
-- If the watcher cannot run (for example, too many inotify watches), the app falls back to a full fingerprint scan every 60 seconds and shows a notice.
+- If the watcher cannot run (for example, too many inotify watches, or a database error), the app falls back to a full fingerprint scan every 60 seconds and shows a notice. Every 30 seconds it opens a new connection to the index and tries to watch again; when that works the notice goes away (`watcher.recovered`), so one failed batch does not leave file watching off until a restart.
+- Only a damaged `index.db` is deleted and rebuilt. A file that is locked or on a failing disk (`OperationalError`) is left alone and the command that met it fails: the server and the command-line tool share the file, and deleting it would pull it out from under the other one.
 
 ### 7.4 Search
 
