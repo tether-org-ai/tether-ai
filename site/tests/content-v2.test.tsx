@@ -17,7 +17,7 @@ describe("station text", () => {
       "Read them all the same way",
       "Continue in another agent",
       "Keep skills and MCP servers matching",
-      "Share a session with a teammate",
+      "Send a session to your teammate with one click",
       "Undo any change",
     ]);
     for (const s of stations) expect(s.body.length).toBeLessThanOrEqual(190);
