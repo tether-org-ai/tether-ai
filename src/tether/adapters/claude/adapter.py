@@ -76,7 +76,13 @@ class Adapter:
     ) -> LiveStatus:
         if profile.kind != "config-dir":
             # Desktop accounts share the transcript store of the config folder. The Desktop app leaves no lock file,
-            # so a container, which cannot see its process, does not write for it (ADR-16).
+            # so a container cannot see its process (ADR-16). A change to named sessions, or one that only makes new
+            # ones, goes ahead and says so; a change to the account as a whole does not write for it there.
+            if sessions is not None:
+                note = [
+                    "Claude Desktop cannot be checked from a container. If it is open, restart it to see this change."
+                ]
+                return LiveStatus(live=False, warnings=note if in_container else [], process_check=not in_container)
             if in_container:
                 return LiveStatus(
                     live=True,
@@ -230,12 +236,25 @@ class Adapter:
         )
 
     def plan_import(
-        self, session: UIRSession, profile: Profile, cwd: str, new_id: str, title: str | None
+        self,
+        session: UIRSession,
+        profile: Profile,
+        cwd: str,
+        new_id: str,
+        title: str | None,
+        closing_note: str | None = None,
     ) -> ImportDraft:
         """A new transcript for a session from a package, under `new_id` in the project folder of `cwd` (FR-SHR-04).
         Claude Code lists it for that folder; Claude Desktop gets no pointer, as with a fork."""
         try:
-            built = importer.rebuild(session, new_id, title, cwd=cwd, version=self.installed_version() or "2.1.339")
+            built = importer.rebuild(
+                session,
+                new_id,
+                title,
+                cwd=cwd,
+                version=self.installed_version() or "2.1.339",
+                closing_note=closing_note,
+            )
         except importer.CannotImport as error:
             raise ImportRefused(str(error)) from error
         path = importer.transcript_path(profile.root, cwd, new_id)

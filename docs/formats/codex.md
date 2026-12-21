@@ -258,6 +258,24 @@ Record shapes the adapter reads but that **no rollout on this machine contains y
 
 These stay marked TBV until the maintainer's tool-call sessions (task 10.1.1) exist.
 
+## Writing a session into Codex (checked 19 December 2026 with `codex-cli 0.179.0`)
+
+Done for a transfer, an import and a package, in a scratch `CODEX_HOME` and through `codex app-server` over stdio (the
+process the terminal and the desktop app both talk to; it needs no login to read history): `thread/resume`,
+`thread/turns/list` with `itemsView: "full"` and `thread/list`.
+
+| Question | Answer |
+|---|---|
+| A rollout of `session_meta` and `response_item` messages only | Resumes under its name and folder with **0 turns**, and `thread/list` does not list it (its preview is empty). The model still sees the messages, which is why a model recalling the first one proves nothing about the screen. |
+| What makes the history show | With no `history_mode` in `session_meta` (a `legacy` rollout), the events `task_started{turn_id, root_turn_id, started_at}`, `user_message{message, images, local_images, text_elements}`, `agent_message{message, phase}` and `task_complete{turn_id, root_turn_id, last_agent_message}`. A 498-turn, 996-message session shows 498 turns and 996 items. |
+| `item_completed` (`UserMessage`, `AgentMessage`) alone | Shows nothing in a legacy rollout: turns but no items, and no turns without `task_started`. It is what a `paginated` rollout uses. |
+| `history_mode: "paginated"` written by hand | `thread/resume` fails with an error (the records had no `metadata.history_sequence` and no projection in `thread_history_1.sqlite`, which Codex builds itself on resume for its own rollouts; which one it objects to was not isolated). Tether writes the legacy form. |
+| `threads` row | **Needed.** A plain `thread/list` finds a rollout that has no row (the database was a copy of a real one with `backfill_state` complete), adds the row itself and takes the name from `session_index.jsonl`. But `thread/list` has `useStateDbOnly` ("indexed metadata without scanning JSONL rollouts for repairs"), and the terminal and the desktop app ask with it: checked 20 December with `codex-cli 0.179.0`, a session written after Codex first indexed its folder is **not listed** until a row exists, and is listed as soon as one does. `codex resume <id>` makes the row, which is why resuming first made the session appear. Tether.ai writes the row itself (the same values Codex stores for such a rollout, see below), with `INSERT OR IGNORE`, so a row Codex made is kept; undo restores the database. Without a database, or with a `threads` table it cannot fill, it writes no row. |
+| Rows made by Codex for such a session | `source: cli`, `originator: codex-tui`, `history_mode: legacy`, `title`, `first_user_message` and `preview` set from the first user message, `name` empty (the name is read from the index), `has_user_event: 0` as in every row on this machine. |
+| An assistant `response_item` message with no `agent_message` event | The model reads it and the conversation does not show it (checked 20 December with `thread/turns/list`: only typed text and the replies that have an event are items). A transfer uses this for tool calls and what they printed, so the person sees a clean conversation. |
+| A resume writes to the rollout | It appends a `thread_settings_applied` record without an `ordinal`, so a reader must not rely on one. |
+| Not checked | The desktop app's own window (it was running on the real home, so it was not opened or restarted). Whether its catalog (`sqlite/codex.db`) shows the session is inferred: it lists the same threads, and an earlier lab transfer is in it. |
+
 ## Unverified (TBV) and open questions
 
 1. Desktop-created sessions: `originator`/`source` values, and whether CLI lists them (no sample; the desktop was only just installed and has made no local thread).

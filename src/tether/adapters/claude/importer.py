@@ -58,13 +58,21 @@ def native_records(session: UIRSession) -> list[RawRecord]:
 
 
 def rebuild(
-    session: UIRSession, new_id: str, title: str | None, *, cwd: str = "", version: str = "2.1.339"
+    session: UIRSession,
+    new_id: str,
+    title: str | None,
+    *,
+    cwd: str = "",
+    version: str = "2.1.339",
+    closing_note: str | None = None,
 ) -> Imported:
     """The transcript text for `session` under `new_id`. From Claude Code itself every native record comes back in file
     order; from another agent the conversation is written as new records (FR-SES-11). Raises `CannotImport` when there
     is nothing to write."""
     if session.source.agent != "claude":
-        return from_other_agent(session, new_id, title, cwd=cwd or session.cwd or "", version=version)
+        return from_other_agent(
+            session, new_id, title, cwd=cwd or session.cwd or "", version=version, closing_note=closing_note
+        )
     records = native_records(session)
     if not records:
         raise CannotImport("The package holds none of the records Claude Code wrote, so there is nothing to rebuild.")
@@ -92,10 +100,38 @@ def rebuild(
         lines.append(line)
     if not lines:
         raise CannotImport("The package holds no conversation Claude Code wrote, so there is nothing to rebuild.")
+    lines.append(_sent(lines, new_id, cwd, version))
     if title:
         lines.append({"type": "custom-title", "customTitle": title, "sessionId": new_id})
     text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)
     return Imported(content=text.encode(), records=len(lines))
+
+
+def _sent(lines: list[dict[str, Any]], new_id: str, cwd: str, version: str) -> dict[str, Any]:
+    """The last record of a transcript made here: the time it was added. Claude Code lists a session by its newest
+    record, and the messages keep the times they were written at (they are history), so a session sent from elsewhere
+    would sit far down the list. This is the record Claude Code itself ends a turn with (`turn_duration`), which it
+    reads and shows nothing for."""
+    last: dict[str, Any] = next((d for d in reversed(lines) if isinstance(d.get("uuid"), str)), {})
+    return {
+        "parentUuid": last.get("uuid"),
+        "isSidechain": False,
+        "type": "system",
+        "subtype": "turn_duration",
+        "durationMs": 0,
+        "messageCount": len(lines),
+        "timestamp": _iso(datetime.now(UTC)),
+        "uuid": str(uuid4()),
+        "isMeta": False,
+        "userType": "external",
+        "cwd": last.get("cwd") or cwd,
+        "sessionId": new_id,
+        "version": last.get("version") or version,
+    }
+
+
+def _iso(when: datetime) -> str:
+    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}Z"
 
 
 def transcript_path(root: Path, cwd: str, new_id: str) -> Path:
@@ -103,14 +139,16 @@ def transcript_path(root: Path, cwd: str, new_id: str) -> Path:
 
 
 def _stamp(index: int, given: str | None, base: datetime) -> str:
-    when = datetime.fromisoformat(given) if given else base + timedelta(seconds=index)
-    return when.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.") + f"{when.microsecond // 1000:03d}Z"
+    return _iso(datetime.fromisoformat(given) if given else base + timedelta(seconds=index))
 
 
-def from_other_agent(session: UIRSession, new_id: str, title: str | None, *, cwd: str, version: str) -> Imported:
+def from_other_agent(
+    session: UIRSession, new_id: str, title: str | None, *, cwd: str, version: str, closing_note: str | None = None
+) -> Imported:
     """Claude Code records for a conversation another agent had: user and assistant records in one chain. A shell call
-    Claude Code can run again stays a `Bash` call with its result; everything else is told as text (domain/transfer)."""
-    turns, report = turns_of(session, target="claude")
+    Claude Code can run again stays a `Bash` call with its result; everything else is assistant text (domain/transfer),
+    which Claude Code cannot hide."""
+    turns, report = turns_of(session, target="claude", closing_note=closing_note)
     if not turns:
         raise CannotImport("The session has no messages to carry over.")
     base = session.created_at
@@ -160,6 +198,7 @@ def from_other_agent(session: UIRSession, new_id: str, title: str | None, *, cwd
             }
         lines.append(record)
         parent = uuid
+    lines.append(_sent(lines, new_id, cwd, version))
     if title:
         lines.append({"type": "custom-title", "customTitle": title, "sessionId": new_id})
     text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in lines)

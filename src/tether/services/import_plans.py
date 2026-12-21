@@ -5,6 +5,7 @@ swapped for `cwd` wherever it appears. From the same agent the native records ar
 waits for the transfer between agents (FR-SES-11)."""
 
 import uuid
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
@@ -14,7 +15,7 @@ from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import AGENT_NAMES, SessionRef, session_key
 from tether.domain.operations import GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
 from tether.engine.guards import PlanRefused
-from tether.services import clones, packages
+from tether.services import clones, host_paths, packages
 from tether.services.packages import PackageError
 
 if TYPE_CHECKING:
@@ -58,6 +59,7 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         draft = cast(SessionImporter, adapter).plan_import(session, target, wanted, new_id, title)
     except ImportRefused as error:
         raise PlanRefused("UNSUPPORTED", str(error)) from error
+    draft = replace(draft, actions=host_paths.on_host(context.services.settings, draft.actions))
     ref = SessionRef(agent=target.agent, profile_id=target.id, native_id=draft.native_id)
     key = session_key(ref.agent, ref.profile_id, ref.native_id)
     when = manifest.shared_at.date().isoformat()

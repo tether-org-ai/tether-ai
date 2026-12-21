@@ -1,5 +1,6 @@
 """Snapshots: the copy taken before a write, which rollback and undo restore (SDD 8.2)."""
 
+import errno
 import json
 import os
 import sqlite3
@@ -245,3 +246,16 @@ def test_a_missing_or_unreadable_snapshot_is_an_error(store: SnapshotStore, agen
     store.delete(OP)
 
     assert not store.folder(OP).exists()
+
+
+def test_a_file_the_write_never_made_needs_nothing_put_back_even_where_nothing_can_be_removed(
+    store: SnapshotStore, agent: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """On a read-only mount even an unlink of a file that is not there fails; that is not a file left behind."""
+    store.take(OP, [create(agent / "sessions" / "a.json")], NOW)
+
+    def read_only(self: Path, missing_ok: bool = False) -> None:
+        raise OSError(errno.EROFS, "Read-only file system", str(self))
+
+    monkeypatch.setattr(Path, "unlink", read_only)
+    store.restore(OP)

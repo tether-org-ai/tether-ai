@@ -33,6 +33,7 @@ from tether.services import (
     session_plans,
     skill_plans,
     transfer_plans,
+    transfers,
 )
 from tether.services.jobs import Job, JobContext
 
@@ -108,11 +109,12 @@ class WriteService:
         plan = builder(WriteContext(self.services), params).model_copy(update={"id": new_id(now), "created_at": now})
         try:
             with self._engine() as engine:
-                plan = plan.with_warnings(*engine.check(plan))
+                checked = engine.check(plan)
+                plan = plan.with_warnings(*checked.notes).with_cautions(*checked.cautions)
         except PlanRefused as refused:
             if refused.code != "LIVE_TARGET":
                 raise
-            plan = plan.with_warnings(f"{refused} Close it before you apply this.")
+            plan = plan.with_cautions(f"{str(refused).rstrip('.')}. Close it before you apply this.")
         with self._lock:
             self._forget_stale(now)
             self._plans[plan.id] = plan
@@ -160,6 +162,7 @@ class WriteService:
         with self._lock:
             self._plans.pop(plan.id, None)
         self._remember_import(plan, operation)
+        self._remember_transfer(operation)
         self._refresh(plan.guards)
         return operation
 
@@ -171,8 +174,16 @@ class WriteService:
                 raise PlanRefused("WRITE_LOCK_BUSY", str(busy)) from None
         with self.services.history() as conn:
             imports.forget(conn, op_id)
+            transfers.forget(conn, op_id)
         self._refresh(operation.plan.guards)
         return operation
+
+    def _remember_transfer(self, operation: Operation) -> None:
+        """Keep which session a transfer made, so sending the same session again updates it."""
+        if operation.plan.kind != "transfer":
+            return
+        with self.services.history() as conn:
+            transfers.record(conn, operation, self.clock())
 
     def _remember_import(self, plan: WritePlan, operation: Operation) -> None:
         """Keep the package an imported session came from, before the index looks at the new session."""
@@ -269,7 +280,7 @@ class WriteService:
 
     def _live(self, guard: GuardSpec) -> LiveStatus:
         context = WriteContext(self.services)
-        window = float(self.services.settings.safety.live_window_seconds)
+        window = max(float(self.services.settings.safety.live_window_seconds), guard.window_seconds or 0.0)
         return live_status_of(
             context.adapter(guard.agent),
             context.profile(guard.profile_id),

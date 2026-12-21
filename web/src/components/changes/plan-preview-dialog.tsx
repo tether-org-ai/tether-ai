@@ -1,9 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { finishJob, REBUILDABLE, startApply, type Plan } from "../../lib/changes";
 import { ApiError, describeError } from "../../lib/problem";
-import { WarningIcon } from "../shell/icons";
 import { Banner } from "../ui/banner";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -11,6 +10,8 @@ import { Dialog } from "../ui/dialog";
 /** More files than this, with some deleted, and the person must type a word before the change goes ahead. */
 const TYPED_CONFIRMATION_FILES = 10;
 const CONFIRM_WORD = "apply";
+/** The plain points shown at once; the rest wait behind "Show more". Cautions are never folded. */
+const POINTS_SHOWN = 3;
 
 function DiffLines({ diff }: { diff: string }) {
   return (
@@ -27,6 +28,46 @@ function DiffLines({ diff }: { diff: string }) {
   );
 }
 
+/**
+ * What the change has to say, as one calm list. The cautions (an agent that may be using the files, a change that is
+ * blocked) come first with a lead-in, because they are worth a look before Apply; the rest is plain information.
+ */
+function PointsToConsider({ cautions, notes }: { cautions: readonly string[]; notes: readonly string[] }) {
+  const headingId = useId();
+  if (cautions.length === 0 && notes.length === 0) return null;
+  const folded = notes.slice(POINTS_SHOWN);
+  return (
+    <section aria-labelledby={headingId} className="mt-4 rounded-button border border-line bg-hover px-4 py-3">
+      <h3 id={headingId} className="text-body font-medium">
+        Points to consider
+      </h3>
+      <ul className="mt-1 list-disc space-y-1 pl-5 text-body text-quiet">
+        {cautions.map((caution) => (
+          <li key={caution}>
+            <strong className="font-medium text-caution-fg">Check first: </strong>
+            {caution}
+          </li>
+        ))}
+        {notes.slice(0, POINTS_SHOWN).map((note) => (
+          <li key={note}>{note}</li>
+        ))}
+      </ul>
+      {folded.length > 0 ? (
+        <details className="mt-1">
+          <summary className="cursor-pointer text-meta text-quiet">
+            Show {folded.length} more {folded.length === 1 ? "point" : "points"}
+          </summary>
+          <ul className="mt-1 list-disc space-y-1 pl-5 text-body text-quiet">
+            {folded.map((note) => (
+              <li key={note}>{note}</li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </section>
+  );
+}
+
 export interface PlanPreviewDialogProps {
   /** The plan to show, or null for no dialog. */
   plan: Plan | null;
@@ -38,7 +79,7 @@ export interface PlanPreviewDialogProps {
 }
 
 /**
- * The preview every change goes through (SDD 13.4): what will happen to each file, the warnings, then Apply. A refusal
+ * The preview every change goes through (SDD 13.4): what will happen to each file, the points to consider, then Apply. A refusal
  * (the agent is running, a file changed, the plan is too old) is explained here, with "Build the plan again" where a
  * new plan would help.
  */
@@ -53,6 +94,8 @@ export function PlanPreviewDialog({ plan, onClose, onRebuild, onApplied }: PlanP
   const needsTyping = plan.preview.length > TYPED_CONFIRMATION_FILES && deletes > 0;
   const confirmed = !needsTyping || typed.trim().toLowerCase() === CONFIRM_WORD;
   const refusal = error instanceof ApiError ? error : null;
+  // A refusal says again why the change is blocked, in the red banner below: show the reason once.
+  const cautions = refusal === null ? plan.cautions : plan.cautions.filter((c) => !c.startsWith(refusal.message));
 
   async function apply(current: Plan) {
     setApplying(true);
@@ -116,15 +159,7 @@ export function PlanPreviewDialog({ plan, onClose, onRebuild, onApplied }: PlanP
           </li>
         ))}
       </ul>
-      {plan.warnings.length > 0 ? (
-        <div className="mt-3 flex flex-col gap-2">
-          {plan.warnings.map((warning) => (
-            <Banner key={warning} tone="caution" icon={<WarningIcon />}>
-              {warning}
-            </Banner>
-          ))}
-        </div>
-      ) : null}
+      <PointsToConsider cautions={cautions} notes={plan.warnings} />
       {needsTyping ? (
         <label className="mt-3 block text-body">
           This deletes files. Type <b>{CONFIRM_WORD}</b> to go ahead.

@@ -3,6 +3,7 @@
 They run when a plan is built and again just before it is applied. A plan that fails one changes nothing.
 """
 
+import os
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -45,6 +46,15 @@ def check_plan(
     outside = [a.path for a in plan.actions if not (_inside(_real_path(a), allowed) or _real_path(a) in single)]
     if outside:
         raise PlanRefused("PATH_NOT_ALLOWED", "The plan writes outside the folders Tether.ai may change.", outside)
+    unwritable = _unwritable(plan.actions)
+    if unwritable:
+        raise PlanRefused(
+            "NOT_WRITABLE",
+            "Tether.ai cannot write in "
+            + ", ".join(str(folder) for folder in unwritable)
+            + ": it is read-only here. With Docker, mount that folder without `:ro` to allow changes in it.",
+            unwritable,
+        )
     changed: list[Path] = []
     cleared: set[Path] = set()
     for action in plan.actions:
@@ -54,6 +64,19 @@ def check_plan(
             cleared.add(action.path)
     if changed:
         raise PlanRefused("HASH_CONFLICT", "A file changed after the plan was built. Build it again.", changed)
+
+
+def _unwritable(actions: Sequence[FileAction]) -> list[Path]:
+    """The folders the plan writes in that cannot be written: a read-only mount, or one that is not ours. Found now so
+    that the preview says so, instead of the write failing halfway."""
+    found: list[Path] = []
+    for action in actions:
+        folder = _real_path(action).parent
+        while not folder.exists() and folder != folder.parent:  # a folder the write makes is judged by where it starts
+            folder = folder.parent
+        if not os.access(folder, os.W_OK | os.X_OK) and folder not in found:
+            found.append(folder)
+    return found
 
 
 def _real_path(action: FileAction) -> Path:

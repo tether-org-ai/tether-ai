@@ -1,0 +1,92 @@
+import { screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { json, renderWithProviders, STATUS, stubApi } from "../../test-utils";
+import { ToastProvider } from "../ui/toast";
+import { TransferButton } from "./transfer-dialog";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const account = (id: string, agent: string) => ({
+  id,
+  agent,
+  kind: "config-dir",
+  root: `/home/me/.${agent}`,
+  label: null,
+  email: null,
+  display_name: null,
+  account_uuid: null,
+  org_uuid: null,
+  agent_version: null,
+  sessions: 1,
+  writable: true,
+});
+
+const WORKTREE = "/home/me/api/.claude/worktrees/fix-login";
+
+async function open(cwd: string): Promise<{ asked: string[]; dialog: HTMLElement }> {
+  const asked: string[] = [];
+  stubApi({
+    "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+    "/api/accounts": () =>
+      json({ accounts: [account("claude:~/.claude", "claude"), account("codex:~/.codex", "codex")] }),
+    "POST /api/plans/transfer": async (request) => {
+      asked.push(JSON.stringify(await request.json()));
+      return json({
+        id: "p1",
+        kind: "transfer",
+        title: "Send “Fix” to Codex",
+        preview: [],
+        warnings: [],
+        cautions: [],
+        expires_at: "2026-12-10T10:10:00Z",
+      });
+    },
+  });
+  renderWithProviders(
+    <ToastProvider>
+      <TransferButton sessionKey="abc123" agent="claude" cwd={cwd} disabledReason={undefined} />
+    </ToastProvider>,
+  );
+  const button = await screen.findByRole("button", { name: "Send to another agent" });
+  await waitFor(() => {
+    expect(button).toBeEnabled();
+  });
+  await userEvent.click(button);
+  return { asked, dialog: await screen.findByRole("dialog", { name: "Send this session to another agent" }) };
+}
+
+describe("TransferButton", () => {
+  it("sends a session that ran in a worktree to the project folder, and lets the user go back to the worktree", async () => {
+    const { asked, dialog } = await open(WORKTREE);
+    expect(within(dialog).getByLabelText("Project folder there")).toHaveValue("/home/me/api");
+    expect(within(dialog).getByText(/ran in a Claude Code worktree/)).toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Use the worktree folder instead" }));
+    expect(within(dialog).getByLabelText("Project folder there")).toHaveValue(WORKTREE);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Use the project folder" }));
+    expect(within(dialog).getByLabelText("Project folder there")).toHaveValue("/home/me/api");
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Preview" }));
+    await screen.findByRole("dialog", { name: "Send “Fix” to Codex" });
+    // No folder was chosen: the server picks the project folder itself, after checking the worktree with git.
+    expect(asked).toEqual(['{"session":"abc123","target":"codex:~/.codex"}']);
+  });
+
+  it("sends the folder the user typed, and the worktree when they went back to it", async () => {
+    const { asked, dialog } = await open(WORKTREE);
+    await userEvent.click(within(dialog).getByRole("button", { name: "Use the worktree folder instead" }));
+    await userEvent.click(within(dialog).getByRole("button", { name: "Preview" }));
+    await screen.findByRole("dialog", { name: "Send “Fix” to Codex" });
+    expect(asked).toEqual([`{"session":"abc123","target":"codex:~/.codex","cwd":"${WORKTREE}"}`]);
+  });
+
+  it("keeps the folder of a session that did not run in a worktree", async () => {
+    const { dialog } = await open("/home/me/api");
+    expect(within(dialog).getByLabelText("Project folder there")).toHaveValue("/home/me/api");
+    expect(within(dialog).queryByRole("button", { name: /worktree|project folder/i })).not.toBeInTheDocument();
+  });
+});

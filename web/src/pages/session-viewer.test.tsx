@@ -164,6 +164,7 @@ describe("the session viewer", () => {
             { path: "/home/me/.claude/projects/-work-tether/new.jsonl", change: "create", summary: "New", diff: null },
           ],
           warnings: [],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },
@@ -210,6 +211,7 @@ describe("the session viewer", () => {
           title: "Send “Fix the login bug” to Codex",
           preview: [{ path: "/home/me/.codex/sessions/x.jsonl", change: "create", summary: "New", diff: null }],
           warnings: ["2 thinking blocks left out: the agent that wrote them locks them."],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },
@@ -249,6 +251,7 @@ describe("the session viewer", () => {
             },
           ],
           warnings: [],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },
@@ -299,6 +302,7 @@ describe("the session viewer", () => {
             },
           ],
           warnings: [],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },
@@ -335,6 +339,7 @@ describe("the session viewer", () => {
             },
           ],
           warnings: [],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },
@@ -383,6 +388,7 @@ describe("the session viewer", () => {
             },
           ],
           warnings: [],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },
@@ -755,6 +761,7 @@ describe("deep links", () => {
           title: "Move “Fix the login bug” to b@example.com",
           preview: [{ path: "/home/me/acct-b/local_x.json", change: "create", summary: "Appears", diff: null }],
           warnings: [],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },

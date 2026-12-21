@@ -61,7 +61,10 @@ def write_atomic(path: Path, data: bytes, mode: int | None = None, mtime_ns: int
 
 
 def remove(path: Path) -> None:
-    """Remove a file, a link or a whole folder; nothing to remove is fine."""
+    """Remove a file, a link or a whole folder; nothing to remove is fine, even where nothing can be removed (on a
+    read-only mount an unlink fails even for a file that is not there)."""
+    if not os.path.lexists(path):
+        return
     if path.is_dir() and not path.is_symlink():
         shutil.rmtree(path)
     else:

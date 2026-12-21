@@ -445,7 +445,8 @@ If `meta.schema_version` does not match the code, the app deletes `index.db` and
 - Events are debounced for 1 second, mapped to the owning profile, and turned into a targeted rescan of those paths.
 - A session whose transcript changed in the last 10 seconds is marked `live`. A timer clears the flag.
 - Each change emits an `index.changed` event on the server's event stream, so the UI refreshes (section 11).
-- If the watcher cannot run (for example, too many inotify watches), the app falls back to a full fingerprint scan every 60 seconds and shows a notice.
+- If the watcher cannot run (for example, too many inotify watches, or a database error), the app falls back to a full fingerprint scan every 60 seconds and shows a notice. Every 30 seconds it opens a new connection to the index and tries to watch again; when that works the notice goes away (`watcher.recovered`), so one failed batch does not leave file watching off until a restart.
+- Only a damaged `index.db` is deleted and rebuilt. A file that is locked or on a failing disk (`OperationalError`) is left alone and the command that met it fails: the server and the command-line tool share the file, and deleting it would pull it out from under the other one.
 
 ### 7.4 Search
 
@@ -468,7 +469,7 @@ A failure at apply or verify restores every file from the snapshot. A crash mid-
 
 Run once when the plan is built, and again just before apply:
 
-- **Live check.** For every profile in `plan.guards`, the adapter's `live_status()`. A guard with `sessions` (a change to those sessions, or an empty list for one that only makes new ones) is refused only when a transcript of those sessions changed in the last `live_window_seconds`; a running agent, or a pid or session file naming the session, is a warning on the plan (FR-SAFE-03). A guard without `sessions` (settings, MCP servers and skills) is refused for any agent process, lock file or recent write.
+- **Live check.** For every profile in `plan.guards`, the adapter's `live_status()`. A guard with `sessions` (a change to those sessions, or an empty list for one that only makes new ones) is refused only when a transcript of those sessions changed in the last `live_window_seconds`; a running agent, or a pid or session file naming the session, is a caution on the plan (FR-SAFE-03), shown first in the preview's "Points to consider". A guard without `sessions` (settings, MCP servers and skills) is refused for any agent process, lock file or recent write.
 - **Hash check.** Every `replace` and `delete` action's `expected_hash` must equal the file's current SHA-256. Any difference raises `HASH_CONFLICT`.
 - **Path check.** Every resolved path must be inside a profile root, a project folder named in the plan, or the data folder. Symlinks are resolved first.
 - **Mode check.** Read-only mode or an expired plan stops here. An untested agent version does not stop it, and says nothing.
@@ -576,6 +577,8 @@ class TransferRequest(Model):
 7. **Verify.** The target adapter reads the new session back. The engine compares message counts and block types with the plan's expectation.
 8. **Report.** `TransferReport`: new session key, resume command, counts by block type, the `dropped` list, warnings.
 
+*Times.* A session written here is new in the target: its own time is the time of the write, so it is listed first. Codex: the rollout's `session_meta` timestamp, and the `threads` row's `created_at`, `updated_at` and `recency_at` (a send again moves `updated_at` and `recency_at`, not `created_at`), which Codex lists by. Claude Code: a last `system`/`turn_duration` record carrying the write time, the record Claude Code itself ends a turn with, and the file time. The messages keep their own times, which are history.
+
 ### 9.3 Handoff
 
 A handoff replaces the long history with one short brief. It is the better choice for very long sessions or for agents with small context windows.
@@ -668,6 +671,22 @@ CREATE TABLE shared_imports (
 ```
 
 The scanner copies `shared_by` and `shared_at` into the `sessions` row of the index, which drives the "Shared with me" filter and the label in lists and viewer (FR-SHR-06). Undoing the import operation deletes the session and its `shared_imports` row. Inbox folders are removed 30 days after the last import from them, by the same job that applies snapshot retention.
+
+#### Sending a session again
+
+A transfer (section 9.2) writes `transfers` in `history.db`, one row for each applied transfer, so that sending the same session to the same profile again finds the session it made (`transfers.previous`):
+
+```sql
+CREATE TABLE transfers (
+  operation_id TEXT PRIMARY KEY REFERENCES operations(id),
+  source_key TEXT, target_profile_id TEXT, target_key TEXT,
+  content_hash TEXT,               -- of the transcript as Tether.ai wrote it
+  transferred_at TEXT);
+```
+
+When the adapter can write over a session (`SessionReimporter.plan_reimport`, Codex today) and the earlier target is still in the index, the plan replaces its transcript under the same id: no second session, and the closing note is written again, not stacked. A `content_hash` that no longer matches means the session was continued in the target, which the preview names as a caution. The guard asks for a quiet transcript for 20 seconds (`GuardSpec.window_seconds`), longer than the usual window, and a running agent is a caution. Undoing a transfer removes its row, so the one before it answers again.
+
+The Codex adapter also writes the session's row in Codex's `state_5.sqlite` (`threads`, `INSERT OR IGNORE`, built from the rollout with the values Codex stores for such a rollout; an update rewrites only `cwd`, the title and the timestamps), as a `sqlite` action in the same plan, so undo restores it with the rest. The terminal and the desktop app list from that table with `useStateDbOnly`; without the row the session is only listed after `codex resume <id>`. A database that is missing, or whose `threads` table has a column the adapter cannot fill, gets no row.
 
 ## 10. Skills and MCP services
 
@@ -811,7 +830,7 @@ These apply to every request, signed in or not:
 | POST        | `/api/sessions/{key}/share`                         | Build and stream a `.tether` package (options: name, note, hidden hits)                                                                                                     |
 | POST        | `/api/packages`                                     | Upload and open a package; returns the manifest and the repo match                                                                                                          |
 | GET         | `/api/packages/{id}`, `/api/packages/{id}/messages` | One opened package; its messages for the viewer                                                                                                                             |
-| GET         | `/api/plans/{id}`                                   | The plan's actions, previews, diffs and warnings                                                                                                                            |
+| GET         | `/api/plans/{id}`                                   | The plan's actions, previews, diffs, `warnings` (points to consider) and `cautions`                                                                                         |
 | POST        | `/api/plans/{id}/apply`                             | Run the plan; returns `202` with a job id                                                                                                                                   |
 | GET         | `/api/operations`                                   | History, including trash (deletes still restorable)                                                                                                                         |
 | POST        | `/api/operations/{id}/undo`                         | Build and run the undo plan                                                                                                                                                 |
@@ -841,6 +860,7 @@ Errors use RFC 9457 `application/problem+json` with a stable `code`:
 | `READ_ONLY_MODE`   | 403  | Server started with `--read-only`                                   |
 | `WRITES_DISABLED`  | 403  | Writes are not switched on (`TETHER_ENABLE_WRITES=1`, until 0.2.0)  |
 | `PATH_NOT_ALLOWED` | 403  | The plan touches a file outside the agents' folders and the data folder |
+| `NOT_WRITABLE`     | 403  | A folder the plan writes in is read-only (a mount without write access), found before anything is written |
 | `WRITE_LOCK_BUSY`  | 409  | Another change is being written (the server's or the CLI's)         |
 | `VERIFY_FAILED`    | 500  | Write rolled back after the verify step                             |
 
@@ -929,7 +949,7 @@ The app shell has a dark left navigation rail and an alert area for adapter warn
 ### 13.4 Shared write pattern
 
 1. An action calls `POST /api/plans/{kind}`.
-2. `PlanPreviewDialog` shows the title, each file action with its diff (CodeMirror merge view) and the warnings. Destructive actions need a typed confirmation when they touch more than 10 files.
+2. `PlanPreviewDialog` shows the title, each file action with its diff (CodeMirror merge view) and one section, "Points to consider": the plan's `cautions` first (a live agent that may write over the change, a change that is blocked), then its `warnings`, as one neutral list. More than a few plain points are folded into a `<details>`; cautions never are. Destructive actions need a typed confirmation when they touch more than 10 files.
 3. "Apply" calls `/apply`, then follows the job over SSE with a progress bar.
 4. On success, a toast offers "Undo" for 30 seconds; undo stays available from History while the snapshot exists.
 5. On a `409`, the dialog explains the cause (agent running, file changed) and offers "Rebuild plan".
@@ -1189,7 +1209,7 @@ ENTRYPOINT ["tether", "serve", "--host", "0.0.0.0", "--no-browser"]
 - Compose file: `docker/compose.yaml` (SRS section 11.2). The container runs as the host user (`user: "${TETHER_UID}:${TETHER_GID}"`), agent folders are mounted read-only under `/host-home`, the data folder `~/.tether` is mounted at `/data`, and the host port is published on `127.0.0.1` only.
 - With `TETHER_CONTAINER=1`, binding to `0.0.0.0` inside the container is allowed without the `--host` warning, because exposure is set by the port mapping. The admin login is still required. On first start the setup URL with its one-time code is printed to the container log (`docker compose logs tether`), or the admin is created unattended from `TETHER_ADMIN_USERNAME` and `TETHER_ADMIN_PASSWORD_FILE` (a Docker secret).
 - `TETHER_HOME_MAP=/home/me=/host-home` makes the adapters read the agents' folders on the container side and shows every folder (profiles, session files, skills, MCP config files, the `CLAUDE_CONFIG_DIR` of a resume command) on the host side, so resume commands work on the host. Paths the agents recorded themselves, such as a session's working folder, are host paths already.
-- The live guard cannot see host processes from inside a container. A change to a session is refused only when that session's transcript was just written, which a container can see; a session file or daemon pid file that may name a running agent is a warning, since it may be stale. Changes to settings, MCP servers and skills still treat any session file as a running agent. Claude Desktop writes are refused, and the plan preview shows "process check unavailable" (ADR-16).
+- The live guard cannot see host processes from inside a container. A change to a session is refused only when that session's transcript was just written, which a container can see; a session file or daemon pid file that may name a running agent is a warning, since it may be stale. Changes to settings, MCP servers and skills still treat any session file as a running agent. A change to the whole of a Claude Desktop account (settings and the like) is refused, since its process cannot be seen; a change that only makes new sessions in it (a copy to another account) or names the sessions it moves goes ahead with a point to restart Claude Desktop, and the preview adds a plain point that only file age and lock files were checked (ADR-16).
 - `/api/health` needs no sign-in and returns only `ok` and the version.
 
 ## 20. Implementation plan
@@ -1256,7 +1276,7 @@ The decisions below are binding for R1 and R2. Each one becomes a file in `docs/
 | ADR-13 | Website written by hand in React (React Router 8, prerendered), published to GitHub Pages at each merge into `main` that touches `site/`, apart from the release of the app | Astro Starlight built from `docs/`; MkDocs Material; Docusaurus | A brand of its own and pages that show the product instead of rendering Markdown; the documentation describes the full app and can be fixed at once, without a release; the web app and the site share the Node toolchain |
 | ADR-14 | A single admin account with a password and server-side sessions protects the whole app, on localhost too   | A start-up token in the opening URL only; trust anyone who can reach `127.0.0.1`; several users with roles; OAuth or OIDC sign-in | One mental model for local, Docker and homelab use, as in Portainer; stops other local users and exposed ports; no external identity provider to run; multi-user can be added later without changing the session design |
 | ADR-15 | A newer or unreadable agent version blocks nothing and is not warned about; the people who run Tether.ai decide (17 December 2026, warning removed 19 December 2026) | Switch that agent to read-only; block only when a record type is unknown | Agents update far more often than Tether.ai releases; every write is previewed, snapshotted, verified and can be undone |
-| ADR-16 | From a container, Claude Code and Codex session writes are allowed on the session's own file age, with a running agent only a warning; Claude Desktop writes are refused (17 December 2026) | No writes from a container; `pid: host` in the Compose file | A container cannot see host processes, and the Desktop app leaves no lock file to check; sharing the host's process list widens what the container can do |
+| ADR-16 | From a container, Claude Code and Codex session writes are allowed on the session's own file age, with a running agent only a warning; A change to a whole Claude Desktop account is refused, while a copy or move of named sessions only warns (17 and 20 December 2026) | No writes from a container; `pid: host` in the Compose file | A container cannot see host processes, and the Desktop app leaves no lock file to check; sharing the host's process list widens what the container can do |
 
 ### 21.2 Open items
 

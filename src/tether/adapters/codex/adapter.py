@@ -65,6 +65,56 @@ def _thread_has_name(database: Path, native: str) -> bool:
         return False
 
 
+def _thread_row_actions(database: Path, native: str, row: dict[str, object], *, update: bool) -> list[FileAction]:
+    """The statements that give a session its `threads` row in Codex's database, when the database is there and has the
+    table the row needs (nothing otherwise: a Codex without a database builds it from the rollouts when it starts).
+    An existing row is kept; for an update only what the conversation decides is rewritten (read only, then one
+    transaction of the engine)."""
+    if not database.is_file():
+        return []
+    try:
+        conn = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
+        try:
+            info = conn.execute("PRAGMA table_info(threads)").fetchall()
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return []
+    columns = {str(r[1]) for r in info}
+    required = {str(r[1]) for r in info if r[3] and r[4] is None and not r[5]}
+    if "id" not in columns or not required <= set(row):
+        return []  # a table this version of Tether.ai does not know how to fill: Codex adds the row at `codex resume`
+    values = {k: v for k, v in row.items() if k in columns}
+    names = ", ".join(values)
+    marks = ", ".join("?" for _ in values)
+    statements: list[tuple[str, tuple[object, ...]]] = [
+        (f"INSERT OR IGNORE INTO threads ({names}) VALUES ({marks})", tuple(values.values()))  # noqa: S608 - the column names are the table's own, from the set above
+    ]
+    if update:
+        decided = [
+            k
+            for k in (
+                "cwd",
+                "title",
+                "first_user_message",
+                "preview",
+                "updated_at",
+                "updated_at_ms",
+                "recency_at",
+                "recency_at_ms",
+                "cli_version",
+            )
+            if k in values
+        ]
+        statements.append(
+            (
+                f"UPDATE threads SET {', '.join(f'{k} = ?' for k in decided)} WHERE id = ?",  # noqa: S608 - as above
+                (*(values[k] for k in decided), native),
+            )
+        )
+    return [FileAction(kind="sqlite", path=database, sql=statements)]
+
+
 def _has_thread_row(database: Path, native: str) -> bool:
     """Whether Codex's database has a `threads` row for this session (read only; a missing or odd database says no)."""
     if not database.is_file():
@@ -259,17 +309,28 @@ class Adapter:
         return [FileAction(kind="replace", path=rollout, content=content, expected_hash=state_of(rollout))], role
 
     def plan_import(
-        self, session: UIRSession, profile: Profile, cwd: str, new_id: str, title: str | None
+        self,
+        session: UIRSession,
+        profile: Profile,
+        cwd: str,
+        new_id: str,
+        title: str | None,
+        closing_note: str | None = None,
     ) -> ImportDraft:
         """A new rollout for a session from a package or from another agent, under a new id of the kind Codex uses, and
         a line in `session_index.jsonl` so it has a name (FR-SHR-04, FR-SES-11)."""
         native = importer.uuid7()
         try:
-            built = importer.rebuild(session, native, cwd=cwd, version=self.installed_version() or "0.177.4")
+            built = importer.rebuild(
+                session, native, cwd=cwd, version=self.installed_version() or "0.177.4", closing_note=closing_note
+            )
         except importer.CannotImport as error:
             raise ImportRefused(str(error)) from error
         path = importer.rollout_path(profile.root, native, datetime.now(UTC))
         actions = [FileAction(kind="create", path=path, content=built.content)]
+        actions += _thread_row_actions(
+            profile.root / "state_5.sqlite", native, importer.thread_row(built.content, path), update=False
+        )
         if title:
             index = profile.root / "session_index.jsonl"
             stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
@@ -289,8 +350,46 @@ class Adapter:
             actions=actions,
             notes=[
                 *built.notes,
-                "Not tried against a real Codex yet: if it does not list the session, restart Codex, then run "
-                f"`codex resume {native}`.",
+                "It is added to Codex's own list. If Codex is open, restart it to see it, or run "
+                f"`codex resume {native}`; a window that already has the session open keeps its own copy.",
+            ],
+        )
+
+    def plan_reimport(
+        self,
+        session: UIRSession,
+        profile: Profile,
+        existing: SessionMeta,
+        cwd: str,
+        closing_note: str | None = None,
+    ) -> ImportDraft:
+        """The rollout of a session made earlier from `session`, written again under the same id: Codex lists one
+        session and not two, and the name in `session_index.jsonl` stays as it is (FR-SES-11)."""
+        native = existing.ref.native_id
+        path = next((s.path for s in existing.sources if s.role == "transcript" and s.path.is_file()), None)
+        if path is None:
+            raise ImportRefused("The Codex session made earlier has no rollout file left to update.")
+        try:
+            built = importer.rebuild(
+                session, native, cwd=cwd, version=self.installed_version() or "0.177.4", closing_note=closing_note
+            )
+        except importer.CannotImport as error:
+            raise ImportRefused(str(error)) from error
+        return ImportDraft(
+            native_id=native,
+            actions=[
+                FileAction(kind="replace", path=path, content=built.content, expected_hash=state_of(path)),
+                *_thread_row_actions(
+                    profile.root / "state_5.sqlite",
+                    native,
+                    importer.thread_row(built.content, path),
+                    update=True,
+                ),
+            ],
+            notes=[
+                *built.notes,
+                "If Codex is open, restart it to see the update, or run "
+                f"`codex resume {native}`; a window that already has the session open keeps its own copy.",
             ],
         )
 

@@ -116,10 +116,35 @@ class SessionImporter(Protocol):
     returns actions and writes nothing."""
 
     def plan_import(
-        self, session: UIRSession, profile: Profile, cwd: str, new_id: str, title: str | None
+        self,
+        session: UIRSession,
+        profile: Profile,
+        cwd: str,
+        new_id: str,
+        title: str | None,
+        closing_note: str | None = None,
     ) -> ImportDraft:
         """A new session in `profile`, for the project folder `cwd`. Raises `ImportRefused` when this agent cannot take
-        the session (it came from another agent, or it holds nothing to write)."""
+        the session (it came from another agent, or it holds nothing to write). `closing_note` is one more assistant
+        message written after the conversation, when the plan has something to tell the person at its end."""
+        ...
+
+
+@runtime_checkable
+class SessionReimporter(Protocol):
+    """An adapter that can write a conversation over a session it made earlier from another agent's, instead of making
+    a second one (FR-SES-11). Like every writer it returns actions and writes nothing."""
+
+    def plan_reimport(
+        self,
+        session: UIRSession,
+        profile: Profile,
+        existing: SessionMeta,
+        cwd: str,
+        closing_note: str | None = None,
+    ) -> ImportDraft:
+        """`existing` rewritten from `session`: the same session id, so the agent lists one session and not two.
+        Raises `ImportRefused` when there is no transcript of it left to replace."""
         ...
 
 

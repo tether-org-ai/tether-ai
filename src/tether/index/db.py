@@ -26,9 +26,15 @@ def connect(path: Path) -> sqlite3.Connection:
 
 
 def _version(conn: sqlite3.Connection) -> int | None:
+    """The schema version, or None when the file has none to give: no such table, or a file SQLite cannot read. A
+    locked file or a failing disk raises instead: they say nothing about what is in the file."""
     try:
         row = conn.execute("SELECT value FROM meta WHERE key = 'schema_version'").fetchone()
         return int(row["value"]) if row else None
+    except sqlite3.OperationalError as error:
+        if "no such table" in str(error):
+            return None
+        raise
     except (sqlite3.DatabaseError, ValueError):
         return None
 
@@ -61,17 +67,27 @@ def _make_private(path: Path) -> None:
 
 def open_index(path: Path) -> sqlite3.Connection:
     """Open the index. A missing file is created; one from another schema version, or one that is damaged, is
-    deleted and created again (SDD 7.1): the index is a cache, and a scan fills it back."""
+    deleted and created again (SDD 7.1): the index is a cache, and a scan fills it back.
+
+    Only a file that is wrong is deleted. One that is busy (the server has it, and a command opens it too) or on a
+    failing disk raises `OperationalError`, and is left as it is: deleting it would pull the files out from under the
+    process that has them open."""
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         _make_private(path)
+        conn: sqlite3.Connection | None = None
         try:
             conn = connect(path)
             if _version(conn) == SCHEMA_VERSION:
                 return conn
-            conn.close()
+        except sqlite3.OperationalError:
+            if conn is not None:
+                conn.close()
+            raise
         except sqlite3.DatabaseError:
             pass
+        if conn is not None:
+            conn.close()
         _delete(path)
     _make_private(path)
     conn = connect(path)

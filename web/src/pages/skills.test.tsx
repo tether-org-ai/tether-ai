@@ -240,6 +240,7 @@ describe("a skill picked in the matrix", () => {
             },
           ],
           warnings: [],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },
@@ -278,6 +279,7 @@ describe("a skill picked in the matrix", () => {
           title: "Copy review",
           preview: [{ path: "/home/me/.codex/skills/review", change: "create", summary: "A link", diff: null }],
           warnings: ["“review”: Codex does not read `allowed-tools`."],
+          cautions: [],
           expires_at: "2026-12-10T10:10:00Z",
         });
       },

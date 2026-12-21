@@ -7,6 +7,7 @@ while applying or checking restores every file from the snapshot. A crash is rec
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from tether.domain.operations import (
     FileAction,
@@ -24,7 +25,19 @@ from tether.engine.guards import PlanRefused, check_plan
 from tether.engine.journal import Journal, JournalError, new_id
 from tether.engine.snapshot import Manifest, SnapshotError, SnapshotStore, state_now
 
-NO_PROCESS_CHECK = "Running agents cannot be seen from here: only file age and lock files were checked."
+NO_PROCESS_CHECK = (
+    "Tether.ai cannot tell from here whether an agent is running, so it looked only at how recently the files "
+    "changed and at lock files."
+)
+
+
+class Checked(NamedTuple):
+    """What the guards found for a plan they let through, for the preview."""
+
+    notes: list[str]
+    """Points to consider that need no action."""
+    cautions: list[str]
+    """What may be in use and needs a look first (a live-agent warning from the adapter)."""
 
 
 class WriteFailed(RuntimeError):
@@ -66,22 +79,23 @@ class Engine:
         self.read_only = read_only
         self.clock = clock
 
-    def check(self, plan: WritePlan) -> list[str]:
-        """Run every guard. Raises PlanRefused; otherwise returns notes for the preview."""
+    def check(self, plan: WritePlan) -> Checked:
+        """Run every guard. Raises PlanRefused; otherwise returns what the preview says about the check."""
         check_plan(plan, roots=self.roots, files=self.files, read_only=self.read_only, now=self.clock())
         notes: list[str] = []
+        cautions: list[str] = []
         for guard in plan.guards:
             status = self.live(guard)
             if status.live:
                 raise PlanRefused("LIVE_TARGET", f"{guard.agent} is in use: {'; '.join(status.reasons)}")
             if not status.process_check and NO_PROCESS_CHECK not in notes:
                 notes.append(NO_PROCESS_CHECK)
-            notes += [w for w in status.warnings if w not in notes]
-        return notes
+            cautions += [w for w in status.warnings if w not in cautions]
+        return Checked(notes, cautions)
 
     def apply(self, plan: WritePlan, *, undo_of: str | None = None) -> Operation:
         with WriteLock(self.lock_path):
-            notes = self.check(plan)  # again, now that no other writer can run
+            checked = self.check(plan)  # again, now that no other writer can run
             started = self.clock()
             op_id = new_id(started)
             self.snapshots.take(op_id, plan.actions, started)
@@ -108,7 +122,10 @@ class Engine:
                 op_id,
                 "applied",
                 self.clock(),
-                result={"paths": [str(action.path) for action in plan.actions], "notes": notes},
+                result={
+                    "paths": [str(action.path) for action in plan.actions],
+                    "notes": [*checked.notes, *checked.cautions],
+                },
             )
 
     def undo(self, op_id: str, *, force: bool = False) -> Operation:

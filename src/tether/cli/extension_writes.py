@@ -244,7 +244,7 @@ def transfer(
     no_scan: NoScan = False,
 ) -> None:
     """Send a session to another agent as a new session there. The original stays as it is; what could not be carried
-    over (thinking, images, tool calls told as text) is listed in the preview."""
+    over (thinking, images, how tool calls were carried) is listed in the preview."""
     services = ready_services()
     require_writes(services)
     if not no_scan:
