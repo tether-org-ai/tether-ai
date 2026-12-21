@@ -58,7 +58,7 @@ A session key can be shortened to its first 6 characters. Every listing takes `-
 
 ## 5. Run it with Docker
 
-The image is `ghcr.io/tether-org-ai/tether-ai`. The sample Compose file runs it as your user, mounts your agent folders read-only, and publishes the port on `127.0.0.1` only:
+The image is `ghcr.io/tether-org-ai/tether-ai`. The sample Compose file runs it as your user, mounts your home folder read-only, and publishes the port on `127.0.0.1` only:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docker/compose.yaml -o compose.yaml
@@ -66,7 +66,7 @@ TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d
 docker compose logs tether
 ```
 
-The last command shows the setup link and code. On macOS, edit `compose.yaml` to mount `~/Library/Application Support/Claude` instead of `~/.config/Claude` (the line is there, commented). To create the admin without the setup link, use the `TETHER_ADMIN_USERNAME` and `TETHER_ADMIN_PASSWORD_FILE` lines of the file, with the password in a Docker secret.
+The container can see your whole home folder (`~/.ssh` too), read-only, so that a switch to another Claude account is noticed without a restart. Tether.ai opens only the agents' own folders and files in it, never the rest; a test checks that. If you would rather not share the home folder, the comments in `compose.yaml` say what to remove and what you lose. The last command shows the setup link and code. On macOS, edit `compose.yaml` to mount `~/Library/Application Support/Claude` instead of `~/.config/Claude` (the line is there, commented). To create the admin without the setup link, use the `TETHER_ADMIN_USERNAME` and `TETHER_ADMIN_PASSWORD_FILE` lines of the file, with the password in a Docker secret.
 
 ## 6. If something is wrong
 

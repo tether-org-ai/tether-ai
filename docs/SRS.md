@@ -405,12 +405,12 @@ services:
       TETHER_HOME_MAP: "${HOME}=/host-home"
     volumes:
       - ${HOME}/.tether:/data
+      - ${HOME}:/host-home:ro                   # the whole home, read-only: a login switch in ~/.claude.json is seen at once
       - ${HOME}/.claude:/host-home/.claude:ro
-      - ${HOME}/.claude.json:/host-home/.claude.json:ro
       - ${HOME}/.config/Claude:/host-home/.config/Claude:ro
 ```
 
-`TETHER_HOME_MAP` maps host paths to container paths, so the folders the app shows match the host. The agent folders are mounted read-only while the hub only reads them (R1). The full sample is `docker/compose.yaml`.
+`TETHER_HOME_MAP` maps host paths to container paths, so the folders the app shows match the host. The home folder is mounted read-only. Claude Code replaces `~/.claude.json` when it saves, so a single-file mount keeps the old file and a login switch would go unseen; a folder mount does not. The container can then see all of the home folder (`~/.ssh` too), so Tether.ai must open only the agents' own folders and files in it (`tests/test_home_access.py`). The agent folders are mounted again on top, read-only while the hub only reads them (R1). The full sample is `docker/compose.yaml`.
 
 ## 12. Release plan and MVP scope
 

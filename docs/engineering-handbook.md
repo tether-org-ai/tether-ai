@@ -642,8 +642,8 @@ services:
       # first start: the setup URL (one-time code) is printed in `docker compose logs tether`
     volumes:
       - ${HOME}/.tether:/data                         # made for you: the `init` service gives it to your user
-      - ${HOME}/.claude:/host-home/.claude:ro         # read-only: v0.1 only reads
-      - ${HOME}/.claude.json:/host-home/.claude.json:ro
+      - ${HOME}:/host-home:ro                         # the whole home, read-only (a mounted ~/.claude.json would go stale)
+      - ${HOME}/.claude:/host-home/.claude:ro         # the agent folders again: `:rw` lets Tether.ai change them
       - ${HOME}/.config/Claude:/host-home/.config/Claude:ro
     restart: unless-stopped
 ```

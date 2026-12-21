@@ -6,7 +6,7 @@ No. Tether.ai runs on your machine and reads files that are already there. It ha
 
 ## Can it change or break my agents' files?
 
-Not in version 0.1. Version 0.1 only reads: it opens transcripts and config files read-only and never writes to an agent's folders. With Docker, the sample Compose file even mounts those folders read-only. Changes (delete with undo, fork, move between accounts, copy MCP servers) come in version 0.2, behind a preview of every change and a snapshot that can undo it.
+Not in version 0.1. Version 0.1 only reads: it opens transcripts and config files read-only and never writes to an agent's folders. With Docker, the sample Compose file mounts your home folder read-only. That lets the container see every file in it (`~/.ssh` too), but Tether.ai opens only the agents' own folders and files, and a test checks that. Changes (delete with undo, fork, move between accounts, copy MCP servers) come in version 0.2, behind a preview of every change and a snapshot that can undo it.
 
 ## Which agents does it read?
 
