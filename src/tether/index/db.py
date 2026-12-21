@@ -1,5 +1,6 @@
 """Open index.db, creating it or rebuilding it when it is missing, unreadable or from another schema version."""
 
+import contextlib
 import os
 import sqlite3
 from pathlib import Path
@@ -58,10 +59,16 @@ def _create(conn: sqlite3.Connection) -> None:
 
 def _make_private(path: Path) -> None:
     """Only the owner may read the index: it holds the text of every session. SQLite gives the WAL and shared-memory
-    files the database's own mode, so the file is created, or tightened, before SQLite opens it."""
-    os.close(os.open(path, os.O_WRONLY | os.O_CREAT, FILE_MODE))
+    files the database's own mode, so the file is created, or tightened, before SQLite opens it.
+
+    An index that exists is never opened here, only changed by path: closing any descriptor of a file releases every
+    lock this process holds on it (POSIX), including those of the connections the server's other threads are using,
+    which then fail with `disk I/O error` and lose their WAL. `O_EXCL` opens a file only when this call creates it, so
+    nothing else can have it open."""
+    with contextlib.suppress(FileExistsError):
+        os.close(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, FILE_MODE))
     for candidate in (path, Path(f"{path}-wal"), Path(f"{path}-shm")):
-        if candidate.exists():
+        with contextlib.suppress(FileNotFoundError):  # the last connection to close removes the WAL and shared memory
             candidate.chmod(FILE_MODE)
 
 

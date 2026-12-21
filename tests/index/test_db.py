@@ -1,6 +1,9 @@
+import fcntl
 import os
 import sqlite3
 import stat
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -158,3 +161,36 @@ def test_an_index_left_readable_by_an_earlier_version_is_tightened(tmp_path: Pat
     open_index(path).close()
 
     assert stat.S_IMODE(path.stat().st_mode) == 0o600
+
+
+_TRY_THE_LOCK = """
+import fcntl, os, sys
+fd = os.open(sys.argv[1], os.O_RDWR)
+try:
+    fcntl.lockf(fd, fcntl.LOCK_EX | fcntl.LOCK_NB, 1, 100)
+except OSError:
+    sys.exit(7)
+"""
+
+
+@pytest.mark.skipif(os.name != "posix", reason="POSIX record locks")
+def test_opening_the_index_again_does_not_drop_the_locks_other_connections_hold(tmp_path: Path) -> None:
+    """Every scan opens the index while requests have it open. On Linux, closing any descriptor of a file releases all
+    of the process's locks on it, so an extra open-and-close in `open_index` (to tighten the mode) took the locks away
+    from the other connections: they failed with `disk I/O error` and the WAL was deleted from under them. SQLite never
+    locks bytes 0-0x3fffffff, so a lock there stands for any of the locks a connection holds."""
+    path = tmp_path / "index.db"
+    first = open_index(path)
+    held = os.open(path, os.O_RDONLY)
+    try:
+        fcntl.lockf(held, fcntl.LOCK_SH, 1, 100)
+
+        open_index(path).close()
+
+        probe = subprocess.run(  # noqa: S603 - this interpreter running the constant above
+            [sys.executable, "-c", _TRY_THE_LOCK, str(path)], check=False
+        )
+        assert probe.returncode == 7, "the lock this process holds was released by opening the index again"
+    finally:
+        os.close(held)
+        first.close()
