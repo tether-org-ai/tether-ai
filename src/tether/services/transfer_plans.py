@@ -24,6 +24,7 @@ from tether.services import host_paths, transfers
 from tether.services.reader import SessionUnreadable
 
 if TYPE_CHECKING:
+    from tether.domain.identity import Profile
     from tether.domain.session import SessionMeta
     from tether.services.writes import PlanBuilder, WriteContext
 
@@ -94,14 +95,30 @@ def _earlier(
     return meta, state_of(transcript) != found.content_hash
 
 
+def _guarded(context: "WriteContext", target: "Profile", rollout: FileAction | None) -> list[str]:
+    """The profiles the plan touches: the target, and for a Desktop account the folder that keeps its transcripts, which
+    is the one the index reads the new session from."""
+    found = [target.id]
+    if target.kind == "desktop-account" and rollout is not None:
+        store = next(
+            (
+                p
+                for p in context.profiles()
+                if p.agent == target.agent and p.kind == "config-dir" and rollout.path.is_relative_to(p.root)
+            ),
+            None,
+        )
+        if store is not None:
+            found.append(store.id)
+    return found
+
+
 def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     key, target_id = _text(params, "session"), _text(params, "target")
     if key is None or target_id is None:
         raise PlanRefused("INVALID_REQUEST", 'Say which session and where: {"session": <key>, "target": <profile id>}.')
     meta = context.session(key)
     target = context.profile(target_id)
-    if target.kind != "config-dir":
-        raise PlanRefused("UNSUPPORTED", "A session is sent to an agent's own folder, not to a Desktop account.")
     source_name = AGENT_NAMES.get(meta.ref.agent, meta.ref.agent)
     target_name = AGENT_NAMES.get(target.agent, target.agent)
     if target.agent == meta.ref.agent:
@@ -171,10 +188,11 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "guards": [
                 GuardSpec(
                     agent=target.agent,
-                    profile_id=target.id,
+                    profile_id=profile_id,
                     sessions=[] if earlier is None else [draft.native_id],
                     window_seconds=None if earlier is None else UPDATE_WINDOW,
                 )
+                for profile_id in _guarded(context, target, rollout)
             ],
             "verify": VerifySpec(sessions=[SessionCheck(ref=ref, title=title)]),
             "preview": [
@@ -188,7 +206,11 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
                             else f"Write the conversation again over the {target_name} session “{title}”"
                         )
                         if _is_rollout(a)
-                        else "Give the new session its name in the agent's list"
+                        else (
+                            f"List the new session in the sidebar of {target_name} Desktop account"
+                            if a.path.suffix == ".json"
+                            else "Give the new session its name in the agent's list"
+                        )
                     ),
                 )
                 for a in draft.actions

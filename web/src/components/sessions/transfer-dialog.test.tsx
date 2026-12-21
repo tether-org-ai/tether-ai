@@ -10,29 +10,41 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const account = (id: string, agent: string) => ({
+const account = (id: string, agent: string, over: Record<string, unknown> = {}) => ({
   id,
   agent,
   kind: "config-dir",
   root: `/home/me/.${agent}`,
-  label: null,
+  title: "Account1",
   email: null,
   display_name: null,
+  org_name: null,
   account_uuid: null,
   org_uuid: null,
   agent_version: null,
   sessions: 1,
   writable: true,
+  ...over,
 });
 
 const WORKTREE = "/home/me/api/.claude/worktrees/fix-login";
 
-async function open(cwd: string): Promise<{ asked: string[]; dialog: HTMLElement }> {
+const CODEX_SESSION_TARGETS = [
+  account("claude:~/.claude", "claude", { title: "Iris" }),
+  account("claude:desktop/a1/o1", "claude", { kind: "desktop-account", title: "Iris", email: "me@iris.example" }),
+  account("claude:desktop/a2/o2", "claude", { kind: "desktop-account", title: "Account1" }),
+  account("codex:~/.codex", "codex"),
+];
+
+async function open(
+  cwd: string,
+  from = "claude",
+  accounts: object[] = [account("claude:~/.claude", "claude"), account("codex:~/.codex", "codex")],
+): Promise<{ asked: string[]; dialog: HTMLElement }> {
   const asked: string[] = [];
   stubApi({
     "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
-    "/api/accounts": () =>
-      json({ accounts: [account("claude:~/.claude", "claude"), account("codex:~/.codex", "codex")] }),
+    "/api/accounts": () => json({ accounts }),
     "POST /api/plans/transfer": async (request) => {
       asked.push(JSON.stringify(await request.json()));
       return json({
@@ -48,7 +60,7 @@ async function open(cwd: string): Promise<{ asked: string[]; dialog: HTMLElement
   });
   renderWithProviders(
     <ToastProvider>
-      <TransferButton sessionKey="abc123" agent="claude" cwd={cwd} disabledReason={undefined} />
+      <TransferButton sessionKey="abc123" agent={from} cwd={cwd} disabledReason={undefined} />
     </ToastProvider>,
   );
   const button = await screen.findByRole("button", { name: "Send to another agent" });
@@ -82,6 +94,21 @@ describe("TransferButton", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Preview" }));
     await screen.findByRole("dialog", { name: "Send “Fix” to Codex" });
     expect(asked).toEqual([`{"session":"abc123","target":"codex:~/.codex","cwd":"${WORKTREE}"}`]);
+  });
+
+  it("offers Claude Code and every Claude Desktop account as places to send a Codex session, told apart", async () => {
+    const { asked, dialog } = await open("/home/me/api", "codex", CODEX_SESSION_TARGETS);
+    const options = within(within(dialog).getByLabelText("Send to")).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual([
+      "Claude Code: Iris",
+      "Claude Desktop: Iris · me@iris.example",
+      "Claude Desktop: Account1",
+    ]);
+
+    await userEvent.selectOptions(within(dialog).getByLabelText("Send to"), "claude:desktop/a2/o2");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Preview" }));
+    await screen.findByRole("dialog", { name: "Send “Fix” to Codex" });
+    expect(asked).toEqual(['{"session":"abc123","target":"claude:desktop/a2/o2","cwd":"/home/me/api"}']);
   });
 
   it("keeps the folder of a session that did not run in a worktree", async () => {

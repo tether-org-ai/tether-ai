@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { accountTitle, accountsQuery } from "../../lib/accounts";
+import { accountTitle, accountsQuery, type Account } from "../../lib/accounts";
 import { agentName } from "../../lib/agents";
 import { buildPlan, undoNow, type Plan } from "../../lib/changes";
 import { describeError } from "../../lib/problem";
@@ -16,6 +16,13 @@ const WORKTREE = /^(.+?)[/\\]\.claude[/\\]worktrees[/\\][^/\\]+[/\\]?$/;
 
 /** The agents that can take a session from another agent. */
 const TARGETS = new Set(["claude", "codex"]);
+
+/** What a choice says: the agent and where it lives there (Claude Code or Claude Desktop), the account and its e-mail. */
+function targetText(account: Account): string {
+  const where = account.kind === "desktop-account" ? " Desktop" : account.agent === "claude" ? " Code" : "";
+  const who = account.email ? `${accountTitle(account)} · ${account.email}` : accountTitle(account);
+  return `${agentName(account.agent)}${where}: ${who}`;
+}
 
 /**
  * Send the session to another agent as a new session there (FR-SES-11). The preview names what could not be carried over
@@ -46,9 +53,8 @@ export function TransferButton({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const choices = (accounts.data ?? []).filter(
-    (account) => account.kind === "config-dir" && account.agent !== agent && TARGETS.has(account.agent),
-  );
+  // Every profile of another agent: its own folders, and for Claude each Desktop account, which lists the new session.
+  const choices = (accounts.data ?? []).filter((account) => account.agent !== agent && TARGETS.has(account.agent));
   const chosen = target === "" ? (choices[0]?.id ?? "") : target;
   const project = cwd === null ? null : (WORKTREE.exec(cwd)?.[1] ?? null);
   const where = folder ?? project ?? cwd ?? "";
@@ -144,7 +150,7 @@ export function TransferButton({
           >
             {choices.map((account) => (
               <option key={account.id} value={account.id}>
-                {agentName(account.agent)}: {accountTitle(account)}
+                {targetText(account)}
               </option>
             ))}
           </select>

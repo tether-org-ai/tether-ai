@@ -149,6 +149,76 @@ def test_a_codex_session_sent_to_claude_code_is_a_transcript_claude_code_reads_b
     assert [r for r, _ in spoken(api, new)] == [r for r, _ in said]
 
 
+def desktop_accounts(api: Api) -> list[str]:
+    with api.services.index() as conn:
+        return [
+            str(r[0])
+            for r in conn.execute(
+                "SELECT id FROM profiles WHERE agent = 'claude' AND kind = 'desktop-account' ORDER BY id"
+            )
+        ]
+
+
+def test_a_codex_session_can_be_sent_to_a_claude_desktop_account_and_undo_removes_both_files(both: Api) -> None:
+    api = both
+    key = key_of(api, CODEX_SESSION)
+    before_keys, before = all_keys(api), tree(api.home)
+    said = spoken(api, key)
+    account = desktop_accounts(api)[0]
+
+    plan = api.client.post("/api/plans/transfer", json={"session": key, "target": account})
+
+    assert plan.status_code == 200, plan.text
+    assert tree(api.home) == before
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+    (new,) = new_sessions(api, before_keys)
+    with api.services.index() as conn:
+        row = conn.execute("SELECT profile_id, native_id, title FROM sessions WHERE key = ?", (new,)).fetchone()
+    assert row[0] == "claude:~/.claude", "its transcript is in the Claude Code store"
+    detail = api.client.get(f"/api/sessions/{new}").json()
+    assert detail["listed_in"] == [account], "and only the account it was sent to lists it"
+    assert [t for _, t in spoken(api, new)] == [t for _, t in said]
+    created = sorted(p for p in set(tree(api.home)) - set(before) if p.endswith((".json", ".jsonl")))
+    assert sorted(p.rsplit(".", 1)[-1] for p in created) == ["json", "jsonl"], "one transcript and one pointer"
+    pointer = next(api.home / p for p in created if p.endswith(".json"))
+    data = json.loads(pointer.read_text(encoding="utf-8"))
+    assert data["cliSessionId"] == row[1]
+    assert data["sessionId"] == pointer.stem
+    assert pointer.stem.startswith("local_")
+    assert data["title"] == row[2]
+    assert data["isArchived"] is False
+    assert data["priorCliSessionIds"] == []
+    assert not {"remoteMcpServersConfig", "connectorKeyHolders", "publishedArtifacts", "prs"} & set(data)
+    (operation,) = api.client.get("/api/operations").json()["operations"]
+    assert wait(api, api.client.post(f"/api/operations/{operation['id']}/undo", json={}))["status"] == "done"
+    assert tree(api.home) == before
+
+
+def test_each_desktop_account_takes_its_own_pointer(both: Api) -> None:
+    api = both
+    key = key_of(api, CODEX_SESSION)
+    accounts = desktop_accounts(api)
+    assert len(accounts) >= 2
+    folders = set()
+    for account in accounts[:2]:
+        before = set(tree(api.home))
+        plan = api.client.post("/api/plans/transfer", json={"session": key, "target": account})
+        assert plan.status_code == 200, plan.text
+        assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+        (pointer,) = [p for p in set(tree(api.home)) - before if p.endswith(".json")]
+        folders.add(str((api.home / pointer).parent))
+    assert len(folders) == 2
+
+
+def test_a_claude_session_cannot_be_sent_to_a_claude_desktop_account(both: Api) -> None:
+    refused = both.client.post(
+        "/api/plans/transfer",
+        json={"session": key_of(both, CLAUDE_SESSIONS[0]), "target": desktop_accounts(both)[0]},
+    )
+
+    assert (refused.status_code, refused.json()["code"]) == (422, "UNSUPPORTED")
+
+
 def test_a_session_cannot_be_sent_to_its_own_agent(both: Api) -> None:
     refused = both.client.post(
         "/api/plans/transfer", json={"session": key_of(both, CODEX_SESSION), "target": profile_of(both, "codex")}
