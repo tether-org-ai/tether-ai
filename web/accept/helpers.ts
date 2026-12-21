@@ -117,7 +117,7 @@ export async function listedSessions(page: Page): Promise<Row[]> {
 
 /**
  * What `/accounts` calls each profile: its name (the accessible name of its row, "<agent>: <name>") and the account
- * line under its label (e-mail, else display name, else "No account name on file").
+ * line under its label ("name · e-mail · organization", or "No account name on file").
  */
 export async function accountLabels(page: Page): Promise<Set<string>> {
   await page.goto("/accounts");
@@ -131,7 +131,8 @@ export async function accountLabels(page: Page): Promise<Set<string>> {
       .split("\n")
       .map((line) => line.trim())
       .filter(Boolean);
-    if (lines[1]) labels.add(lines[1]);
+    // The second line reads "name · e-mail · organization"; a session names its account by one of those parts.
+    if (lines[1]) for (const part of lines[1].split(" · ")) labels.add(part);
   }
   return labels;
 }
