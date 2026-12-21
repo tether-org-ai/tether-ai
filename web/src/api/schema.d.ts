@@ -714,6 +714,8 @@ export interface components {
             kind: string;
             /** Label */
             label: string | null;
+            /** Org Name */
+            org_name: string | null;
             /** Org Uuid */
             org_uuid: string | null;
             /** Root */

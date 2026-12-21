@@ -9,4 +9,4 @@ def test_the_claude_adapter_is_registered_as_a_plug_in() -> None:
     assert loaded is not None
     assert isinstance(loaded.adapter, Adapter)
     assert registry.can("claude", "sessions.read")
-    assert not registry.can("claude", "sessions.write"), "v0.1 is read-only"
+    assert registry.can("claude", "sessions.write")

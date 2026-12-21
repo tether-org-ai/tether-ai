@@ -25,6 +25,19 @@ export function accountTitle(account: Account): string {
 }
 
 /**
+ * Who a profile belongs to, on one line for its row: the name, the e-mail and the organization, as many as the agent
+ * records. With none of them, say so, and show the first 8 characters of the account id when there is one, so two
+ * accounts can still be told apart.
+ */
+export function accountDetails(account: Account): string {
+  const parts = [account.display_name, account.email, account.org_name].filter((part): part is string => !!part);
+  if (parts.length > 0) return parts.join(" · ");
+  return account.account_uuid
+    ? `No account name on file · ${account.account_uuid.slice(0, 8)}`
+    : "No account name on file";
+}
+
+/**
  * The name of an account that nothing names (no label, display name or e-mail on file, but an account uuid): the
  * same "Desktop account" (for a folder of another kind, "Account") and the uuid's first 8 characters the server gives
  * it in the sessions list and its filter.

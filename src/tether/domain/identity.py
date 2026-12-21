@@ -40,12 +40,15 @@ AGENT_NAMES: dict[str, str] = {
 
 
 class AccountInfo(Model):
-    """Who owns a profile, from non-secret metadata only (never from credential files)."""
+    """Who owns a profile. Only these fields are ever copied from an agent's account or login files: a token, a key or
+    any other secret in them is read past and never kept, shown or logged."""
 
     account_uuid: str | None = None
     org_uuid: str | None = None
     email: str | None = None
     display_name: str | None = None
+    org_name: str | None = None
+    """The name of the organization the profile signs in to, where the agent records it."""
 
 
 class Profile(Model):

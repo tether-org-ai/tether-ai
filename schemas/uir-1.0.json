@@ -2,7 +2,7 @@
   "$defs": {
     "AccountInfo": {
       "additionalProperties": false,
-      "description": "Who owns a profile, from non-secret metadata only (never from credential files).",
+      "description": "Who owns a profile. Only these fields are ever copied from an agent's account or login files: a token, a key or\nany other secret in them is read past and never kept, shown or logged.",
       "properties": {
         "account_uuid": {
           "anyOf": [
@@ -39,6 +39,18 @@
           ],
           "default": null,
           "title": "Email"
+        },
+        "org_name": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Org Name"
         },
         "org_uuid": {
           "anyOf": [

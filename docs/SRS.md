@@ -198,12 +198,12 @@ The MCP module reads each agent's MCP section into one neutral shape and writes 
 
 ## 7. Functional requirements: accounts and profiles
 
-Tether.ai shows which account owns each session and can move sessions between accounts. It never reads, copies or shows login tokens or credential files.
+Tether.ai shows which account owns each session and can move sessions between accounts. It may read an agent's own config and login files to learn who is signed in, and keeps only the name, e-mail, ids and organization name from them. It never stores, copies, exports or shows a login token, key or cookie.
 
 | ID        | Requirement                                                                                                                                                                                    | Priority | Release |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------- |
 | FR-ACC-01 | **Detect profiles.** Find the default `~/.claude`, any extra `CLAUDE_CONFIG_DIR` folders (auto-found as `~/.claude-*`, or added by the user), every Claude Desktop account and org folder, and for the other agents their data folders, including extra `CODEX_HOME` folders (auto-found as `~/.codex-*`, or added by the user). | Must     | R1      |
-| FR-ACC-02 | **Identify accounts.** Show the email and display name where the agent stores them in plain metadata (field names TBV). Otherwise show the UUID. The user can give each profile a label.       | Must     | R1      |
+| FR-ACC-02 | **Identify accounts.** Show the name, email and organization of each account, read from where the agent records them: Claude Code's state file (the signed-in account, and `knownAccounts` for a Claude Desktop account the CLI is not signed in to) and the Codex login. Otherwise show the short account id. The user can give each profile a label.       | Must     | R1      |
 | FR-ACC-03 | **Group by account.** Filter and group sessions by profile and account.                                                                                                                        | Must     | R1      |
 | FR-ACC-04 | **Move to account.** Move a Claude Desktop session from one account to another: its pointer file moves into the other account and org folder, so it leaves the first account's sidebar and appears in the second. The transcript is not changed. | Must     | R2      |
 | FR-ACC-05 | **Shared history setup.** A guided setup that points several profiles' `projects/` folders at one shared folder with symlinks. It takes a snapshot first and can be undone.                    | Should   | R3      |
@@ -212,13 +212,13 @@ Tether.ai shows which account owns each session and can move sessions between ac
 
 ### 7.1 How each agent handles accounts
 
-What Tether.ai can show depends on how the agent stores who is signed in. Tether.ai never reads credential files, so it never decodes an account name from them.
+What Tether.ai can show depends on how the agent stores who is signed in. Tether.ai reads the agent's own config and login files for it (Claude Code's `~/.claude.json`, Codex's `auth.json`) and keeps only the non-secret fields; the rest of those files is read past and dropped.
 
 | Agent | Accounts on one machine | What Tether.ai does |
 | ----- | ----------------------- | ------------------- |
 | Claude Code | Several: one `CLAUDE_CONFIG_DIR` folder per account (`~/.claude`, `~/.claude-work`) | One profile per folder |
 | Claude Desktop | Several: one folder per account and org | One profile per account folder; can move sessions between them (FR-ACC-04) |
-| Codex | One signed-in account per `CODEX_HOME` (shared by the CLI and the ChatGPT desktop app, which runs the same Codex on `~/.codex`). The login is the `auth.json` file inside it, and there is no account list in `config.toml`. Several accounts mean several folders (for example `~/.codex` and `~/.codex-work`), switched with the `CODEX_HOME` variable or by a switcher tool. The CLI and the desktop app share the same folder | One profile per `CODEX_HOME` folder. No account name is shown, because `auth.json` is never read; the user adds a label |
+| Codex | One signed-in account per `CODEX_HOME` (shared by the CLI and the ChatGPT desktop app, which runs the same Codex on `~/.codex`). The login is the `auth.json` file inside it (its ID token carries the e-mail, name and account id), and there is no account list in `config.toml`. Several accounts mean several folders (for example `~/.codex` and `~/.codex-work`), switched with the `CODEX_HOME` variable or by a switcher tool. The CLI and the desktop app share the same folder | One profile per `CODEX_HOME` folder. The name and e-mail come from the login's ID token; the user may add a label |
 | Cursor | Desktop: one account, kept in `cursorAuth/*` keys of `state.vscdb` (email and plan are readable). The `agent` CLI (Grok Build) has its own login in `~/.grok/auth.json` | One profile per surface; user label |
 | OpenCode | Several accounts per provider in the `credential` table (`opencode auth list/login/switch`); the secret column is never read | One profile; shows the credential labels, not the secrets |
 | Antigravity and Antigravity CLI | One Google account, token in the OS keyring, shared by desktop and CLI. The CLI has an `AGY_ACCOUNT` variable that suggests several (TBV). Conversations are global to the `~/.gemini` folder, not per account | One profile; sessions are not split by account |
@@ -250,7 +250,7 @@ Every write (delete, prune, fork, transfer, skill or MCP change) runs these step
 | FR-SAFE-06 | **Undo.** Any action in the history can be undone from the UI or CLI while its snapshot exists.                                                                      | Must     | R2      |
 | FR-SAFE-07 | **Dry run.** Every write in the CLI and API accepts `--dry-run` and returns the plan without changing anything.                                                      | Must     | R2      |
 | FR-SAFE-08 | **Retention.** Snapshots are kept for 30 days or up to 2 GB by default. Both limits are configurable.                                                                | Should   | R2      |
-| FR-SAFE-09 | **No credentials.** Snapshots, logs and exports never include auth tokens or credential files.                                                                       | Must     | R1      |
+| FR-SAFE-09 | **No credentials copied.** Tether.ai may read an agent's login and config files to learn who is signed in, but snapshots, the journal, logs, exports and shared packages never include auth tokens or credential files, and the index keeps only the non-secret account fields.                                                                       | Must     | R1      |
 | FR-SAFE-10 | **A folder that cannot be written is found first.** A plan that writes in a read-only folder (a Docker mount without write access, or one that is not the user's) is refused when it is built, with the folder named and how to allow it, so that no write starts and fails halfway. A rollback does not report a file as left behind when it was never made. | Must     | R2      |
 
 ### 8.3 Access control (single admin)

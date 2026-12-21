@@ -31,10 +31,13 @@ class AccountOut(BaseModel):
     """The name the user gave the profile."""
     email: str | None
     display_name: str | None
+    org_name: str | None
+    """The organization the profile signs in to, where the agent records its name."""
     account_uuid: str | None
     org_uuid: str | None
     agent_version: str | None
     writable: bool
+    """True when the agent supports changes and the app has writes on."""
     sessions: int
 
 
@@ -42,8 +45,11 @@ class AccountList(BaseModel):
     accounts: list[AccountOut]
 
 
-def accounts_of(conn: Any, only: str | None = None, shown: Callable[[str], str] = str) -> list[AccountOut]:
-    """Every profile (or only one), with `shown` turning a folder into the path the user should see."""
+def accounts_of(
+    conn: Any, only: str | None = None, shown: Callable[[str], str] = str, writes_on: bool = True
+) -> list[AccountOut]:
+    """Every profile (or only one), with `shown` turning a folder into the path the user should see. A profile is
+    writable when its agent can make changes and the app lets it (`writes_on`)."""
     rows = conn.execute(
         "SELECT p.*, (SELECT count(*) FROM sessions s WHERE s.hidden = 0 AND (s.profile_id = p.id "
         "OR EXISTS (SELECT 1 FROM json_each(s.listed_in) j WHERE j.value = p.id))) AS sessions "
@@ -60,10 +66,11 @@ def accounts_of(conn: Any, only: str | None = None, shown: Callable[[str], str] 
             label=r["label"],
             email=r["email"],
             display_name=r["display_name"],
+            org_name=r["org_name"],
             account_uuid=r["account_uuid"],
             org_uuid=r["org_uuid"],
             agent_version=r["agent_version"],
-            writable=bool(r["writable"]),
+            writable=bool(r["writable"]) and writes_on,
             sessions=r["sessions"],
         )
         for r in rows
@@ -72,7 +79,10 @@ def accounts_of(conn: Any, only: str | None = None, shown: Callable[[str], str] 
 
 @router.get("/accounts")
 def accounts(conn: IndexDep, services: ServicesDep) -> AccountList:
-    return AccountList(accounts=accounts_of(conn, shown=services.settings.shown))
+    settings = services.settings
+    return AccountList(
+        accounts=accounts_of(conn, shown=settings.shown, writes_on=settings.enable_writes and not settings.read_only)
+    )
 
 
 Label = Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
@@ -97,7 +107,7 @@ def relabel(conn: sqlite3.Connection, settings: Settings, profile_id: str, label
         settings.labels[profile_id] = label
     conn.execute("UPDATE profiles SET label = ? WHERE id = ?", (label, profile_id))
     log.info("profile_labelled", profile=profile_id, cleared=label is None)
-    return accounts_of(conn, profile_id, settings.shown)[0]
+    return accounts_of(conn, profile_id, settings.shown, settings.enable_writes and not settings.read_only)[0]
 
 
 @router.patch("/accounts/{profile_id:path}")

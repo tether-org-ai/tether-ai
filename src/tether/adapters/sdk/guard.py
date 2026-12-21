@@ -1,4 +1,5 @@
-"""The credential deny-list at the adapters' door: every read goes through check_readable().
+"""The credential deny-list at the adapters' door: every read of agent data goes through check_readable(). Account
+detection is the one reader that opens a login file, on its own narrow path that keeps only non-secret fields.
 
 The list itself is in tether.domain.credentials, because the safe-write engine refuses the same files.
 """

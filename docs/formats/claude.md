@@ -37,7 +37,7 @@
 | `~/.claude/skills/<name>/SKILL.md` | User skills (also `~/.claude/skills/synced/`) | Durable | Yes |
 | `~/.claude/plugins/` | Plugin marketplaces, installed plugins, cache | Mixed | Yes |
 | `~/.claude/settings.json` | User settings (`enabledPlugins`, `modelSettings`, `theme`, ...) | Durable | Yes |
-| `~/.claude/.credentials.json` | **Credentials (secret).** Never read | Durable | Never |
+| `~/.claude/.credentials.json` | **Credentials (secret).** `claudeAiOauth` holds the tokens plus `accountUuid`, `organizationUuid` and `subscriptionType`; `mcpOAuth` holds connector tokens. Not needed for the account, and tokens are never kept | Durable | Not read |
 | `~/.claude.json` | Global state: `oauthAccount`, per-project settings (`projects.<path>`: trust, `mcpServers`, last-session cost), feature-flag caches | Durable, rewritten often | Yes, but is rewritten while the CLI runs |
 | `~/.claude/policy-limits.json`, `remote-settings.json` (+ `.signature.json`) | Organization policy, signed | Cache | Yes |
 | `~/.config/Claude/claude-code-sessions/<acct>/<org>/local_<id>.json` | Desktop session pointer | Durable | Yes |
@@ -111,7 +111,7 @@ Parse all lines, keep `user`, `assistant`, `attachment` and `system` records, bu
 
 ### CLI
 
-- The signed-in account is `oauthAccount` in `~/.claude.json`. Non-secret fields: `accountUuid`, `emailAddress`, `displayName`, `organizationUuid`, `organizationName`, `organizationType`, `organizationRole`, `billingType`, `seatTier`, rate-limit tiers. The token is in `~/.claude/.credentials.json` (never read).
+- The signed-in account is `oauthAccount` in `~/.claude.json`. Non-secret fields: `accountUuid`, `emailAddress`, `displayName`, `organizationUuid`, `organizationName`, `organizationType`, `organizationRole`, `billingType`, `seatTier`, rate-limit tiers. The token is in `~/.claude/.credentials.json` (not read). The same state file also has `knownAccounts`: one entry per account the CLI has met, keyed by account uuid, with `emailAddress` and `organizations` (organization uuid to name). That is where a Claude Desktop account the CLI is not signed in to gets its e-mail. Desktop's own pointer files and `config.json` name no account, and its `oauth:tokenCache` is encrypted.
 - **Several accounts** are made with separate config folders: set `CLAUDE_CONFIG_DIR=~/.claude-work`, and Claude Code then uses `~/.claude-work/.claude.json`, `.credentials.json`, `projects/`, `skills/` and so on. Each folder is a complete, independent profile. Only `~/.claude` exists here, so this is from documentation and earlier research, marked TBV.
 - `claude auth status` shows the current account (not run; it reads credentials).
 

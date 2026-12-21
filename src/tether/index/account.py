@@ -34,6 +34,16 @@ def unnamed_account(profile: str) -> str:
     )
 
 
+def facet_name(profile: str) -> str:
+    """SQL for what the account filter shows for the profile aliased `profile`: "label · e-mail" (the display name when
+    there is no label), or the unnamed account's short id. NULL when the filter's own value, the e-mail, says it all."""
+    who = f"coalesce({label_of(profile)}, {profile}.display_name)"
+    return (
+        f"CASE WHEN {profile}.email IS NOT NULL AND {who} IS NOT NULL THEN {who} || ' · ' || {profile}.email "
+        f"ELSE {unnamed_account(profile)} END"
+    )
+
+
 def label_of(profile: str) -> str:
     """SQL for the label of the profile aliased `profile`, or of another profile of the same account."""
     return (

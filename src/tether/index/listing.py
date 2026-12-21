@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from tether.domain.session import SessionMeta
-from tether.index.account import RESOLVED_PROFILE, label_of, unnamed_account
+from tether.index.account import RESOLVED_PROFILE, facet_name, label_of, unnamed_account
 from tether.index.query import Query
 from tether.index.repo import TIME_FORMAT, Repo
 from tether.index.search import session_filters
@@ -176,7 +176,7 @@ def facets(conn: sqlite3.Connection) -> Facets:
         ),
         accounts=counted(
             f"SELECT coalesce(p.email, p.display_name, {label_of('p')}, p.id) AS value, count(*) AS n, "  # noqa: S608 - fixed fragments
-            f"max({unnamed_account('p')}) AS name "
+            f"max({facet_name('p')}) AS name "
             f"FROM sessions s JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
             "WHERE s.hidden = 0 GROUP BY value ORDER BY n DESC, value LIMIT ?"
         ),

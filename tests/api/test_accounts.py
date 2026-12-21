@@ -42,9 +42,17 @@ def test_every_profile_is_listed_with_its_account_and_session_count(api_over_fix
     assert (code["agent"], code["agent_name"], code["id"]) == ("claude", "Claude", "claude:~/.claude")
     assert code["email"] == "user4@example.com"
     assert code["sessions"] == 6
-    assert code["writable"] is False
+    assert code["writable"] is False, "writes are off until the person turns them on"
     assert code["sessions"] == len(listed_sessions(api_over_fixtures.client)), "the CLI profile owns every transcript"
-    assert {"label", "display_name", "account_uuid", "org_uuid", "agent_version", "root"} <= set(code)
+    assert {"label", "display_name", "org_name", "account_uuid", "org_uuid", "agent_version", "root"} <= set(code)
+
+
+def test_a_profile_is_writable_when_its_agent_can_change_things_and_writes_are_on(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    assert all(a["writable"] for a in accounts(api.client))
+    api.services.settings.enable_writes = False
+    assert not any(a["writable"] for a in accounts(api.client))
 
 
 def test_a_desktop_account_counts_the_sessions_its_folder_lists(api_over_fixtures: Api) -> None:

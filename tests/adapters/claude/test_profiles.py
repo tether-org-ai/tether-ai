@@ -126,3 +126,64 @@ def test_a_broken_or_missing_account_file_gives_no_account(isolated_home: Path) 
 
 def test_a_missing_folder_is_not_a_profile(isolated_home: Path) -> None:
     assert config_dirs(isolated_home, {"CLAUDE_CONFIG_DIR": str(isolated_home / "nope")}) == []
+
+
+ACCOUNT_B = "d0be69ba-6479-42c8-9127-149d71154ad5"
+ORG_B = "0b134591-1361-4dfc-8b35-97a5b93bc24f"
+
+
+def _home_with_two_desktop_accounts(home: Path) -> None:
+    """The CLI is signed in as A. Desktop also has B, whom the CLI's own state file lists as a known account."""
+    (home / ".claude").mkdir()
+    (home / ".claude.json").write_text(
+        json.dumps(
+            {
+                "oauthAccount": {
+                    "accountUuid": ACCOUNT_A,
+                    "organizationUuid": ORG_A,
+                    "emailAddress": "a@example.test",
+                    "displayName": "Ann",
+                    "organizationName": "Ann's Org",
+                    "accessToken": "sk-ant-never-copied",
+                },
+                "knownAccounts": {
+                    ACCOUNT_B: {
+                        "emailAddress": "b@example.test",
+                        "organizations": {ORG_B: "Iris Org"},
+                        "accessToken": "sk-ant-never-copied",
+                    },
+                    ACCOUNT_A: {"emailAddress": "a@example.test", "organizations": {ORG_A: "Ann's Org"}},
+                },
+            }
+        )
+    )
+    sessions = home / ".config" / "Claude" / "claude-code-sessions"
+    (sessions / ACCOUNT_A / ORG_A).mkdir(parents=True)
+    (sessions / ACCOUNT_B / ORG_B).mkdir(parents=True)
+    (sessions / ACCOUNT_B / ORG_A).mkdir(parents=True)  # the second account is also in the first one's organization
+
+
+def test_a_desktop_account_the_cli_only_knows_of_still_gets_its_email_and_organization(isolated_home: Path) -> None:
+    _home_with_two_desktop_accounts(isolated_home)
+
+    profiles = {p.id.split("/", 1)[-1]: p for p in Adapter(home=isolated_home, env={}, platform="linux").detect()}
+
+    first = profiles[f"{ACCOUNT_A}/{ORG_A}"].account
+    assert first is not None
+    assert (first.email, first.display_name, first.org_name) == ("a@example.test", "Ann", "Ann's Org")
+    second = profiles[f"{ACCOUNT_B}/{ORG_B}"].account
+    assert second is not None
+    assert (second.email, second.org_name) == ("b@example.test", "Iris Org")
+    assert second.display_name is None  # the CLI's state file names no one but its own account
+    other_org = profiles[f"{ACCOUNT_B}/{ORG_A}"].account
+    assert other_org is not None
+    assert other_org.email == "b@example.test"
+    assert other_org.org_name == "Ann's Org"  # an organization the account is in, named by the CLI's own login
+
+
+def test_what_is_copied_from_the_state_file_never_includes_a_token(isolated_home: Path) -> None:
+    _home_with_two_desktop_accounts(isolated_home)
+
+    profiles = Adapter(home=isolated_home, env={}, platform="linux").detect()
+
+    assert "sk-ant-never-copied" not in "".join(p.model_dump_json() for p in profiles)

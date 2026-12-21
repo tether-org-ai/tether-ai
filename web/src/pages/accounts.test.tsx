@@ -17,6 +17,7 @@ const account = (over: Record<string, unknown>) => ({
   label: null as string | null,
   email: null,
   display_name: null,
+  org_name: null,
   account_uuid: null,
   org_uuid: null,
   agent_version: "2.1.339",
@@ -36,6 +37,7 @@ function server(routes: Record<string, (request: Request) => Response | Promise<
       label: "work",
       email: "me@work.example",
       display_name: "Me At Work",
+      org_name: "Work Org",
       sessions: 3,
     }),
     account({
@@ -85,7 +87,7 @@ describe("the accounts screen", () => {
     });
     renderApp("/accounts");
     const nameless = await row("Claude: Desktop account 77ab51ba");
-    expect(within(nameless).getByText("No account name on file")).toBeInTheDocument();
+    expect(within(nameless).getByText("No account name on file · 77ab51ba")).toBeInTheDocument();
   });
 
   it("does not call a config folder with no name on file a Desktop account", async () => {
@@ -131,7 +133,7 @@ describe("the accounts screen", () => {
     renderApp("/accounts");
     const desktop = within(await row("Claude: work"));
     expect(desktop.getByText("work")).toBeInTheDocument();
-    expect(desktop.getByText("me@work.example")).toBeInTheDocument();
+    expect(desktop.getByText("Me At Work · me@work.example · Work Org")).toBeInTheDocument();
     expect(desktop.getByText("/home/me/.config/Claude/claude-code-sessions/a1")).toBeInTheDocument();
     expect(desktop.getByText("3 sessions")).toBeInTheDocument();
     const plain = within(await row("Claude: /home/me/.claude"));
@@ -140,6 +142,32 @@ describe("the accounts screen", () => {
     expect(plain.getByText("1,234 sessions")).toBeInTheDocument();
     expect(plain.getByText("Read only for now")).toBeInTheDocument();
     expect(within(await row("Codex: /home/me/.codex")).getByText("0 sessions")).toBeInTheDocument();
+  });
+
+  it("shows the name, e-mail and organization of an account that has them, and the id of one that has none", async () => {
+    server({
+      "GET /api/accounts": () =>
+        json({
+          accounts: [
+            account({ id: "p-email", label: "IRIS", email: "iris@example.test", org_name: "Iris Org" }),
+            account({
+              id: "p-codex",
+              agent: "codex",
+              agent_name: "Codex",
+              root: "/home/me/.codex",
+              email: "dev@example.test",
+              display_name: "Dev Person",
+            }),
+            account({ id: "p-id", root: "/home/me/.claude-x", account_uuid: "d0be69ba-6479-42c8-9127-149d71154ad5" }),
+          ],
+        }),
+    });
+    renderApp("/accounts");
+    expect(within(await row("Claude: IRIS")).getByText("iris@example.test · Iris Org")).toBeInTheDocument();
+    expect(within(await row(/^Codex:/)).getByText("Dev Person · dev@example.test")).toBeInTheDocument();
+    expect(
+      within(await row(/claude-x|Account d0be69ba/)).getByText("No account name on file · d0be69ba"),
+    ).toBeInTheDocument();
   });
 
   it("says Changes allowed for a profile Tether.ai may change", async () => {

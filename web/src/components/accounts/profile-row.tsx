@@ -1,4 +1,4 @@
-import { accountTitle, type Account } from "../../lib/accounts";
+import { accountDetails, accountTitle, type Account } from "../../lib/accounts";
 import { formatCount } from "../../lib/format";
 import { Badge } from "../ui/badge";
 import { LabelEditor } from "./label-editor";
@@ -16,9 +16,7 @@ export function ProfileRow({ account }: { account: Account }) {
     >
       <div className="min-w-0 flex-[1_1_220px]">
         <LabelEditor account={account} />
-        <div className="text-[13px] text-quiet">
-          {account.email ?? account.display_name ?? "No account name on file"}
-        </div>
+        <div className="text-[13px] text-quiet">{accountDetails(account)}</div>
       </div>
       <div
         className="min-w-0 flex-[1_1_260px] overflow-hidden font-mono text-code text-ellipsis whitespace-nowrap text-body-2"
