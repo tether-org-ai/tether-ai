@@ -7,10 +7,19 @@
 #
 # The data folder ~/.tether is made for you. Docker creates a missing mount folder owned by root, so the `init` service
 # below hands it to your user id before Tether.ai starts; there is nothing to create by hand.
-# The container runs as your user id, so the files it writes in ~/.tether are yours. Your agent folders are mounted
-# read-only (v0.1 only reads them), and TETHER_HOME_MAP shows their paths as they are on your machine. The port is
-# published on 127.0.0.1 only: put a reverse proxy in front of it to reach it from another machine.
-# Remove the mount of any agent folder or file you do not have: Docker would create it, owned by root.
+# The container runs as your user id, so the files it writes in ~/.tether are yours. Your home folder is mounted
+# read-only at /host-home, and TETHER_HOME_MAP shows paths as they are on your machine. The port is published on
+# 127.0.0.1 only: put a reverse proxy in front of it to reach it from another machine.
+#
+# Why the whole home folder: Claude Code saves ~/.claude.json by writing a new file and replacing the old one, and a
+# mount of that single file keeps showing the old one, so a switch to another account would not be seen until a
+# restart. A folder mount always shows the current file.
+# What that exposes: the container can see everything in your home folder (~/.ssh too), read-only. Tether.ai opens only
+# the agents' own folders and files in it (tests/test_home_access.py checks that) and never the rest. If you would
+# rather not share the home folder, delete the `${HOME}:/host-home:ro` line: the agent mounts below still work, but
+# a login switch is then seen only after `docker compose restart tether`, and ~/.claude.json needs the single-file
+# mount `- ${HOME}/.claude.json:/host-home/.claude.json:ro` back.
+# Remove the mount of any agent folder you do not have: Docker would create it, owned by root.
 name: tether
 services:
   # Runs once before `tether`: gives the data folder to your user. When ~/.tether is missing, Docker has just created it
@@ -37,9 +46,12 @@ services:
       # TETHER_ADMIN_PASSWORD_FILE: /run/secrets/tether_admin_password
     volumes:
       - ${HOME}/.tether:/data
+      # Your home folder, read-only (see above)
+      - ${HOME}:/host-home:ro
+      # The agent folders again, each as its own mount on top of the read-only home: change `:ro` to `:rw` on a line to
+      # let Tether.ai change that agent's files (version 0.2 and later).
       # Claude Code
       - ${HOME}/.claude:/host-home/.claude:ro
-      - ${HOME}/.claude.json:/host-home/.claude.json:ro
       # Claude Desktop on Linux
       - ${HOME}/.config/Claude:/host-home/.config/Claude:ro
       # Claude Desktop on macOS, instead of the line above (the container reads it in the Linux layout):
