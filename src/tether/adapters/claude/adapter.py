@@ -3,8 +3,11 @@
 import json
 import os
 import shlex
+import uuid
 from collections.abc import Collection, Iterator, Mapping
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from tether.adapters.claude import accounts, extensions, importer
 from tether.adapters.claude.accounts import CopyDraft
@@ -31,6 +34,11 @@ from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession
 from tether.infra.fingerprint import state_of
+
+
+def _latest(pointer: Pointer) -> float:
+    when = pointer.last_activity or pointer.created
+    return when.timestamp() if when else 0.0
 
 
 class Adapter:
@@ -246,8 +254,10 @@ class Adapter:
         title: str | None,
         closing_note: str | None = None,
     ) -> ImportDraft:
-        """A new transcript for a session from a package, under `new_id` in the project folder of `cwd` (FR-SHR-04).
-        Claude Code lists it for that folder; Claude Desktop gets no pointer, as with a fork."""
+        """A new transcript for a session from a package or another agent, under `new_id` in the project folder of `cwd`
+        (FR-SHR-04, FR-SES-11). Claude Code lists it for that folder. In a Claude Code folder Claude Desktop gets no
+        pointer, as with a fork; sent to a Desktop account it gets one, in that account's folder, so the account lists
+        it."""
         try:
             built = importer.rebuild(
                 session,
@@ -259,15 +269,48 @@ class Adapter:
             )
         except importer.CannotImport as error:
             raise ImportRefused(str(error)) from error
-        path = importer.transcript_path(profile.root, cwd, new_id)
+        notes = [*built.notes, "Sub-agent notes and saved tool outputs of the original are not part of a package."]
+        if profile.kind != "desktop-account":
+            path = importer.transcript_path(profile.root, cwd, new_id)
+            return ImportDraft(
+                native_id=new_id, actions=[FileAction(kind="create", path=path, content=built.content)], notes=notes
+            )
+        # Desktop keeps the transcript where Claude Code does and lists it by a pointer in the account's folder.
+        path = importer.transcript_path(self.home / ".claude", cwd, new_id)
+        local_id = f"local_{uuid.uuid4()}"
+        pointer = accounts.new_pointer(
+            self._pointer_template(profile),
+            local_id=local_id,
+            cli_id=new_id,
+            cwd=cwd,
+            title=title or "",
+            now=datetime.now(UTC),
+        )
         return ImportDraft(
             native_id=new_id,
-            actions=[FileAction(kind="create", path=path, content=built.content)],
-            notes=[
-                *built.notes,
-                "Sub-agent notes and saved tool outputs of the original are not part of a package.",
+            actions=[
+                FileAction(kind="create", path=path, content=built.content),
+                FileAction(kind="create", path=profile.root / f"{local_id}.json", content=pointer),
             ],
+            notes=notes,
         )
+
+    def _pointer_template(self, account: Profile) -> dict[str, Any] | None:
+        """A pointer the account already has (the latest), else one of another Desktop account: what a new pointer
+        takes its settings from."""
+        accounts_first = sorted(
+            (p for p in self.detect() if p.kind == "desktop-account"), key=lambda p: p.id != account.id
+        )
+        for candidate in accounts_first:
+            pointers = sorted(read_pointers(candidate.root, candidate.id), key=_latest, reverse=True)
+            for pointer in pointers:
+                try:
+                    data = json.loads(pointer.path.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    continue
+                if isinstance(data, dict):
+                    return data
+        return None
 
     def _pointer_in(self, meta: SessionMeta, account: Profile) -> Path:
         """The pointer file of this session in a Desktop account's folder."""
