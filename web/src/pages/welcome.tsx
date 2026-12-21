@@ -1,12 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle } from "lucide-react";
-import { useState, type SubmitEvent } from "react";
 
 import { AgentMark } from "../components/agent-mark";
 import mark from "../assets/tether-mark-on-dark.svg";
 import { Spinner } from "../components/ui/spinner";
-import { accountsQuery, setLabel, type Account } from "../lib/accounts";
+import { accountDetails, accountTitle, accountsQuery, type Account } from "../lib/accounts";
 import { systemStatusQuery } from "../lib/auth";
 import { useEventStream } from "../lib/events";
 import { formatCount } from "../lib/format";
@@ -36,107 +35,52 @@ function whereOf(account: Account, both: boolean): string {
   return `${account.agent_name}${both ? " Desktop" : ""} account, ${account.email ?? account.root}`;
 }
 
-function ProfileForm({ accounts }: { accounts: Account[] }) {
-  const queryClient = useQueryClient();
+function ProfileList({ accounts }: { accounts: Account[] }) {
   const navigate = useNavigate();
-  const [texts, setTexts] = useState<Record<string, string>>(() =>
-    Object.fromEntries(accounts.map((account) => [account.id, account.label ?? ""])),
-  );
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const [busy, setBusy] = useState(false);
   const desktopAgents = new Set(accounts.filter((a) => a.kind === "desktop-account").map((a) => a.agent));
   const folderAgents = new Set(accounts.filter((a) => a.kind !== "desktop-account").map((a) => a.agent));
 
-  async function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setBusy(true);
-    setErrors({});
-    const changed = accounts.filter((account) => (texts[account.id] ?? "").trim() !== (account.label ?? ""));
-    const failures = await Promise.all(
-      changed.map(async (account): Promise<[string, string] | null> => {
-        try {
-          await setLabel(account.id, (texts[account.id] ?? "").trim() || null);
-          return null;
-        } catch (error) {
-          return [account.id, describeError(error)];
-        }
-      }),
-    );
-    if (changed.length > 0) {
-      await queryClient.invalidateQueries({ queryKey: ["accounts"] });
-      // The label is part of what sessions show for their account.
-      void queryClient.invalidateQueries({ queryKey: ["sessions"] });
-    }
-    setBusy(false);
-    const failed = Object.fromEntries(failures.filter((failure) => failure !== null));
-    if (Object.keys(failed).length > 0) {
-      setErrors(failed);
-      return;
-    }
-    await navigate({ to: "/" });
-  }
-
   return (
-    <form
-      onSubmit={(event) => void submit(event)}
-      noValidate
+    <section
+      aria-labelledby="profiles-heading"
       className="box-content flex min-w-0 flex-[1_1_380px] flex-col gap-[18px] rounded-dialog bg-surface p-7 text-ink"
     >
       <div>
-        <h2 className="text-[20px] font-semibold">Name your profiles</h2>
+        <h2 id="profiles-heading" className="text-[20px] font-semibold">
+          Your accounts
+        </h2>
         <p className="mt-1.5 leading-5 text-quiet">
           {plural(accounts.length, "profile was", "profiles were")} found across{" "}
-          {plural(new Set(accounts.map((account) => account.agent)).size, "agent", "agents")}. Short names make them
-          easy to tell apart.
+          {plural(new Set(accounts.map((account) => account.agent)).size, "agent", "agents")}. Each is shown by its
+          account&apos;s own name, with its e-mail and organization under it.
         </p>
       </div>
-      {accounts.map((account) => {
-        const error = errors[account.id];
-        const id = `profile-${account.id}`;
-        return (
-          <div key={account.id} className="flex flex-col gap-1.5">
-            <label htmlFor={id} className="flex items-center gap-2 text-[13px] text-quiet">
+      <ul className="m-0 flex list-none flex-col gap-[18px] p-0">
+        {accounts.map((account) => (
+          <li key={account.id} className="flex flex-col gap-1">
+            <div className="flex items-center gap-2 text-[13px] text-quiet">
               <AgentMark agent={account.agent} className="size-4" />
               {whereOf(account, desktopAgents.has(account.agent) && folderAgents.has(account.agent))}
-            </label>
-            <input
-              id={id}
-              type="text"
-              value={texts[account.id] ?? ""}
-              onChange={(event) => {
-                setTexts((current) => ({ ...current, [account.id]: event.target.value }));
-              }}
-              maxLength={80}
-              aria-invalid={error !== undefined || undefined}
-              aria-describedby={error === undefined ? undefined : `${id}-error`}
-              className={`box-content h-[42px] rounded-button border bg-surface px-3 text-[15px] text-ink ${
-                error === undefined ? "border-control-edge" : "border-danger"
-              }`}
-            />
-            {error !== undefined && (
-              <p id={`${id}-error`} role="alert" className="text-label text-danger">
-                {error}
-              </p>
-            )}
-          </div>
-        );
-      })}
+            </div>
+            <div className="text-[15px] font-semibold">{accountTitle(account)}</div>
+            <div className="text-[13px] text-quiet">{accountDetails(account)}</div>
+          </li>
+        ))}
+      </ul>
       <button
-        type="submit"
-        disabled={busy}
-        aria-busy={busy || undefined}
-        className="mt-1.5 flex h-[46px] items-center justify-center rounded-[9px] bg-ink text-[15px] font-semibold text-white disabled:opacity-60"
+        type="button"
+        onClick={() => void navigate({ to: "/" })}
+        className="mt-1.5 flex h-[46px] items-center justify-center rounded-[9px] bg-ink text-[15px] font-semibold text-white"
       >
         Open my sessions
       </button>
-      <p className="text-center text-[13px] text-quiet">You can change names later in Accounts.</p>
-    </form>
+    </section>
   );
 }
 
 /**
  * `/welcome`: the first screen after setup, on the design's ink page (SDD 13.2). What was found on this computer, what
- * needs attention, and a form to name the profiles before going on to the sessions.
+ * needs attention, and the accounts found, each with its name, e-mail and organization, before going on to the sessions.
  */
 export function WelcomePage() {
   // The shell keeps the page current while a scan runs; this screen is outside the shell, so it listens itself.
@@ -235,7 +179,7 @@ export function WelcomePage() {
           (accounts.data.length === 0 ? (
             <p className="min-w-0 flex-[1_1_380px] text-rail-text">No agent profiles were found on this computer.</p>
           ) : (
-            <ProfileForm accounts={accounts.data} />
+            <ProfileList accounts={accounts.data} />
           ))}
       </div>
     </main>

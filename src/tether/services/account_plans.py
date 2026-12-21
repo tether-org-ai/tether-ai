@@ -48,7 +48,7 @@ def _accounts(context: "WriteContext", meta: SessionMeta, params: dict[str, Any]
 
 def _who(profile: Profile) -> str:
     account = profile.account
-    return profile.label or (account.email if account and account.email else None) or profile.id
+    return (account.display_name if account else None) or (account.email if account else None) or profile.id
 
 
 def _org_warning(source: Profile, target: Profile) -> list[str]:

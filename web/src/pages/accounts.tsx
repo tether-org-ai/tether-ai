@@ -55,7 +55,7 @@ export function AccountsPage() {
       subtitle={
         count === undefined
           ? undefined
-          : `${String(count)} ${count === 1 ? "profile" : "profiles"} on this computer. Labels are yours; they are only stored here.`
+          : `${String(count)} ${count === 1 ? "profile" : "profiles"} on this computer. Each is named by its own account.`
       }
       actions={<Button releaseTwo>Add a profile folder</Button>}
     >

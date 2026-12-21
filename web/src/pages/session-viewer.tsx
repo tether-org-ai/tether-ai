@@ -182,7 +182,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
 
   const s = session.data;
   const agent = agentName(s.agent) === s.agent ? s.agent_name : agentName(s.agent);
-  const account = s.account_name ?? s.profile_label ?? s.account_email;
+  const account = s.account_name ?? s.account_email;
   const surfaces = s.listed_in.length > 0 ? [...s.surfaces, "desktop"] : s.surfaces; // a Desktop folder lists it
   const alsoIn = [...new Set(surfaces)]
     .filter((surface) => surface !== s.started_in)

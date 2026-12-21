@@ -98,6 +98,8 @@ class ProfileSetting(Section):
     agent: str
     path: Path
     label: str | None = None
+    """Ignored: a profile is titled with its account's name. Kept so that a config file written by an earlier version
+    still loads."""
 
 
 class AdapterSetting(Section):
@@ -142,8 +144,6 @@ class Settings(BaseSettings):
     server: ServerSettings = Field(default_factory=ServerSettings)
     auth: AuthSettings = Field(default_factory=AuthSettings)
     profiles: list[ProfileSetting] = Field(default_factory=list)
-    labels: dict[str, str] = Field(default_factory=dict)
-    """Names the user gave to profiles, by profile id (`[labels]`). They win over a label found anywhere else."""
     adapters: dict[str, AdapterSetting] = Field(default_factory=dict)
     index: IndexSettings = Field(default_factory=IndexSettings)
     safety: SafetySettings = Field(default_factory=SafetySettings)
@@ -156,17 +156,17 @@ class Settings(BaseSettings):
             return HomeMap.parse(value) if value else None
         return value
 
-    def extra_profiles(self) -> dict[str, list[tuple[Path, str | None]]]:
+    def extra_profiles(self) -> dict[str, list[Path]]:
         """The folders under [[profiles]], by agent. `~` is the home the agents are read from, and a host path is turned
         into the path the container sees."""
-        found: dict[str, list[tuple[Path, str | None]]] = {}
+        found: dict[str, list[Path]] = {}
         for entry in self.profiles:
             path = entry.path
             if path.parts[:1] == ("~",):
                 path = self.agents_home.joinpath(*path.parts[1:])
             elif self.home_map:
                 path = self.home_map.to_container(path)
-            found.setdefault(entry.agent, []).append((path, entry.label))
+            found.setdefault(entry.agent, []).append(path)
         return found
 
     def shown(self, path: str | Path) -> str:

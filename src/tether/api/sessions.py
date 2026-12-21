@@ -30,7 +30,6 @@ class SessionSummary(BaseModel):
     agent: str
     agent_name: str
     profile_id: str
-    profile_label: str | None
     account_email: str | None
     account_name: str | None
     title: str | None
@@ -78,7 +77,6 @@ def summary_of(item: Listed) -> SessionSummary:
         agent=meta.ref.agent,
         agent_name=AGENT_NAMES.get(meta.ref.agent, meta.ref.agent),
         profile_id=meta.ref.profile_id,
-        profile_label=item.profile_label,
         account_email=item.account_email,
         account_name=item.account_name,
         title=meta.title,

@@ -27,9 +27,10 @@ const account = (over: Record<string, unknown>) => ({
   agent_name: "Claude",
   kind: "config-dir",
   root: "/home/me/.claude",
-  label: null as string | null,
+  title: "Account1",
   email: null,
   display_name: null,
+  org_name: null,
   account_uuid: null,
   org_uuid: null,
   agent_version: "2.1.339",
@@ -41,18 +42,18 @@ const account = (over: Record<string, unknown>) => ({
 function server(
   status: object = {},
   accounts: Record<string, unknown>[] = [
-    account({ label: null }),
-    account({ id: "p-codex", agent: "codex", agent_name: "Codex", root: "/home/me/.codex", agent_version: "0.177.4" }),
+    account({}),
+    account({
+      id: "p-codex",
+      agent: "codex",
+      agent_name: "Codex",
+      title: "Account2",
+      root: "/home/me/.codex",
+      agent_version: "0.177.4",
+    }),
   ],
   routes: Record<string, (request: Request) => Response | Promise<Response>> = {},
 ) {
-  const patches: { id: string; label: string | null }[] = [];
-  const patch = (id: string) => async (request: Request) => {
-    const body = (await request.json()) as { label: string | null };
-    patches.push({ id, label: body.label });
-    const mine = accounts.find((candidate) => candidate.id === id) ?? {};
-    return json({ ...mine, label: body.label });
-  };
   stubApi({
     "/api/auth/status": () => authStatus(false, "yasser"),
     "/api/system/status": () =>
@@ -67,12 +68,9 @@ function server(
         ...status,
       }),
     "GET /api/accounts": () => json({ accounts }),
-    "PATCH /api/accounts/p-claude": patch("p-claude"),
-    "PATCH /api/accounts/p-codex": patch("p-codex"),
     ...EMPTY_SESSIONS,
     ...routes,
   });
-  return patches;
 }
 
 describe("the welcome screen", () => {
@@ -151,75 +149,44 @@ describe("the welcome screen", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "Reading sessions: 40 so far" })).toBeInTheDocument();
   });
 
-  it("has one box for each profile, named by where it is, with the label it has", async () => {
+  it("lists each profile with where it is, its account's name, and the e-mail and organization under it", async () => {
     server({}, [
-      account({ label: "work" }),
-      account({ id: "p-codex", agent: "codex", agent_name: "Codex", root: "/home/me/.codex" }),
+      account({ title: "Work", display_name: "Work", email: "me@work.example", org_name: "Work Org" }),
+      account({ id: "p-codex", agent: "codex", agent_name: "Codex", title: "Account1", root: "/home/me/.codex" }),
       account({
         id: "p-desktop",
         kind: "desktop-account",
+        title: "Work",
         email: "me@work.example",
         root: "/home/me/.config/Claude/claude-code-sessions/a1",
       }),
     ]);
     renderApp("/welcome");
-    expect(await screen.findByRole("heading", { level: 2, name: "Name your profiles" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Claude CLI in /home/me/.claude")).toHaveValue("work");
-    expect(screen.getByLabelText("Codex in /home/me/.codex")).toHaveValue("");
-    expect(screen.getByLabelText("Claude Desktop account, me@work.example")).toHaveValue("");
-    expect(screen.getByText("You can change names later in Accounts.")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Your accounts" })).toBeInTheDocument();
+    const cli = within(screen.getByText("Claude CLI in /home/me/.claude").closest("li") as HTMLElement);
+    expect(cli.getByText("Work")).toBeInTheDocument();
+    expect(cli.getByText("me@work.example · Work Org")).toBeInTheDocument();
+    const codex = within(screen.getByText("Codex in /home/me/.codex").closest("li") as HTMLElement);
+    expect(codex.getByText("Account1")).toBeInTheDocument();
+    expect(codex.getByText("No e-mail or organization on file")).toBeInTheDocument();
+    expect(screen.getByText("Claude Desktop account, me@work.example")).toBeInTheDocument();
   });
 
-  it("saves the two labels that were changed, only those, and opens the sessions", async () => {
-    const patches = server();
-    const { router } = renderApp("/welcome");
-    await userEvent.type(await screen.findByLabelText("Claude in /home/me/.claude"), "work");
-    await userEvent.type(screen.getByLabelText("Codex in /home/me/.codex"), "side projects");
-    await userEvent.click(screen.getByRole("button", { name: "Open my sessions" }));
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/");
-    });
-    expect([...patches].sort((a, b) => a.id.localeCompare(b.id))).toEqual([
-      { id: "p-claude", label: "work" },
-      { id: "p-codex", label: "side projects" },
-    ]);
+  it("has nothing to type: no boxes, no label, and no request to the server to name a profile", async () => {
+    server();
+    renderApp("/welcome");
+    await screen.findByRole("heading", { level: 2, name: "Your accounts" });
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.queryByText("Name your profiles")).not.toBeInTheDocument();
   });
 
-  it("asks nothing of the server when no label was changed, and still opens the sessions", async () => {
-    const patches = server();
+  it("opens the sessions with the button", async () => {
+    server();
     const { router } = renderApp("/welcome");
     await userEvent.click(await screen.findByRole("button", { name: "Open my sessions" }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/");
     });
-    expect(patches).toEqual([]);
-  });
-
-  it("removes a label when its box is emptied", async () => {
-    const patches = server({}, [account({ label: "old" })]);
-    renderApp("/welcome");
-    await userEvent.clear(await screen.findByLabelText("Claude in /home/me/.claude"));
-    await userEvent.click(screen.getByRole("button", { name: "Open my sessions" }));
-    await waitFor(() => {
-      expect(patches).toEqual([{ id: "p-claude", label: null }]);
-    });
-  });
-
-  it("stays open with the error on the field that could not be saved, and does not send the saved one again", async () => {
-    const patches = server({}, undefined, {
-      "PATCH /api/accounts/p-codex": () =>
-        json({ code: "CONFIG_UNWRITABLE", detail: "config.toml cannot be written." }, 500),
-    });
-    const { router } = renderApp("/welcome");
-    await userEvent.type(await screen.findByLabelText("Claude in /home/me/.claude"), "work");
-    await userEvent.type(screen.getByLabelText("Codex in /home/me/.codex"), "x");
-    await userEvent.click(screen.getByRole("button", { name: "Open my sessions" }));
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("config.toml cannot be written.");
-    expect(screen.getByLabelText("Codex in /home/me/.codex")).toHaveAttribute("aria-invalid", "true");
-    expect(screen.getByLabelText("Codex in /home/me/.codex")).toHaveValue("x");
-    expect(router.state.location.pathname).toBe("/welcome");
-    expect(patches).toEqual([{ id: "p-claude", label: "work" }]);
   });
 
   it("says when there are no profiles, and when the status cannot be read", async () => {

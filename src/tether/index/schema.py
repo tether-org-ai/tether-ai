@@ -1,7 +1,7 @@
 """index.db schema (SDD 7.1). It is a cache: a version mismatch deletes the file and rebuilds it, so there are
 no migrations."""
 
-SCHEMA_VERSION = 5  # 5: a profile has its organization's name; 4: compaction summaries are system text
+SCHEMA_VERSION = 6  # 6: a profile has a title, no label; 5: its organization's name; 4: summaries are system text
 
 PRAGMAS = (
     "PRAGMA busy_timeout = 30000",  # the scan, the watcher and requests share the file; wait for each other. First,
@@ -14,7 +14,7 @@ PRAGMAS = (
 TABLES = (
     "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
     """CREATE TABLE profiles (
-      id TEXT PRIMARY KEY, agent TEXT NOT NULL, kind TEXT NOT NULL, root TEXT NOT NULL, label TEXT,
+      id TEXT PRIMARY KEY, agent TEXT NOT NULL, kind TEXT NOT NULL, root TEXT NOT NULL, title TEXT NOT NULL DEFAULT '',
       account_uuid TEXT, org_uuid TEXT, email TEXT, display_name TEXT, org_name TEXT,
       agent_version TEXT, writable INTEGER NOT NULL DEFAULT 0, detected_at TEXT NOT NULL)""",
     """CREATE TABLE sessions (

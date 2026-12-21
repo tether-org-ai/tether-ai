@@ -1,6 +1,7 @@
 """Agents, surfaces, accounts, profiles and session identity (SDD 4.1 and 4.2)."""
 
 import hashlib
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Literal
 
@@ -58,8 +59,35 @@ class Profile(Model):
     agent: AgentId
     kind: Literal["config-dir", "desktop-account"]
     root: Path
-    label: str | None = None  # user-given (FR-ACC-02)
     account: AccountInfo | None = None
+
+
+def account_titles(profiles: Iterable[tuple[str, str | None, str | None]]) -> dict[str, str]:
+    """What each profile is called on screen, from `(profile id, account uuid, account name)` triples.
+
+    An account is titled with its own name. The profiles of one account (a config folder and its Desktop accounts, or
+    one Desktop account in several organizations) share the title of the one that knows the name. An account nobody
+    names is called `Account1`, `Account2`, and so on: one number per account, in the order of the account ids, so the
+    same accounts keep their numbers until one appears or goes. A profile with no account id is an account by itself."""
+    members: dict[str, list[str]] = {}
+    names: dict[str, str] = {}
+    for profile_id, account_uuid, name in sorted(profiles, key=lambda triple: triple[0]):
+        key = account_uuid or profile_id
+        members.setdefault(key, []).append(profile_id)
+        if name and name.strip():
+            names.setdefault(key, name.strip())
+    numbers = {key: n for n, key in enumerate(sorted(set(members) - set(names)), start=1)}
+    return {
+        profile_id: names.get(key) or f"Account{numbers[key]}" for key, ids in members.items() for profile_id in ids
+    }
+
+
+def profile_titles(profiles: Iterable[Profile]) -> dict[str, str]:
+    """`account_titles` for profiles as the adapters detect them: profile id -> title."""
+    return account_titles(
+        (p.id, p.account.account_uuid if p.account else None, p.account.display_name if p.account else None)
+        for p in profiles
+    )
 
 
 def session_key(agent: str, profile_id: str, native_id: str) -> str:

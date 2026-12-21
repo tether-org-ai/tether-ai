@@ -24,9 +24,8 @@ const session = {
   agent: "claude",
   agent_name: "Claude",
   profile_id: "claude:~/.claude",
-  profile_label: "work",
   account_email: "me@example.com",
-  account_name: null,
+  account_name: "Work",
   title: "Fix the login bug",
   cwd: "/work/tether",
   created_at: "2026-12-01T10:00:00Z",
@@ -76,14 +75,15 @@ const column = (id: string, label: string, path: string) => ({
   project: null,
 });
 
-const account = (id: string, agent: string, name: string, root: string, label: string | null) => ({
+const account = (id: string, agent: string, name: string, root: string, title: string) => ({
   id,
   agent,
   agent_name: name,
   kind: "config-dir",
   root,
-  label,
+  title,
   email: null,
+  org_name: null,
   display_name: null,
   account_uuid: null,
   org_uuid: null,
@@ -256,8 +256,8 @@ function world(signedIn = true, setupRequired = false, extra: Record<string, () 
     "/api/accounts": () =>
       json({
         accounts: [
-          account("p-claude", "claude", "Claude", "/home/me/.claude", "work"),
-          account("p-codex", "codex", "Codex", "/home/me/.codex", null),
+          account("p-claude", "claude", "Claude", "/home/me/.claude", "Work"),
+          account("p-codex", "codex", "Codex", "/home/me/.codex", "Account1"),
         ],
       }),
     "/api/auth/account": () =>
@@ -294,7 +294,7 @@ const SCREENS: { name: string; path: string; ready: () => Promise<unknown> }[] =
     path: "/welcome",
     ready: async () => {
       await screen.findByRole("heading", { level: 1, name: /^Found/ });
-      return screen.findAllByRole("textbox");
+      return screen.findByRole("heading", { level: 2, name: "Your accounts" });
     },
   },
   {

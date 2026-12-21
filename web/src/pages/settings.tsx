@@ -88,11 +88,7 @@ function ProfilesTab() {
                       </span>
                     </Td>
                     <Td>
-                      {accountTitle(account) === account.root ? (
-                        <span className="text-quiet">No label</span>
-                      ) : (
-                        accountTitle(account)
-                      )}
+                      {accountTitle(account)}
                       <div className="text-label text-quiet">{kindText(account.kind)}</div>
                     </Td>
                     <Td className="font-mono text-code break-all">{account.root}</Td>

@@ -102,17 +102,6 @@
             "title": "Kind",
             "type": "string"
           },
-          "label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Label"
-          },
           "org_name": {
             "anyOf": [
               {
@@ -143,6 +132,10 @@
             "title": "Sessions",
             "type": "integer"
           },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
           "writable": {
             "title": "Writable",
             "type": "boolean"
@@ -154,7 +147,7 @@
           "agent_name",
           "kind",
           "root",
-          "label",
+          "title",
           "email",
           "display_name",
           "org_name",
@@ -845,27 +838,6 @@
           "job_id"
         ],
         "title": "JobStarted",
-        "type": "object"
-      },
-      "LabelChange": {
-        "properties": {
-          "label": {
-            "anyOf": [
-              {
-                "maxLength": 80,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Label"
-          }
-        },
-        "required": [
-          "label"
-        ],
-        "title": "LabelChange",
         "type": "object"
       },
       "LoginBody": {
@@ -2163,17 +2135,6 @@
             "title": "Profile Id",
             "type": "string"
           },
-          "profile_label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Profile Label"
-          },
           "resume_command": {
             "anyOf": [
               {
@@ -2252,7 +2213,6 @@
           "agent",
           "agent_name",
           "profile_id",
-          "profile_label",
           "account_email",
           "account_name",
           "title",
@@ -2413,17 +2373,6 @@
             "title": "Profile Id",
             "type": "string"
           },
-          "profile_label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Profile Label"
-          },
           "shared_at": {
             "anyOf": [
               {
@@ -2484,7 +2433,6 @@
           "agent",
           "agent_name",
           "profile_id",
-          "profile_label",
           "account_email",
           "account_name",
           "title",
@@ -3198,59 +3146,6 @@
           }
         },
         "summary": "Accounts",
-        "tags": [
-          "accounts"
-        ]
-      }
-    },
-    "/api/accounts/{profile_id}": {
-      "patch": {
-        "description": "Name a profile (SDD 11.3).",
-        "operationId": "label_account_api_accounts__profile_id__patch",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "profile_id",
-            "required": true,
-            "schema": {
-              "title": "Profile Id",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LabelChange"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AccountOut"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "Label Account",
         "tags": [
           "accounts"
         ]

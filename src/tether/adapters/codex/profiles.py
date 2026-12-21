@@ -102,17 +102,14 @@ def account_of(root: Path) -> AccountInfo | None:
     return login.model_copy(update={"account_uuid": login.account_uuid or (hint.account_uuid if hint else None)})
 
 
-def find_profiles(home: Path, env: Mapping[str, str], extra: Iterable[tuple[Path, str | None]] = ()) -> list[Profile]:
-    listed = list(extra)
-    labels = {path.expanduser().resolve(): label for path, label in listed}
+def find_profiles(home: Path, env: Mapping[str, str], extra: Iterable[Path] = ()) -> list[Profile]:
     return [
         Profile(
             id=f"{AGENT}:{short_path(root, home)}",
             agent=AGENT,
             kind="config-dir",
             root=root,
-            label=labels.get(root.resolve()),
             account=account_of(root),
         )
-        for root in codex_homes(home, env, [path for path, _ in listed])
+        for root in codex_homes(home, env, extra)
     ]

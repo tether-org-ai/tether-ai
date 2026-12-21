@@ -313,7 +313,7 @@ stateDiagram-v2
 | `~/.tether/index.db` | Search index, metadata cache | Yes, rebuilt automatically | A cache can change schema freely |
 | `~/.tether/history.db` | Journal of operations, sharing provenance | No | It is the only record of what we changed |
 | `~/.tether/snapshots/` | Copies of files before each write | After 30 days or 2 GB | Makes every change undoable |
-| `~/.tether/config.toml` | User settings, profile labels | User's choice | Human-editable |
+| `~/.tether/config.toml` | User settings, extra profile folders | User's choice | Human-editable |
 
 ---
 

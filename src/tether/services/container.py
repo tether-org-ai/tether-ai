@@ -68,7 +68,6 @@ class Services:
             index_db.open_index(self.data.index_db),
             self.registry,
             tool_output_max_chars=self.settings.index.tool_output_max_chars,
-            labels=self.settings.labels,
             shared=shared,
         )
 

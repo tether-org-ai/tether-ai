@@ -1,5 +1,4 @@
 import json
-import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -118,33 +117,18 @@ def test_the_server_probe_only_trusts_a_tether_health_answer(monkeypatch: pytest
     assert inspect.server_url(Settings(server={"host": "::1", "port": 9})) == "http://[::1]:9"  # type: ignore[arg-type]
 
 
-def test_init_shows_what_it_found_and_saves_the_labels_you_type(fixtures: Path, isolated_home: Path) -> None:
-    ids = [p["id"] for p in json.loads(run("doctor", "--json").output)["profiles"]]
-    answers = "Work (Max)\n" + "\n" * (len(ids) - 1)
-    result = run("init", input_text=answers)
+def test_init_shows_what_it_found_with_the_name_and_e_mail_of_each_account(fixtures: Path, isolated_home: Path) -> None:
+    result = run("init")
     assert result.exit_code == 0, result.output
     assert "What Tether.ai found" in result.output
-    config = isolated_home / ".tether" / "config.toml"
-    assert tomllib.loads(config.read_text())["labels"] == {ids[0]: "Work (Max)"}
-    assert "Saved 1 label(s)" in result.output
-    again = json.loads(run("doctor", "--json").output)
-    assert again["profiles"][0]["label"] == "Work (Max)"
-
-
-def test_init_can_clear_a_label_and_keeps_the_others(fixtures: Path, isolated_home: Path) -> None:
-    ids = [p["id"] for p in json.loads(run("doctor", "--json").output)["profiles"]]
-    run("init", input_text="One\nTwo\n\n")
-    result = run("init", input_text="-\n\n\n")
-    assert result.exit_code == 0
-    labels = tomllib.loads((isolated_home / ".tether" / "config.toml").read_text())["labels"]
-    assert labels == {ids[1]: "Two"}
-
-
-def test_init_with_yes_or_json_asks_nothing_and_changes_no_label(fixtures: Path, isolated_home: Path) -> None:
-    assert run("init", "--yes").exit_code == 0
     body = json.loads(run("init", "--json").output)
-    assert body["profiles"][0]["id"] == "claude:~/.claude"
-    assert not (isolated_home / ".tether" / "config.toml").exists()
+    assert body["profiles"][0]["title"]
+    assert body["profiles"][0]["email"] == "user4@example.com"
+    assert not (isolated_home / ".tether" / "config.toml").exists(), "nothing is asked and nothing is saved"
+
+
+def test_init_still_accepts_yes_for_scripts_that_pass_it(fixtures: Path) -> None:
+    assert run("init", "--yes").exit_code == 0
 
 
 def test_init_on_a_machine_with_no_agents_explains_what_to_do(isolated_home: Path) -> None:

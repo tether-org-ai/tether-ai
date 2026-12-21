@@ -93,7 +93,6 @@ class Scanner:
         *,
         tool_output_max_chars: int = DEFAULT_TOOL_OUTPUT_MAX_CHARS,
         batch_size: int = BATCH_SIZE,
-        labels: Mapping[str, str] | None = None,
         shared: Mapping[str, tuple[str, str]] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
@@ -102,8 +101,6 @@ class Scanner:
         self.registry = registry
         self.tool_output_max_chars = tool_output_max_chars
         self.batch_size = batch_size
-        self.labels = labels if labels is not None else {}
-        """The user's profile labels. A live mapping: a label changed while the server runs shows at the next scan."""
         self.clock = clock
         self.shared: Mapping[str, tuple[str, str]] = shared if shared is not None else {}
         """Session key -> (who shared it, when) for sessions that were imported from a package."""
@@ -144,8 +141,6 @@ class Scanner:
         """Scan one profile: its row, its sessions (unless it is a view over another store), skills and MCP."""
         report = report if report is not None else ScanReport()
         started = time.perf_counter()
-        if profile.id in self.labels:
-            profile = profile.model_copy(update={"label": self.labels[profile.id]})
         self.repo.upsert_profile(
             profile,
             agent_version=version,

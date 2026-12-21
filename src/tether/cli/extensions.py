@@ -9,10 +9,9 @@ from typing import Annotated, Literal
 
 import typer
 
-from tether.api.accounts import AccountOut, accounts_of, relabel
+from tether.api.accounts import AccountOut, accounts_of
 from tether.api.extensions import McpDetail, SkillDetail, mcp_detail, skill_detail
 from tether.cli.output import (
-    EXIT_ERROR,
     EXIT_USAGE,
     MIN_PREFIX,
     JsonOption,
@@ -26,14 +25,12 @@ from tether.cli.output import (
 from tether.cli.sessions import NoScan, short_home
 from tether.cli.world import world
 from tether.domain.identity import AGENT_NAMES
-from tether.infra import config_file
 
 skills_app = typer.Typer(help="Skills found in the agents' folders.", no_args_is_help=True)
 mcp_app = typer.Typer(help="MCP servers found in the agents' config files. Secrets are masked.", no_args_is_help=True)
 accounts_app = typer.Typer(help="The profiles of every agent and who they belong to.", no_args_is_help=True)
 
 Table = Literal["skills", "mcp_entries"]
-MAX_LABEL = 80
 _FIELD = {"skills": "skill", "mcp_entries": "MCP server"}
 _PLACE = {"skills": "path", "mcp_entries": "source"}
 """The column that says where an entry lives. Two accounts that share one file index it twice (once per profile); the
@@ -279,14 +276,13 @@ def accounts_list(no_scan: NoScan = False, as_json: JsonOption = False) -> None:
         return
     print_table(
         None,
-        ["Id", "Agent", "Kind", "Label", "Account", "Sessions", "Version", "Folder"],
+        ["Id", "Agent", "Kind", "Account", "Sessions", "Version", "Folder"],
         [
             (
                 a.id,
                 a.agent_name,
                 a.kind,
-                a.label,
-                " · ".join(x for x in (a.display_name, a.email) if x),
+                " · ".join(x for x in (a.title, a.email, a.org_name) if x),
                 a.sessions,
                 a.agent_version,
                 short_home(a.root),
@@ -296,37 +292,6 @@ def accounts_list(no_scan: NoScan = False, as_json: JsonOption = False) -> None:
     )
     if not accounts:
         warn("No profiles found. Run `tether doctor` to see where Tether.ai looked.")
-
-
-@accounts_app.command("label")
-def accounts_label(
-    profile: Annotated[str, typer.Argument(help="A profile id from `tether accounts list`, such as claude:~/.claude.")],
-    label: Annotated[
-        str | None, typer.Argument(help="The name to give it. Leave out with --clear to remove it.")
-    ] = None,
-    clear: Annotated[bool, typer.Option("--clear", help="Remove the name.")] = False,
-    no_scan: NoScan = False,
-    as_json: JsonOption = False,
-) -> None:
-    """Give a profile a name (kept in config.toml), or remove it."""
-    if clear == (label is not None):
-        fail("Give a label, or --clear to remove it, not both and not neither.", EXIT_USAGE)
-    text = (label or "").strip()
-    if len(text) > MAX_LABEL:
-        fail(f"A label is at most {MAX_LABEL} characters; this one has {len(text)}.", EXIT_USAGE)
-    if not clear and not text:
-        fail("A label cannot be empty. Use --clear to remove it.", EXIT_USAGE)
-    with world(scan=not no_scan) as (services, conn):
-        try:
-            changed = relabel(conn, services.settings, profile, None if clear else text)
-        except config_file.ConfigFileError as exc:
-            fail(str(exc), EXIT_ERROR)
-    if changed is None:
-        fail(f"No profile has the id {clean(profile, 120)!r}. `tether accounts list` shows them.")
-    if as_json:
-        print_json(changed)
-    else:
-        typer.echo(f"{clean(changed.id)}: " + ("label removed" if clear else f"labelled {clean(text)!r}"))
 
 
 __all__ = ["AccountOut", "accounts_app", "mcp_app", "skills_app"]

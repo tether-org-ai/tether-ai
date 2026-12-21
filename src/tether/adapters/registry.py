@@ -46,11 +46,11 @@ def load(
     disabled: Iterable[str] = (),
     factory: Callable[[EntryPoint], Callable[..., Any]] = _factory,
     home: Path | None = None,
-    extra: Mapping[str, list[tuple[Path, str | None]]] | None = None,
+    extra: Mapping[str, list[Path]] | None = None,
 ) -> Registry:
     """Load every adapter entry point. `disabled` holds adapter ids switched off in the settings. `home` makes the
     adapters look for the agents' folders under that folder instead of the user's home (TETHER_DEV_HOME). `extra` holds
-    more profile folders, with their labels, by entry point name (`[[profiles]]` in the settings)."""
+    more profile folders by entry point name (`[[profiles]]` in the settings)."""
     registry = Registry()
     off = set(disabled)
     for entry in entries if entries is not None else entry_points(group=ENTRY_POINT_GROUP):

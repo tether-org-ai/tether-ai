@@ -1,7 +1,6 @@
 import json
 import re
 import shutil
-import tomllib
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -188,57 +187,29 @@ def test_accounts_list_shows_the_profiles(home: Path) -> None:
     assert "user4@example.com" in table
 
 
-def test_labelling_a_profile_saves_it_and_shows_it(home: Path) -> None:
-    pid = "claude:~/.claude"
-    result = run("accounts", "label", pid, "Work (Max)")
-    assert result.exit_code == 0, result.output
-    assert "labelled 'Work (Max)'" in result.output
-    assert tomllib.loads((home / ".tether" / "config.toml").read_text())["labels"] == {pid: "Work (Max)"}
+def test_accounts_list_names_each_account_and_has_no_label_command(home: Path) -> None:
     accounts = json.loads(run("accounts", "list", "--json").output)["accounts"]
-    assert next(a for a in accounts if a["id"] == pid)["label"] == "Work (Max)"
-    changed = json.loads(run("accounts", "label", pid, "Second", "--json").stdout)
-    assert changed["label"] == "Second"
-    cleared = run("accounts", "label", pid, "--clear")
-    assert cleared.exit_code == 0
-    assert "label removed" in cleared.output
-    assert "labels" not in tomllib.loads((home / ".tether" / "config.toml").read_text()) or not tomllib.loads(
-        (home / ".tether" / "config.toml").read_text()
-    ).get("labels")
+    assert all(a["title"] for a in accounts)
+    assert "label" not in accounts[0]
+    table = run("accounts", "list").output
+    assert accounts[0]["title"] in table
+    assert "user4@example.com" in table
+
+    refused = run("accounts", "label", "claude:~/.claude", "Work")
+
+    assert refused.exit_code == 2, "there is no such command any more"
+    assert not (home / ".tether" / "config.toml").exists()
 
 
-def test_labelling_checks_its_arguments(home: Path) -> None:
-    pid = "claude:~/.claude"
-    assert run("accounts", "label", pid).exit_code == 2, "neither a label nor --clear"
-    assert run("accounts", "label", pid, "x", "--clear").exit_code == 2, "both"
-    assert run("accounts", "label", pid, "   ").exit_code == 2, "an empty label"
-    assert run("accounts", "label", pid, "x" * 81).exit_code == 2
-    unknown = run("accounts", "label", "claude:~/nowhere", "x")
-    assert unknown.exit_code == 1
-    assert "No profile has the id" in unknown.output
-    assert not (home / ".tether" / "config.toml").exists(), "a refused change writes nothing"
-
-
-def test_an_unwritable_config_file_is_an_error_not_a_traceback(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    from tether.infra import config_file
-
-    def refuse(path: Path, profile_id: str, label: str | None) -> None:
-        raise config_file.ConfigFileError("the config file is read-only")
-
-    monkeypatch.setattr(config_file, "set_label", refuse)
-    result = run("accounts", "label", "claude:~/.claude", "x")
-    assert result.exit_code == 1
-    assert "read-only" in result.output
-
-
-def test_a_command_keeps_the_terminal_quiet_but_the_log_file_complete(home: Path) -> None:
-    result = run("accounts", "label", "claude:~/.claude", "Quiet")
+def test_a_command_keeps_the_terminal_quiet_but_writes_the_log_file(home: Path) -> None:
+    result = run("accounts", "list")
     assert result.exit_code == 0
-    assert "profile_labelled" not in result.output, "an info line is not for the terminal"
-    log = (home / ".tether" / "logs" / "tether.log").read_text(encoding="utf-8")
-    assert "profile_labelled" in log
+    assert "[info" not in result.output, "log lines are not for the terminal"
+    assert "[debug" not in result.output
+    assert (home / ".tether" / "logs" / "tether.log").is_file()
 
 
 def test_json_on_stdout_is_never_mixed_with_messages(home: Path) -> None:
-    result = run("accounts", "label", "claude:~/.claude", "Pipe", "--json")
+    result = run("accounts", "list", "--json")
     json.loads(result.stdout)
-    assert result.stderr == "" or "profile_labelled" not in result.stderr
+    assert result.stderr == ""

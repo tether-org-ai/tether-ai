@@ -46,7 +46,7 @@ function speaker(role: string, session: SearchResult["session"]): string {
 function ResultGroup({ result }: { result: SearchResult }) {
   const { session, hits } = result;
   const agent = speaker("assistant", session);
-  const account = session.account_name ?? session.profile_label ?? session.account_email;
+  const account = session.account_name ?? session.account_email;
   return (
     <article className="overflow-hidden rounded-panel border border-line bg-surface">
       <div className="flex flex-wrap items-center gap-x-[14px] gap-y-2 border-b border-rule px-[18px] py-[14px]">

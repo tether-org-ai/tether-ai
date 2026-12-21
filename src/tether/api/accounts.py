@@ -1,22 +1,17 @@
 """Accounts and jobs (SDD 11.3): the profiles of every agent with who owns them, and the state of a background job."""
 
-import sqlite3
 from collections.abc import Callable
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Any
 
 from fastapi import APIRouter
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel
 
 from tether.api.deps import IndexDep, ServicesDep
 from tether.api.errors import ApiError
 from tether.domain.identity import AGENT_NAMES
-from tether.infra import config_file
-from tether.infra.logs import get_logger
-from tether.infra.settings import Settings
 from tether.services.jobs import Job
 
-log = get_logger(__name__)
 router = APIRouter(tags=["accounts"])
 
 
@@ -27,10 +22,11 @@ class AccountOut(BaseModel):
     kind: str
     """`config-dir` for a folder such as ~/.claude, `desktop-account` for one signed-in Desktop account."""
     root: str
-    label: str | None
-    """The name the user gave the profile."""
+    title: str
+    """What the profile is called on screen: its account's name, or `Account1`, `Account2`... with none."""
     email: str | None
     display_name: str | None
+    """The account's own name, where the agent records it."""
     org_name: str | None
     """The organization the profile signs in to, where the agent records its name."""
     account_uuid: str | None
@@ -63,7 +59,7 @@ def accounts_of(
             agent_name=AGENT_NAMES.get(r["agent"], r["agent"]),
             kind=r["kind"],
             root=shown(r["root"]),
-            label=r["label"],
+            title=r["title"],
             email=r["email"],
             display_name=r["display_name"],
             org_name=r["org_name"],
@@ -83,43 +79,6 @@ def accounts(conn: IndexDep, services: ServicesDep) -> AccountList:
     return AccountList(
         accounts=accounts_of(conn, shown=settings.shown, writes_on=settings.enable_writes and not settings.read_only)
     )
-
-
-Label = Annotated[str, StringConstraints(strip_whitespace=True, max_length=80)]
-
-
-class LabelChange(BaseModel):
-    label: Label | None
-    """The new name, or null (or an empty text) to remove it."""
-
-
-def relabel(conn: sqlite3.Connection, settings: Settings, profile_id: str, label: str | None) -> AccountOut | None:
-    """Name a profile, or with None remove its name. The name goes into `config.toml`, so it survives a rebuilt
-    index, and into the index now. None when there is no such profile; raises `ConfigFileError` when the file cannot
-    be written."""
-    if not conn.execute("SELECT 1 FROM profiles WHERE id = ?", (profile_id,)).fetchone():
-        return None
-    label = label or None
-    config_file.set_label(settings.config_file, profile_id, label)
-    if label is None:
-        settings.labels.pop(profile_id, None)
-    else:
-        settings.labels[profile_id] = label
-    conn.execute("UPDATE profiles SET label = ? WHERE id = ?", (label, profile_id))
-    log.info("profile_labelled", profile=profile_id, cleared=label is None)
-    return accounts_of(conn, profile_id, settings.shown, settings.enable_writes and not settings.read_only)[0]
-
-
-@router.patch("/accounts/{profile_id:path}")
-def label_account(profile_id: str, body: LabelChange, conn: IndexDep, services: ServicesDep) -> AccountOut:
-    """Name a profile (SDD 11.3)."""
-    try:
-        changed = relabel(conn, services.settings, profile_id, body.label)
-    except config_file.ConfigFileError as exc:
-        raise ApiError("CONFIG_UNWRITABLE", str(exc)) from None
-    if changed is None:
-        raise ApiError("NOT_FOUND", "There is no profile with this id.")
-    return changed
 
 
 class JobOut(BaseModel):

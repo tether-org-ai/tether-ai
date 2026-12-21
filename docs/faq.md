@@ -44,11 +44,10 @@ Because any web page you visit can send requests to `127.0.0.1`. The sign-in, to
 
 ## A session shows the wrong account
 
-Claude Code keeps the transcripts of every account in one folder. Tether.ai shows, in this order, the Claude Desktop account whose folder lists the session, then the account named inside the transcript, then the folder's own account. An account whose email Tether.ai cannot read shows as "Desktop account" with an id: give it a name on the **Accounts** page, or with `tether accounts label`.
+Claude Code keeps the transcripts of every account in one folder. Tether.ai shows, in this order, the Claude Desktop account whose folder lists the session, then the account named inside the transcript, then the folder's own account. Each account is shown by its own name, with its e-mail and organization under it. An account that records no name (a Claude Desktop account the command line is not signed in to, for example) is called `Account1`, `Account2` and so on; its e-mail, when the agent keeps one, still tells it apart. Tether.ai does not let you rename accounts: it shows what the agents themselves record.
 
 ```bash
 tether accounts list
-tether accounts label claude:~/.claude "Work"
 ```
 
 ## My sessions don't appear

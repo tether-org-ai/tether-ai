@@ -87,7 +87,7 @@ def session_label(summary: SessionSummary) -> str:
 def list_command(
     agent: Annotated[list[str] | None, typer.Option("--agent", help="Only this agent; repeat for several.")] = None,
     account: Annotated[
-        list[str] | None, typer.Option("--account", help="Account e-mail, name, label or id contains this.")
+        list[str] | None, typer.Option("--account", help="Account e-mail, name (Account1...) or id contains this.")
     ] = None,
     project: Annotated[list[str] | None, typer.Option("--project", help="Project folder contains this.")] = None,
     model: Annotated[
@@ -149,7 +149,7 @@ def list_command(
                 project_name(i.cwd),
                 shown_when(i),
                 i.message_count,
-                i.profile_label or i.account_email,
+                i.account_name or i.account_email,
             )
             for i in items
         ],
@@ -240,7 +240,7 @@ def print_detail(detail: SessionDetail) -> None:
         ("Key", detail.key),
         ("Title", session_label(detail)),
         ("Agent", detail.agent_name),
-        ("Account", " · ".join(x for x in (detail.profile_label, detail.account_email) if x) or detail.profile_id),
+        ("Account", " · ".join(x for x in (detail.account_name, detail.account_email) if x) or detail.profile_id),
         ("Project", short_home(detail.cwd)),
         ("Started", detail.created_at.astimezone().strftime("%Y-%m-%d %H:%M")),
         ("Last active", shown_when(detail)),

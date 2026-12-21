@@ -75,18 +75,17 @@ def test_an_empty_home_has_no_profiles(isolated_home: Path) -> None:
     assert Adapter(home=isolated_home, env={}, platform="linux").detect() == []
 
 
-def test_extra_config_folders_are_found_once_with_their_label(isolated_home: Path, tmp_path: Path) -> None:
+def test_extra_config_folders_are_found_once(isolated_home: Path, tmp_path: Path) -> None:
     work = isolated_home / ".claude-work"
     (work / "projects").mkdir(parents=True)
     (work / ".claude.json").write_text(json.dumps({"oauthAccount": {"accountUuid": "u1", "emailAddress": "a@b.c"}}))
     other = tmp_path / "elsewhere" / "claude"  # outside the home folder, so its id keeps the full path
     other.mkdir(parents=True)
     env = {"CLAUDE_CONFIG_DIR": str(work)}  # also found by the glob: still one profile
-    profiles = Adapter(home=isolated_home, env=env, platform="linux", extra_profiles=[(other, "Side project")]).detect()
+    profiles = Adapter(home=isolated_home, env=env, platform="linux", extra_profiles=[other]).detect()
     assert [p.id for p in profiles] == ["claude:~/.claude-work", f"claude:{other}"]
     assert profiles[0].account is not None
     assert profiles[0].account.email == "a@b.c"  # a custom folder keeps its state file inside itself
-    assert profiles[1].label == "Side project"
     assert profiles[1].account is None
 
 

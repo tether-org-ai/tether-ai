@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from tether.domain.session import SessionMeta
-from tether.index.account import RESOLVED_PROFILE, facet_name, label_of, unnamed_account
+from tether.index.account import RESOLVED_PROFILE, facet_name
 from tether.index.query import Query
 from tether.index.repo import TIME_FORMAT, Repo
 from tether.index.search import session_filters
@@ -40,7 +40,6 @@ class Listed:
     meta: SessionMeta
     est_tokens: int | None
     preview: str | None
-    profile_label: str | None
     account_email: str | None
     account_name: str | None
     shared_by: str | None = None
@@ -114,8 +113,8 @@ def list_sessions(
         page_where += f" AND ({expression}, s.key) {'<' if descending else '>'} (?, ?)"
         page_params += [value, key]
     rows = conn.execute(
-        f"SELECT s.*, {expression} AS sort_value, {label_of('p')} AS profile_label, p.email AS account_email, "  # noqa: S608 - `expression` comes from SORT_EXPRESSIONS
-        f"coalesce(p.display_name, {unnamed_account('p')}) AS account_name "
+        f"SELECT s.*, {expression} AS sort_value, p.email AS account_email, "  # noqa: S608 - `expression` comes from SORT_EXPRESSIONS
+        "p.title AS account_name "
         f"FROM sessions s LEFT JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
         f"WHERE {page_where} ORDER BY {expression} {direction}, s.key {direction} LIMIT ?",
         [*page_params, limit + 1],
@@ -127,7 +126,6 @@ def list_sessions(
             meta=Repo._meta(row),
             est_tokens=row["est_tokens"],
             preview=row["preview"],
-            profile_label=row["profile_label"],
             account_email=row["account_email"],
             account_name=row["account_name"],
             shared_by=row["shared_by"],
@@ -164,7 +162,7 @@ FACET_LIMIT = 50
 def facets(conn: sqlite3.Connection) -> Facets:
     """The values the list can be filtered by, with counts over every visible session (SDD 13.2's facet panel).
 
-    An account is named the way its filter matches it: by e-mail, else display name, else label, else profile id.
+    An account is named the way its filter matches it: by e-mail, else name, else profile id.
     """
 
     def counted(sql: str) -> list[Facet]:
@@ -175,7 +173,7 @@ def facets(conn: sqlite3.Connection) -> Facets:
             "SELECT agent, count(*) AS n FROM sessions WHERE hidden = 0 GROUP BY agent ORDER BY n DESC, agent LIMIT ?"
         ),
         accounts=counted(
-            f"SELECT coalesce(p.email, p.display_name, {label_of('p')}, p.id) AS value, count(*) AS n, "  # noqa: S608 - fixed fragments
+            "SELECT coalesce(p.email, p.display_name, p.id) AS value, count(*) AS n, "  # noqa: S608 - fixed fragments
             f"max({facet_name('p')}) AS name "
             f"FROM sessions s JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
             "WHERE s.hidden = 0 GROUP BY value ORDER BY n DESC, value LIMIT ?"
@@ -196,7 +194,6 @@ def _listed(row: sqlite3.Row) -> Listed:
         meta=Repo._meta(row),
         est_tokens=row["est_tokens"],
         preview=row["preview"],
-        profile_label=row["profile_label"],
         account_email=row["account_email"],
         account_name=row["account_name"],
         shared_by=row["shared_by"],
@@ -211,8 +208,7 @@ def get_many(conn: sqlite3.Connection, keys: list[str]) -> dict[str, Listed]:
         chunk = keys[start : start + 500]
         marks = ",".join("?" * len(chunk))
         rows = conn.execute(
-            f"SELECT s.*, {label_of('p')} AS profile_label, p.email AS account_email, "  # noqa: S608 - placeholders only
-            f"coalesce(p.display_name, {unnamed_account('p')}) AS account_name "
+            "SELECT s.*, p.email AS account_email, p.title AS account_name "  # noqa: S608 - placeholders only
             f"FROM sessions s LEFT JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
             f"WHERE s.hidden = 0 AND s.key IN ({marks})",
             chunk,

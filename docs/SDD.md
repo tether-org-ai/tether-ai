@@ -142,7 +142,6 @@ class Profile(Model):
     agent: AgentId
     kind: Literal["config-dir", "desktop-account"]
     root: Path
-    label: str | None            # user-given (FR-ACC-02)
     account: AccountInfo | None
 
 class SessionRef(Model):
@@ -400,7 +399,7 @@ PRAGMA journal_mode = WAL;  PRAGMA synchronous = NORMAL;   -- cache: speed over 
 CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);       -- schema_version, last_full_scan
 
 CREATE TABLE profiles (
-  id TEXT PRIMARY KEY, agent TEXT, kind TEXT, root TEXT, label TEXT,
+  id TEXT PRIMARY KEY, agent TEXT, kind TEXT, root TEXT, title TEXT,   -- the account's name, or Account1, Account2...
   account_uuid TEXT, org_uuid TEXT, email TEXT, display_name TEXT,
   agent_version TEXT, writable INTEGER, detected_at TEXT);
 
@@ -837,7 +836,7 @@ These apply to every request, signed in or not:
 | GET         | `/api/skills`, `/api/skills/{key}`                  | Matrix and one skill with its file tree                                                                                                                                     |
 | GET         | `/api/mcp`, `/api/mcp/{key}`                        | Matrix and one server, secrets masked                                                                                                                                       |
 | POST        | `/api/mcp/reveal`, `/api/mcp/{key}/check`           | Reveal one secret; health check                                                                                                                                             |
-| GET, PATCH  | `/api/accounts`, `/api/accounts/{profile_id}`       | Profiles with accounts; set a label                                                                                                                                         |
+| GET         | `/api/accounts`                                     | Profiles with accounts: title, e-mail and organization                                                                                                                                             |
 | GET         | `/api/jobs/{id}`                                    | Job state and result                                                                                                                                                        |
 | GET         | `/api/events`                                       | Server-Sent Events: `index.changed`, `job.progress`, `job.done`, `warning`                                                                                                  |
 
@@ -873,7 +872,7 @@ The CLI is a Typer app that calls the service layer in-process, so it works with
 | Command                                                                           | Purpose                                                                                           | Release           |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ----------------- |
 | `tether` / `tether serve`                                                         | Start the server and open the browser. Options: `--host`, `--port`, `--no-browser`, `--read-only` | R1                |
-| `tether init`                                                                     | Find agents and profiles, print a summary, ask for profile labels, write `config.toml`            | R1                |
+| `tether init`                                                                     | Find agents and profiles, print a summary with the name and e-mail of each account               | R1                |
 | `tether doctor`                                                                   | Agent versions, paths, writable flags, watcher status, unverified formats                         | R1                |
 | `tether index rebuild`                                                            | Delete and rebuild `index.db`                                                                     | R1                |
 | `tether list`                                                                     | Sessions with filters `--agent`, `--account`, `--project`, `--since`                              | R1                |
@@ -881,7 +880,7 @@ The CLI is a Typer app that calls the service layer in-process, so it works with
 | `tether show <key>` / `export <key> --format md\|uir`                             | Print or export a session                                                                         | R1                |
 | `tether skills list\|show\|copy\|delete\|sync`                                    | Skills module                                                                                     | R1 read, R2 write |
 | `tether mcp list\|show\|copy\|edit\|delete\|check`                                | MCP module                                                                                        | R1 read, R2 write |
-| `tether accounts list\|label\|move`                                               | Accounts module                                                                                   | R1 read, R2 move  |
+| `tether accounts list\|move`                                                       | Accounts module                                                                                   | R1 read, R2 move  |
 | `tether fork\|prune\|delete\|rename <key>`                                        | Session writes                                                                                    | R2                |
 | `tether transfer <key> --to <agent>[:profile] [--mode raw\|handoff] [--cwd PATH]` | Transfer                                                                                          | R2                |
 | `tether share <key> [-o FILE] [--name NAME] [--note TEXT] [--keep-secrets]`       | Write a `.tether` package                                                                         | R2                |
@@ -929,12 +928,12 @@ The web app is a React single-page app built with Vite and TypeScript. It holds 
 | `/search?q=`               | Search            | Results grouped by session with highlighted snippets; filter chips                                                                                               |
 | `/skills`, `/skills/$name` | Skills            | Matrix of skills by profiles (Installed, Differs, Not installed; a dashed Add pill); the picked skill opens in a panel beside it with its files and `SKILL.md`   |
 | `/mcp`, `/mcp/$name`       | MCP servers       | Matrix (Set up, Different settings, Not set up); the picked server opens in a panel beside it with Form and JSON tabs and masked secrets with Reveal             |
-| `/accounts`                | Accounts          | Profiles grouped by agent, one row each: label with a rename pencil, account name, folder, session count, "Changes allowed" or "Read only for now"               |
+| `/accounts`                | Accounts          | Profiles grouped by agent, one row each: the account's name (or Account1...), its e-mail and organization, folder, session count, "Changes allowed" or "Read only for now"               |
 | `/history`                 | History and trash | Tabs All changes and Deleted items; a table of operations (When, Change, Where, Result) with Undo and Restore (release 2; release 1 shows the empty table)       |
 | `/settings`                | Settings          | Profiles and paths, retention, handoff provider, theme; **Account** tab: username, password change, active sessions, sign out everywhere                         |
 | `/setup`                   | Create admin      | Shown only while no admin exists: setup code (pre-filled from the URL), username, password twice, strength meter                                                 |
 | `/login`                   | Sign in           | Username and password; shows the wait time after too many failures                                                                                               |
-| `/welcome`                 | First run         | Own full-window page: agents and sessions found, warnings, one box to name each profile, "Open my sessions"                                                      |
+| `/welcome`                 | First run         | Own full-window page: agents and sessions found, warnings, the accounts found (name, e-mail, organization), "Open my sessions"                                                      |
 
 The app shell has a dark left navigation rail and an alert area for adapter warnings. The sessions list has the top bar with the global search box, the read-only badge and the account menu (username, Settings, sign out); the other screens start with their own header, as their boards do, and `Ctrl/⌘ K` opens a command palette from anywhere, which also goes to Settings and signs out. `/setup`, `/login` and `/welcome` are full-window screens outside the shell, on the first-run board's ink page.
 
@@ -1004,14 +1003,9 @@ trusted_proxies = []             # reverse proxies whose X-Forwarded-* headers a
 idle_timeout_hours = 12
 session_max_days = 30
 
-[[profiles]]                      # extra or relabelled profiles
+[[profiles]]                      # extra profile folders
 agent = "claude"
 path = "~/.claude-work"
-label = "Work (Max)"
-
-[labels]                          # names you gave to profiles, by profile id (set in the web app or `tether accounts label`)
-"claude:~/.claude" = "Work (Max)"
-"claude:desktop/<account>/<org>" = "Personal"
 
 [adapters.cursor]
 enabled = false

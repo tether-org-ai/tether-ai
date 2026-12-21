@@ -176,10 +176,11 @@ def test_a_hidden_session_is_neither_listed_nor_found(api_over_fixtures: Api) ->
     assert client.get(f"/api/sessions/{key}").status_code == 404
 
 
-def test_the_profile_of_a_session_gives_its_label(api_over_fixtures: Api) -> None:
+def test_a_session_shows_the_title_of_its_account(api_over_fixtures: Api) -> None:
     with api_over_fixtures.services.index() as conn:
-        conn.execute("UPDATE profiles SET label = 'Work'")
-    assert {i["profile_label"] for i in listing(api_over_fixtures.client)["items"]} == {"Work"}
+        conn.execute("UPDATE profiles SET display_name = 'Work'")
+        Repo(conn).refresh_titles()
+    assert {i["account_name"] for i in listing(api_over_fixtures.client)["items"]} == {"Work"}
 
 
 def facets(client: TestClient) -> dict[str, Any]:
@@ -218,7 +219,7 @@ def test_the_facets_count_every_visible_session_for_each_filter(api_over_fixture
         {
             "value": "claude:desktop/77ab51ba-70a8-410f-a2c8-16c10b538c7d/a8ffa4fc-fb02-4909-a4a7-f924de796c64",
             "count": ALL - ON_THE_CLI_ACCOUNT,
-            "name": "Desktop account 77ab51ba",
+            "name": "Account1",
         },
         {"value": "user4@example.com", "count": ON_THE_CLI_ACCOUNT, "name": f"{_CLI_NAME} · user4@example.com"},
     ]
@@ -273,7 +274,7 @@ def test_each_filter_offers_at_most_fifty_values(api_over_fixtures: Api) -> None
 def test_facets_of_a_second_agent_and_account(api_over_fixtures: Api) -> None:
     with api_over_fixtures.services.index() as conn:
         conn.execute(
-            "INSERT INTO profiles (id, agent, kind, root, label, detected_at) "
+            "INSERT INTO profiles (id, agent, kind, root, display_name, detected_at) "
             "VALUES ('codex:~/.codex', 'codex', 'cli', '/c', 'Work', '2026-01-01T00:00:00Z')"
         )
     _add(api_over_fixtures, "x1", agent="codex", profile_id="codex:~/.codex")
