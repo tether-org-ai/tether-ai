@@ -20,9 +20,10 @@ RESET_FIELDS = ("remoteMcpServersConfig", "connectorKeyHolders", "publishedArtif
 """Pointer fields that belong to the account (its connectors, its published work), so a copy starts without them."""
 
 
-KEPT_FROM_TEMPLATE = ("recordKind", "model", "effort", "permissionMode")
+KEPT_FROM_TEMPLATE = ("recordKind", "model", "effort")
 """What a new pointer takes from a pointer the account already has: how Desktop records a session (`recordKind`) and
-the settings it starts one with. Everything else in a pointer is about one session, so a new one begins without it."""
+the model and effort it starts one with. Everything else in a pointer is about one session, so a new one begins
+without it. The permission mode is never taken: a conversation from another agent asks before it acts."""
 
 
 @dataclass(frozen=True)
@@ -37,14 +38,14 @@ def new_pointer(
     template: dict[str, Any] | None, *, local_id: str, cli_id: str, cwd: str, title: str, now: datetime
 ) -> bytes:
     """The pointer that lists a transcript Tether.ai wrote in a Desktop account's sidebar. It carries the session's id,
-    the transcript's id, the folder, the title and the time, and the few settings of `template` (a pointer the account
+    the transcript's id, the folder, the title and the time, the model and effort of `template` (a pointer the account
     already has, if any). It is not archived, has no earlier transcripts and none of the account's own fields."""
     stamp = int(now.timestamp() * 1000)
     kept = {} if template is None else {name: template[name] for name in KEPT_FROM_TEMPLATE if name in template}
     data: dict[str, Any] = {
         "recordKind": "ccd",
-        "permissionMode": "auto",
         **kept,
+        "permissionMode": "default",
         "sessionId": local_id,
         "cliSessionId": cli_id,
         "cwd": cwd,

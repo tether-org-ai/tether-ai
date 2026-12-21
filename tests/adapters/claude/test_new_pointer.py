@@ -28,12 +28,12 @@ def test_a_pointer_names_the_session_the_transcript_the_folder_the_title_and_the
     assert data["priorCliSessionIds"] == []
 
 
-def test_it_takes_only_the_settings_of_the_pointer_the_account_already_has() -> None:
+def test_it_takes_only_the_model_and_effort_of_the_pointer_the_account_already_has() -> None:
     template = {
         "recordKind": "ccd",
         "model": "claude-sonnet-5-5",
         "effort": "high",
-        "permissionMode": "plan",
+        "permissionMode": "auto",
         "title": "Someone else's session",
         "cliSessionId": "other",
         "remoteMcpServersConfig": [{"x": 1}],
@@ -44,7 +44,10 @@ def test_it_takes_only_the_settings_of_the_pointer_the_account_already_has() -> 
 
     data = build(template)
 
-    assert (data["model"], data["effort"], data["permissionMode"]) == ("claude-sonnet-5-5", "high", "plan")
+    assert (data["model"], data["effort"]) == ("claude-sonnet-5-5", "high")
+    assert data["permissionMode"] == "default", (
+        "a session from another agent asks before it acts, whatever the account uses"
+    )
     assert data["title"] == "Hello"
     assert data["cliSessionId"] == "cli-1"
     assert data["isArchived"] is False
@@ -55,5 +58,5 @@ def test_it_takes_only_the_settings_of_the_pointer_the_account_already_has() -> 
 def test_an_account_with_no_pointer_gets_the_plain_defaults() -> None:
     data = build(None)
 
-    assert (data["recordKind"], data["permissionMode"]) == ("ccd", "auto")
+    assert (data["recordKind"], data["permissionMode"]) == ("ccd", "default")
     assert "model" not in data
