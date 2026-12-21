@@ -86,20 +86,20 @@ class Adapter:
     ) -> LiveStatus:
         if profile.kind != "config-dir":
             # Desktop accounts share the transcript store of the config folder. The Desktop app leaves no lock file,
-            # so a container cannot see its process (ADR-16). A change to named sessions, or one that only makes new
-            # ones, goes ahead and says so; a change to the account as a whole does not write for it there.
+            # so a container cannot see its process (ADR-16). Nothing there is a reason to stop, since a stale answer
+            # would be wrong either way: the change goes ahead and says what to do if Desktop is open.
+            if not in_container:
+                return LiveStatus(live=False)
             if sessions is not None:
-                note = [
+                note = (
                     "Claude Desktop cannot be checked from a container. If it is open, restart it to see this change."
-                ]
-                return LiveStatus(live=False, warnings=note if in_container else [], process_check=not in_container)
-            if in_container:
-                return LiveStatus(
-                    live=True,
-                    reasons=["Claude Desktop cannot be checked from a container, so nothing is written for it here"],
-                    process_check=False,
                 )
-            return LiveStatus(live=False)
+            else:
+                note = (
+                    "Claude Desktop cannot be checked from a container. If it is open, close it first and open it "
+                    "again after: it may write its own settings over this change when it closes."
+                )
+            return LiveStatus(live=False, warnings=[note], process_check=False)
         if sessions is not None:
             return self._session_status(profile, set(sessions), in_container, window, ignore)
         reasons = [

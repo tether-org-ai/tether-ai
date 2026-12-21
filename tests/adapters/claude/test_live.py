@@ -85,7 +85,7 @@ def test_in_a_container_any_session_file_counts_because_pids_cannot_be_checked(i
     assert not adapter.live_status(profile).live  # on the host the pid is checked, and it is gone
 
 
-def test_claude_desktop_cannot_be_checked_from_a_container_so_its_writes_are_refused(
+def test_claude_desktop_cannot_be_checked_from_a_container_so_a_whole_account_change_only_warns(
     fixture_home: Callable[..., Path],
 ) -> None:
     home = fixture_home("claude/2.1.339")
@@ -94,9 +94,12 @@ def test_claude_desktop_cannot_be_checked_from_a_container_so_its_writes_are_ref
 
     in_container = adapter.live_status(account, in_container=True)
 
-    assert in_container.live
-    assert any("Desktop" in reason for reason in in_container.reasons)
+    assert not in_container.live
+    assert in_container.reasons == []
+    assert any("Claude Desktop cannot be checked from a container" in warning for warning in in_container.warnings)
+    assert not in_container.process_check
     assert not adapter.live_status(account).live
+    assert adapter.live_status(account).warnings == []
 
 
 def test_a_change_to_named_sessions_of_a_desktop_account_goes_ahead_with_a_caution_in_a_container(
