@@ -87,6 +87,10 @@
 
 An adapter must treat the type list as open: unknown types are skipped and preserved (UIR `native`).
 
+### Thinking and the organization (seen on 21 December 2026, Claude Code 2.1.353)
+
+A `thinking` block has only `type`, `thinking` and `signature`; the signature belongs to the organization that produced it. Claude Code records the organization it is signed in to as `attachment` records with `attachment.type: credential_org` (`accountUuid`, `organizationUuid`), several times per session, and `compact_boundary` records list `compactMetadata.preCompactOrganizations`. When a session is resumed in another organization, Claude Code appends a new `credential_org` and a `system` record (`subtype: informational`, `level: warning`) saying it cannot use thinking from another organization, then generates new thinking. Nothing is lost and the original keeps its thinking. Copying or moving a Desktop session to an account of another organization therefore shows this notice; Tether.ai warns about it in the preview and does not edit the thinking. `session-owner` is not what triggers it. Removing the thinking blocks keeps the `parentUuid` chain intact (tested on fixtures) but was not tried in Claude Code.
+
 ### Message content blocks
 
 `message.content` is a string (older records) or a list of blocks: `text`, `thinking` (with a `signature` that is valid only for the original provider), `tool_use` (`id`, `name`, `input`), `tool_result` (`tool_use_id`, `content`, `is_error`), `image`. Tool results are paired by `tool_use_id`. `toolUseResult` on the user record holds a structured copy of the result (dict, list or string). Large outputs are written to `tool-results/` and referenced.
