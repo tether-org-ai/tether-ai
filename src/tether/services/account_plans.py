@@ -54,7 +54,11 @@ def _who(profile: Profile) -> str:
 def _org_warning(source: Profile, target: Profile) -> list[str]:
     a, b = source.account, target.account
     if a and b and a.org_uuid and b.org_uuid and a.org_uuid != b.org_uuid:
-        return ["The two accounts belong to different organizations. Their rules may not allow this session there."]
+        return [
+            "The two accounts belong to different organizations. Their rules may not allow this session there.",
+            "Claude cannot reuse the session's earlier thinking in the other organization. It may show a notice, and "
+            "the next replies may be slower and use more tokens. The conversation itself is not changed.",
+        ]
     return []
 
 

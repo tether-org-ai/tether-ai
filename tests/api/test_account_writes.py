@@ -54,6 +54,7 @@ def test_move_puts_the_pointer_in_the_other_account_and_undo_puts_it_back(api_ov
     plan = api.client.post("/api/plans/account_move", json={"session": key, "target": second})
 
     assert plan.status_code == 200, plan.text
+    assert any("earlier thinking" in w for w in plan.json()["warnings"])
     assert tree(api.home) == before
     assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
     assert LOCAL not in [p.stem for p in pointers(api, FIRST)]
@@ -77,6 +78,7 @@ def test_copy_makes_a_second_independent_session_and_leaves_the_first(api_over_f
 
     assert plan.status_code == 200, plan.text
     assert any("separate session" in w for w in plan.json()["warnings"])
+    assert any("earlier thinking" in w for w in plan.json()["warnings"])
     assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
     assert next(p for p in pointers(api, FIRST) if p.stem == LOCAL).read_bytes() == original
     (fresh,) = [p for p in pointers(api, SECOND) if p.stem not in {LOCAL, "local_ef93fb5c-e9e1-4df8-a261-7e0c050e9b1c"}]
@@ -149,3 +151,17 @@ def test_a_copy_to_a_desktop_account_from_a_container_goes_ahead_with_a_caution(
     assert plan.status_code == 200, plan.text
     assert any("Claude Desktop cannot be checked from a container" in c for c in plan.json()["cautions"])
     assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+
+
+def test_the_thinking_caution_is_given_only_when_both_organizations_are_known_and_differ() -> None:
+    from tether.domain.identity import AccountInfo, Profile
+    from tether.services.account_plans import _org_warning
+
+    def account(org: str | None) -> Profile:
+        return Profile(
+            id="p", agent="claude", kind="desktop-account", root=Path("/x"), account=AccountInfo(org_uuid=org)
+        )
+
+    assert any("earlier thinking" in w for w in _org_warning(account("a"), account("b")))
+    assert _org_warning(account("a"), account("a")) == []
+    assert _org_warning(account("a"), account(None)) == []
