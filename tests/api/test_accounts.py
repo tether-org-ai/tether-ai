@@ -92,6 +92,19 @@ def test_an_account_cannot_be_renamed_any_more(api_over_fixtures: Api) -> None:
     assert not api_over_fixtures.services.settings.config_file.exists()
 
 
+def test_a_desktop_folder_without_sessions_is_hidden_until_it_has_one(api_over_fixtures: Api) -> None:
+    shown = {a["id"] for a in accounts(api_over_fixtures.client)}
+    folder = api_over_fixtures.home / ".config/Claude/claude-code-sessions" / ("1" * 8 + "-1111-4111-8111-" + "1" * 12)
+    (folder / ("2" * 8 + "-2222-4222-8222-" + "2" * 12)).mkdir(parents=True)
+    scanner = api_over_fixtures.services.new_scanner()
+    try:
+        scanner.scan_all()
+    finally:
+        scanner.conn.close()
+
+    assert {a["id"] for a in accounts(api_over_fixtures.client)} == shown
+
+
 def test_titles_survive_a_rescan_and_a_rebuilt_index(api_over_fixtures: Api) -> None:
     client = api_over_fixtures.client
     before = {a["id"]: a["title"] for a in accounts(client)}
