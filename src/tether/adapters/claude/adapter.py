@@ -44,7 +44,7 @@ class Adapter:
         self,
         home: Path | None = None,
         env: Mapping[str, str] | None = None,
-        extra_profiles: list[tuple[Path, str | None]] | None = None,
+        extra_profiles: list[Path] | None = None,
         platform: str | None = None,
         mcp_key: bytes = b"",
     ) -> None:
@@ -274,7 +274,7 @@ class Adapter:
         for source in meta.sources:
             if source.role == "pointer" and source.path.parent == account.root:
                 return source.path
-        raise FileNotFoundError(f"{account.label or account.id} does not list this session")
+        raise FileNotFoundError(f"{account.id} does not list this session")
 
     def plan_account_move(self, meta: SessionMeta, source: Profile, target: Profile) -> list[FileAction]:
         """Take the session's pointer from one Desktop account to another. The transcript is not changed (FR-ACC-04)."""

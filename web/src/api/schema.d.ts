@@ -21,26 +21,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/accounts/{profile_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        /**
-         * Label Account
-         * @description Name a profile (SDD 11.3).
-         */
-        patch: operations["label_account_api_accounts__profile_id__patch"];
-        trace?: never;
-    };
     "/api/auth/account": {
         parameters: {
             query?: never;
@@ -712,8 +692,6 @@ export interface components {
             id: string;
             /** Kind */
             kind: string;
-            /** Label */
-            label: string | null;
             /** Org Name */
             org_name: string | null;
             /** Org Uuid */
@@ -722,6 +700,8 @@ export interface components {
             root: string;
             /** Sessions */
             sessions: number;
+            /** Title */
+            title: string;
             /** Writable */
             writable: boolean;
         };
@@ -941,11 +921,6 @@ export interface components {
         JobStarted: {
             /** Job Id */
             job_id: string;
-        };
-        /** LabelChange */
-        LabelChange: {
-            /** Label */
-            label: string | null;
         };
         /** LoginBody */
         LoginBody: {
@@ -1379,8 +1354,6 @@ export interface components {
             preview: string | null;
             /** Profile Id */
             profile_id: string;
-            /** Profile Label */
-            profile_label: string | null;
             /** Resume Command */
             resume_command: string | null;
             /** Shared At */
@@ -1450,8 +1423,6 @@ export interface components {
             preview: string | null;
             /** Profile Id */
             profile_id: string;
-            /** Profile Label */
-            profile_label: string | null;
             /** Shared At */
             shared_at?: string | null;
             /** Shared By */
@@ -1721,41 +1692,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountList"];
-                };
-            };
-        };
-    };
-    label_account_api_accounts__profile_id__patch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                profile_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LabelChange"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AccountOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

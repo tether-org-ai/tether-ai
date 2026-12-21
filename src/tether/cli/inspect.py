@@ -21,9 +21,8 @@ from tether.adapters.registry import Registry
 from tether.adapters.versions import installed
 from tether.cli.output import EXIT_BLOCKED, JsonOption, fail, print_json, print_table, warn
 from tether.cli.world import open_services, refresh_index
-from tether.domain.identity import AGENT_NAMES, Profile
+from tether.domain.identity import AGENT_NAMES, Profile, profile_titles
 from tether.index import db as index_db
-from tether.infra import config_file
 from tether.infra.datadir import DataDir
 from tether.infra.settings import Settings, load_settings
 
@@ -66,8 +65,7 @@ def detect_profiles(registry: Registry, settings: Settings) -> list[Profile]:
     found: list[Profile] = []
     for loaded in registry.adapters.values():
         try:
-            for profile in loaded.adapter.detect():
-                found.append(profile.model_copy(update={"label": settings.labels.get(profile.id) or profile.label}))
+            found.extend(loaded.adapter.detect())
         except Exception as exc:
             warn(f"Warning: {loaded.id} could not look for profiles: {type(exc).__name__}: {exc}")
     return found
@@ -117,6 +115,7 @@ def doctor(as_json: JsonOption = False) -> None:
     data = DataDir(settings.home)
     registry = load_registry(settings)
     profiles = detect_profiles(registry, settings)
+    titles = profile_titles(profiles)
     index = index_facts(data.index_db)
     running = server_running(settings)
     problems = list(data.problems())
@@ -141,7 +140,7 @@ def doctor(as_json: JsonOption = False) -> None:
                         "agent": p.agent,
                         "kind": p.kind,
                         "root": str(p.root),
-                        "label": p.label,
+                        "title": titles[p.id],
                         "email": p.account.email if p.account else None,
                     }
                     for p in profiles
@@ -188,63 +187,52 @@ def doctor(as_json: JsonOption = False) -> None:
     )
     print_table(
         "Profiles",
-        ["Id", "Kind", "Label", "Account", "Folder"],
-        [(p.id, p.kind, p.label, p.account.email if p.account else None, p.root) for p in profiles],
+        ["Id", "Kind", "Name", "E-mail", "Folder"],
+        [(p.id, p.kind, titles[p.id], p.account.email if p.account else None, p.root) for p in profiles],
     )
     for problem in problems:
         typer.secho(f"Warning: {problem}", fg=typer.colors.YELLOW)
 
 
 def init(
-    yes: Annotated[bool, typer.Option("--yes", "-y", help="Do not ask for labels; keep what is there.")] = False,
+    yes: Annotated[bool, typer.Option("--yes", "-y", hidden=True, help="Ignored; kept for scripts.")] = False,
     as_json: JsonOption = False,
 ) -> None:
-    """Find agents and profiles, show them, and offer to name each profile (saved in config.toml)."""
+    """Find agents and profiles and show them, with the name and e-mail of each account."""
+    del yes
     settings = load_settings()
     data = DataDir(settings.home).ensure()
     registry = load_registry(settings)
     profiles = detect_profiles(registry, settings)
-    interactive = (
-        not yes and not as_json and sys.stdin.isatty()
-        if "PYTEST_CURRENT_TEST" not in os.environ
-        else not yes and not as_json
-    )
-    labelled: dict[str, str] = {}
-    if not as_json:
-        print_table(
-            "What Tether.ai found",
-            ["Id", "Agent", "Kind", "Account", "Label"],
-            [
-                (p.id, AGENT_NAMES.get(p.agent, p.agent), p.kind, p.account.email if p.account else None, p.label)
-                for p in profiles
-            ],
-        )
-        if not profiles:
-            warn("No agent profiles were found. Run an agent once, or point TETHER_DEV_HOME at its folder.")
-    if interactive:
-        for profile in profiles:
-            answer = typer.prompt(
-                f"Label for {profile.id} (Enter to keep, '-' to clear)",
-                default=profile.label or "",
-                show_default=bool(profile.label),
-            ).strip()
-            if answer == "-":
-                config_file.set_label(data.config_file, profile.id, None)
-            elif answer and answer != (profile.label or ""):
-                config_file.set_label(data.config_file, profile.id, answer[:80])
-                labelled[profile.id] = answer[:80]
+    titles = profile_titles(profiles)
     if as_json:
         print_json(
             {
                 "data_folder": str(data.root),
-                "profiles": [{"id": p.id, "agent": p.agent, "label": p.label} for p in profiles],
+                "profiles": [
+                    {
+                        "id": p.id,
+                        "agent": p.agent,
+                        "title": titles[p.id],
+                        "email": p.account.email if p.account else None,
+                    }
+                    for p in profiles
+                ],
             }
         )
-    else:
-        typer.echo(f"Data folder: {data.root}")
-        if labelled:
-            typer.echo(f"Saved {len(labelled)} label(s) in {data.config_file}")
-        typer.echo("Run `tether` to start, or `tether list` to see your sessions.")
+        return
+    print_table(
+        "What Tether.ai found",
+        ["Id", "Agent", "Kind", "Name", "E-mail"],
+        [
+            (p.id, AGENT_NAMES.get(p.agent, p.agent), p.kind, titles[p.id], p.account.email if p.account else None)
+            for p in profiles
+        ],
+    )
+    if not profiles:
+        warn("No agent profiles were found. Run an agent once, or point TETHER_DEV_HOME at its folder.")
+    typer.echo(f"Data folder: {data.root}")
+    typer.echo("Run `tether` to start, or `tether list` to see your sessions.")
 
 
 @index_app.command("rebuild")

@@ -45,7 +45,7 @@ interface SessionsTableProps {
 }
 
 function accountOf(row: SessionSummary): string {
-  return row.account_email ?? row.account_name ?? row.profile_label ?? "";
+  return row.account_name ?? row.account_email ?? "";
 }
 
 export function SessionsTable({ rows, total, sort, order, onSort, onNearEnd, loadingMore }: SessionsTableProps) {

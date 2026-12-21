@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tether.domain.extensions import McpEntry, Skill, mask_args, mask_secret, mask_url
-from tether.domain.identity import Profile, SessionRef
+from tether.domain.identity import Profile, SessionRef, account_titles
 from tether.domain.session import SessionMeta, SessionSource
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
@@ -55,11 +55,11 @@ class Repo:
     ) -> None:
         account = profile.account
         self.conn.execute(
-            """INSERT INTO profiles (id, agent, kind, root, label, account_uuid, org_uuid, email, display_name,
+            """INSERT INTO profiles (id, agent, kind, root, account_uuid, org_uuid, email, display_name,
                                       org_name, agent_version, writable, detected_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET agent=excluded.agent, kind=excluded.kind, root=excluded.root,
-                 label=excluded.label, account_uuid=excluded.account_uuid, org_uuid=excluded.org_uuid,
+                 account_uuid=excluded.account_uuid, org_uuid=excluded.org_uuid,
                  email=excluded.email, display_name=excluded.display_name, org_name=excluded.org_name,
                  agent_version=excluded.agent_version,
                  writable=excluded.writable, detected_at=excluded.detected_at""",
@@ -68,7 +68,6 @@ class Repo:
                 profile.agent,
                 profile.kind,
                 str(profile.root),
-                profile.label,
                 account.account_uuid if account else None,
                 account.org_uuid if account else None,
                 account.email if account else None,
@@ -79,6 +78,17 @@ class Repo:
                 iso(now or datetime.now(UTC)),
             ),
         )
+
+        self.refresh_titles()
+
+    def refresh_titles(self) -> None:
+        """Give every profile its title: its account's name, or `Account1`, `Account2`... (`account_titles`). The
+        numbers depend on which accounts exist, so this runs whenever a profile is added, changed or removed."""
+        rows = self.conn.execute("SELECT id, account_uuid, display_name, title FROM profiles").fetchall()
+        titles = account_titles((row["id"], row["account_uuid"], row["display_name"]) for row in rows)
+        for row in rows:
+            if titles[row["id"]] != row["title"]:
+                self.conn.execute("UPDATE profiles SET title = ? WHERE id = ?", (titles[row["id"]], row["id"]))
 
     def profile_ids(self, agent: str | None = None) -> set[str]:
         if agent is None:
@@ -96,6 +106,7 @@ class Repo:
         self.conn.execute("DELETE FROM skills WHERE profile_id = ?", (profile_id,))
         self.conn.execute("DELETE FROM mcp_entries WHERE profile_id = ?", (profile_id,))
         self.conn.execute("DELETE FROM profiles WHERE id = ?", (profile_id,))
+        self.refresh_titles()
 
     # --- sessions --------------------------------------------------------------------------------
 

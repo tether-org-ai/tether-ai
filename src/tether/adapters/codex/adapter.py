@@ -140,7 +140,7 @@ class Adapter:
         self,
         home: Path | None = None,
         env: Mapping[str, str] | None = None,
-        extra_profiles: list[tuple[Path, str | None]] | None = None,
+        extra_profiles: list[Path] | None = None,
         mcp_key: bytes = b"",
     ) -> None:
         self.home = home or Path.home()

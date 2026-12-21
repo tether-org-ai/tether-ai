@@ -52,7 +52,6 @@ tether export 3f9a2c --format md --output session.md
 tether skills list
 tether mcp list
 tether accounts list
-tether accounts label claude:~/.claude "Work"
 ```
 
 A session key can be shortened to its first 6 characters. Every listing takes `--json`.

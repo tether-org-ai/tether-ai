@@ -38,11 +38,10 @@ def test_config_file_then_env_then_flags(home: Path, monkeypatch: pytest.MonkeyP
 
 def test_profiles_and_adapters_from_toml(home: Path) -> None:
     (home / "config.toml").write_text(
-        '[[profiles]]\nagent = "claude"\npath = "~/.claude-work"\nlabel = "Work (Max)"\n'
-        "\n[adapters.cursor]\nenabled = false\n"
+        '[[profiles]]\nagent = "claude"\npath = "~/.claude-work"\n\n[adapters.cursor]\nenabled = false\n'
     )
     settings = load_settings()
-    assert settings.profiles[0].label == "Work (Max)"
+    assert settings.profiles[0].path == Path("~/.claude-work")
     assert settings.adapters["cursor"].enabled is False
 
 
@@ -110,3 +109,15 @@ def test_text_to_host_translates_container_paths_inside_a_command() -> None:
     assert home_map.text_to_host("CLAUDE_CONFIG_DIR='/host-home/my dir' x") == "CLAUDE_CONFIG_DIR='/home/me/my dir' x"
     assert home_map.text_to_host("cd /host-homework && x") == "cd /host-homework && x"
     assert home_map.text_to_host("cd /srv/host-home/x") == "cd /srv/host-home/x"
+
+
+def test_a_config_file_from_before_accounts_lost_their_labels_still_loads(home: Path) -> None:
+    (home / "config.toml").write_text(
+        '[labels]\n"claude:~/.claude" = "Work"\n\n'
+        '[[profiles]]\nagent = "claude"\npath = "~/.claude-work"\nlabel = "Side"\n'
+    )
+
+    settings = load_settings()
+
+    assert [str(entry.path) for entry in settings.profiles] == ["~/.claude-work"]
+    assert settings.extra_profiles() == {"claude": [settings.agents_home / ".claude-work"]}

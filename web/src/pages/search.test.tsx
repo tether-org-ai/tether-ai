@@ -13,7 +13,6 @@ const session = (key: string, title: string) => ({
   agent: "claude",
   agent_name: "Claude",
   profile_id: "claude:~/.claude",
-  profile_label: null,
   account_email: "me@example.com",
   account_name: null,
   title,

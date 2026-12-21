@@ -7,12 +7,12 @@ from tether.infra.settings import HomeMap, ProfileSetting, load_settings
 from tether.services.container import build_services
 
 
-def profile_ids(settings_overrides: dict[str, object]) -> dict[str, str | None]:
+def profile_ids(settings_overrides: dict[str, object]) -> set[str]:
     services = build_services(load_settings(**settings_overrides))
-    return {p.id: p.label for loaded in services.registry.adapters.values() for p in loaded.adapter.detect()}
+    return {p.id for loaded in services.registry.adapters.values() for p in loaded.adapter.detect()}
 
 
-def test_extra_folders_reach_their_adapter_with_their_label(isolated_home: Path) -> None:
+def test_extra_folders_reach_their_adapter(isolated_home: Path) -> None:
     claude, codex = isolated_home / "work" / "claude", isolated_home / "work" / "codex"
     for folder in (claude, codex):
         folder.mkdir(parents=True)
@@ -20,13 +20,13 @@ def test_extra_folders_reach_their_adapter_with_their_label(isolated_home: Path)
     found = profile_ids(
         {
             "profiles": [
-                ProfileSetting(agent="claude", path=claude, label="Work"),
+                ProfileSetting(agent="claude", path=claude),
                 ProfileSetting(agent="codex", path=codex),
             ]
         }
     )
 
-    assert found == {"claude:~/work/claude": "Work", "codex:~/work/codex": None}
+    assert found == {"claude:~/work/claude", "codex:~/work/codex"}
 
 
 def test_a_home_relative_folder_is_read_from_the_agents_home(isolated_home: Path) -> None:

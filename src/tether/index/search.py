@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import PurePosixPath
 
 from tether.domain.session import SessionMeta
-from tether.index.account import RESOLVED_PROFILE, label_of
+from tether.index.account import RESOLVED_PROFILE
 from tether.index.query import Query, match_expression
 from tether.index.repo import TIME_FORMAT, Repo
 
@@ -178,11 +178,11 @@ def session_filters(query: Query) -> tuple[str, list[object]]:
         params += [_like(p) for p in query.projects]
     if query.accounts:
         # A session belongs to the account it shows (see tether.index.account): the filter matches that profile's
-        # e-mail, display name or label (its account's label too), or the account id itself.
+        # e-mail, name or title (`Account1`), or the account id itself.
         match = (
             "lower(coalesce(ap.email, '')) LIKE ? ESCAPE '\\' "
             "OR lower(coalesce(ap.display_name, '')) LIKE ? ESCAPE '\\' "
-            f"OR lower(coalesce({label_of('ap')}, '')) LIKE ? ESCAPE '\\' OR ap.account_uuid = ? OR ap.id = ?"
+            "OR lower(ap.title) LIKE ? ESCAPE '\\' OR ap.account_uuid = ? OR ap.id = ?"
         )
         per = []
         for account in query.accounts:

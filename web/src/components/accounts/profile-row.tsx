@@ -1,10 +1,9 @@
 import { accountDetails, accountTitle, type Account } from "../../lib/accounts";
 import { formatCount } from "../../lib/format";
 import { Badge } from "../ui/badge";
-import { LabelEditor } from "./label-editor";
 
 /**
- * One profile as a row of its agent's panel: its label with a pencil to rename it, who it belongs to, where it lives,
+ * One profile as a row of its agent's panel: its account's name, then the e-mail and organization, where it lives,
  * how many sessions it holds, and whether Tether.ai may change it.
  */
 export function ProfileRow({ account }: { account: Account }) {
@@ -15,7 +14,7 @@ export function ProfileRow({ account }: { account: Account }) {
       className="flex flex-wrap items-center gap-x-6 gap-y-[10px] border-rule px-5 py-4 not-first:border-t"
     >
       <div className="min-w-0 flex-[1_1_220px]">
-        <LabelEditor account={account} />
+        <div className="font-semibold">{title}</div>
         <div className="text-[13px] text-quiet">{accountDetails(account)}</div>
       </div>
       <div

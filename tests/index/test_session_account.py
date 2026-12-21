@@ -20,14 +20,13 @@ DESK_IRIS = "claude:desktop/a-iris/o1"
 DESK_OTHER = "claude:desktop/a-other/o2"
 
 
-def profile(id_: str, kind: str, account: str, email: str | None = None, label: str | None = None) -> Profile:
+def profile(id_: str, kind: str, account: str, email: str | None = None, name: str | None = None) -> Profile:
     return Profile(
         id=id_,
         agent="claude",
         kind=kind,  # type: ignore[arg-type]
         root=Path("/home/u") / id_.replace(":", "_").replace("/", "_"),
-        label=label,
-        account=AccountInfo(account_uuid=account, org_uuid="o", email=email),
+        account=AccountInfo(account_uuid=account, org_uuid="o", email=email, display_name=name),
     )
 
 
@@ -55,9 +54,9 @@ def session(native_id: str, account: str, listed: list[str]) -> SessionMeta:
 def conn(tmp_path: Path) -> Iterator[sqlite3.Connection]:
     connection = open_index(tmp_path / "index.db")
     repo = Repo(connection)
-    repo.upsert_profile(profile(CLI, "config-dir", "a-iris", "iris@example.com", label="Work"), now=T0)
+    repo.upsert_profile(profile(CLI, "config-dir", "a-iris", "iris@example.com", name="Work"), now=T0)
     repo.upsert_profile(profile(DESK_IRIS, "desktop-account", "a-iris", "iris@example.com"), now=T0)
-    repo.upsert_profile(profile(DESK_OTHER, "desktop-account", "a-other", label="School"), now=T0)
+    repo.upsert_profile(profile(DESK_OTHER, "desktop-account", "a-other", name="School"), now=T0)
     for native_id, account, listed in [
         ("s1", "a-iris", [DESK_OTHER]),  # the other Desktop account lists it, whoever the file names
         ("s2", "a-other", []),  # run by the other account in the CLI: no Desktop folder lists it
@@ -74,7 +73,7 @@ def conn(tmp_path: Path) -> Iterator[sqlite3.Connection]:
 
 def shown(conn: sqlite3.Connection, query: str = "") -> dict[str, tuple[str | None, str | None]]:
     page = list_sessions(conn, parse(query))
-    return {i.meta.ref.native_id: (i.account_email, i.profile_label) for i in page.items}
+    return {i.meta.ref.native_id: (i.account_email, i.account_name) for i in page.items}
 
 
 IRIS = ("iris@example.com", "Work")
@@ -101,9 +100,9 @@ def test_when_two_desktop_accounts_list_a_session_the_one_that_ran_it_wins(conn:
     assert result["s6"] == IRIS
 
 
-def test_a_label_on_one_profile_of_an_account_names_it_on_the_others(conn: sqlite3.Connection) -> None:
+def test_the_name_one_profile_of_an_account_knows_titles_its_other_profiles_too(conn: sqlite3.Connection) -> None:
     assert shown(conn)["s7"] == IRIS, (
-        "the Desktop folder has no label of its own; the CLI profile of the same account has"
+        "the Desktop folder has no name of its own; the CLI profile of the same account has"
     )
 
 
@@ -117,19 +116,29 @@ def test_the_account_facet_counts_the_account_that_is_shown(conn: sqlite3.Connec
     assert {f.value: f.count for f in facets(conn).accounts} == {"iris@example.com": 4, "School": 3}
 
 
-def test_an_account_with_no_name_on_file_is_named_as_the_filter_panel_names_it(conn: sqlite3.Connection) -> None:
+def test_an_account_with_no_name_on_file_is_numbered(conn: sqlite3.Connection) -> None:
     nameless = "77ab51ba-70a8-410f-a2c8-16c10b538c7d"
     repo = Repo(conn)
     repo.upsert_profile(profile(f"claude:desktop/{nameless}/o3", "desktop-account", nameless), now=T0)
     repo.upsert_session(session("s8", nameless, []), now=T0)
+
     (item,) = [i for i in list_sessions(conn, parse("")).items if i.meta.ref.native_id == "s8"]
-    assert (item.account_email, item.account_name, item.profile_label) == (None, "Desktop account 77ab51ba", None)
+
+    assert (item.account_email, item.account_name) == (None, "Account1")
     names = {f.value: f.name for f in facets(conn).accounts}
-    assert names[f"claude:desktop/{nameless}/o3"] == "Desktop account 77ab51ba"
+    assert names[f"claude:desktop/{nameless}/o3"] == "Account1"
     assert shown(conn)["s1"] == OTHER, "a named account keeps its own name"
+    assert set(shown(conn, "account:account1")) == {"s8"}, "the number is something to filter by"
 
 
-def test_a_folder_that_is_not_a_desktop_account_is_not_called_one(conn: sqlite3.Connection) -> None:
+def test_the_account_filter_names_an_account_with_its_name_and_its_e_mail(conn: sqlite3.Connection) -> None:
+    names = {f.value: f.name for f in facets(conn).accounts}
+
+    assert names["iris@example.com"] == "Work · iris@example.com"
+    assert names["School"] == "School"
+
+
+def test_a_folder_that_is_not_a_desktop_account_is_numbered_like_any_other(conn: sqlite3.Connection) -> None:
     nameless = "2de12aab-70a8-410f-a2c8-16c10b538c7d"
     repo = Repo(conn)
     repo.upsert_profile(profile("codex:~/.codex", "config-dir", nameless), now=T0)
@@ -137,5 +146,20 @@ def test_a_folder_that_is_not_a_desktop_account_is_not_called_one(conn: sqlite3.
 
     (item,) = [i for i in list_sessions(conn, parse("")).items if i.meta.ref.native_id == "s9"]
 
-    assert item.account_name == "Account 2de12aab"
-    assert {f.value: f.name for f in facets(conn).accounts}["codex:~/.codex"] == "Account 2de12aab"
+    assert item.account_name == "Account1"
+    assert {f.value: f.name for f in facets(conn).accounts}["codex:~/.codex"] == "Account1"
+
+
+def test_numbers_follow_the_accounts_when_one_goes(conn: sqlite3.Connection) -> None:
+    repo = Repo(conn)
+    repo.upsert_profile(profile("claude:desktop/aaa/o3", "desktop-account", "aaa"), now=T0)
+    repo.upsert_profile(profile("claude:desktop/bbb/o3", "desktop-account", "bbb"), now=T0)
+
+    def titles() -> dict[str, str]:
+        return dict(conn.execute("SELECT id, title FROM profiles WHERE title LIKE 'Account%'"))
+
+    assert titles() == {"claude:desktop/aaa/o3": "Account1", "claude:desktop/bbb/o3": "Account2"}
+
+    repo.delete_profile("claude:desktop/aaa/o3")
+
+    assert titles() == {"claude:desktop/bbb/o3": "Account1"}

@@ -130,16 +130,15 @@ def known_accounts_from_claude_json(path: Path) -> dict[str, tuple[str | None, d
 def find_profiles(
     home: Path,
     env: Mapping[str, str],
-    extra: Iterable[tuple[Path, str | None]] = (),
+    extra: Iterable[Path] = (),
     platform: str | None = None,
 ) -> list[Profile]:
     """Every Claude profile on this machine: config folders first, then Desktop accounts."""
-    labels = {path.expanduser().resolve(): label for path, label in extra}
     profiles: list[Profile] = []
     known: dict[str, AccountInfo] = {}  # account uuid -> account, so a Desktop account can borrow the CLI's email
     emails: dict[str, str] = {}  # the CLI's list of every account it has met: account uuid -> e-mail
     org_names: dict[str, str] = {}  # and of every organization: organization uuid -> name
-    for root in config_dirs(home, env, [path for path, _ in extra]):
+    for root in config_dirs(home, env, extra):
         state = claude_json_path(root, home)
         account = account_from_claude_json(state)
         if account and account.account_uuid:
@@ -157,7 +156,6 @@ def find_profiles(
                 agent=AGENT,
                 kind="config-dir",
                 root=root,
-                label=labels.get(root.resolve()),
                 account=account,
             )
         )
