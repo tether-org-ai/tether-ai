@@ -272,7 +272,8 @@ def print_mcp(d: McpDetail) -> None:
 def accounts_list(no_scan: NoScan = False, as_json: JsonOption = False) -> None:
     """The profiles Tether.ai found, with the account each one is signed in to."""
     with world(scan=not no_scan) as (services, conn):
-        accounts = accounts_of(conn, shown=services.settings.shown)
+        settings = services.settings
+        accounts = accounts_of(conn, shown=settings.shown, writes_on=settings.enable_writes and not settings.read_only)
     if as_json:
         print_json({"accounts": accounts})
         return

@@ -1,3 +1,4 @@
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -8,6 +9,11 @@ from tests.api.conftest import Api
 from tether.domain.identity import SessionRef
 from tether.domain.session import SessionMeta, SessionSource
 from tether.index.repo import Repo
+
+# The scrubber picks new names on every run, so the CLI account's name is read from the fixture.
+_CLI_NAME = json.loads((Path(__file__).parents[1] / "fixtures/home/claude/2.1.339/.claude.json").read_text())[
+    "oauthAccount"
+]["displayName"]
 
 ALL = 6
 ON_THE_CLI_ACCOUNT = 3  # the other three are listed by the second Desktop account (ADR-10, account precedence)
@@ -214,7 +220,7 @@ def test_the_facets_count_every_visible_session_for_each_filter(api_over_fixture
             "count": ALL - ON_THE_CLI_ACCOUNT,
             "name": "Desktop account 77ab51ba",
         },
-        {"value": "user4@example.com", "count": ON_THE_CLI_ACCOUNT, "name": None},
+        {"value": "user4@example.com", "count": ON_THE_CLI_ACCOUNT, "name": f"{_CLI_NAME} · user4@example.com"},
     ]
     assert {m["value"]: m["count"] for m in body["models"]} == {"claude-sonnet-5-5": 5, "claude-opus-5-5": 2}
     assert len(body["projects"]) == ALL

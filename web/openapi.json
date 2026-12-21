@@ -113,6 +113,17 @@
             ],
             "title": "Label"
           },
+          "org_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Org Name"
+          },
           "org_uuid": {
             "anyOf": [
               {
@@ -146,6 +157,7 @@
           "label",
           "email",
           "display_name",
+          "org_name",
           "account_uuid",
           "org_uuid",
           "agent_version",

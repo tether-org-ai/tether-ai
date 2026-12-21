@@ -56,11 +56,12 @@ class Repo:
         account = profile.account
         self.conn.execute(
             """INSERT INTO profiles (id, agent, kind, root, label, account_uuid, org_uuid, email, display_name,
-                                      agent_version, writable, detected_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                      org_name, agent_version, writable, detected_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET agent=excluded.agent, kind=excluded.kind, root=excluded.root,
                  label=excluded.label, account_uuid=excluded.account_uuid, org_uuid=excluded.org_uuid,
-                 email=excluded.email, display_name=excluded.display_name, agent_version=excluded.agent_version,
+                 email=excluded.email, display_name=excluded.display_name, org_name=excluded.org_name,
+                 agent_version=excluded.agent_version,
                  writable=excluded.writable, detected_at=excluded.detected_at""",
             (
                 profile.id,
@@ -72,6 +73,7 @@ class Repo:
                 account.org_uuid if account else None,
                 account.email if account else None,
                 account.display_name if account else None,
+                account.org_name if account else None,
                 agent_version,
                 int(writable),
                 iso(now or datetime.now(UTC)),

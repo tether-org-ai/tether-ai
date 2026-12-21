@@ -1,3 +1,5 @@
+import base64
+import json
 import os
 from pathlib import Path
 
@@ -42,15 +44,74 @@ def test_no_codex_home_means_no_profile(tmp_path: Path) -> None:
     assert adapter_for(tmp_path).detect() == []
 
 
-def test_login_files_are_never_opened(tmp_path: Path) -> None:
-    Rollout(tmp_path / ".codex").user("hi")
-    auth = tmp_path / ".codex" / "auth.json"
-    auth.write_text("{}", encoding="utf-8")
-    auth.chmod(0)
+def _jwt(claims: dict[str, object]) -> str:
+    """A token shaped like the login's: the claims are the middle part, base64url without padding."""
 
-    adapter = adapter_for(tmp_path)
+    def part(value: dict[str, object]) -> str:
+        return base64.urlsafe_b64encode(json.dumps(value).encode()).rstrip(b"=").decode()
 
-    assert list(adapter.list_sessions(only_profile(adapter)))
+    return f"{part({'alg': 'RS256'})}.{part(claims)}.not-a-real-signature"
+
+
+def _login(root: Path, **tokens: object) -> None:
+    (root / "auth.json").write_text(
+        json.dumps({"auth_mode": "chatgpt", "OPENAI_API_KEY": None, "tokens": tokens}), encoding="utf-8"
+    )
+
+
+def test_the_login_names_the_account_by_email_name_and_id(tmp_path: Path) -> None:
+    root = tmp_path / ".codex"
+    Rollout(root).user("hi")
+    _login(
+        root,
+        id_token=_jwt(
+            {
+                "email": "dev@example.test",
+                "name": "Dev Person",
+                "https://api.openai.com/auth": {"chatgpt_account_id": "acc-login", "chatgpt_plan_type": "plus"},
+            }
+        ),
+        access_token="secret-access-token",
+        refresh_token="secret-refresh-token",
+        account_id="acc-login",
+    )
+
+    profile = only_profile(adapter_for(tmp_path))
+
+    assert profile.account is not None
+    assert (profile.account.email, profile.account.display_name) == ("dev@example.test", "Dev Person")
+    assert profile.account.account_uuid == "acc-login"
+    shown = profile.model_dump_json()
+    assert "secret-access-token" not in shown
+    assert "secret-refresh-token" not in shown
+    assert "not-a-real-signature" not in shown
+
+
+def test_a_login_without_a_readable_token_leaves_the_hint_from_the_sessions(tmp_path: Path) -> None:
+    root = tmp_path / ".codex"
+    Rollout(root).user("hi")
+    for broken in ("{not json", json.dumps({"tokens": {"id_token": "no-dots"}}), json.dumps({"tokens": "x"})):
+        (root / "auth.json").write_text(broken, encoding="utf-8")
+
+        profile = only_profile(adapter_for(tmp_path))
+
+        assert profile.account is not None
+        assert profile.account.account_uuid == "acc-1"
+        assert profile.account.email is None
+
+
+def test_an_api_key_login_has_no_account_to_show(tmp_path: Path) -> None:
+    root = tmp_path / ".codex"
+    Rollout(root).user("hi")
+    (root / "auth.json").write_text(
+        json.dumps({"auth_mode": "apikey", "OPENAI_API_KEY": "sk-secret"}), encoding="utf-8"
+    )
+
+    profile = only_profile(adapter_for(tmp_path))
+
+    assert profile.account is not None
+    assert profile.account.email is None
+    assert "sk-secret" not in profile.model_dump_json()
 
 
 def test_sessions_are_listed_from_rollouts(tmp_path: Path) -> None:

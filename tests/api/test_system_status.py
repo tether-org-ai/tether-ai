@@ -31,7 +31,7 @@ def test_status_lists_the_adapters_the_index_and_no_secrets(api_over_fixtures: A
     claude = next(a for a in body["adapters"] if a["id"] == "claude")
     assert claude["name"] == "Claude"
     assert "sessions.read" in claude["capabilities"]
-    assert claude["writable"] is False, "version 1: every adapter is read-only"
+    assert claude["writable"] is True, "the adapter can make changes; whether the app lets it is writes_enabled"
     assert claude["profiles"] >= 1
     assert body["index"]["sessions"] == 6
     assert body["index"]["last_full_scan"] is not None

@@ -96,9 +96,35 @@ def account_from_claude_json(path: Path) -> AccountInfo | None:
         account_uuid=text("accountUuid"),
         org_uuid=text("organizationUuid"),
         email=text("emailAddress"),
-        display_name=text("displayName"),
+        display_name=text("displayName") or text("fullName"),
+        org_name=text("organizationName"),
     )
     return info if any(info.model_dump().values()) else None
+
+
+def known_accounts_from_claude_json(path: Path) -> dict[str, tuple[str | None, dict[str, str]]]:
+    """Every account the CLI's state file has seen: account uuid -> (e-mail, {organization uuid: name}).
+
+    The file lists them under `knownAccounts`, so a Claude Desktop account that the CLI is not signed in to still has
+    an e-mail on file. Only those two fields are taken.
+    """
+    data = _read_json(path)
+    raw = data.get("knownAccounts") if data else None
+    found: dict[str, tuple[str | None, dict[str, str]]] = {}
+    if not isinstance(raw, dict):
+        return found
+    for account_uuid, entry in raw.items():
+        if not (isinstance(account_uuid, str) and isinstance(entry, dict)):
+            continue
+        email = entry.get("emailAddress")
+        orgs = entry.get("organizations")
+        found[account_uuid] = (
+            email if isinstance(email, str) and email else None,
+            {k: v for k, v in orgs.items() if isinstance(k, str) and isinstance(v, str) and v}
+            if isinstance(orgs, dict)
+            else {},
+        )
+    return found
 
 
 def find_profiles(
@@ -111,10 +137,20 @@ def find_profiles(
     labels = {path.expanduser().resolve(): label for path, label in extra}
     profiles: list[Profile] = []
     known: dict[str, AccountInfo] = {}  # account uuid -> account, so a Desktop account can borrow the CLI's email
+    emails: dict[str, str] = {}  # the CLI's list of every account it has met: account uuid -> e-mail
+    org_names: dict[str, str] = {}  # and of every organization: organization uuid -> name
     for root in config_dirs(home, env, [path for path, _ in extra]):
-        account = account_from_claude_json(claude_json_path(root, home))
+        state = claude_json_path(root, home)
+        account = account_from_claude_json(state)
         if account and account.account_uuid:
             known.setdefault(account.account_uuid, account)
+        if account and account.org_uuid and account.org_name:
+            org_names.setdefault(account.org_uuid, account.org_name)
+        for account_uuid, (email, orgs) in known_accounts_from_claude_json(state).items():
+            if email:
+                emails.setdefault(account_uuid, email)
+            for org_uuid, name in orgs.items():
+                org_names.setdefault(org_uuid, name)
         profiles.append(
             Profile(
                 id=f"{AGENT}:{short_path(root, home)}",
@@ -136,8 +172,9 @@ def find_profiles(
                 account=AccountInfo(
                     account_uuid=account_uuid,
                     org_uuid=org_uuid,
-                    email=match.email if match else None,
+                    email=(match.email if match else None) or emails.get(account_uuid),
                     display_name=match.display_name if match else None,
+                    org_name=org_names.get(org_uuid),
                 ),
             )
         )

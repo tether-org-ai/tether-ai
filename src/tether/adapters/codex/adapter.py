@@ -132,7 +132,9 @@ def _has_thread_row(database: Path, native: str) -> bool:
 class Adapter:
     id = AGENT
     tested_versions = ["0.177.4", "0.178.0"]  # noqa: RUF012 - the protocol declares a plain list attribute
-    capabilities = {"sessions.read", "skills.read", "mcp.read", "accounts"}  # noqa: RUF012
+    capabilities = {  # noqa: RUF012
+        "sessions.read", "skills.read", "mcp.read", "accounts", "sessions.write", "skills.write", "mcp.write",
+    }  # fmt: skip
 
     def __init__(
         self,

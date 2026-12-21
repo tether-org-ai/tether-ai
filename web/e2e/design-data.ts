@@ -89,6 +89,7 @@ const account = (
     label,
     email,
     display_name: note,
+    org_name: null,
     account_uuid: null,
     org_uuid: null,
     root,

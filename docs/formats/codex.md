@@ -7,7 +7,7 @@
 - SQLite indexes sit beside it: `state_5.sqlite` (`threads` table), `thread_history_1.sqlite` (projected turns/items), `turn_metadata_1.sqlite`, `logs_2.sqlite`, plus the desktop's `sqlite/codex.db` (thread catalog).
 - `history.jsonl` is only a prompt-recall log (`session_id`, `ts`, `text`). `session_index.jsonl` maps id to thread name.
 - Surface is identified by `session_meta.originator` and `source`: here `codex-tui` / `cli`. A desktop-created thread value is TBV (none exists on this machine).
-- Account: `auth.json` (4.5 KB, mode 600, never opened). One login per CODEX_HOME. A non-secret hint lives in `session_meta.creator_account_id` / `creator_user_id` and `threads.creator_*`.
+- Account: `auth.json` (4.5 KB, mode 600). One login per CODEX_HOME. Its `tokens.id_token` is a JWT whose claims name the account: `email`, `name`, and `https://api.openai.com/auth` (`chatgpt_account_id`, `chatgpt_plan_type`, `organizations`). `tokens.account_id` is the same id as `chatgpt_account_id` and as `session_meta.creator_account_id`, which is also in `threads.creator_*`. Tether.ai opens the file for the account only and keeps the e-mail, name and id; the access and refresh tokens are never kept.
 - Desktop (Electron, `~/.config/Codex`) holds a thread catalog in `~/.codex/sqlite/codex.db`, including ~100 ChatGPT cloud threads (host kind `chatgpt`) with no local rollout.
 - Only 1 local session exists (1 CLI, 0 desktop). Findings about desktop-originated rollouts are TBV.
 - The format moves fast (`state_5`, 64 migrations, per-record `ordinal`, "paginated" history mode): gate adapters on `cli_version` and schema.
@@ -44,7 +44,7 @@ All paths relative to `~/.codex` unless stated. Purpose is from names, schema an
 | `goals_1.sqlite`, `memories_1.sqlite`, `queue_1.sqlite` | Thread goals, memory stage outputs/jobs, queued messages (all empty here) | Durable features | Copy first |
 | `sqlite/codex.db` | Desktop catalog: `local_thread_catalog`, automations, inbox, timeline ledger | Durable (desktop) | Copy first |
 | `.codex-global-state.json`(+`.bak`, `.sqlite`) | Desktop UI/global state (key names only: `local-projects`, `electron-persisted-atom-state`, ...) | Durable (desktop) | Yes; may hold account-scoped keys, do not dump |
-| `auth.json` (+`auth.json.lock`, `auth.lock`) | Login credentials. 4510 bytes, 0600, mtime 16:12. NOT opened | Durable, secret | Never read |
+| `auth.json` (+`auth.json.lock`, `auth.lock`) | Login credentials. 4510 bytes, 0600, mtime 16:12 | Durable, secret | Read for the account (e-mail, name, id) only; tokens never kept |
 | `config.toml` (0600) | User config (see below) | Durable | Yes |
 | `installation_id` | 36-char UUID for this install | Durable | Yes |
 | `version.json` | CLI update check | Cache | Yes |
@@ -209,7 +209,7 @@ Other DBs:
 - Locks: `thread-writer-locks/<thread>.lock` (per live thread), `.tmp/rollout-maintenance.lock`, `.sqlite-maintenance.lock`, `auth*.lock`, `session_index.jsonl.lock`. Existence of a thread lock suggests a live writer (TBV whether file is flock'd vs just present; this thread's lock remained after the CLI exited).
 - Rollouts are append-only (one JSON per line), so a reader should ignore a trailing partial line and track `ordinal`/byte offset to tail. `thread_history_1.sqlite` stores `next_rollout_byte_offset` for the same purpose.
 - Desktop app and its app-server were running during inspection; they own writes. Never write.
-- Do not read: `auth.json`, `shell_snapshots/`, Electron `Cookies`/`Local Storage`/`IndexedDB`, `world_state`/`base_instructions` payloads (may contain private instructions).
+- Do not read: `shell_snapshots/`, Electron `Cookies`/`Local Storage`/`IndexedDB`, `world_state`/`base_instructions` payloads (may contain private instructions).
 
 ## Version signals
 
@@ -226,7 +226,7 @@ Other DBs:
 ## What an adapter should do (read-only v0.1)
 
 1. Resolve home: `$CODEX_HOME` else `~/.codex`; also let the user add extra homes.
-2. Never open `auth.json`, `shell_snapshots`, or Electron profile data. Show account as a short `creator_account_id` hint only.
+2. Open `auth.json` for the account only (e-mail, name, id); never keep a token. Never open `shell_snapshots` or Electron profile data. Without a usable login, show the short `creator_account_id` hint.
 3. List: glob `sessions/**/rollout-*.jsonl` (and `archived_sessions/**`), read first line for `session_meta`; enrich from a copy of `state_5.sqlite` (`threads`) when readable and `PRAGMA table_info` has the needed columns; fall back gracefully to files alone.
 4. Stream-parse rollouts; map `item_completed` Message items to user/assistant turns; tolerate unknown `type`s; tail by byte offset; ignore trailing partial lines.
 5. Group by `cwd` / git info; show `originator` raw (`codex-tui` = CLI). Treat `source_kind=chatgpt` catalog rows as cloud metadata, not sessions.

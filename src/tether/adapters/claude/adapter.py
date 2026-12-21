@@ -36,7 +36,9 @@ from tether.infra.fingerprint import state_of
 class Adapter:
     id = AGENT
     tested_versions = ["2.1.339"]  # noqa: RUF012 - the protocol declares a plain list attribute
-    capabilities = {"sessions.read", "skills.read", "mcp.read", "accounts"}  # noqa: RUF012
+    capabilities = {  # noqa: RUF012
+        "sessions.read", "skills.read", "mcp.read", "accounts", "sessions.write", "skills.write", "mcp.write",
+    }  # fmt: skip
 
     def __init__(
         self,

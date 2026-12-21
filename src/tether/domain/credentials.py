@@ -1,7 +1,8 @@
 """The credential deny-list (SRS FR-SAFE-09, SDD 15).
 
-These files hold logins, tokens or private web data. Tether.ai never opens, copies, snapshots or exports them,
-whatever an adapter or a plan asks for.
+These files hold logins, tokens or private web data. Tether.ai never copies, snapshots, logs, exports or shares them,
+whatever an adapter or a plan asks for. The only reader is account detection, which opens a login file to learn who is
+signed in and keeps nothing but the e-mail, name and ids (`adapters/codex/profiles.account_from_login`).
 """
 
 from pathlib import Path
