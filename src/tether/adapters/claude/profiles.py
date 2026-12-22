@@ -137,7 +137,7 @@ def find_profiles(
     profiles: list[Profile] = []
     known: dict[str, AccountInfo] = {}  # account uuid -> account, so a Desktop account can borrow the CLI's email
     emails: dict[str, str] = {}  # the CLI's list of every account it has met: account uuid -> e-mail
-    org_names: dict[tuple[str, str], str] = {}  # and of every organization an account is in: (account uuid, org uuid) -> name
+    org_names: dict[tuple[str, str], str] = {}  # (account uuid, organization uuid) -> the organization's name
     for root in config_dirs(home, env, extra):
         state = claude_json_path(root, home)
         account = account_from_claude_json(state)
