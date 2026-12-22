@@ -27,6 +27,8 @@ from tether.adapters.sdk.jsonl import read_jsonl
 @dataclass(frozen=True)
 class Forked:
     content: bytes
+    words: list[str]
+    """Every text that was taken out, longest first."""
     removed_messages: int
     trimmed_outputs: int
     tokens_before: int
@@ -92,6 +94,36 @@ def _twins(records: dict[int, dict[str, Any]], dropped: set[int]) -> set[int]:
     return found
 
 
+_MESSAGE_ITEMS = {"AgentMessage", "Reasoning", "UserMessage"}
+_OUTPUT_KEYS = ("aggregated_output", "formatted_output", "output", "stderr", "stdout")
+
+
+def _tool_events(records: dict[int, dict[str, Any]], calls: set[str]) -> set[int]:
+    """The events that show what these tool calls ran and printed. An event has an id of its own, so it is known by its
+    place: Codex writes it after the call and before the call's output (or the next item, when it has no output)."""
+    found: set[int] = set()
+    numbers = sorted(records)
+    for start in (n for n in numbers if _call_id(records[n]) in calls and not _is_output(records[n])):
+        call, inside = _call_id(records[start]), []
+        ends = {n for n in numbers if n > start and _is_output(records[n]) and _call_id(records[n]) == call}
+        for number in (n for n in numbers if n > start):
+            data = records[number]
+            if number in ends or (not ends and data.get("type") == "response_item"):
+                break
+            payload = data.get("payload")
+            item = payload.get("item") if data.get("type") == "event_msg" and isinstance(payload, dict) else None
+            if isinstance(item, dict) and item.get("type") not in _MESSAGE_ITEMS:
+                inside.append(number)
+        found |= set(inside)
+    return found
+
+
+def _without_output(data: dict[str, Any]) -> dict[str, Any]:
+    item = data["payload"]["item"]
+    cut = {k: PLACEHOLDER for k in _OUTPUT_KEYS if item.get(k)}
+    return {**data, "payload": {**data["payload"], "item": {**item, **cut}}}
+
+
 def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> Forked:
     lines: dict[str, list[int]] = {}
     read_rollout(path, "", None, lines)
@@ -106,7 +138,8 @@ def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> F
     dropped |= {n for n, d in records.items() if _call_id(d) in calls}
     removed = {m for m, numbers in lines.items() if set(numbers) & dropped}
 
-    twins = _twins(records, dropped)
+    twins = _twins(records, dropped) | _tool_events(records, calls)
+    shortened = _tool_events(records, trim)
     gone = longest_first({w for n in dropped for w in words_of(records[n].get("payload"))})
     long = [w for w in gone if len(w) >= COPY_LENGTH]
     cut = longest_first(
@@ -131,6 +164,8 @@ def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> F
                     continue
             elif gone:
                 data = erase(data, gone)
+            if number in shortened:
+                data = _without_output(data)
             if cut:
                 data = erase(data, cut)
         after += size
@@ -144,7 +179,14 @@ def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> F
             trimmed += 1
         out.append(data)
     text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in out)
-    return Forked(text.encode(), len(removed), trimmed, estimate_tokens(before), estimate_tokens(after))
+    return Forked(
+        text.encode(),
+        longest_first({*gone, *cut}),
+        len(removed),
+        trimmed,
+        estimate_tokens(before),
+        estimate_tokens(after),
+    )
 
 
 def edit_text(path: Path, message: str, text: str, block: int) -> tuple[bytes, str]:

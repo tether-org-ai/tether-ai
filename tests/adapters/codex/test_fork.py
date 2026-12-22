@@ -179,3 +179,34 @@ def test_a_trimmed_output_is_erased_from_its_event_and_the_event_stays(rollout: 
 
     assert BIG.encode() not in forked.content
     assert rows(forked.content)[-1]["payload"]["item"]["id"] == "x"
+
+
+@pytest.mark.parametrize("prune", [{"remove"}, {"trim"}])
+def test_a_command_event_is_known_by_its_place_and_not_by_its_words(tmp_path: Path, prune: set[str]) -> None:
+    """Codex 0.179 gives the event an id of its own, and prints the output differently in it than in the item."""
+
+    def ran(ident: str, printed: str) -> dict[str, Any]:
+        item_ = {"type": "CommandExecution", "id": ident, "command": ["cat", ident], "aggregated_output": printed}
+        return _event("item_completed", item=item_)
+
+    path = tmp_path / f"rollout-2026-12-01T10-00-00-{OLD}.jsonl"
+    lines = [
+        line("session_meta", {"id": OLD, "timestamp": "2026-12-01T10:00:00.000Z", "cwd": "/w"}),
+        message("user", "go", "m1"),
+        item({"type": "custom_tool_call", "name": "exec", "call_id": "c1", "input": "cat pin"}),
+        ran("exec-1", "7391"),
+        item({"type": "custom_tool_call_output", "call_id": "c1", "output": "Script completed. Output: 7391"}),
+        message("assistant", "Next.", "m2"),
+        item({"type": "custom_tool_call", "name": "exec", "call_id": "c2", "input": "cat other"}),
+        ran("exec-2", "kept"),
+        item({"type": "custom_tool_call_output", "call_id": "c2", "output": "Script completed. Output: kept"}),
+    ]
+    path.write_text("".join(json.dumps(r) + "\n" for r in lines))
+    tool = next(m.id for m in read_rollout(path, "k", None).messages if m.role == "tool")
+
+    forked = fork_rollout(path, NEW, {tool} if prune == {"remove"} else set(), {"c1"} if prune == {"trim"} else set())
+
+    assert b"7391" not in forked.content
+    shown = {r["payload"]["item"]["id"]: r["payload"]["item"] for r in rows(forked.content) if r["type"] == "event_msg"}
+    assert shown["exec-2"]["aggregated_output"] == "kept"
+    assert ("exec-1" in shown) == (prune == {"trim"})

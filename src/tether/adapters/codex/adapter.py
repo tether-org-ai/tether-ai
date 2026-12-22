@@ -445,6 +445,7 @@ class Adapter:
             trimmed_outputs=forked.trimmed_outputs,
             tokens_before=forked.tokens_before,
             tokens_after=forked.tokens_after,
+            words=forked.words,
             notes=[
                 "It is added to Codex's own list. If Codex is open, restart it to see it, or run "
                 f"`codex resume {new_id}`."

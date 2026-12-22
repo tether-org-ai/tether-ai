@@ -221,23 +221,57 @@ def _redact(value: Any, hidden: list[str]) -> Any:
     return value
 
 
+_IDENTITY_KEYS = frozenset(
+    {
+        "account",
+        "accountUuid",
+        "creator_account_id",
+        "creator_user_id",
+        "displayName",
+        "emailAddress",
+        "organizationName",
+        "organizationUuid",
+        "ownerAccountUuid",
+        "ownerOrganizationUuid",
+        "owner_account_id",
+        "userEmail",
+    }
+)
+"""Where Claude Code and Codex note, in their own records, whose account a session ran in."""
+
+
 def _emails(value: Any) -> set[str]:
     """The e-mail addresses an agent's own records give as the user's."""
     if isinstance(value, dict):
-        own = value.get("userEmail")
-        return {e for v in value.values() for e in _emails(v)} | ({own} if isinstance(own, str) and own else set())
+        own = {v for k, v in value.items() if k in _IDENTITY_KEYS and isinstance(v, str) and "@" in v and " " not in v}
+        return own | {e for v in value.values() for e in _emails(v)}
     if isinstance(value, list):
         return {e for v in value for e in _emails(v)}
     return set()
 
 
+def _unnamed(value: Any) -> Any:
+    """`value` without the fields that say whose account it is. Older versions of the agents write none, so a session
+    without them opens as those do."""
+    if isinstance(value, dict):
+        return {k: _unnamed(v) for k, v in value.items() if not (k in _IDENTITY_KEYS and isinstance(v, str))}
+    if isinstance(value, list):
+        return [_unnamed(v) for v in value]
+    return value
+
+
 def _without_account(document: dict[str, Any]) -> dict[str, Any]:
-    """The session without whose account it ran in: the package says who shares it, and nothing else. The address is
-    hidden in the agent's own records, which nobody sees when sharing; what was said in the conversation is kept."""
-    account = document.get("account") or {}
-    emails = _emails(document["passthrough"]) | ({account["email"]} if account.get("email") else set())
-    hidden = sorted(emails, key=len, reverse=True)
-    return {**document, "account": None, "passthrough": _redact(document["passthrough"], hidden)}
+    """The session without whose account it ran in: the package says who shares it, and nothing else. The fields that
+    say so are left out of the agent's own records, and the address is hidden wherever else those repeat it, since
+    nobody sees them when sharing. What was said in the conversation is kept, and so are folder names: Claude Desktop
+    puts account ids in the names of its workspaces, and the session needs its folder."""
+    records = [*document["passthrough"], *(m["native"] for m in document["messages"] if m.get("native"))]
+    email = (document.get("account") or {}).get("email")
+    emails = sorted(_emails(records) | ({email} if email else set()), key=len, reverse=True)
+    for message in document["messages"]:
+        if message.get("native"):  # it holds what was said, where an address may have been typed on purpose
+            message["native"] = _unnamed(message["native"])
+    return {**document, "account": None, "passthrough": _redact(_unnamed(document["passthrough"]), emails)}
 
 
 def _counts(session: UIRSession) -> dict[str, int]:

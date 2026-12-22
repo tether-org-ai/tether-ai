@@ -26,6 +26,8 @@ COPIES = frozenset(
 @dataclass(frozen=True)
 class Forked:
     content: bytes
+    words: list[str]
+    """Every text that was taken out, longest first."""
     removed_messages: int
     trimmed_outputs: int
     tokens_before: int
@@ -150,6 +152,7 @@ def fork_transcript(path: Path, new_id: str, remove: set[str], trim: set[str], t
     text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in out)
     return Forked(
         content=text.encode(),
+        words=words,
         removed_messages=len(dropped_heads),
         trimmed_outputs=trimmed,
         tokens_before=estimate_tokens(before),

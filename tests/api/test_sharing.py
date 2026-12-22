@@ -221,3 +221,40 @@ def test_a_package_does_not_say_whose_account_the_session_ran_in() -> None:
     assert "me@example.test" not in document
     assert "other@example.test" not in document
     assert "boss@example.test" in document, "what was said in the conversation is kept"
+
+
+def test_a_package_has_no_account_ids_from_the_agents_own_records() -> None:
+    from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource
+    from tether.services.sharing import build_package
+
+    now = datetime(2026, 12, 20, tzinfo=UTC)
+    user, org = "user-skAAAAAAAAAAAAAAAAAA", "11111111-2222-4333-8444-555555555555"
+    meta = {"type": "session_meta", "payload": {"id": "n", "creator_user_id": user, "creator_account_id": org}}
+    said = {"type": "user", "accountUuid": org, "message": {"content": "mail me@example.test"}}
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="codex", native_id="n"),
+        created_at=now,
+        updated_at=now,
+        messages=[
+            UIRMessage(
+                id="1",
+                role="user",
+                blocks=[TextBlock(text="mail me@example.test")],
+                native=RawRecord(format="claude-jsonl", data=said),
+            )
+        ],
+        passthrough=[
+            RawRecord(format="codex-rollout", data=meta),
+            RawRecord(format="codex-rollout", data={"cwd": "/w/me", "owner": {"ownerOrganizationUuid": org}}),
+        ],
+    )
+
+    with zipfile.ZipFile(io.BytesIO(build_package(session, shared_by="Dana").content)) as archive:
+        document = json.loads(archive.read("session.uir.json"))
+
+    text = json.dumps(document)
+    assert user not in text
+    assert org not in text
+    assert document["passthrough"][0]["data"]["payload"] == {"id": "n"}
+    assert document["messages"][0]["native"]["data"] == {"type": "user", "message": {"content": "mail me@example.test"}}

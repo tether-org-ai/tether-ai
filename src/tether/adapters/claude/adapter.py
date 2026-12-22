@@ -242,6 +242,7 @@ class Adapter:
             trimmed_outputs=forked.trimmed_outputs,
             tokens_before=forked.tokens_before,
             tokens_after=forked.tokens_after,
+            words=forked.words,
             notes=["Sub-agent notes and saved tool outputs of the original are not copied."],
         )
 
