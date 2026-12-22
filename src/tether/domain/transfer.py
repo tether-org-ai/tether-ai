@@ -23,7 +23,7 @@ from tether.domain.uir import (
 from tether.domain.uir_rules import active_path
 
 RESULT_LIMIT = 8000
-"""A tool output longer than this is cut when it is carried as text, and the report says so."""
+"""A tool output longer than this is cut in its middle when it is carried as text, and the report says so."""
 
 _PASTED = re.compile(r"<pasted_content(?:\s[^>]*)?>(.*?)</pasted_content(?:\s[^>]*)?>", re.DOTALL)
 _ADDED = (
@@ -175,6 +175,13 @@ def _result_text(block: ToolResultBlock) -> str:
     return "\n".join(b.text for b in block.output if isinstance(b, TextBlock))
 
 
+def _shortened(body: str) -> str:
+    """The start and the end of a long output (a result is often in its last lines), and how much is missing."""
+    half = RESULT_LIMIT // 2
+    missing = len(body) - 2 * half
+    return f"{body[:half]}\n[{missing:,} characters cut by Tether.ai]\n{body[-half:]}"
+
+
 def turns_of(
     session: UIRSession, *, target: Literal["claude", "codex"], closing_note: str | None = None
 ) -> tuple[list[Turn], TransferReport]:
@@ -185,7 +192,7 @@ def turns_of(
     by the agent and not typed by the user."""
     hides = target == "codex"
     report = TransferReport(hidden=hides)
-    thinking = images = added = 0
+    thinking = images = added = long_outputs = 0
     items: list[tuple[Literal["user", "assistant"], Part, str | None]] = []
     runnable: set[str] = set()
     for message in active_path(session):
@@ -227,7 +234,10 @@ def turns_of(
                 if block.call_id in runnable:
                     items.append(("user", Result(block.call_id, body, block.is_error), stamp))
                 else:
-                    cut = body[:RESULT_LIMIT] + ("\n[cut]" if len(body) > RESULT_LIMIT else "")
+                    cut = body
+                    if len(body) > RESULT_LIMIT:
+                        cut = _shortened(body)
+                        long_outputs += 1
                     items.append(
                         ("assistant", Text(f"Output:\n{cut}" if cut else "It printed nothing.", hidden=True), stamp)
                     )
@@ -247,6 +257,14 @@ def turns_of(
     if thinking:
         report.dropped.append(
             Dropped(what="thinking blocks", count=thinking, note="the agent that wrote them locks them")
+        )
+    if long_outputs:
+        report.dropped.append(
+            Dropped(
+                what="the middle of long tool outputs",
+                count=long_outputs,
+                note=f"only the first and last {RESULT_LIMIT // 2:,} characters of each are carried",
+            )
         )
     if images:
         report.dropped.append(Dropped(what="images", count=images, note="pictures are not carried between agents"))

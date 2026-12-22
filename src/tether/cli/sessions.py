@@ -39,6 +39,7 @@ from tether.domain.uir_rules import active_path
 from tether.index import listing
 from tether.index.listing import PAGE_SIZE, BadCursor, SortKey
 from tether.index.query import Query
+from tether.infra.settings import HomeMap
 from tether.services import export
 from tether.services.reader import SessionUnreadable
 
@@ -68,7 +69,8 @@ def shown_when(summary: SessionSummary) -> str:
 def short_home(path: str | None) -> str:
     if not path:
         return ""
-    home = str(Path.home())
+    mapped = os.environ.get("TETHER_HOME_MAP")
+    home = str(HomeMap.parse(mapped).host if mapped else Path.home())  # in a container, paths are the host's
     return "~" + path[len(home) :] if path == home or path.startswith(home + os.sep) else path
 
 
@@ -232,7 +234,7 @@ def show_command(
     print_detail(detail)
     if session is not None:
         typer.echo("")
-        typer.echo(clean(export.to_markdown(session), 50_000_000, multiline=True))
+        typer.echo(clean(export.to_markdown(export.titled(session, detail.title)), 50_000_000, multiline=True))
 
 
 def print_detail(detail: SessionDetail) -> None:
@@ -282,13 +284,14 @@ def export_command(
             session = services.reader.read(item.meta)
         except SessionUnreadable as exc:
             fail(f"Cannot read this session: {exc}")
-    body = export.to_markdown(session) if format_ == "md" else export.to_uir_json(session)
+    named = export.titled(session, item.meta.title)
+    body = export.to_markdown(named) if format_ == "md" else export.to_uir_json(session)
     if output is None or str(output) == "-":
         # A terminal must not be driven by what a session contains; a pipe gets the bytes as they are.
         typer.echo(clean(body, 50_000_000, multiline=True) if sys.stdout.isatty() else body, nl=False)
         return
     extension = "md" if format_ == "md" else "uir.json"
-    target = output / export.file_name(session, full, extension) if output.is_dir() else output
+    target = output / export.file_name(named, full, extension) if output.is_dir() else output
     write_private(target, body, force=force)
     warn(f"Wrote {target}")
 

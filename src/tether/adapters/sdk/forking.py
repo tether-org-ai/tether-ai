@@ -1,11 +1,101 @@
 """What a fork (FR-SES-09, FR-SES-10) shares between agents: the placeholder left where an output was removed, a token
 estimate, and the draft an adapter returns. Adapters build the new file; the engine writes it."""
 
+import contextlib
+import json
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
+from typing import Any
 
 from tether.domain.operations import FileAction
 
 PLACEHOLDER = "[Output removed with Tether.ai to make this session smaller.]"
+
+
+ERASED = "[Removed with Tether.ai]"
+"""What stands where a record that is not a message repeated words the person removed."""
+
+COPY_LENGTH = 16
+"""Removed words this long are erased wherever they occur; shorter ones ("OK") only where they are the whole text."""
+
+_TEXT_KEYS = frozenset(
+    {
+        "aggregated_output",
+        "content",
+        "formatted_output",
+        "last_agent_message",
+        "message",
+        "output",
+        "prompt",
+        "rendered",
+        "stderr",
+        "stdout",
+        "text",
+    }
+)
+_FIXED_KEYS = frozenset(
+    {
+        "call_id",
+        "cwd",
+        "encrypted_content",
+        "gitBranch",
+        "id",
+        "name",
+        "parentUuid",
+        "phase",
+        "role",
+        "sessionId",
+        "signature",
+        "status",
+        "thread_id",
+        "timestamp",
+        "toolUseID",
+        "toolUseId",
+        "tool_use_id",
+        "type",
+        "uuid",
+    }
+)
+
+
+def words_of(value: Any) -> set[str]:
+    """Every text in a removed piece of a conversation. A tool's arguments kept as JSON in a string count too, since
+    another record may hold them decoded. A bare path does not: records name the files and folders they work on."""
+    if isinstance(value, str):
+        path = value.startswith(("/", "~")) and not any(c.isspace() for c in value)
+        found = {value} if value.strip() and not path else set()
+        if value[:1] in ("{", "["):
+            with contextlib.suppress(ValueError):
+                found |= words_of(json.loads(value))
+        return found
+    if isinstance(value, dict):
+        return {w for k, v in value.items() if k not in _FIXED_KEYS for w in words_of(v)}
+    if isinstance(value, list):
+        return {w for v in value for w in words_of(v)}
+    return set()
+
+
+def longest_first(words: Iterable[str]) -> list[str]:
+    return sorted(words, key=lambda w: (-len(w), w))
+
+
+def erase(value: Any, words: Collection[str], key: str = "") -> Any:
+    """`value` with every copy of the removed `words` (longest first) replaced. Ids and folders are never touched: they
+    may be words of a removed command, and the session needs them."""
+    if isinstance(value, str):
+        if key in _FIXED_KEYS:
+            return value
+        if key in _TEXT_KEYS and (value in words or (len(value) >= COPY_LENGTH and any(value in w for w in words))):
+            return ERASED
+        for word in words:
+            if len(word) >= COPY_LENGTH and word in value:
+                value = value.replace(word, ERASED)
+        return value
+    if isinstance(value, dict):
+        return {k: erase(v, words, k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [erase(v, words, key) for v in value]
+    return value
 
 
 def estimate_tokens(characters: int) -> int:

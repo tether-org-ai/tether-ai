@@ -571,3 +571,31 @@ def test_sending_a_session_again_lists_it_first_and_moves_the_codex_row_up(both:
     assert later_updated == later_recency > updated
     assert later_created == created
     assert _newest_first(api)["key"] == new
+
+
+def test_a_codex_fork_gets_the_row_codex_lists_it_from_with_the_hosts_path(both: Api) -> None:
+    api = both
+    database = api.home / ".codex" / "state_5.sqlite"
+    with closing(sqlite3.connect(database)) as conn:
+        conn.execute("DROP TABLE IF EXISTS threads")
+        conn.execute(f"CREATE TABLE threads ({THREADS_COLUMNS})")
+        conn.commit()
+    api.services.settings.home_map = HomeMap(host=Path("/home/me"), container=api.home)
+    key = key_of(api, CODEX_SESSION)
+
+    plan = api.client.post("/api/plans/fork", json={"session": key, "title": "My fork"})
+    assert plan.status_code == 200, plan.text
+    result = wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))
+    assert result["status"] == "done", result
+
+    def rows() -> list[Any]:
+        with closing(sqlite3.connect(database)) as conn:
+            return conn.execute("SELECT id, name, rollout_path, archived FROM threads").fetchall()
+
+    ((native, name, rollout, archived),) = rows()
+    assert (name, archived) == ("My fork", 0)
+    assert rollout.startswith("/home/me/.codex/sessions/")
+    assert rollout.endswith(f"{native}.jsonl")
+    undo = api.client.post(f"/api/operations/{result['result']['operation_id']}/undo", json={})
+    assert wait(api, undo)["status"] == "done"
+    assert rows() == []

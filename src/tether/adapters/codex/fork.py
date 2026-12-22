@@ -2,7 +2,8 @@
 (FR-SES-09, FR-SES-10). The original is only read.
 
 Messages are the ones `rollout.read_rollout` builds, so what the viewer shows as one message is one unit here. A tool
-call and its output share a `call_id` and go together. Every other line (events, turn context, token counts) stays.
+call and its output share a `call_id` and go together. Every other line (events, turn context, token counts) stays, but
+without the words that were removed: Codex writes most of a conversation twice, as items and as events.
 """
 
 import json
@@ -11,7 +12,15 @@ from pathlib import Path
 from typing import Any
 
 from tether.adapters.codex.rollout import read_rollout
-from tether.adapters.sdk.forking import PLACEHOLDER, UnknownSelection, estimate_tokens
+from tether.adapters.sdk.forking import (
+    COPY_LENGTH,
+    PLACEHOLDER,
+    UnknownSelection,
+    erase,
+    estimate_tokens,
+    longest_first,
+    words_of,
+)
 from tether.adapters.sdk.jsonl import read_jsonl
 
 
@@ -46,6 +55,43 @@ def _size(data: dict[str, Any]) -> int:
     return len(json.dumps({k: v for k, v in payload.items() if k != "type"}, ensure_ascii=False))
 
 
+_SHOWN_EVENTS = {"agent_message", "item_completed", "user_message"}
+"""Events that show one message or one tool call. They go when what they show is removed."""
+
+
+def _event_kind(data: dict[str, Any]) -> str | None:
+    payload = data.get("payload")
+    kind = payload.get("type") if data.get("type") == "event_msg" and isinstance(payload, dict) else None
+    return kind if kind in _SHOWN_EVENTS else None
+
+
+def _twins(records: dict[int, dict[str, Any]], dropped: set[int]) -> set[int]:
+    """The events that repeat a removed item: those that name it, or else, of those with exactly its words, the nearest
+    of each kind. By place and not only by words, since a session may hold many messages that say "OK"."""
+    events: dict[str, list[tuple[int, set[str], object]]] = {}
+    for number, data in records.items():
+        if kind := _event_kind(data):
+            item = data["payload"].get("item")
+            named = item.get("id") if isinstance(item, dict) else None
+            events.setdefault(kind, []).append((number, words_of(data["payload"]), named))
+    found: set[int] = set()
+    for number in sorted(dropped):
+        payload = records[number].get("payload")
+        if not isinstance(payload, dict):
+            continue
+        ids = {i for i in (payload.get("id"), payload.get("call_id")) if i}
+        content = payload.get("content")
+        blocks = content if isinstance(content, list) else []
+        said = {str(b["text"]) for b in blocks if isinstance(b, dict) and b.get("text")}
+        for shown in events.values():
+            same = [n for n, _, named in shown if named in ids] or [
+                n for n, words, _ in shown if n not in found and said & words
+            ]
+            if same:
+                found.add(min(same, key=lambda n: abs(n - number)))
+    return found
+
+
 def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> Forked:
     lines: dict[str, list[int]] = {}
     read_rollout(path, "", None, lines)
@@ -60,13 +106,33 @@ def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> F
     dropped |= {n for n, d in records.items() if _call_id(d) in calls}
     removed = {m for m, numbers in lines.items() if set(numbers) & dropped}
 
+    twins = _twins(records, dropped)
+    gone = longest_first({w for n in dropped for w in words_of(records[n].get("payload"))})
+    long = [w for w in gone if len(w) >= COPY_LENGTH]
+    cut = longest_first(
+        {
+            w
+            for d in records.values()
+            if _is_output(d) and _call_id(d) in trim
+            for w in words_of(d["payload"].get("output"))
+        }
+    )
+
     out: list[dict[str, Any]] = []
     trimmed = before = after = 0
     for number, data in records.items():
         size = _size(data)
         before += size
-        if number in dropped:
+        if number in dropped or number in twins:
             continue
+        if data.get("type") not in {"response_item", "session_meta"}:
+            if _event_kind(data):  # `_twins` has found the short ones by their place: an "OK" elsewhere is kept
+                if long and erase(data, long) != data:
+                    continue
+            elif gone:
+                data = erase(data, gone)
+            if cut:
+                data = erase(data, cut)
         after += size
         data = dict(data)
         payload = data.get("payload")

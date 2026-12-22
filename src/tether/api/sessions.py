@@ -295,9 +295,10 @@ def export_session(key: str, conn: IndexDep, services: ServicesDep, format: Lite
         session = services.reader.read(item.meta)
     except SessionUnreadable as exc:
         raise ApiError("SESSION_UNREADABLE", str(exc)) from None
+    named = export.titled(session, item.meta.title)
     if format == "md":
-        body, media, extension = export.to_markdown(session), "text/markdown; charset=utf-8", "md"
+        body, media, extension = export.to_markdown(named), "text/markdown; charset=utf-8", "md"
     else:
         body, media, extension = export.to_uir_json(session), "application/json", "uir.json"
-    name = export.file_name(session, key, extension)
+    name = export.file_name(named, key, extension)
     return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})

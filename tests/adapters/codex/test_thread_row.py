@@ -178,3 +178,17 @@ def test_an_update_moves_the_row_to_the_top_of_what_codex_lists_by_recency(tmp_p
     with closing(sqlite3.connect(db)) as conn:
         got = conn.execute("SELECT updated_at_ms, recency_at, recency_at_ms FROM threads").fetchone()
     assert got == (second["updated_at_ms"], second["recency_at"], second["recency_at_ms"])
+
+
+def test_the_row_of_a_paginated_rollout_has_its_prompt_and_its_history_mode() -> None:
+    """Codex 0.179 writes the prompt as a completed item; without a preview in the row, Codex does not list it."""
+    said = {"type": "UserMessage", "id": "i", "content": [{"type": "text", "text": "hello there"}]}
+    lines: list[dict[str, Any]] = [
+        {"type": "session_meta", "payload": {"id": "n", "cwd": "/w", "source": "exec", "history_mode": "paginated"}},
+        {"type": "event_msg", "payload": {"type": "item_completed", "item": {"type": "AgentMessage", "content": []}}},
+        {"type": "event_msg", "payload": {"type": "item_completed", "item": said}},
+    ]
+
+    row = importer.thread_row("".join(json.dumps(line) + "\n" for line in lines).encode(), Path("/x/rollout-n.jsonl"))
+
+    assert (row["title"], row["preview"], row["history_mode"]) == ("hello there", "hello there", "paginated")

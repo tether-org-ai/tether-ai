@@ -28,11 +28,14 @@ class FileStamp(Model):
     mtime_ns: int
 
 
-def fingerprint(stamps: Iterable[FileStamp]) -> str:
-    """Order-independent hash of every source's (path, size, mtime): equal means nothing changed."""
+def fingerprint(stamps: Iterable[FileStamp], name: str | None = None) -> str:
+    """Order-independent hash of every source's (path, size, mtime), and of the session's name when that is kept outside
+    its sources: equal means nothing changed."""
     digest = hashlib.sha256()
     for stamp in sorted(stamps, key=lambda s: str(s.path)):
         digest.update(f"{stamp.path}\0{stamp.size}\0{stamp.mtime_ns}\n".encode())
+    if name:
+        digest.update(f"name\0{name}\n".encode())
     return digest.hexdigest()
 
 

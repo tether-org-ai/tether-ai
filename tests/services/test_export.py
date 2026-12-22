@@ -89,3 +89,10 @@ def test_file_names_are_safe_ascii() -> None:
         export.file_name(sample().model_copy(update={"title": None}), "123456789", "uir.json")
         == "session-123456.uir.json"
     )
+
+
+def test_a_session_without_a_name_is_exported_under_the_title_the_list_shows() -> None:
+    unnamed = sample().model_copy(update={"title": None})
+    assert export.to_markdown(export.titled(unnamed, "First prompt")).startswith("# First prompt\n")
+    assert export.titled(sample(), "First prompt").title == "Fix the <login> bug"
+    assert export.titled(unnamed, None).title is None
