@@ -55,7 +55,7 @@ def _preview(action: FileAction, retention_days: int) -> PreviewItem:
         return PreviewItem(
             path=action.path,
             change="delete",
-            summary=f"Moved to the trash, kept for {retention_days} days. Restore it from History.",
+            summary=f"Moved to the trash, kept for {retention_days} days. `tether undo` brings it back.",
         )
     if action.kind == "sqlite":
         return PreviewItem(path=action.path, change="change", summary="Remove this session's row from the agent's list")

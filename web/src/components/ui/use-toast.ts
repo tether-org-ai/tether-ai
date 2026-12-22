@@ -2,7 +2,7 @@ import { createContext, useContext } from "react";
 
 export type Tone = "info" | "error";
 
-/** A button on a toast, such as "Undo". The toast stays longer, so there is time to press it. */
+/** A button on a toast, such as "Undo". It goes with the toast, after 5 seconds. */
 export interface ToastAction {
   label: string;
   onClick: () => void;

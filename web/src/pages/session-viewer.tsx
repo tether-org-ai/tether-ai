@@ -328,6 +328,8 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
           {messages.total === 0 && <p className="text-quiet">This session has no messages.</p>}
           {messages.total !== undefined && messages.total > 0 && (
             <Timeline
+              key={sessionKey}
+              startAtEnd={messageId === undefined}
               total={messages.total}
               at={messages.at}
               want={messages.want}

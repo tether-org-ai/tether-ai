@@ -24,16 +24,6 @@ export async function startApply(planId: string): Promise<string> {
   return unwrap(await api.POST("/api/plans/{plan_id}/apply", { params: { path: { plan_id: planId } } })).job_id;
 }
 
-/** Start undoing a change; `force` goes ahead although files changed since. Answers with the job. */
-export async function startUndo(operationId: string, force: boolean): Promise<string> {
-  return unwrap(
-    await api.POST("/api/operations/{operation_id}/undo", {
-      params: { path: { operation_id: operationId } },
-      body: { force },
-    }),
-  ).job_id;
-}
-
 /** Wait for a write job. A failure comes back as the `ApiError` its code describes (VERIFY_FAILED, ...). */
 export async function finishJob(jobId: string, intervalMs = 250): Promise<{ operationId: string }> {
   for (;;) {
@@ -52,9 +42,15 @@ export async function finishJob(jobId: string, intervalMs = 250): Promise<{ oper
   }
 }
 
-/** Undo a change and wait for it, for a button that has no dialog of its own (the toast's "Undo"). */
+/** Undo a change that was just made, and wait for it: the toast's "Undo", the only one in the app. */
 export async function undoNow(operationId: string): Promise<void> {
-  await finishJob(await startUndo(operationId, false));
+  const { job_id } = unwrap(
+    await api.POST("/api/operations/{operation_id}/undo", {
+      params: { path: { operation_id: operationId } },
+      body: { force: false },
+    }),
+  );
+  await finishJob(job_id);
 }
 
 /** How a change ended, in words. */

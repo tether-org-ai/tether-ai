@@ -539,7 +539,7 @@ At start-up, before the API opens, the engine finds every operation still `apply
 ### 8.7 Undo, trash and retention
 
 - **Undo** builds a new plan from the snapshot: for each entry, put back the "before" state. Its guards expect each file's current hash to equal `sha256_after`. If a file has changed since, the user sees which file and may force the undo. The new operation records `undo_of` (FR-SAFE-06).
-- **Trash** is the list of `delete` operations whose snapshots still exist. "Restore" is undo.
+- **Trash** is the list of `delete` operations whose snapshots still exist. The web app lists them but offers no restore; `tether undo` does it.
 - **Retention.** A daily job, also run by `tether gc`, deletes snapshots older than `retention_days`, then the oldest ones until the total is under `retention_gb`. It never deletes the snapshot of an operation that is `applying` or `failed` (FR-SAFE-08).
 
 ### 8.8 Fault injection
@@ -932,7 +932,7 @@ The web app is a React single-page app built with Vite and TypeScript. It holds 
 | `/skills`, `/skills/$name` | Skills            | Matrix of skills by profiles (Installed, Differs, Not installed; a dashed Add pill); the picked skill opens in a panel beside it with its files and `SKILL.md`   |
 | `/mcp`, `/mcp/$name`       | MCP servers       | Matrix (Set up, Different settings, Not set up); the picked server opens in a panel beside it with Form and JSON tabs and masked secrets with Reveal             |
 | `/accounts`                | Accounts          | Profiles grouped by agent, one row each: the account's name (or Account1...), its e-mail and organization, folder, session count, "Changes allowed" or "Read only for now"               |
-| `/history`                 | History and trash | Tabs All changes and Deleted items; a table of operations (When, Change, Where, Result) with Undo and Restore (release 2; release 1 shows the empty table)       |
+| `/history`                 | History and trash | Tabs All changes and Deleted items; a read-only table of operations (When, Change, Where, Result), with no undo or restore       |
 | `/settings`                | Settings          | Profiles and paths, retention, handoff provider, theme; **Account** tab: username, password change, active sessions, sign out everywhere                         |
 | `/setup`                   | Create admin      | Shown only while no admin exists: setup code (pre-filled from the URL), username, password twice, strength meter                                                 |
 | `/login`                   | Sign in           | Username and password; shows the wait time after too many failures                                                                                               |
@@ -953,7 +953,7 @@ The app shell has a dark left navigation rail and an alert area for adapter warn
 1. An action calls `POST /api/plans/{kind}`.
 2. `PlanPreviewDialog` shows the title, each file action with its diff (CodeMirror merge view) and one section, "Points to consider": the plan's `cautions` first (a live agent that may write over the change, a change that is blocked), then its `warnings`, as one neutral list. More than a few plain points are folded into a `<details>`; cautions never are. Destructive actions need a typed confirmation when they touch more than 10 files.
 3. "Apply" calls `/apply`, then follows the job over SSE with a progress bar.
-4. On success, a toast offers "Undo" for 30 seconds; undo stays available from History while the snapshot exists.
+4. On success, a toast offers "Undo" for 5 seconds. After that the app offers no undo: History only shows the journal. The snapshot is still kept (section 8.7), so `tether undo` works from the CLI.
 5. On a `409`, the dialog explains the cause (agent running, file changed) and offers "Rebuild plan".
 
 ### 13.5 Data flow and live updates
