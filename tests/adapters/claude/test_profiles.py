@@ -177,7 +177,7 @@ def test_a_desktop_account_the_cli_only_knows_of_still_gets_its_email_and_organi
     other_org = profiles[f"{ACCOUNT_B}/{ORG_A}"].account
     assert other_org is not None
     assert other_org.email == "b@example.test"
-    assert other_org.org_name == "Ann's Org"  # an organization the account is in, named by the CLI's own login
+    assert other_org.org_name is None  # B is not known to be in Ann's organization, so it is not named after it
 
 
 def test_what_is_copied_from_the_state_file_never_includes_a_token(isolated_home: Path) -> None:
@@ -186,3 +186,14 @@ def test_what_is_copied_from_the_state_file_never_includes_a_token(isolated_home
     profiles = Adapter(home=isolated_home, env={}, platform="linux").detect()
 
     assert "sk-ant-never-copied" not in "".join(p.model_dump_json() for p in profiles)
+
+
+def test_an_organization_is_never_named_after_another_accounts_login(isolated_home: Path) -> None:
+    """Claude Desktop may create account B's folder inside A's organization after a login switch."""
+    _home_with_two_desktop_accounts(isolated_home)
+
+    profiles = {p.id.split("/", 1)[-1]: p for p in Adapter(home=isolated_home, env={}, platform="linux").detect()}
+
+    foreign = profiles[f"{ACCOUNT_B}/{ORG_A}"].account
+    assert foreign is not None
+    assert (foreign.email, foreign.org_name) == ("b@example.test", None)

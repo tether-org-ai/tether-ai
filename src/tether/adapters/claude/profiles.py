@@ -137,19 +137,19 @@ def find_profiles(
     profiles: list[Profile] = []
     known: dict[str, AccountInfo] = {}  # account uuid -> account, so a Desktop account can borrow the CLI's email
     emails: dict[str, str] = {}  # the CLI's list of every account it has met: account uuid -> e-mail
-    org_names: dict[str, str] = {}  # and of every organization: organization uuid -> name
+    org_names: dict[tuple[str, str], str] = {}  # (account uuid, organization uuid) -> the organization's name
     for root in config_dirs(home, env, extra):
         state = claude_json_path(root, home)
         account = account_from_claude_json(state)
         if account and account.account_uuid:
             known.setdefault(account.account_uuid, account)
-        if account and account.org_uuid and account.org_name:
-            org_names.setdefault(account.org_uuid, account.org_name)
+        if account and account.account_uuid and account.org_uuid and account.org_name:
+            org_names.setdefault((account.account_uuid, account.org_uuid), account.org_name)
         for account_uuid, (email, orgs) in known_accounts_from_claude_json(state).items():
             if email:
                 emails.setdefault(account_uuid, email)
             for org_uuid, name in orgs.items():
-                org_names.setdefault(org_uuid, name)
+                org_names.setdefault((account_uuid, org_uuid), name)
         profiles.append(
             Profile(
                 id=f"{AGENT}:{short_path(root, home)}",
@@ -172,7 +172,7 @@ def find_profiles(
                     org_uuid=org_uuid,
                     email=(match.email if match else None) or emails.get(account_uuid),
                     display_name=match.display_name if match else None,
-                    org_name=org_names.get(org_uuid),
+                    org_name=org_names.get((account_uuid, org_uuid)),  # never another account's organization
                 ),
             )
         )

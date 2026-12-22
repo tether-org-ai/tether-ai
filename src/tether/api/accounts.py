@@ -45,7 +45,8 @@ def accounts_of(
     conn: Any, only: str | None = None, shown: Callable[[str], str] = str, writes_on: bool = True
 ) -> list[AccountOut]:
     """Every profile (or only one), with `shown` turning a folder into the path the user should see. A profile is
-    writable when its agent can make changes and the app lets it (`writes_on`)."""
+    writable when its agent can make changes and the app lets it (`writes_on`). In the full list a Desktop account
+    folder with no session is left out until it has one (Claude Desktop creates such folders on a login switch)."""
     rows = conn.execute(
         "SELECT p.*, (SELECT count(*) FROM sessions s WHERE s.hidden = 0 AND (s.profile_id = p.id "
         "OR EXISTS (SELECT 1 FROM json_each(s.listed_in) j WHERE j.value = p.id))) AS sessions "
@@ -70,6 +71,7 @@ def accounts_of(
             sessions=r["sessions"],
         )
         for r in rows
+        if only is not None or r["kind"] != "desktop-account" or r["sessions"] > 0
     ]
 
 
