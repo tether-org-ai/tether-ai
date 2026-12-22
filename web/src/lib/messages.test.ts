@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { outputText, roleLabel, summariseToolInput, type Message } from "./messages";
+import { outputText, roleLabel, summariseToolInput, type Message, splitAdded } from "./messages";
 
 describe("summariseToolInput", () => {
   it("prefers the field that says what the call does", () => {
@@ -53,5 +53,19 @@ describe("roleLabel", () => {
     expect(roleLabel({ ...base, role: "assistant" })).toBe("Assistant");
     expect(roleLabel({ ...base, role: "system" })).toBe("System");
     expect(roleLabel({ ...base, role: "tool" })).toBe("Tool");
+  });
+});
+
+describe("splitAdded", () => {
+  it("unwraps pasted text and reads a slash command as typed", () => {
+    expect(splitAdded('<pasted_content id="a1">log line</pasted_content id="a1">')).toEqual({
+      words: "log line",
+      added: [],
+    });
+    expect(
+      splitAdded(
+        "<command-message>ship</command-message>\n<command-name>/ship</command-name>\n<command-args>now</command-args>",
+      ).words,
+    ).toBe("/ship now");
   });
 });

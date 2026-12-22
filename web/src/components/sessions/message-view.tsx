@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
 import { formatClock, formatCount, formatMoment } from "../../lib/format";
-import { outputText, roleLabel, summariseToolInput, type Block, type Message } from "../../lib/messages";
+import { outputText, roleLabel, splitAdded, summariseToolInput, type Block, type Message } from "../../lib/messages";
 import { Markdown } from "./markdown";
 
 /**
@@ -101,6 +101,34 @@ export function BlockView({ block }: { block: Block }) {
   }
 }
 
+/** A text block of the user's turn: their own words, and what the agent added around them folded away. */
+function UserText({ text }: { text: string }) {
+  const { words, added } = splitAdded(text);
+  return (
+    <>
+      {added.length > 0 && (
+        <Collapsible summary={<span className="text-quiet">Added by the app, not typed by you</span>}>
+          {() => <Pre>{added.join("\n\n")}</Pre>}
+        </Collapsible>
+      )}
+      {words !== "" && <Markdown>{words}</Markdown>}
+    </>
+  );
+}
+
+/** A user turn in which the person typed nothing: every block is one the agent added. */
+function onlyAdded(message: Message): boolean {
+  return (
+    message.role === "user" &&
+    message.blocks.length > 0 &&
+    message.blocks.every((block) => {
+      if (block.type !== "text") return false;
+      const { words, added } = splitAdded(block.text);
+      return words === "" && added.length > 0;
+    })
+  );
+}
+
 /** What the person has picked to leave out of a fork (FR-SES-09, FR-SES-10): whole messages, and tool outputs. */
 export interface PruneChoice {
   removed: ReadonlySet<string>;
@@ -132,7 +160,11 @@ export function MessageView({
   /** While choosing what to leave out of a fork: a box on the message, and one on each tool output. */
   prune?: PruneChoice | undefined;
 }) {
-  const label = message.role === "assistant" && speaker !== undefined ? speaker : roleLabel(message);
+  const injected = onlyAdded(message);
+  const mine = message.role === "user" && !injected;
+  // Neither you nor the agent wrote these: tool results, system notes and what the app put in your turn.
+  const aside = injected || message.role === "tool" || message.role === "system";
+  const label = injected ? "App" : message.role === "assistant" && speaker !== undefined ? speaker : roleLabel(message);
   const clock = message.timestamp === null ? "" : formatClock(message.timestamp);
   return (
     <article
@@ -140,7 +172,10 @@ export function MessageView({
       data-message-id={message.id}
       data-highlighted={highlighted || undefined}
       className={cn(
-        "flex flex-col gap-2.5 rounded-panel border border-line bg-surface p-4",
+        "flex flex-col gap-2.5 rounded-panel border",
+        mine && "border-mine-line bg-mine p-4",
+        aside && "border-dashed px-4 py-3",
+        !mine && !aside && "border-line bg-surface p-4",
         highlighted && "ring-2 ring-focus",
         prune?.removed.has(message.id) && "opacity-50",
       )}
@@ -158,7 +193,7 @@ export function MessageView({
             Remove
           </label>
         )}
-        <span>
+        <span className={cn(mine && "font-medium text-mine-ink")}>
           <span>{label}</span>
           {message.timestamp && clock !== "" && (
             <>
@@ -204,7 +239,11 @@ export function MessageView({
       </header>
       {message.blocks.map((block, index) => (
         <div key={index} className="flex flex-col gap-1.5">
-          <BlockView block={block} />
+          {message.role === "user" && block.type === "text" ? (
+            <UserText text={block.text} />
+          ) : (
+            <BlockView block={block} />
+          )}
           {prune !== undefined && block.type === "tool_result" && !prune.removed.has(message.id) && (
             <label className="flex items-center gap-1 text-label text-ink">
               <input
