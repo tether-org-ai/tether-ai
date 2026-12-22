@@ -1,5 +1,5 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 
 import type { Message, Slot } from "../../lib/messages";
 import { describeError } from "../../lib/problem";
@@ -20,6 +20,8 @@ interface TimelineProps {
   highlightId?: string | undefined;
   /** An index to scroll to once, when the timeline opens (a deep link). */
   scrollTo?: number | undefined;
+  /** Open at the latest message instead of the first. */
+  startAtEnd?: boolean | undefined;
   /** Copy the address of a message (the "link to this message" button). */
   onCopyLink?: ((messageId: string) => void) | undefined;
   onEdit?: ((message: Message) => void) | undefined;
@@ -38,6 +40,7 @@ export function Timeline({
   speaker,
   highlightId,
   scrollTo,
+  startAtEnd = false,
   onCopyLink,
   onEdit,
   prune,
@@ -62,6 +65,17 @@ export function Timeline({
     want(last);
   }, [first, last, want]);
 
+  // Keep the latest message in view while pages arrive and rows are measured, and as a session in use grows. The
+  // first time the reader touches the list, it is theirs: nothing moves it after that.
+  const following = useRef(startAtEnd);
+  useLayoutEffect(() => {
+    const list = scroller.current;
+    if (following.current && list !== null) list.scrollTop = list.scrollHeight;
+  });
+  const takeOver = () => {
+    following.current = false;
+  };
+
   // Scroll to a deep link's message once, and again if the link changes to another message.
   const scrolledTo = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -73,6 +87,10 @@ export function Timeline({
   return (
     <div
       ref={scroller}
+      onWheel={takeOver}
+      onTouchStart={takeOver}
+      onPointerDown={takeOver}
+      onKeyDown={takeOver}
       aria-label="Messages"
       role="feed"
       aria-busy={items.length === 0}

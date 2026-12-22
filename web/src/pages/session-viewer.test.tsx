@@ -509,6 +509,34 @@ describe("the session viewer", () => {
     expect(state.messageCalls.map((p) => p.get("offset"))).toContain("200");
   });
 
+  it("opens at the latest messages, and leaves the list alone once the reader scrolls", async () => {
+    // jsdom's scrollHeight is 0: make it the list's height, so there is somewhere to scroll to.
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
+      const inner = this.firstElementChild;
+      return inner instanceof HTMLElement ? Number.parseFloat(inner.style.height) || 0 : 0;
+    });
+    server({
+      "/api/sessions/abc123": () => json({ ...DETAIL, message_count: 1000 }),
+      "/api/sessions/abc123/messages": (request) =>
+        page(Number(new URL(request.url).searchParams.get("offset")), 200, 1000),
+    });
+    renderApp("/sessions/abc123");
+    const feed = await screen.findByRole("feed", { name: "Messages" });
+    act(() => {
+      fireEvent.scroll(feed);
+    });
+    expect(await screen.findByText("Message number 999")).toBeInTheDocument();
+    expect(screen.queryByText("Message number 0")).not.toBeInTheDocument();
+
+    fireEvent.wheel(feed);
+    act(() => {
+      feed.scrollTop = 0;
+      fireEvent.scroll(feed);
+    });
+    expect(await screen.findByText("Message number 0")).toBeInTheDocument();
+    expect(feed.scrollTop).toBe(0);
+  });
+
   it("shows a failed page with a way to try again", async () => {
     let fail = true;
     server({
