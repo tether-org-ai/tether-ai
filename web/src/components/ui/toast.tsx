@@ -11,8 +11,8 @@ interface ToastItem {
 }
 
 const LIFETIME_MS = 6_000;
-/** A toast with a button stays 30 seconds: the time the undo offer lasts (SDD 13.4). */
-const ACTION_LIFETIME_MS = 30_000;
+/** A toast with a button stays 5 seconds: the only time a change can be undone in the app (SDD 13.4). */
+const ACTION_LIFETIME_MS = 5_000;
 
 /** Short messages that fade after a few seconds. They sit in a polite live region, so they are read out too. */
 export function ToastProvider({ children }: { children: ReactNode }) {

@@ -78,7 +78,7 @@ The [quick start](https://github.com/tether-org-ai/tether-ai/blob/main/docs/quic
 
 - **Local only.** The server listens on `127.0.0.1` and behind an admin sign-in. No telemetry, no cloud.
 - **Read-only by default.** v0.1 never writes to your agents' folders.
-- **Safe writes, later.** From v0.2, every change is a plan you preview, taken after a snapshot, written atomically, verified, and undoable from History.
+- **Safe writes, later.** From v0.2, every change is a plan you preview, taken after a snapshot, written atomically, verified, and undoable: for 5 seconds in the app, and for 30 days with `tether undo`.
 - **Credentials are never read.** Login and token files of every agent are on a deny-list.
 
 ## Documentation
