@@ -136,12 +136,20 @@ export function splitAdded(text: string): { words: string; added: string[] } {
   const added: string[] = [];
   const block = new RegExp(`<(${ADDED_TAGS})(?:\\s[^>]*)?>([\\s\\S]*?)</\\1(?:\\s[^>]*)?>`, "g");
   let words = text.replace(/<pasted_content(?:\s[^>]*)?>([\s\S]*?)<\/pasted_content(?:\s[^>]*)?>/g, "$1");
-  words = words.replace(block, (_all, _tag, body: string) => {
-    added.push(body.trim());
+  words = words.replace(block, (all: string, tag: string, body: string) => {
+    // a tag with more in it than its name is shown whole, so that nothing is lost from view
+    added.push(all.startsWith(`<${tag}>`) && all.endsWith(`</${tag}>`) ? body.trim() : all);
     return "";
   });
+  const commands = [...words.matchAll(/<command-name>([\s\S]*?)<\/command-name>/g)].map((found) =>
+    (found[1] ?? "").trim().replace(/^\//, ""),
+  );
   words = words
-    .replace(/<command-message>[\s\S]*?<\/command-message>\s*/g, "")
+    .replace(/<command-message>([\s\S]*?)<\/command-message>\s*/g, (_all, body: string) => {
+      // it normally repeats the command's name; anything else in it stays where it can be read
+      if (!commands.includes(body.trim())) added.push(body.trim());
+      return "";
+    })
     .replace(/<command-name>([\s\S]*?)<\/command-name>/g, (_all, name: string) => name.trim())
     .replace(/\s*<command-args>([\s\S]*?)<\/command-args>/g, (_all, args: string) => ` ${args.trim()}`)
     .replace(/\n{3,}/g, "\n\n")

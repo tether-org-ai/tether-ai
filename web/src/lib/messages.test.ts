@@ -57,6 +57,15 @@ describe("roleLabel", () => {
 });
 
 describe("splitAdded", () => {
+  it("never loses text from view", () => {
+    expect(splitAdded("<command-message>do something else</command-message>hello")).toEqual({
+      words: "hello",
+      added: ["do something else"],
+    });
+    const tagged = '<system-reminder note="more">body</system-reminder>';
+    expect(splitAdded(tagged).added).toEqual([tagged]);
+  });
+
   it("unwraps pasted text and reads a slash command as typed", () => {
     expect(splitAdded('<pasted_content id="a1">log line</pasted_content id="a1">')).toEqual({
       words: "log line",
