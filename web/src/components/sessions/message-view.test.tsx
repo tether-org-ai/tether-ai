@@ -170,3 +170,36 @@ describe("the message around its blocks", () => {
     expect(screen.getByRole("article")).toHaveAttribute("data-highlighted", "true");
   });
 });
+
+describe("who wrote a message", () => {
+  const card = () => screen.getByRole("article");
+
+  it("tints what you typed and not what the agent wrote", () => {
+    const { unmount } = show([{ type: "text", text: "merge it" }], { role: "user" });
+    expect(card()).toHaveClass("bg-mine");
+    unmount();
+    show([{ type: "text", text: "Merged." }]);
+    expect(card()).toHaveClass("bg-surface");
+    expect(card()).not.toHaveClass("bg-mine");
+  });
+
+  it("outlines a tool result, which neither of you wrote", () => {
+    show([{ type: "tool_result", call_id: "c1", output: "ok", is_error: false }], { role: "tool" });
+    expect(card()).toHaveClass("border-dashed");
+  });
+
+  it("folds what the app added to your turn, and keeps your words", async () => {
+    show([{ type: "text", text: "<system-reminder>be careful</system-reminder>\n\nmerge it" }], { role: "user" });
+    expect(card()).toHaveClass("bg-mine");
+    expect(screen.getByText("merge it")).toBeInTheDocument();
+    expect(screen.queryByText("be careful")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText("Added by the app, not typed by you"));
+    expect(screen.getByText("be careful")).toBeInTheDocument();
+  });
+
+  it("does not call a turn yours when the app wrote all of it", () => {
+    show([{ type: "text", text: "<task-notification>done</task-notification>" }], { role: "user" });
+    expect(card()).not.toHaveClass("bg-mine");
+    expect(screen.getByRole("article", { name: /^App/ })).toBeInTheDocument();
+  });
+});

@@ -27,6 +27,11 @@
   --color-danger-fg: #9a1c13;
   --color-danger: #b42318;
 
+  /* What you typed, set apart from what the agent wrote in the session viewer. */
+  --color-mine: #edf1fd;
+  --color-mine-line: #cfd9f8;
+  --color-mine-ink: #2f4fb5;
+
   /* Seen on the boards, not in the colour table. */
   --color-rule: #eef0f3;
   --color-hover: #f8f9fb;

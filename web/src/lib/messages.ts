@@ -116,6 +116,47 @@ export function outputText(output: string | readonly { type: string; text?: stri
     .join("\n");
 }
 
+/** The blocks an agent puts in the user's turn. The same list as `user_words` in domain/transfer.py. */
+const ADDED_TAGS = [
+  "system-reminder",
+  "task-notification",
+  "local-command-caveat",
+  "local-command-stdout",
+  "tools-used-before-summary",
+  "side-sessions-event",
+  "ide_opened_file",
+  "ide_selection",
+].join("|");
+
+/**
+ * A user message's text, split into what the person typed and what the agent added around it (reminders, task
+ * notices, command output). Pasted text stays, without its wrapper, and a slash command is the command typed.
+ */
+export function splitAdded(text: string): { words: string; added: string[] } {
+  const added: string[] = [];
+  const block = new RegExp(`<(${ADDED_TAGS})(?:\\s[^>]*)?>([\\s\\S]*?)</\\1(?:\\s[^>]*)?>`, "g");
+  let words = text.replace(/<pasted_content(?:\s[^>]*)?>([\s\S]*?)<\/pasted_content(?:\s[^>]*)?>/g, "$1");
+  words = words.replace(block, (all: string, tag: string, body: string) => {
+    // a tag with more in it than its name is shown whole, so that nothing is lost from view
+    added.push(all.startsWith(`<${tag}>`) && all.endsWith(`</${tag}>`) ? body.trim() : all);
+    return "";
+  });
+  const commands = [...words.matchAll(/<command-name>([\s\S]*?)<\/command-name>/g)].map((found) =>
+    (found[1] ?? "").trim().replace(/^\//, ""),
+  );
+  words = words
+    .replace(/<command-message>([\s\S]*?)<\/command-message>\s*/g, (_all, body: string) => {
+      // it normally repeats the command's name; anything else in it stays where it can be read
+      if (!commands.includes(body.trim())) added.push(body.trim());
+      return "";
+    })
+    .replace(/<command-name>([\s\S]*?)<\/command-name>/g, (_all, name: string) => name.trim())
+    .replace(/\s*<command-args>([\s\S]*?)<\/command-args>/g, (_all, args: string) => ` ${args.trim()}`)
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return { words, added };
+}
+
 export function roleLabel(message: Message): string {
   switch (message.role) {
     case "user":
