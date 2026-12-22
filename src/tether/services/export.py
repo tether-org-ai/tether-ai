@@ -75,6 +75,12 @@ def _heading_line(message: UIRMessage) -> str:
     return f"### {ROLE_TITLES[message.role]}" + (f" · {' · '.join(extras)}" if extras else "")
 
 
+def titled(session: UIRSession, title: str | None) -> UIRSession:
+    """The session under the title the list shows. An agent records a name only when one was given; the list falls back
+    to the first prompt, and what a person reads should say the same."""
+    return session if session.title or not title else session.model_copy(update={"title": title})
+
+
 def to_markdown(session: UIRSession) -> str:
     path = active_path(session)
     agent = AGENT_NAMES.get(session.source.agent, session.source.agent)

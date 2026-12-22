@@ -133,3 +133,49 @@ def test_an_edit_that_changes_nothing_writes_the_same_bytes(rollout: Path) -> No
     content, _ = edit_text(rollout, "m1", "list files", 0)
 
     assert content == rollout.read_bytes()
+
+
+def _event(kind: str, **payload: Any) -> dict[str, Any]:
+    return line("event_msg", {"type": kind, **payload})
+
+
+def test_the_events_that_repeat_a_removed_message_go_with_it(tmp_path: Path) -> None:
+    """Codex writes each message as an item and again as events; what a person reads comes from the events."""
+    path = tmp_path / f"rollout-2026-12-01T10-00-00-{OLD}.jsonl"
+    secret = "the launch code is PELICAN-7 for tonight"
+    lines = [
+        line("session_meta", {"id": OLD, "timestamp": "2026-12-01T10:00:00.000Z", "cwd": "/w"}),
+        message("user", secret, "m1"),
+        _event("user_message", message=secret),
+        message("assistant", "OK", "m2"),
+        _event("agent_message", message="OK"),
+        _event(
+            "item_completed", item={"type": "AgentMessage", "id": "m2", "content": [{"type": "Text", "text": "OK"}]}
+        ),
+        _event("task_complete", turn_id="t1", last_agent_message=f"Noted: {secret}"),
+        message("user", "again", "m3"),
+        _event("user_message", message="again"),
+        message("assistant", "OK", "m4"),
+        _event("agent_message", message="OK"),
+    ]
+    path.write_text("".join(json.dumps(r) + "\n" for r in lines))
+
+    forked = fork_rollout(path, NEW, {"m1", "m2"}, set())
+
+    assert b"PELICAN" not in forked.content
+    events = [r["payload"] for r in rows(forked.content) if r["type"] == "event_msg"]
+    assert events == [
+        {"type": "task_complete", "turn_id": "t1", "last_agent_message": "Noted: [Removed with Tether.ai]"},
+        {"type": "user_message", "message": "again"},
+        {"type": "agent_message", "message": "OK"},
+    ]
+
+
+def test_a_trimmed_output_is_erased_from_its_event_and_the_event_stays(rollout: Path) -> None:
+    item_event = _event("item_completed", item={"type": "CommandExecution", "id": "x", "aggregated_output": BIG})
+    rollout.write_text(rollout.read_text() + json.dumps(item_event) + "\n")
+
+    forked = fork_rollout(rollout, NEW, set(), {"c1"})
+
+    assert BIG.encode() not in forked.content
+    assert rows(forked.content)[-1]["payload"]["item"]["id"] == "x"

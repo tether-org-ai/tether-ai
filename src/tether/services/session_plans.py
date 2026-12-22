@@ -7,6 +7,7 @@ the check that runs after the write.
 
 import uuid
 from collections.abc import Callable
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any, cast
 
 from tether.adapters.base import SessionWriter
@@ -16,6 +17,7 @@ from tether.domain.identity import AGENT_NAMES
 from tether.domain.operations import FileAction, GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
 from tether.domain.session import SessionMeta
 from tether.engine.guards import PlanRefused
+from tether.services import host_paths
 
 if TYPE_CHECKING:
     from tether.services.writes import PlanBuilder, WriteContext
@@ -131,6 +133,7 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         draft = adapter.plan_fork(meta, new_id, remove, trim, title)
     except UnknownSelection as error:
         raise PlanRefused("INVALID_REQUEST", f"Not in this session: {', '.join(error.ids)}.") from error
+    draft = replace(draft, actions=host_paths.on_host(context.services.settings, draft.actions))
     saved = max(draft.tokens_before - draft.tokens_after, 0)
     summary = f"New session “{title}”: about {draft.tokens_after:,} tokens (estimated), was {draft.tokens_before:,}"
     if draft.removed_messages or draft.trimmed_outputs:

@@ -221,6 +221,25 @@ def _redact(value: Any, hidden: list[str]) -> Any:
     return value
 
 
+def _emails(value: Any) -> set[str]:
+    """The e-mail addresses an agent's own records give as the user's."""
+    if isinstance(value, dict):
+        own = value.get("userEmail")
+        return {e for v in value.values() for e in _emails(v)} | ({own} if isinstance(own, str) and own else set())
+    if isinstance(value, list):
+        return {e for v in value for e in _emails(v)}
+    return set()
+
+
+def _without_account(document: dict[str, Any]) -> dict[str, Any]:
+    """The session without whose account it ran in: the package says who shares it, and nothing else. The address is
+    hidden in the agent's own records, which nobody sees when sharing; what was said in the conversation is kept."""
+    account = document.get("account") or {}
+    emails = _emails(document["passthrough"]) | ({account["email"]} if account.get("email") else set())
+    hidden = sorted(emails, key=len, reverse=True)
+    return {**document, "account": None, "passthrough": _redact(document["passthrough"], hidden)}
+
+
 def _counts(session: UIRSession) -> dict[str, int]:
     blocks = [b for m in session.messages for b in m.blocks]
     return {
@@ -265,7 +284,7 @@ def build_package(
                     block["path"] = name
                 else:
                     block["path"] = None
-    document = _redact(document, hidden)
+    document = _redact(_without_account(document), hidden)
     body = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode()
     files = {SESSION_FILE: body, **media}
     manifest = PackageManifest(

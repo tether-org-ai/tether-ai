@@ -224,7 +224,8 @@ class Adapter:
             stat = path.stat()
             stamp = datetime.fromtimestamp(stat.st_mtime, tz=UTC)
             created = scan.created or stamp
-            title = names.get(native_id(path)) or scan.first_prompt
+            name = names.get(native_id(path))
+            title = name or scan.first_prompt
             cwd, account = scan.meta.get("cwd"), scan.meta.get("creator_account_id")
             yield SessionMeta(
                 ref=SessionRef(agent=self.id, profile_id=profile.id, native_id=native_id(path)),
@@ -239,7 +240,8 @@ class Adapter:
                 account_uuid=account if isinstance(account, str) and account else None,
                 archived=archived,
                 sources=[SessionSource(role="transcript", path=path)],
-                fingerprint=fingerprint([FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns)]),
+                # the name is kept outside the rollout, so a rename must count as a change of the session
+                fingerprint=fingerprint([FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns)], name),
                 live=not archived and any_written_recently([path]),
             )
 
@@ -398,15 +400,28 @@ class Adapter:
     def plan_fork(
         self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
     ) -> ForkDraft:
-        """A new rollout next to the original, named for `new_id`, and a line for it in session_index.jsonl
-        (FR-SES-09, FR-SES-10). Codex's own database is not written: Codex adds the thread when it lists sessions."""
+        """A new rollout next to the original, named for `new_id`, a row for it in Codex's database, which is what
+        Codex lists sessions from, and a line in session_index.jsonl (FR-SES-09, FR-SES-10)."""
         root = next((p.root for p in self.detect() if p.id == meta.ref.profile_id), None)
         rollout = next(s.path for s in meta.sources if s.role == "transcript")
         if root is None:
             raise KeyError(f"unknown profile {meta.ref.profile_id}")
         forked = fork_rollout(rollout, new_id, remove, trim)
         name = rollout.name.replace(meta.ref.native_id, new_id)
-        actions = [FileAction(kind="create", path=rollout.with_name(name), content=forked.content)]
+        path = rollout.with_name(name)
+        actions = [FileAction(kind="create", path=path, content=forked.content)]
+        now = int(datetime.now(UTC).timestamp() * 1000)
+        row = importer.thread_row(forked.content, path)
+        row |= {
+            "name": title,
+            "preview": row["preview"] or title,  # Codex leaves a thread without one out of its list
+            "archived": int(meta.archived),
+            "updated_at": now // 1000,
+            "updated_at_ms": now,
+            "recency_at": now // 1000,
+            "recency_at_ms": now,
+        }
+        actions += _thread_row_actions(root / "state_5.sqlite", new_id, row, update=False)
         if title:
             index = root / "session_index.jsonl"
             stamp = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
@@ -430,7 +445,10 @@ class Adapter:
             trimmed_outputs=forked.trimmed_outputs,
             tokens_before=forked.tokens_before,
             tokens_after=forked.tokens_after,
-            notes=["Codex's own thread database is not changed; Codex picks the fork up from its rollout file."],
+            notes=[
+                "It is added to Codex's own list. If Codex is open, restart it to see it, or run "
+                f"`codex resume {new_id}`."
+            ],
         )
 
     def _locate(self, ref: SessionRef) -> tuple[Profile, Path]:

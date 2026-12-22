@@ -34,10 +34,11 @@ def _build(services: Services, kind: str, params: dict[str, object], yes: bool, 
 
 
 def _profile(services: Services, text: str, kind: str | None = None) -> str:
-    """A profile id, or the agent's name when it has just one profile (of `kind`, when that is given)."""
+    """A profile id, or the agent's name when it has just one profile (of `kind`, when that is given). An id is taken
+    whatever its kind: the plan says so when it cannot use that profile."""
     with services.index() as conn:
         rows = conn.execute(
-            "SELECT id FROM profiles WHERE (id = ? OR lower(agent) = lower(?)) AND (? IS NULL OR kind = ?)",
+            "SELECT id FROM profiles WHERE id = ? OR (lower(agent) = lower(?) AND (? IS NULL OR kind = ?))",
             (text, text, kind, kind),
         ).fetchall()
     if not rows:
@@ -233,7 +234,7 @@ def import_package(
 
 def transfer(
     key: Annotated[str, typer.Argument(help="A session key from `tether list`, or the start of one (6 or more).")],
-    to: Annotated[str, typer.Option("--to", help="The other agent or profile to send it to (claude or codex).")],
+    to: Annotated[str, typer.Option("--to", help="The other agent, or a profile id from `tether accounts list`.")],
     cwd: Annotated[
         str | None, typer.Option("--cwd", help="The project folder there; the session's own by default.")
     ] = None,

@@ -262,3 +262,10 @@ def test_no_scan_uses_the_index_as_it_is() -> None:
     assert run("index", "rebuild").exit_code == 0
     first = listed()
     assert json.loads(run("list", "--no-scan", "--json", "--all").output)["items"] == first
+
+
+def test_the_home_folder_is_the_hosts_in_a_container(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("HOME", "/srv")
+    monkeypatch.setenv("TETHER_HOME_MAP", "/home/me=/host-home")
+    assert cli_sessions.short_home("/srv/work") == "/srv/work"
+    assert cli_sessions.short_home("/home/me/work") == "~/work"

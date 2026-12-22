@@ -4,6 +4,9 @@ removed (FR-SES-09, FR-SES-10). The original is only read.
 Works on the native records, not on UIR, so every record Claude Code wrote (attachments, titles, bookkeeping) is kept
 as it was, apart from `sessionId` and the `parentUuid` links that pointed at a removed record. A reply Claude Code wrote
 as several records (one `message.id`) is one message here too, as in `reader.py`.
+
+When something is removed, Claude Code's own copies of it go too: the records that keep the conversation a second time
+are dropped, and the words are erased from the other bookkeeping.
 """
 
 import json
@@ -11,8 +14,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from tether.adapters.sdk.forking import PLACEHOLDER, UnknownSelection, estimate_tokens
+from tether.adapters.sdk.forking import PLACEHOLDER, UnknownSelection, erase, estimate_tokens, longest_first, words_of
 from tether.adapters.sdk.jsonl import read_jsonl
+
+COPIES = frozenset(
+    {"api-request", "api-request-blob", "api-request-shape", "call-started", "last-prompt", "queue-operation"}
+)
+"""Records in which Claude Code keeps the conversation a second time. It writes new ones as the session goes on."""
 
 
 @dataclass(frozen=True)
@@ -98,6 +106,16 @@ def fork_transcript(path: Path, new_id: str, remove: set[str], trim: set[str], t
             uuid = parent_of.get(uuid)
         return uuid
 
+    gone: set[str] = set()
+    for data in records:
+        if data.get("uuid") in dropped:
+            gone |= words_of([data["message"].get("content"), data.get("toolUseResult")])
+        elif trim & _calls(data):
+            gone |= {
+                w for b in _blocks(data) if b.get("tool_use_id") in trim for w in words_of(b.get("content"))
+            } | words_of(data.get("toolUseResult"))
+    words = longest_first(gone)
+
     out: list[dict[str, Any]] = []
     trimmed = 0
     before = after = 0
@@ -105,9 +123,9 @@ def fork_transcript(path: Path, new_id: str, remove: set[str], trim: set[str], t
         uuid = data.get("uuid")
         size = _size(data) if head_of.get(str(uuid)) else 0
         before += size
-        if uuid in dropped:
+        if uuid in dropped or ((dropped or trim) and data.get("type") in COPIES):
             continue
-        data = dict(data)
+        data = dict(data) if uuid in head_of or not words else erase(data, words)
         after += size
         if "sessionId" in data:
             data["sessionId"] = new_id

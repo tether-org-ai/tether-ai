@@ -37,18 +37,27 @@ class Imported:
     notes: list[str] = field(default_factory=list)
 
 
+def _prompt(record: dict[str, Any]) -> str:
+    """What the person typed, when the record is the event for it: `user_message` in a `legacy` rollout, a completed
+    `UserMessage` item in a `paginated` one (Codex 0.179)."""
+    payload = record.get("payload") or {}
+    if record.get("type") != "event_msg":
+        return ""
+    if payload.get("type") == "user_message":
+        return str(payload.get("message", ""))
+    item = payload.get("item")
+    if payload.get("type") != "item_completed" or not isinstance(item, dict) or item.get("type") != "UserMessage":
+        return ""
+    return "\n".join(str(b["text"]) for b in item.get("content") or [] if isinstance(b, dict) and b.get("text"))
+
+
 def thread_row(content: bytes, path: Path) -> dict[str, Any]:
     """The `threads` row of Codex's `state_5.sqlite` for a rollout written here: what Codex itself stores when it finds
     such a rollout (read from a real Codex). The terminal and the desktop app list from that table without reading the
     rollout folder, so a session without its row is only listed after `codex resume <id>` has made one."""
     records = [json.loads(line) for line in content.decode().splitlines() if line.strip()]
     meta = next(r["payload"] for r in records if r.get("type") == "session_meta")
-    first = ""
-    for record in records:
-        payload = record.get("payload") or {}
-        if record.get("type") == "event_msg" and payload.get("type") == "user_message":
-            first = str(payload.get("message", ""))
-            break
+    first = next((said for r in records if (said := _prompt(r)).strip()), "")
     when = parse_time(str(meta.get("timestamp", ""))) or datetime.now(UTC)
     millis = int(when.timestamp() * 1000)
     return {
@@ -71,7 +80,7 @@ def thread_row(content: bytes, path: Path) -> dict[str, Any]:
         "cli_version": str(meta.get("cli_version", "")),
         "thread_source": str(meta.get("thread_source", "user")),
         "originator": str(meta.get("originator", "codex-tui")),
-        "history_mode": "legacy",
+        "history_mode": str(meta.get("history_mode") or "legacy"),
         "memory_mode": "enabled",
         "tokens_used": 0,
         "has_user_event": 0,

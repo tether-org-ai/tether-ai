@@ -202,3 +202,71 @@ def test_an_edit_that_changes_nothing_writes_the_same_bytes(transcript: Path) ->
     content, _ = edit_text(transcript, "u1", "list the files", 0)
 
     assert content == transcript.read_bytes()
+
+
+SECRET = "the launch code is PELICAN-7 for tonight"
+
+
+def _with_copies(path: Path) -> None:
+    """A transcript as Claude Code 2.1.355 writes it: the words of a prompt are in five more records."""
+    write(
+        path,
+        [
+            {"type": "queue-operation", "operation": "enqueue", "content": SECRET, "sessionId": SESSION},
+            record("user", "u1", None, SECRET),
+            {
+                "type": "attachment",
+                "uuid": "t1",
+                "parentUuid": "u1",
+                "sessionId": SESSION,
+                "cwd": "/work",
+                "attachment": {"type": "context", "note": f"Asked: {SECRET}."},
+            },
+            {"type": "api-request-blob", "hash": "h", "message": {"content": [{"type": "text", "text": SECRET}]}},
+            {"type": "last-prompt", "lastPrompt": SECRET[:20], "sessionId": SESSION},
+            record("assistant", "a1", "t1", [{"type": "text", "text": "OK"}], message={"id": "m1"}),
+            record("user", "u2", "a1", "and now list /work"),
+            {"type": "last-prompt", "lastPrompt": "and now list /work", "sessionId": SESSION},
+        ],
+    )
+
+
+def test_removed_words_are_nowhere_in_the_fork(tmp_path: Path) -> None:
+    path = tmp_path / f"{SESSION}.jsonl"
+    _with_copies(path)
+
+    forked = fork_transcript(path, NEW, {"u1", "a1"}, set(), None)
+
+    assert b"PELICAN" not in forked.content
+    assert b"the launch code" not in forked.content
+    kept = {r["uuid"]: r for r in rows(forked.content) if "uuid" in r}
+    assert kept["t1"]["attachment"]["note"] == "Asked: [Removed with Tether.ai]."
+    assert kept["t1"]["cwd"] == "/work"
+    assert kept["u2"]["message"]["content"] == "and now list /work"
+
+
+def test_a_fork_that_removes_nothing_keeps_the_copies(tmp_path: Path) -> None:
+    path = tmp_path / f"{SESSION}.jsonl"
+    _with_copies(path)
+
+    assert fork_transcript(path, NEW, set(), set(), None).content.count(b"PELICAN") == 4
+
+
+def test_a_trimmed_output_is_erased_from_the_other_records(tmp_path: Path) -> None:
+    path = tmp_path / f"{SESSION}.jsonl"
+    call = {"type": "tool_use", "id": "toolu_0123456789abcdef", "name": "Bash", "input": {"command": "cat notes"}}
+    result = {"type": "tool_result", "tool_use_id": "toolu_0123456789abcdef", "content": SECRET}
+    write(
+        path,
+        [
+            record("user", "u1", None, "go"),
+            record("assistant", "a1", "u1", [call], message={"id": "m"}),
+            record("user", "r1", "a1", [result]),
+            {"type": "system", "uuid": "s1", "parentUuid": "r1", "toolUseID": call["id"], "content": f"saw {SECRET}"},
+        ],
+    )
+
+    forked = fork_transcript(path, NEW, set(), {"toolu_0123456789abcdef"}, None)
+
+    assert b"PELICAN" not in forked.content
+    assert rows(forked.content)[-1]["toolUseID"] == "toolu_0123456789abcdef"

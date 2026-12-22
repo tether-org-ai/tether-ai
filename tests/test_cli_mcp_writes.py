@@ -228,3 +228,22 @@ def test_transfer_sends_a_claude_session_to_codex_and_says_what_it_left_out(
     same = runner.invoke(cli, ["transfer", key, "--to", "claude", "--dry-run"])
     assert same.exit_code == 1
     assert "fork" in same.output
+
+
+def test_transfer_takes_the_id_of_a_desktop_account(
+    fixture_home: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("TETHER_ENABLE_WRITES", "1")
+    fixture_home("claude/2.1.339", "codex/0.177.4")
+    listed = json.loads(runner.invoke(cli, ["list", "--all", "--json"]).output)["items"]
+    key = next(s["key"] for s in listed if s["agent"] == "codex")
+    accounts = json.loads(runner.invoke(cli, ["accounts", "list", "--json"]).output)
+    rows = accounts if isinstance(accounts, list) else accounts["accounts"]
+    account = next(a["id"] for a in rows if a["kind"] == "desktop-account")
+
+    dry = runner.invoke(cli, ["transfer", key, "--to", account, "--dry-run"])
+
+    assert dry.exit_code == 0, dry.output
+    assert "Dry run: nothing was changed." in dry.output
+    unknown = runner.invoke(cli, ["transfer", key, "--to", "claude:desktop/nope", "--dry-run"])
+    assert "No profile or agent is called" in unknown.output

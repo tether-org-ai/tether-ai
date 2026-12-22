@@ -116,3 +116,21 @@ def test_rename_updates_the_name_in_codexs_database_when_the_row_has_one(tmp_pat
 
     (database,) = [a for a in actions if a.kind == "sqlite"]
     assert database.sql == [("UPDATE threads SET name = ? WHERE id = ?", ("New name", SESSION))]
+
+
+def test_a_rename_changes_the_fingerprint_so_the_new_name_is_indexed(tmp_path: Path) -> None:
+    root = home_with_two(tmp_path)
+
+    def seen() -> dict[str, tuple[str | None, str]]:
+        adapter = adapter_for(tmp_path)
+        return {m.ref.native_id: (m.title, m.fingerprint) for m in adapter.list_sessions(only_profile(adapter))}
+
+    before = seen()
+    (action,) = rename_plan(tmp_path, "New name")
+    assert action.content is not None
+    (root / "session_index.jsonl").write_bytes(action.content)
+
+    after = seen()
+    assert after[SESSION][0] == "New name"
+    assert after[SESSION][1] != before[SESSION][1]
+    assert after[OTHER] == before[OTHER]

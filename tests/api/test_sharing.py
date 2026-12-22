@@ -192,3 +192,32 @@ def test_a_secret_that_only_the_agents_own_record_holds_is_found_and_hidden() ->
     assert hits[0].where == "record"
     with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
         assert PLANTED.encode() not in b"".join(archive.read(n) for n in archive.namelist())
+
+
+def test_a_package_does_not_say_whose_account_the_session_ran_in() -> None:
+    from tether.domain.identity import AccountInfo
+    from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource
+    from tether.services.sharing import build_package
+
+    now = datetime(2026, 12, 20, tzinfo=UTC)
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="claude", native_id="n"),
+        account=AccountInfo(email="me@example.test", org_name="me@example.test's Organization"),
+        created_at=now,
+        updated_at=now,
+        messages=[UIRMessage(id="1", role="user", blocks=[TextBlock(text="write to boss@example.test")])],
+        passthrough=[
+            RawRecord(format="claude-jsonl", data={"attachment": {"context": {"userEmail": "other@example.test"}}}),
+            RawRecord(format="claude-jsonl", data={"rendered": "I am other@example.test, or me@example.test"}),
+        ],
+    )
+
+    content = build_package(session, shared_by="Dana").content
+
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        document = archive.read("session.uir.json").decode()
+    assert json.loads(document)["account"] is None
+    assert "me@example.test" not in document
+    assert "other@example.test" not in document
+    assert "boss@example.test" in document, "what was said in the conversation is kept"
