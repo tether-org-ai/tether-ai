@@ -437,6 +437,7 @@ If `meta.schema_version` does not match the code, the app deletes `index.db` and
 4. Text extraction for FTS: user and assistant text in full; tool call names and inputs capped at 2,000 characters; tool results capped at 4,000 characters (`[index] tool_output_max_chars`).
 5. Rows are written in batches of 500 inside one transaction.
 6. Skills and MCP entries are rescanned every time: they are small.
+7. The `live` and `archived` flags of sessions left alone are brought up to date on every scan. Claude Desktop records an archive in the session's pointer and in `archived-sessions.idx`, one after the other, so a scan can fall between the two; a flag that flipped counts as a change, so the UI refreshes.
 
 ### 7.3 Watcher
 
@@ -820,8 +821,8 @@ These apply to every request, signed in or not:
 | GET, PATCH  | `/api/auth/account`                                 | Admin username and password-change time; change username or password (current password required)                                                                            |
 | GET, DELETE | `/api/auth/sessions`, `/api/auth/sessions/{id}`     | Active sessions; end one, or all with `DELETE /api/auth/sessions`                                                                                                           |
 | GET         | `/api/system/status`                                | Version, adapters, agent versions, writable flags, warnings, index state                                                                                                    |
-| GET         | `/api/sessions`                                     | Filter, sort and page sessions (cursor paging, 100 per page)                                                                                                                |
-| GET         | `/api/sessions/facets`                              | The values each filter can take, with counts (the 50 commonest per filter)                                                                                                  |
+| GET         | `/api/sessions`                                     | Filter, sort and page sessions (cursor paging, 100 per page); without those archived in their agent unless `archived=true`                                                                                                                |
+| GET         | `/api/sessions/facets`                              | The values each filter can take, with counts over the sessions that are not archived (the 50 commonest per filter)                                                                                                  |
 | GET         | `/api/sessions/{key}`                               | Session metadata and summary                                                                                                                                                |
 | GET         | `/api/sessions/{key}/messages`                      | Active-path messages in pages of 200, with `around=<message_id>`                                                                                                            |
 | GET         | `/api/sessions/{key}/export`                        | Markdown or UIR JSON download                                                                                                                                               |
@@ -877,7 +878,7 @@ The CLI is a Typer app that calls the service layer in-process, so it works with
 | `tether init`                                                                     | Find agents and profiles, print a summary with the name and e-mail of each account               | R1                |
 | `tether doctor`                                                                   | Agent versions, paths, writable flags, watcher status, unverified formats                         | R1                |
 | `tether index rebuild`                                                            | Delete and rebuild `index.db`                                                                     | R1                |
-| `tether list`                                                                     | Sessions with filters `--agent`, `--account`, `--project`, `--since`                              | R1                |
+| `tether list`                                                                     | Sessions with filters `--agent`, `--account`, `--project`, `--since`; `--archived` adds the archived ones                              | R1                |
 | `tether search <query>`                                                           | Full-text search with the same filter syntax as the UI                                            | R1                |
 | `tether show <key>` / `export <key> --format md\|uir`                             | Print or export a session                                                                         | R1                |
 | `tether skills list\|show\|copy\|delete\|sync`                                    | Skills module                                                                                     | R1 read, R2 write |

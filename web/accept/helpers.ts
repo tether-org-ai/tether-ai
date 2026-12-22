@@ -78,7 +78,9 @@ export function transcriptPath(home: string, sessionId: string): string {
 
 /** The key Tether.ai gives a session, found by its transcript file name among the sources the API lists. */
 export async function sessionKeyOf(page: Page, sessionId: string): Promise<string> {
-  const list = (await (await page.request.get("/api/sessions")).json()) as { items: { key: string }[] };
+  const list = (await (await page.request.get("/api/sessions?archived=true")).json()) as {
+    items: { key: string }[];
+  };
   for (const { key } of list.items) {
     const detail = (await (await page.request.get(`/api/sessions/${key}`)).json()) as { sources: { path: string }[] };
     const named = (path: string) => path.endsWith(`/${sessionId}.jsonl`) || path.endsWith(`-${sessionId}.jsonl`);
@@ -137,7 +139,10 @@ export async function accountLabels(page: Page): Promise<Set<string>> {
   return labels;
 }
 
-/** AC-1: every session on disk is listed, with its agent (Claude or Codex) and an account that `/accounts` names. */
+/**
+ * AC-1: every session on disk is indexed, and every one that is not archived in its agent is listed, with its agent
+ * (Claude or Codex) and an account that `/accounts` names.
+ */
 export async function expectFixtureSessionsListed(page: Page): Promise<void> {
   await signIn(page);
   const onDisk = diskSessionCount(env("TETHER_E2E_HOME"));
@@ -147,7 +152,12 @@ export async function expectFixtureSessionsListed(page: Page): Promise<void> {
   expect(labels.size).toBeGreaterThan(0);
 
   const rows = await listedSessions(page);
-  expect(rows).toHaveLength(onDisk);
+  const all = (await (await page.request.get("/api/sessions?archived=true")).json()) as {
+    total: number;
+    items: { archived: boolean }[];
+  };
+  expect(all.total).toBe(onDisk);
+  expect(rows).toHaveLength(all.items.filter((session) => !session.archived).length);
   expect(rows.filter((row) => row.agent === "Codex")).toHaveLength(2);
   for (const row of rows) {
     expect(["Claude", "Codex"], `agent of "${row.title}"`).toContain(row.agent);

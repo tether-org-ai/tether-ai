@@ -570,7 +570,7 @@
         "type": "object"
       },
       "FacetsBody": {
-        "description": "What each filter of the session list can be, with counts over every session (the commonest values of each).",
+        "description": "What each filter of the session list can be, with counts over the sessions it shows (the commonest values\nof each).",
         "properties": {
           "accounts": {
             "items": {
@@ -4335,6 +4335,18 @@
               "default": false,
               "description": "Only sessions added from a package someone shared",
               "title": "Shared",
+              "type": "boolean"
+            }
+          },
+          {
+            "description": "Also the sessions archived in their agent",
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also the sessions archived in their agent",
+              "title": "Archived",
               "type": "boolean"
             }
           },

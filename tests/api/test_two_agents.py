@@ -32,10 +32,10 @@ def test_one_list_holds_both_agents_and_filters_by_agent(both: Api) -> None:
     everything = get(both, "/api/sessions")
     codex = get(both, "/api/sessions", agent="codex")
 
-    assert everything["total"] == 8
+    assert everything["total"] == 7, "the archived session is left out"
     assert codex["total"] == 2
     assert {s["agent"] for s in codex["items"]} == {"codex"}
-    assert {f["value"]: f["count"] for f in get(both, "/api/sessions/facets")["agents"]} == {"claude": 6, "codex": 2}
+    assert {f["value"]: f["count"] for f in get(both, "/api/sessions/facets")["agents"]} == {"claude": 5, "codex": 2}
 
 
 def test_a_codex_session_opens_with_its_messages_and_resume_command(both: Api) -> None:

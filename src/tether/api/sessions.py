@@ -108,6 +108,7 @@ def list_sessions(
     after: Annotated[date | None, Query(description="Last active on or after this day")] = None,
     before: Annotated[date | None, Query(description="Last active on or before this day")] = None,
     shared: Annotated[bool, Query(description="Only sessions added from a package someone shared")] = False,
+    archived: Annotated[bool, Query(description="Also the sessions archived in their agent")] = False,
     sort: SortKey = "updated",
     order: Literal["asc", "desc"] = "desc",
     cursor: str | None = None,
@@ -126,6 +127,7 @@ def list_sessions(
             models=tuple(model or ()),
             before=before,
             shared=shared,
+            archived=archived,
             sort=sort,
             descending=order == "desc",
             cursor=cursor,
@@ -145,7 +147,8 @@ class FacetValue(BaseModel):
 
 
 class FacetsBody(BaseModel):
-    """What each filter of the session list can be, with counts over every session (the commonest values of each)."""
+    """What each filter of the session list can be, with counts over the sessions it shows (the commonest values
+    of each)."""
 
     agents: list[FacetValue]
     accounts: list[FacetValue]

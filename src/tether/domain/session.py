@@ -51,7 +51,7 @@ class SessionMeta(Model):
     """Surfaces in the order the session used them: the first is where it started (FR-SES-18)."""
     account_uuid: str | None = None
     archived: bool = False
-    """Archived in Claude Desktop (every account that lists it archived it)."""
+    """Archived in its agent: in Claude Desktop by every account that lists it, or in Codex's `archived_sessions`."""
     listed_in: list[str] = Field(default_factory=list)
     """Profile ids that also list this session: the Claude Desktop accounts whose pointers name it (FR-SES-18)."""
     sources: list[SessionSource]

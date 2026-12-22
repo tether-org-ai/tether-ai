@@ -180,6 +180,13 @@ class Repo:
         for key in keys:
             self.conn.execute("UPDATE sessions SET live = ? WHERE key = ?", (int(live), key))
 
+    def archived_keys(self, profile_id: str) -> set[str]:
+        rows = self.conn.execute("SELECT key FROM sessions WHERE profile_id = ? AND archived = 1", (profile_id,))
+        return {row["key"] for row in rows}
+
+    def set_archived(self, key: str, archived: bool) -> None:
+        self.conn.execute("UPDATE sessions SET archived = ? WHERE key = ?", (int(archived), key))
+
     @staticmethod
     def _meta(row: sqlite3.Row) -> SessionMeta:
         return SessionMeta(
