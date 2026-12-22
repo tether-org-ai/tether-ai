@@ -201,7 +201,7 @@ describe("Toasts", () => {
     expect(screen.queryByText("Broken")).not.toBeInTheDocument();
   });
 
-  it("with a button stay for 30 seconds and run it, once, when it is pressed", async () => {
+  it("with a button stay for 5 seconds and run it, once, when it is pressed", async () => {
     const undo = vi.fn();
     function Offer() {
       const toast = useToast();
@@ -221,11 +221,18 @@ describe("Toasts", () => {
       </ToastProvider>,
     );
     await userEvent.click(screen.getByRole("button", { name: "Offer" }));
-    vi.advanceTimersByTime(10_000);
+    vi.advanceTimersByTime(4_000);
     expect(screen.getByText("Renamed")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(undo).toHaveBeenCalledTimes(1);
     expect(screen.queryByText("Renamed")).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Offer" }));
+    vi.advanceTimersByTime(5_100);
+    await waitFor(() => {
+      expect(screen.queryByRole("button", { name: "Undo" })).not.toBeInTheDocument();
+    });
+    expect(undo).toHaveBeenCalledTimes(1);
   });
 
   it("need their provider", () => {

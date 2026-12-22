@@ -245,7 +245,7 @@ describe("the session viewer", () => {
             {
               path: "/home/me/.claude/projects/-work-tether/abc123.jsonl",
               change: "delete",
-              summary: "Moved to the trash, kept for 30 days. Restore it from History.",
+              summary: "Moved to the trash, kept for 30 days. `tether undo` brings it back.",
               diff: null,
             },
           ],

@@ -2,7 +2,6 @@ import * as Tabs from "@radix-ui/react-tabs";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { UndoControl } from "../components/changes/undo-control";
 import { Page } from "../components/shell/page";
 import { Table, Td, Th, Tr } from "../components/ui/table";
 import { operationsQuery, statusText, type Operation } from "../lib/changes";
@@ -18,7 +17,7 @@ const VIEWS = [
   {
     value: "deleted",
     label: "Deleted items",
-    empty: "Nothing has been deleted yet. Sessions you delete will show here, to restore for 30 days.",
+    empty: "Nothing has been deleted yet. Sessions you delete will show here.",
   },
 ] as const;
 
@@ -29,20 +28,20 @@ function whereText(operation: Operation): string {
   return operation.paths.length === 1 ? first : `${first} and ${String(operation.paths.length - 1)} more`;
 }
 
-/** `/history`: every change Tether.ai made to agent files, newest first, each with Undo while its copy is kept (SDD 13.2). */
+/** `/history`: the journal of every change Tether.ai made to agent files, newest first. It only shows them (SDD 13.2). */
 export function HistoryPage() {
   const [view, setView] = useState<string>("all");
   const history = useQuery(operationsQuery);
   const operations = history.data ?? [];
-  /** The changes a tab lists: all of them, or the deleted sessions that can still be restored. */
+  /** The changes a tab lists: all of them, or the sessions that were deleted and stayed deleted. */
   const shown = (tab: string) =>
-    tab === "deleted" ? operations.filter((o) => o.kind === "delete" && o.undoable) : operations;
+    tab === "deleted" ? operations.filter((o) => o.kind === "delete" && o.status === "applied") : operations;
   return (
     <Tabs.Root value={view} onValueChange={setView}>
       <Page
         title="History"
         width={1180}
-        subtitle="Every change tether.ai made. A copy of each file is kept, so any change can be undone for 30 days."
+        subtitle="Every change tether.ai made. A change can be undone only when it is made, for 5 seconds."
         actions={
           <Tabs.List aria-label="Filter history" className="flex rounded-[9px] bg-track p-[3px]">
             {VIEWS.map(({ value, label }) => (
@@ -71,9 +70,6 @@ export function HistoryPage() {
                       {heading}
                     </Th>
                   ))}
-                  <Th className="px-[18px] leading-[normal]">
-                    <span className="sr-only">Actions</span>
-                  </Th>
                 </tr>
               </thead>
               <tbody>
@@ -87,16 +83,11 @@ export function HistoryPage() {
                         {statusText(operation.status)}
                         {operation.error ? <span className="block text-meta text-quiet">{operation.error}</span> : null}
                       </Td>
-                      <Td className="px-[18px] text-right">
-                        {operation.undoable ? (
-                          <UndoControl operation={operation} restore={value === "deleted"} />
-                        ) : null}
-                      </Td>
                     </Tr>
                   ))
                 ) : (
                   <Tr>
-                    <Td colSpan={5} className="border-b-0 px-[18px] py-10 text-center text-quiet">
+                    <Td colSpan={4} className="border-b-0 px-[18px] py-10 text-center text-quiet">
                       {history.isError ? describeError(history.error) : empty}
                     </Td>
                   </Tr>

@@ -51,7 +51,9 @@ describe("the plan preview", () => {
     show(PLAN);
     const dialog = screen.getByRole("dialog", { name: "Rename “Fix the login bug”" });
     expect(
-      within(dialog).getByText("Nothing has been changed yet. Check what will happen, then apply it."),
+      within(dialog).getByText(
+        "Nothing has been changed yet. Check what will happen, then apply it. You can undo it for 5 seconds after that.",
+      ),
     ).toBeInTheDocument();
     expect(within(dialog).getByText("/home/me/.claude/projects/p/s.jsonl")).toBeInTheDocument();
     expect(within(dialog).getByText("Change the title line")).toBeInTheDocument();

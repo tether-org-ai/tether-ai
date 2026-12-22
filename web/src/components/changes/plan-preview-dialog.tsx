@@ -119,7 +119,7 @@ export function PlanPreviewDialog({ plan, onClose, onRebuild, onApplied }: PlanP
         if (!open && !applying) onClose();
       }}
       title={plan.title}
-      description="Nothing has been changed yet. Check what will happen, then apply it."
+      description="Nothing has been changed yet. Check what will happen, then apply it. You can undo it for 5 seconds after that."
       className="w-[min(44rem,94vw)]"
       footer={
         <>

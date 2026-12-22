@@ -168,7 +168,7 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             if earlier[1]:
                 cautions.append(
                     f"The {target_name} session was continued after it was sent. Sending again replaces what was said "
-                    f"there since; Undo in History brings it back."
+                    f"there since, unless you undo it right after."
                 )
     except ImportRefused as error:
         raise PlanRefused("UNSUPPORTED", str(error)) from error
