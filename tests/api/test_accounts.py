@@ -17,7 +17,8 @@ def accounts(client: TestClient) -> list[dict[str, Any]]:
 
 
 def listed_sessions(client: TestClient) -> list[dict[str, Any]]:
-    response = client.get("/api/sessions")
+    """Every session, those archived in their agent too: an account holds them all."""
+    response = client.get("/api/sessions", params={"archived": True})
     assert response.status_code == 200
     items: list[dict[str, Any]] = response.json()["items"]
     return items
@@ -81,7 +82,7 @@ def test_sessions_show_the_title_of_their_account_and_can_be_filtered_by_it(api_
     assert all("profile_label" not in s for s in everyone), "there are no labels any more"
     title = everyone[0]["account_name"]
     expected = {s["key"] for s in everyone if s["account_name"] == title}
-    filtered = client.get("/api/sessions", params={"account": title}).json()
+    filtered = client.get("/api/sessions", params={"account": title, "archived": True}).json()
     assert {s["key"] for s in filtered["items"]} == expected
 
 

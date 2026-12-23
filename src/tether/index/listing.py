@@ -85,12 +85,14 @@ def list_sessions(
     models: tuple[str, ...] = (),
     before: date | None = None,
     shared: bool = False,
+    archived: bool = False,
     sort: SortKey = "updated",
     descending: bool = True,
     cursor: str | None = None,
     limit: int = PAGE_SIZE,
 ) -> ListPage:
-    """One page of sessions matching the filters of `query` (agents, accounts, projects, after) and the extra ones."""
+    """One page of sessions matching the filters of `query` (agents, accounts, projects, after) and the extra ones.
+    Sessions archived in their agent are left out unless `archived` asks for them too."""
     where, params = session_filters(query)
     if models:
         any_model = " OR ".join(
@@ -103,6 +105,8 @@ def list_sessions(
         params.append(_day_start(before + timedelta(days=1)))
     if shared:
         where += " AND s.shared_by IS NOT NULL"
+    if not archived:
+        where += " AND s.archived = 0"
     total = conn.execute(f"SELECT count(*) FROM sessions s WHERE {where}", params).fetchone()[0]  # noqa: S608 - fixed fragments
 
     expression = SORT_EXPRESSIONS[sort]
@@ -160,7 +164,8 @@ FACET_LIMIT = 50
 
 
 def facets(conn: sqlite3.Connection) -> Facets:
-    """The values the list can be filtered by, with counts over every visible session (SDD 13.2's facet panel).
+    """The values the list can be filtered by, with counts over every session the list shows (SDD 13.2's facet
+    panel): not the hidden ones, and not those archived in their agent.
 
     An account is named the way its filter matches it: by e-mail, else name, else profile id.
     """
@@ -170,21 +175,23 @@ def facets(conn: sqlite3.Connection) -> Facets:
 
     return Facets(
         agents=counted(
-            "SELECT agent, count(*) AS n FROM sessions WHERE hidden = 0 GROUP BY agent ORDER BY n DESC, agent LIMIT ?"
+            "SELECT agent, count(*) AS n FROM sessions WHERE hidden = 0 AND archived = 0 "
+            "GROUP BY agent ORDER BY n DESC, agent LIMIT ?"
         ),
         accounts=counted(
             "SELECT coalesce(p.email, p.display_name, p.id) AS value, count(*) AS n, "  # noqa: S608 - fixed fragments
             f"max({facet_name('p')}) AS name "
             f"FROM sessions s JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
-            "WHERE s.hidden = 0 GROUP BY value ORDER BY n DESC, value LIMIT ?"
+            "WHERE s.hidden = 0 AND s.archived = 0 GROUP BY value ORDER BY n DESC, value LIMIT ?"
         ),
         projects=counted(
-            "SELECT cwd, count(*) AS n FROM sessions WHERE hidden = 0 AND cwd IS NOT NULL AND cwd != '' "
+            "SELECT cwd, count(*) AS n FROM sessions "
+            "WHERE hidden = 0 AND archived = 0 AND cwd IS NOT NULL AND cwd != '' "
             "GROUP BY cwd ORDER BY n DESC, cwd LIMIT ?"
         ),
         models=counted(
-            "SELECT m.value, count(*) AS n FROM sessions s, json_each(s.models) m WHERE s.hidden = 0 "
-            "GROUP BY m.value ORDER BY n DESC, m.value LIMIT ?"
+            "SELECT m.value, count(*) AS n FROM sessions s, json_each(s.models) m "
+            "WHERE s.hidden = 0 AND s.archived = 0 GROUP BY m.value ORDER BY n DESC, m.value LIMIT ?"
         ),
     )
 

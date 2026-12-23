@@ -198,6 +198,15 @@ class Scanner:
                 if meta.live != (meta.key in was_live):
                     batch.tick()
                     self.repo.set_live([meta.key], meta.live)
+            # So can the archived flag: Claude Desktop keeps it in an index file too, written apart from the session's
+            # own pointer. It decides whether the list shows the session, so it counts as a change.
+            was_archived = self.repo.archived_keys(profile.id)
+            for meta in work.unchanged:
+                if meta.archived != (meta.key in was_archived):
+                    batch.tick()
+                    self.repo.set_archived(meta.key, meta.archived)
+                    report.unchanged -= 1
+                    report.changed += 1
 
     def _index_session(self, loaded: LoadedAdapter, meta: SessionMeta, report: ScanReport) -> None:
         try:

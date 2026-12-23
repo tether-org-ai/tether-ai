@@ -38,7 +38,7 @@ def listed() -> list[dict[str, Any]]:
 
 def test_list_shows_the_same_sessions_as_the_api_in_the_same_order() -> None:
     items = listed()
-    assert len(items) == 6
+    assert len(items) == 5
     stamps = [i["updated_at"] for i in items]
     assert stamps == sorted(stamps, reverse=True)
     with build_services(load_settings()).index() as conn:
@@ -60,18 +60,24 @@ def test_list_human_output_has_short_keys_and_no_markup() -> None:
 def test_list_limit_says_how_many_more_there_are() -> None:
     result = runner.invoke(app, ["list", "--limit", "2", "--json"])
     body = json.loads(result.output)
-    assert (len(body["items"]), body["total"], body["more"]) == (2, 6, True)
-    assert "Showing 2 of 6" in run("list", "-n", "2").output
+    assert (len(body["items"]), body["total"], body["more"]) == (2, 5, True)
+    assert "Showing 2 of 5" in run("list", "-n", "2").output
 
 
 def test_list_all_pages_through_everything() -> None:
-    assert len(json.loads(run("list", "--all", "--json").output)["items"]) == 6
+    assert len(json.loads(run("list", "--all", "--json").output)["items"]) == 5
+
+
+def test_list_leaves_archived_sessions_out_unless_asked() -> None:
+    assert not any(i["archived"] for i in listed())
+    items = json.loads(run("list", "--archived", "--all", "--json").output)["items"]
+    assert (len(items), sum(i["archived"] for i in items)) == (6, 1)
 
 
 def test_list_filters_match_the_web_apps(monkeypatch: pytest.MonkeyPatch) -> None:
-    assert len(json.loads(run("list", "--agent", "claude", "--json").output)["items"]) == 6
+    assert len(json.loads(run("list", "--agent", "claude", "--json").output)["items"]) == 5
     assert json.loads(run("list", "--agent", "codex", "--json").output)["items"] == []
-    assert len(json.loads(run("list", "--account", "user4@example.com", "--json").output)["items"]) == 3
+    assert len(json.loads(run("list", "--account", "user4@example.com", "--json").output)["items"]) == 2
     assert json.loads(run("list", "--account", "nobody", "--json").output)["total"] == 0
     assert len(json.loads(run("list", "--model", "opus", "--json").output)["items"]) >= 1
     one = listed()[0]
@@ -79,7 +85,7 @@ def test_list_filters_match_the_web_apps(monkeypatch: pytest.MonkeyPatch) -> Non
     found = json.loads(run("list", "--project", project, "--json").output)["items"]
     assert one["key"] in [i["key"] for i in found]
     assert json.loads(run("list", "--since", "2099-01-01", "--json").output)["items"] == []
-    assert len(json.loads(run("list", "--before", "2099-01-01", "--json").output)["items"]) == 6
+    assert len(json.loads(run("list", "--before", "2099-01-01", "--json").output)["items"]) == 5
     assert json.loads(run("list", "--before", "2000-01-01", "--json").output)["items"] == []
 
 
@@ -132,7 +138,7 @@ def test_search_gives_what_the_api_gives() -> None:
 def test_search_shows_the_snippet_with_the_session_and_says_when_there_is_more() -> None:
     result = run("search", "e", "--limit", "2")
     assert result.exit_code == 0
-    assert "Showing 2 of 6 sessions" in result.output
+    assert "Showing 2 of 6 sessions" in result.output, "search finds the archived one too"
     first = json.loads(run("search", "e", "--json", "--limit", "2").output)["results"][0]
     assert first["session"]["key"][:6] in result.output
     assert first["session"]["agent_name"] in result.output

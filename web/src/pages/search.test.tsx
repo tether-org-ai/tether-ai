@@ -204,6 +204,17 @@ describe("the search page", () => {
     expect(link.getAttribute("href")).toContain("m=m7");
   });
 
+  it("still finds a session archived in its agent, and says so", async () => {
+    const old = found("s3", "Old work");
+    server(() =>
+      response({ results: [{ ...old, session: { ...old.session, archived: true } }, found("s1", "New work")] }),
+    );
+    renderApp(open("limit"));
+    const results = await screen.findAllByRole("article");
+    expect(within(nth(results, 0)).getByText("Archived")).toBeInTheDocument();
+    expect(within(nth(results, 1)).queryByText("Archived")).not.toBeInTheDocument();
+  });
+
   it("says when a session was found by its title or folder", async () => {
     server(() => response({ results: [found("s2", "Billing work", { hits: [], title_match: true, match_count: 0 })] }));
     renderApp(open("billing"));

@@ -833,7 +833,8 @@ export interface components {
         };
         /**
          * FacetsBody
-         * @description What each filter of the session list can be, with counts over every session (the commonest values of each).
+         * @description What each filter of the session list can be, with counts over the sessions it shows (the commonest values
+         *     of each).
          */
         FacetsBody: {
             /** Accounts */
@@ -2467,6 +2468,8 @@ export interface operations {
                 before?: string | null;
                 /** @description Only sessions added from a package someone shared */
                 shared?: boolean;
+                /** @description Also the sessions archived in their agent */
+                archived?: boolean;
                 sort?: "updated" | "created" | "messages" | "size" | "title";
                 order?: "asc" | "desc";
                 cursor?: string | null;

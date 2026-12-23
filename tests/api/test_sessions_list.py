@@ -15,8 +15,10 @@ _CLI_NAME = json.loads((Path(__file__).parents[1] / "fixtures/home/claude/2.1.33
     "oauthAccount"
 ]["displayName"]
 
-ALL = 6
-ON_THE_CLI_ACCOUNT = 3  # the other three are listed by the second Desktop account (ADR-10, account precedence)
+POINTER_OF_ARCHIVED = "local_d7afa19a-b296-4261-aa15-53e5ff43b65e"
+
+ALL = 5  # and a sixth, archived in Claude Desktop, which the list leaves out
+ON_THE_CLI_ACCOUNT = 2  # the other three are listed by the second Desktop account (ADR-10, account precedence)
 
 
 def listing(client: TestClient, **params: Any) -> dict[str, Any]:
@@ -113,7 +115,7 @@ def test_filters_narrow_the_list(api_over_fixtures: Api) -> None:
     assert listing(client, agent="codex")["total"] == 0
     assert listing(client, project="Downloads")["total"] == 1
     assert listing(client, project="dir9")["total"] == 2
-    assert listing(client, model="opus")["total"] == 2
+    assert listing(client, model="opus")["total"] == 1
     assert listing(client, account="user4@example.com")["total"] == ON_THE_CLI_ACCOUNT
     assert (
         listing(
@@ -127,7 +129,7 @@ def test_filters_narrow_the_list(api_over_fixtures: Api) -> None:
 
 def test_the_date_range_is_inclusive_of_both_days(api_over_fixtures: Api) -> None:
     client = api_over_fixtures.client
-    assert listing(client, after="2026-12-01")["total"] == 3
+    assert listing(client, after="2026-12-01")["total"] == 2
     assert listing(client, before="2026-11-23")["total"] == 3, "a session active during 23 November is in"
     assert listing(client, after="2026-11-22", before="2026-11-23")["total"] == 2
     assert listing(client, after="2027-01-01")["total"] == 0
@@ -174,6 +176,49 @@ def test_a_hidden_session_is_neither_listed_nor_found(api_over_fixtures: Api) ->
         conn.execute("UPDATE sessions SET hidden = 1 WHERE key = ?", (key,))
     assert key not in keys(listing(client))
     assert client.get(f"/api/sessions/{key}").status_code == 404
+
+
+def test_an_archived_session_is_not_listed_or_counted_until_it_is_unarchived(api_over_fixtures: Api) -> None:
+    """The fixture has one session archived in Claude Desktop."""
+    client = api_over_fixtures.client
+    everything = listing(client, archived=True)
+    (archived,) = [item["key"] for item in everything["items"] if item["archived"]]
+    page = listing(client)
+    assert archived not in keys(page)
+    assert page["total"] == everything["total"] - 1
+    assert facets(client)["agents"][0]["count"] == page["total"]
+    assert client.get(f"/api/sessions/{archived}").json()["archived"] is True, "its own page still opens"
+
+    (pointer,) = api_over_fixtures.home.glob(f".config/Claude/claude-code-sessions/*/*/{POINTER_OF_ARCHIVED}.json")
+    pointer.write_text(json.dumps({**json.loads(pointer.read_text()), "isArchived": False}))
+    index = pointer.parent / "archived-sessions.idx"
+    data = json.loads(index.read_text())
+    index.write_text(json.dumps({**data, "archived": [i for i in data["archived"] if i != POINTER_OF_ARCHIVED]}))
+    scanner = api_over_fixtures.services.new_scanner()
+    try:
+        scanner.scan_all()
+    finally:
+        scanner.conn.close()
+
+    assert archived in keys(listing(client))
+    assert facets(client)["agents"][0]["count"] == everything["total"]
+
+
+def test_a_project_with_only_archived_sessions_is_not_offered_until_one_is_active(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+
+    def offered() -> dict[str, int]:
+        return {project["value"]: project["count"] for project in facets(api.client)["projects"]}
+
+    _add(api, "old-1", cwd=Path("/work/finished"), archived=True)
+    _add(api, "old-2", cwd=Path("/work/finished"), archived=True)
+    _add(api, "old-3", cwd=Path("/work/going"), archived=True)
+    _add(api, "new-1", cwd=Path("/work/going"))
+    assert "/work/finished" not in offered()
+    assert offered()["/work/going"] == 1, "only the active session counts"
+
+    _add(api, "old-2", cwd=Path("/work/finished"), archived=False)
+    assert offered()["/work/finished"] == 1
 
 
 def test_a_session_shows_the_title_of_its_account(api_over_fixtures: Api) -> None:
@@ -223,7 +268,7 @@ def test_the_facets_count_every_visible_session_for_each_filter(api_over_fixture
         },
         {"value": "user4@example.com", "count": ON_THE_CLI_ACCOUNT, "name": f"{_CLI_NAME} · user4@example.com"},
     ]
-    assert {m["value"]: m["count"] for m in body["models"]} == {"claude-sonnet-5-5": 5, "claude-opus-5-5": 2}
+    assert {m["value"]: m["count"] for m in body["models"]} == {"claude-sonnet-5-5": 4, "claude-opus-5-5": 1}
     assert len(body["projects"]) == ALL
     assert all(project["count"] == 1 for project in body["projects"])
 

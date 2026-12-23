@@ -212,6 +212,36 @@ def test_the_live_flag_follows_the_agent_without_a_rescan(isolated_home: Path, t
         conn.close()
 
 
+def test_the_archived_flag_follows_the_archive_index_when_no_session_file_changed(
+    setup: tuple[Scanner, Spy, Path],
+) -> None:
+    """Claude Desktop writes the pointer and the archive index one after the other, so a scan can fall between them."""
+    scanner, spy, home = setup
+    (index,) = [
+        path
+        for path in home.glob(".config/Claude/claude-code-sessions/*/*/archived-sessions.idx")
+        if (path.parent / "local_39acf5eb-c327-4972-aa63-0792570e6acd.json").exists()
+    ]
+    before = index.read_text()
+    scanner.scan_all()
+    archived = "SELECT count(*) FROM sessions WHERE archived = 1"
+    assert scanner.conn.execute(archived).fetchone()[0] == 1
+    spy.reads.clear()
+
+    data = json.loads(before)
+    index.write_text(
+        json.dumps({**data, "archived": [*data["archived"], "local_39acf5eb-c327-4972-aa63-0792570e6acd"]})
+    )
+    report = scanner.scan_all()
+    assert scanner.conn.execute(archived).fetchone()[0] == 2
+    assert (report.changed, report.unchanged) == (1, 5), "so the screens are told"
+
+    index.write_text(before)
+    scanner.scan_all()
+    assert scanner.conn.execute(archived).fetchone()[0] == 1
+    assert spy.reads == [], "no conversation is read again for it"
+
+
 def test_sessions_are_written_in_batches(isolated_home: Path, tmp_path: Path) -> None:
     for i in range(7):
         path = isolated_home / ".claude" / "projects" / "-p" / f"{i:08d}-2222-3333-4444-555555555555.jsonl"

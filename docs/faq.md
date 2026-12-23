@@ -61,6 +61,8 @@ tether list --agent claude
 
 `tether doctor` lists the profiles it found and where it looked. Claude Code folders are found at `~/.claude`, any `~/.claude-*` folder with Claude content, and the folder in `CLAUDE_CONFIG_DIR`. Claude Desktop is read from `~/.config/Claude` on Linux and `~/Library/Application Support/Claude` on macOS. Codex, the CLI and the ChatGPT desktop app alike, is read from `~/.codex`, any `~/.codex-*` folder with Codex content, and the folder in `CODEX_HOME`. New and changed sessions appear by themselves within a few seconds while the server runs.
 
+A session you archived in Claude Desktop or Codex is not in the list, and neither is a project whose sessions are all archived. Unarchive it there and it comes back. Search still finds it, and `tether list --archived` lists it.
+
 ## Docker: who owns the files, and why `TETHER_UID`?
 
 The container runs as the user id and group id you give it, so the files it writes in `~/.tether` belong to you. Create `~/.tether` before the first start: a folder Docker creates for a mount belongs to root. The variables are `TETHER_UID` and `TETHER_GID` because `UID` is a read-only variable in Bash.

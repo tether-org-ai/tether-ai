@@ -58,6 +58,7 @@ function ResultGroup({ result }: { result: SearchResult }) {
         >
           {session.title ?? "Untitled session"}
         </Link>
+        {session.archived && <Badge tone="neutral">Archived</Badge>}
         {result.title_match && <Badge tone="neutral">Title or folder</Badge>}
         <span className="text-[13px] text-quiet" title={formatMoment(session.updated_at)}>
           {[agent, account, dayLabel(session.updated_at)].filter((part) => part !== null && part !== "").join(", ")}

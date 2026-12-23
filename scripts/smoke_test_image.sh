@@ -108,7 +108,7 @@ curl -sf "http://127.0.0.1:$port/" | grep -q "<title>Tether.ai</title>" || fail 
 sign_in "$port" "$work/jar"
 wait_scanned "$port" "$work/jar"
 on_disk="$(find "$work/home/.claude/projects" -mindepth 2 -maxdepth 2 -name '*.jsonl' | wc -l)"
-listed="$(curl -sf -b "$work/jar" "http://127.0.0.1:$port/api/sessions" | json "d['total']")"
+listed="$(curl -sf -b "$work/jar" "http://127.0.0.1:$port/api/sessions?archived=true" | json "d['total']")"
 [ "$listed" = "$on_disk" ] || fail "listed $listed sessions, $on_disk transcripts on disk"
 roots="$(curl -sf -b "$work/jar" "http://127.0.0.1:$port/api/accounts" | json "' '.join(a['root'] for a in d['accounts'])")"
 case " $roots" in *" /host-home"*) fail "a profile folder is shown with its container path: $roots" ;; esac
