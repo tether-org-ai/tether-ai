@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from tether.api.deps import IndexDep, ServicesDep
 from tether.api.errors import ApiError
 from tether.domain.identity import AGENT_NAMES
+from tether.index.account import HELD_BY
 from tether.services.jobs import Job
 
 router = APIRouter(tags=["accounts"])
@@ -45,11 +46,14 @@ def accounts_of(
     conn: Any, only: str | None = None, shown: Callable[[str], str] = str, writes_on: bool = True
 ) -> list[AccountOut]:
     """Every profile (or only one), with `shown` turning a folder into the path the user should see. A profile is
-    writable when its agent can make changes and the app lets it (`writes_on`). In the full list a Desktop account
-    folder with no session is left out until it has one (Claude Desktop creates such folders on a login switch)."""
+    writable when its agent can make changes and the app lets it (`writes_on`). Its sessions are counted as its agent
+    lists them: without the archived ones, and in a config folder without those a Desktop account lists. In the full
+    list a Desktop account folder with no session at all is left out until it has one (Claude Desktop creates such
+    folders on a login switch)."""
     rows = conn.execute(
-        "SELECT p.*, (SELECT count(*) FROM sessions s WHERE s.hidden = 0 AND (s.profile_id = p.id "
-        "OR EXISTS (SELECT 1 FROM json_each(s.listed_in) j WHERE j.value = p.id))) AS sessions "
+        "SELECT p.*, (SELECT count(*) FROM sessions s WHERE s.hidden = 0 AND s.archived = 0 "  # noqa: S608 - fixed SQL
+        f"AND {HELD_BY.replace('?', 'p.id')}) AS sessions, "
+        f"EXISTS (SELECT 1 FROM sessions s WHERE s.hidden = 0 AND {HELD_BY.replace('?', 'p.id')}) AS used "
         "FROM profiles p WHERE (? IS NULL OR p.id = ?) ORDER BY p.agent, p.kind, p.id",
         (only, only),
     )
@@ -71,7 +75,7 @@ def accounts_of(
             sessions=r["sessions"],
         )
         for r in rows
-        if only is not None or r["kind"] != "desktop-account" or r["sessions"] > 0
+        if only is not None or r["kind"] != "desktop-account" or r["used"]
     ]
 
 

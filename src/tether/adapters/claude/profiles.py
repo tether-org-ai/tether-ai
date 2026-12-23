@@ -1,7 +1,8 @@
 """Find Claude profiles and their accounts (SDD 5.4 and 5.5).
 
 A profile is one identity on disk: a Claude Code config folder (~/.claude, ~/.claude-work, CLAUDE_CONFIG_DIR) or one
-Claude Desktop account folder (<desktop data>/claude-code-sessions/<account>/<org>). Accounts come from
+Claude Desktop account folder (<desktop data>/claude-code-sessions/<account>/<org>). Claude Desktop run with another
+model provider keeps a data folder of its own, whose account folder is a profile like the others. Accounts come from
 non-secret fields only; the login files next to them are never opened.
 """
 
@@ -16,6 +17,8 @@ from tether.adapters.sdk.text import short_path
 from tether.domain.identity import AccountInfo, Profile
 
 AGENT = "claude"
+THIRD_PARTY = "Third-party inference"
+"""What the account of Claude Desktop's third-party mode is called: it signs in to no Claude account."""
 CONFIG_MARKERS = ("projects", "settings.json", "skills")
 UUID_NAME = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.IGNORECASE)
 
@@ -25,6 +28,16 @@ def desktop_data_dir(home: Path, platform: str | None = None) -> Path:
     if (platform or sys.platform) == "darwin":
         return home / "Library" / "Application Support" / "Claude"
     return home / ".config" / "Claude"
+
+
+def third_party_data_dir(home: Path, platform: str | None = None) -> Path:
+    """Where Claude Desktop keeps its data while it runs with another model provider: beside its own folder."""
+    return desktop_data_dir(home, platform).with_name("Claude-3p")
+
+
+def data_dir_of(profile: Profile, home: Path, platform: str | None = None) -> Path:
+    """The Claude Desktop data folder a profile belongs to: <data>/claude-code-sessions/<account>/<org>."""
+    return profile.root.parents[2] if profile.kind == "desktop-account" else desktop_data_dir(home, platform)
 
 
 def claude_json_path(root: Path, home: Path) -> Path:
@@ -174,6 +187,16 @@ def find_profiles(
                     display_name=match.display_name if match else None,
                     org_name=org_names.get((account_uuid, org_uuid)),  # never another account's organization
                 ),
+            )
+        )
+    for account_uuid, org_uuid, folder in desktop_account_dirs(third_party_data_dir(home, platform)):
+        profiles.append(
+            Profile(
+                id=f"{AGENT}:desktop-3p/{account_uuid}/{org_uuid}",
+                agent=AGENT,
+                kind="desktop-account",
+                root=folder,
+                account=AccountInfo(account_uuid=account_uuid, org_uuid=org_uuid, display_name=THIRD_PARTY),
             )
         )
     return profiles

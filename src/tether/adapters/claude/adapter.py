@@ -11,9 +11,9 @@ from typing import Any
 
 from tether.adapters.claude import accounts, extensions, importer
 from tether.adapters.claude.accounts import CopyDraft
-from tether.adapters.claude.desktop import Pointer, read_pointers
+from tether.adapters.claude.desktop import Pointer, earlier_parts, read_pointers
 from tether.adapters.claude.fork import edit_text, fork_transcript
-from tether.adapters.claude.profiles import AGENT, desktop_data_dir, find_profiles
+from tether.adapters.claude.profiles import AGENT, data_dir_of, find_profiles
 from tether.adapters.claude.reader import read_transcript
 from tether.adapters.claude.sessions import (
     claimed_pids,
@@ -139,30 +139,56 @@ class Adapter:
         """A config folder lists its transcripts; a Desktop account lists the sessions its pointers name.
 
         Both read the same transcript store (ADR-10), so a session started in Desktop shows up in each, and a
-        config folder's entry says which Desktop accounts list it.
+        config folder's entry says which Desktop accounts list it. A Desktop session that went on in a new transcript
+        is one session, as it is in Desktop: the transcripts it left are files of it, not entries of their own.
         """
         profiles = self.detect()
+        pointers = self._pointers(profiles)
+        if profile.kind == "config-dir":
+            paths = list(transcripts(profile.root))
+        else:
+            stores = [p.root for p in profiles if p.kind == "config-dir"]
+            paths = [path for root in reversed(stores) for path in transcripts(root)]
+        files = {path.stem: path for path in paths}
+        left = earlier_parts(pointers, files)
+        parts: dict[str, list[Path]] = {}
+        for prior, sessions in sorted(left.items()):
+            if len(sessions) == 1:  # one that several sessions came from stays when one of them is deleted
+                parts.setdefault(next(iter(sessions)), []).append(files[prior])
         if profile.kind == "config-dir":
             by_transcript: dict[str, list[Pointer]] = {}
-            for pointer in self._pointers(profiles):
-                for transcript_id in pointer.transcript_ids:
-                    by_transcript.setdefault(transcript_id, []).append(pointer)
+            for pointer in pointers:
+                by_transcript.setdefault(pointer.current(files) or "", []).append(pointer)
             live = live_session_ids(profile.root)
-            for path in transcripts(profile.root):
+            shown: set[str] = set()
+            for path in sorted(paths, key=lambda p: p.stem in left):  # the active ones first
+                if left.get(path.stem, set()) & shown:
+                    continue
                 meta = meta_for(
-                    path, profile.id, self.id, live=path.stem in live, pointers=by_transcript.get(path.stem, ())
+                    path,
+                    profile.id,
+                    self.id,
+                    live=path.stem in live,
+                    pointers=by_transcript.get(path.stem, ()),
+                    earlier=parts.get(path.stem, ()),
                 )
                 if meta is not None:
+                    shown.add(path.stem)
                     yield meta
             return
-        stores = [p.root for p in profiles if p.kind == "config-dir"]
-        files = {path.stem: path for root in reversed(stores) for path in transcripts(root)}
         account_uuid = profile.account.account_uuid if profile.account else None
-        for pointer in read_pointers(profile.root, profile.id):
-            transcript = files.get(pointer.cli_session_id or "")
-            if transcript is None:
-                continue  # the pointer's transcript is gone: nothing to show, read or transfer
-            meta = meta_for(transcript, profile.id, self.id, pointers=[pointer], account_uuid=account_uuid)
+        for pointer in pointers:
+            transcript = files.get(pointer.current(files) or "")
+            if pointer.profile_id != profile.id or transcript is None:
+                continue  # another account's, or its transcript is gone: nothing to show, read or transfer
+            meta = meta_for(
+                transcript,
+                profile.id,
+                self.id,
+                pointers=[pointer],
+                earlier=parts.get(transcript.stem, ()),
+                account_uuid=account_uuid,
+            )
             if meta is not None:
                 yield meta
 
@@ -184,11 +210,12 @@ class Adapter:
         return read_transcript(path, ref.key, ref.native_id, profile.account)
 
     def plan_delete(self, meta: SessionMeta) -> list[FileAction]:
-        """The transcript, the Desktop pointers that name it, and the sub-agent folder beside it (FR-SES-08)."""
+        """The transcript, the earlier ones of the same Desktop session, the sub-agent folder beside each, and the
+        Desktop pointers (FR-SES-08)."""
         paths = [source.path for source in meta.sources]
-        transcript = next((s.path for s in meta.sources if s.role == "transcript"), None)
-        if transcript is not None and (sidecar := transcript.with_suffix("")).is_dir():
-            paths.append(sidecar)
+        for source in meta.sources:
+            if source.role in ("transcript", "earlier") and (sidecar := source.path.with_suffix("")).is_dir():
+                paths.append(sidecar)
         return [FileAction(kind="delete", path=path, expected_hash=state_of(path)) for path in paths]
 
     def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
@@ -232,19 +259,51 @@ class Adapter:
         self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
     ) -> ForkDraft:
         """A new transcript next to the original, under `new_id` (FR-SES-09, FR-SES-10). Side folders (sub-agent notes,
-        saved tool outputs) are not copied, and Claude Desktop gets no pointer for it: Claude Code lists it."""
+        saved tool outputs) are not copied. Every Desktop account that lists the original gets a pointer for the fork,
+        so Claude Desktop lists it too."""
         transcript = next(s.path for s in meta.sources if s.role == "transcript")
         forked = fork_transcript(transcript, new_id, remove, trim, title)
+        listed = self._fork_pointers(meta, new_id, title or meta.title or "")
+        notes = ["Sub-agent notes and saved tool outputs of the original are not copied."]
+        if listed:
+            notes.append("If Claude Desktop is open, restart it to see the fork.")
         return ForkDraft(
             native_id=new_id,
-            actions=[FileAction(kind="create", path=transcript.with_name(f"{new_id}.jsonl"), content=forked.content)],
+            actions=[
+                FileAction(kind="create", path=transcript.with_name(f"{new_id}.jsonl"), content=forked.content),
+                *listed,
+            ],
             removed_messages=forked.removed_messages,
             trimmed_outputs=forked.trimmed_outputs,
             tokens_before=forked.tokens_before,
             tokens_after=forked.tokens_after,
             words=forked.words,
-            notes=["Sub-agent notes and saved tool outputs of the original are not copied."],
+            notes=notes,
         )
+
+    def _fork_pointers(self, meta: SessionMeta, new_id: str, title: str) -> list[FileAction]:
+        """A pointer for a fork in each Desktop account that lists the original. It opens in the original's folder, with
+        its model and effort."""
+        actions: list[FileAction] = []
+        for folder, path in {s.path.parent: s.path for s in meta.sources if s.role == "pointer"}.items():
+            try:
+                original = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue  # Desktop cannot list the original by it either
+            if not isinstance(original, dict):
+                continue
+            cwd = original.get("cwd")
+            local_id = f"local_{uuid.uuid4()}"
+            pointer = accounts.new_pointer(
+                original,
+                local_id=local_id,
+                cli_id=new_id,
+                cwd=cwd if isinstance(cwd, str) and cwd else str(meta.cwd or self.home),
+                title=title,
+                now=datetime.now(UTC),
+            )
+            actions.append(FileAction(kind="create", path=folder / f"{local_id}.json", content=pointer))
+        return actions
 
     def plan_import(
         self,
@@ -357,7 +416,7 @@ class Adapter:
         return extensions.list_skills(profile, self.home, self.id)
 
     def read_mcp(self, profile: Profile) -> list[McpEntry]:
-        data_dir = desktop_data_dir(self.home, self.platform)
+        data_dir = data_dir_of(profile, self.home, self.platform)
         return extensions.read_mcp(profile, self.home, data_dir, self.id, self.mcp_key)
 
     mcp_transports = extensions.TRANSPORTS
@@ -368,7 +427,7 @@ class Adapter:
 
     def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
         """The file changes that set or delete servers in this profile's config (FR-MCP-04 to 08)."""
-        return extensions.plan_mcp(profile, self.home, desktop_data_dir(self.home, self.platform), changes)
+        return extensions.plan_mcp(profile, self.home, data_dir_of(profile, self.home, self.platform), changes)
 
     def config_sources(self, profile: Profile) -> list[Path]:
-        return extensions.config_sources(profile, self.home, desktop_data_dir(self.home, self.platform))
+        return extensions.config_sources(profile, self.home, data_dir_of(profile, self.home, self.platform))

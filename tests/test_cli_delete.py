@@ -102,14 +102,14 @@ def test_fork_dry_run_shows_the_new_session_and_changes_nothing(home: Path) -> N
     assert tree(home) == before
 
 
-def test_fork_adds_one_file_and_undo_removes_it(home: Path) -> None:
+def test_fork_adds_a_transcript_and_its_desktop_entry_and_undo_removes_both(home: Path) -> None:
     before = tree(home)
 
     result = runner.invoke(cli, ["fork", a_key(), "--title", "My copy", "--yes"])
 
     assert result.exit_code == 0, result.output
     after = tree(home)
-    assert len(set(after) - set(before)) == 1
+    assert sorted(Path(p).suffix for p in set(after) - set(before)) == [".json", ".jsonl"]
     assert all(after[p] == before[p] for p in before)
     assert runner.invoke(cli, ["undo", "last", "--yes"]).exit_code == 0
     assert tree(home) == before

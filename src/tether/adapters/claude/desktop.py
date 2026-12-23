@@ -7,6 +7,7 @@ tiny `deleted_<id>` tombstone. The account whose folder holds a pointer is the a
 """
 
 import json
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -37,6 +38,28 @@ class Pointer:
     def transcript_ids(self) -> tuple[str, ...]:
         """Every transcript this Desktop session covers, current one first."""
         return (*((self.cli_session_id,) if self.cli_session_id else ()), *self.prior_ids)
+
+    def current(self, on_disk: Collection[str]) -> str | None:
+        """The transcript that stands for this Desktop session: the active one, or, when that is gone, the newest of
+        the earlier ones still on disk (Desktop adds the one it leaves at the end)."""
+        latest_first = (self.cli_session_id, *reversed(self.prior_ids))
+        return next((i for i in latest_first if i is not None and i in on_disk), None)
+
+
+def earlier_parts(pointers: Iterable[Pointer], on_disk: Collection[str]) -> dict[str, set[str]]:
+    """The transcripts Desktop has left for a newer one (after a rewind, for example), each with the active transcripts
+    of the sessions that name it. Desktop shows one session and never opens these again. One that some session is
+    still on is not left behind."""
+    current = {p: p.current(on_disk) for p in pointers}
+    active = set(current.values())
+    found: dict[str, set[str]] = {}
+    for pointer, transcript in current.items():
+        if transcript is None:
+            continue
+        for prior in pointer.prior_ids:
+            if prior in on_disk and prior not in active:
+                found.setdefault(prior, set()).add(transcript)
+    return found
 
 
 def _millis(value: object) -> datetime | None:

@@ -44,6 +44,19 @@ def pointers(api: Api, account: str) -> list[Path]:
     return sorted((api.home / SESSIONS / account).glob("*/local_*.json"))
 
 
+def sessions_of(api: Api, profile: str) -> list[str]:
+    """The titles the list shows for one account."""
+    return [s["title"] for s in api.client.get("/api/sessions", params={"account": profile}).json()["items"]]
+
+
+def rescan(api: Api) -> None:
+    scanner = api.services.new_scanner()
+    try:
+        scanner.scan_all()
+    finally:
+        scanner.conn.close()
+
+
 def test_move_puts_the_pointer_in_the_other_account_and_undo_puts_it_back(api_over_fixtures: Api) -> None:
     api = api_over_fixtures
     api.services.settings.enable_writes = True
@@ -61,6 +74,51 @@ def test_move_puts_the_pointer_in_the_other_account_and_undo_puts_it_back(api_ov
     assert LOCAL in [p.stem for p in pointers(api, SECOND)]
     moved = next(p for p in pointers(api, SECOND) if p.stem == LOCAL)
     assert json.loads(moved.read_text())["cliSessionId"] == CLI
+    (operation,) = api.client.get("/api/operations").json()["operations"]
+    assert wait(api, api.client.post(f"/api/operations/{operation['id']}/undo", json={}))["status"] == "done"
+    assert tree(api.home) == before
+
+
+def test_a_fork_of_a_desktop_session_is_in_its_accounts_list_and_undo_takes_it_out(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    first = profile_of(api, FIRST)
+    key = session_in(api, CLI)
+    before, listed = tree(api.home), sessions_of(api, first)
+
+    plan = api.client.post("/api/plans/fork", json={"session": key, "title": "My fork"})
+
+    assert plan.status_code == 200, plan.text
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+    assert sorted(sessions_of(api, first)) == sorted([*listed, "My fork"])
+    (operation,) = api.client.get("/api/operations").json()["operations"]
+    assert wait(api, api.client.post(f"/api/operations/{operation['id']}/undo", json={}))["status"] == "done"
+    assert tree(api.home) == before
+
+
+def test_deleting_a_desktop_session_leaves_none_of_its_parts_and_undo_brings_all_back(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    api.services.settings.enable_writes = True
+    first = profile_of(api, FIRST)
+    current = next(api.home.rglob(f"{CLI}.jsonl"))
+    old = current.with_name("99999999-8888-7777-6666-555555555555.jsonl")
+    old.write_bytes(current.read_bytes().replace(CLI.encode(), old.stem.encode()))
+    os.utime(old, (1_790_000_000, 1_790_000_000))
+    pointer = next(p for p in pointers(api, FIRST) if p.stem == LOCAL)
+    pointer.write_text(json.dumps({**json.loads(pointer.read_text()), "priorCliSessionIds": [old.stem]}))
+    rescan(api)
+    key = session_in(api, CLI)
+    before, listed = tree(api.home), sessions_of(api, first)
+    total = api.client.get("/api/sessions").json()["total"]
+
+    plan = api.client.post("/api/plans/delete", json={"session": key})
+
+    assert plan.status_code == 200, plan.text
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+    assert not [p for p in (current, old, pointer) if p.exists()]
+    rescan(api)
+    assert len(sessions_of(api, first)) == len(listed) - 1
+    assert api.client.get("/api/sessions").json()["total"] == total - 1, "no earlier part comes back as a session"
     (operation,) = api.client.get("/api/operations").json()["operations"]
     assert wait(api, api.client.post(f"/api/operations/{operation['id']}/undo", json={}))["status"] == "done"
     assert tree(api.home) == before

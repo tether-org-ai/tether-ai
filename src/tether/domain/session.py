@@ -13,9 +13,10 @@ from tether.domain.identity import SessionRef, Surface
 
 
 class SessionSource(Model):
-    """A file or database row that backs a session: a transcript, a desktop pointer, an index row, a tombstone."""
+    """A file or database row that backs a session: a transcript, a desktop pointer, an index row, a tombstone, or an
+    earlier part: a transcript the agent has left for the current one, kept but no longer used."""
 
-    role: Literal["transcript", "pointer", "index-row", "tombstone"]
+    role: Literal["transcript", "pointer", "index-row", "tombstone", "earlier"]
     path: Path
     db_row: str | None = None
 

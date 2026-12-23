@@ -2702,7 +2702,8 @@
               "transcript",
               "pointer",
               "index-row",
-              "tombstone"
+              "tombstone",
+              "earlier"
             ],
             "title": "Role",
             "type": "string"

@@ -231,7 +231,9 @@ def test_fork_with_a_shortened_output_adds_a_session_and_leaves_the_original_alo
 
     after = tree(api.home)
     added = sorted(set(after) - set(before))
-    assert len(added) == 1  # one new transcript; every file that was there is unchanged
+    transcript, entry = added  # a new transcript, listed in Claude Desktop as the original is; nothing else changes
+    assert transcript.startswith(".claude/projects/")
+    assert entry.startswith(".config/Claude/claude-code-sessions/")
     assert all(after[p] == before[p] for p in before)
     forks = [i for i in api.client.get("/api/sessions").json()["items"] if i["title"] == f"{item['title']} (fork)"]
     assert len(forks) == 1

@@ -7,6 +7,9 @@ little about who ran a session. The account of a session is, in this order:
 2. the account the transcript names as having run it (`account_uuid`), through a profile of that account;
 3. the profile that holds the transcript.
 
+Claude Desktop's own list holds only the first kind, so the account filter keeps the two apart (`ACCOUNT_FACETS`): a
+Desktop account offers exactly the sessions it lists, and the rest are offered under their Claude Code folder.
+
 The name shown for it is the profile's `title` (`account_titles`): the account's own name, or `Account1`, `Account2`...
 """
 
@@ -29,3 +32,29 @@ def facet_name(profile: str) -> str:
         f"CASE WHEN {profile}.email IS NOT NULL THEN {profile}.title || ' · ' || {profile}.email "
         f"ELSE {profile}.title END"
     )
+
+
+IN_DESKTOP = "EXISTS (SELECT 1 FROM json_each(s.listed_in) j JOIN profiles q ON q.id = j.value)"
+"""SQL that is true of a session some Claude Desktop account lists, for a query that names the sessions table `s`."""
+
+HELD_BY = (
+    "(EXISTS (SELECT 1 FROM json_each(s.listed_in) j WHERE j.value = ?) "  # noqa: S608 - fixed fragments
+    f"OR (s.profile_id = ? AND NOT {IN_DESKTOP}))"
+)
+"""SQL for the sessions counted under one profile id (given twice): those a Desktop account lists, or those of a folder
+that no Desktop account lists."""
+
+ACCOUNT_FACETS = f"""
+    SELECT q.id AS value, {facet_name("q")} AS name
+      FROM sessions s, json_each(s.listed_in) j JOIN profiles q ON q.id = j.value
+      WHERE s.hidden = 0 AND s.archived = 0
+    UNION ALL
+    SELECT CASE WHEN d.agent IS NULL THEN coalesce(p.email, p.display_name, s.profile_id) ELSE s.profile_id END,
+           CASE WHEN d.agent IS NULL THEN {facet_name("p")}
+                WHEN s.profile_id = 'claude:~/.claude' THEN 'Claude Code'
+                ELSE 'Claude Code · ' || substr(s.profile_id, length(s.agent) + 2) END
+      FROM sessions s JOIN profiles p ON p.id = {RESOLVED_PROFILE}
+      LEFT JOIN (SELECT DISTINCT agent FROM profiles WHERE kind = 'desktop-account') d ON d.agent = s.agent
+      WHERE s.hidden = 0 AND s.archived = 0 AND NOT {IN_DESKTOP}"""  # noqa: S608 - fixed fragments
+"""SQL for the account filter's value and name of each session the list shows: one row per Desktop account that lists
+it, else one row. Only Claude has Desktop accounts; the sessions of another agent go by the account's e-mail or name."""
