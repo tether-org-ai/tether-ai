@@ -10,6 +10,7 @@ from tether import __version__
 from tether.adapters.versions import installed
 from tether.api.deps import IndexDep, ServicesDep
 from tether.domain.identity import AGENT_NAMES
+from tether.index.account import HELD_BY
 from tether.index.repo import parse_iso
 from tether.services.scanner import UNREAD
 
@@ -62,7 +63,9 @@ class ScanStatus(BaseModel):
 
 class IndexStatus(BaseModel):
     sessions: int
+    """The sessions the list shows: without archived and hidden ones."""
     profiles: int
+    """The profiles that hold at least one of those sessions."""
     last_full_scan: datetime | None
     last_change: datetime | None
     """When a session was last added or changed in the index."""
@@ -151,8 +154,11 @@ def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> Sy
         adapters=adapters,
         warnings=warnings,
         index=IndexStatus(
-            sessions=conn.execute("SELECT count(*) FROM sessions").fetchone()[0],
-            profiles=conn.execute("SELECT count(*) FROM profiles").fetchone()[0],
+            sessions=conn.execute("SELECT count(*) FROM sessions WHERE hidden = 0 AND archived = 0").fetchone()[0],
+            profiles=conn.execute(
+                "SELECT count(*) FROM profiles p WHERE EXISTS (SELECT 1 FROM sessions s "  # noqa: S608 - fixed SQL
+                f"WHERE s.hidden = 0 AND s.archived = 0 AND {HELD_BY.replace('?', 'p.id')})"
+            ).fetchone()[0],
             last_full_scan=parse_iso(last["value"]) if last else None,
             last_change=parse_iso(changed) if changed else None,
             scan=scan,
