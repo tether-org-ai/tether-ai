@@ -36,9 +36,9 @@ def test_every_profile_is_listed_with_its_account_and_session_count(api_over_fix
     code = found[0]
     assert (code["agent"], code["agent_name"], code["id"]) == ("claude", "Claude", "claude:~/.claude")
     assert code["email"] == "user4@example.com"
-    assert code["sessions"] == 6
+    unlisted = [s for s in listed_sessions(api_over_fixtures.client) if not s["listed_in"] and not s["archived"]]
+    assert code["sessions"] == len(unlisted) == 2, "the sessions a Desktop account lists are counted there"
     assert code["writable"] is False, "writes are off until the person turns them on"
-    assert code["sessions"] == len(listed_sessions(api_over_fixtures.client)), "the CLI profile owns every transcript"
     assert {"title", "display_name", "org_name", "account_uuid", "org_uuid", "agent_version", "root"} <= set(code)
 
 
@@ -57,7 +57,7 @@ def test_a_desktop_account_counts_the_sessions_its_folder_lists(api_over_fixture
     sessions = listed_sessions(client)
     desktop = [a for a in found if a["kind"] == "desktop-account"]
     for account in desktop:
-        expected = sum(1 for s in sessions if account["id"] in s["listed_in"])
+        expected = sum(1 for s in sessions if account["id"] in s["listed_in"] and not s["archived"])
         assert account["sessions"] == expected, account["id"]
     assert any(a["sessions"] > 0 for a in desktop), "the fixture has Desktop pointers, so some account lists sessions"
 
@@ -104,6 +104,18 @@ def test_a_desktop_folder_without_sessions_is_hidden_until_it_has_one(api_over_f
         scanner.conn.close()
 
     assert {a["id"] for a in accounts(api_over_fixtures.client)} == shown
+
+
+def test_a_desktop_account_with_only_archived_sessions_is_still_shown(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    before = {a["id"] for a in accounts(client)}
+    with api_over_fixtures.services.index() as conn:
+        conn.execute("UPDATE sessions SET archived = 1")
+
+    found = accounts(client)
+
+    assert {a["id"] for a in found} == before
+    assert {a["sessions"] for a in found} == {0}, "Claude Desktop leaves archived sessions out of its list too"
 
 
 def test_titles_survive_a_rescan_and_a_rebuilt_index(api_over_fixtures: Api) -> None:

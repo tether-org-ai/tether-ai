@@ -1519,7 +1519,7 @@ export interface components {
              * Role
              * @enum {string}
              */
-            role: "transcript" | "pointer" | "index-row" | "tombstone";
+            role: "transcript" | "pointer" | "index-row" | "tombstone" | "earlier";
         };
         /** StatusWarning */
         StatusWarning: {

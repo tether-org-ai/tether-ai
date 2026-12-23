@@ -122,6 +122,7 @@ Parse all lines, keep `user`, `assistant`, `attachment` and `system` records, bu
 ### Desktop
 
 - One folder per account and organization: `~/.config/Claude/claude-code-sessions/<account-uuid>/<org-uuid>/`. Here: 2 accounts, one organization each. The CLI's `accountUuid` and `organizationUuid` match one of these folders, so the CLI is signed in to the same account as one Desktop account.
+- **Third-party inference** (Claude Desktop run with another model provider) has a data folder of its own, `~/.config/Claude-3p/`, with the same layout: `claude-code-sessions/<uuid>/00000000-0000-4000-8000-000000000001/local_<id>.json`, and a `<org>.profile-origin.json` beside the folder (`mode: "local"`). It names no account. Its transcripts are in `~/.claude/projects/` like all others, and their `session-owner`, where there is one, is the CLI's account, so only the pointer tells that a session belongs to this mode. Seen on 23 December 2026 on Linux; the macOS folder is assumed to be `~/Library/Application Support/Claude-3p` (TBV).
 - `config.json` holds `lastKnownAccountUuid`, `lastActiveOrgUuid` and the secret token cache.
 - A session is visible only in the sidebar of the account whose folder holds its pointer. To show a session in another account, its pointer file is copied into that account's folder.
 
@@ -136,7 +137,7 @@ Parse all lines, keep `user`, `assistant`, `attachment` and `system` records, bu
 | Question | Answer (evidence) |
 |---|---|
 | Same transcript store? | Yes. Every Desktop pointer's `cliSessionId` is a transcript in `~/.claude/projects/`. Re-checked on 14 December: of 27 transcripts, 24 were started in Desktop and every one of them is named by a pointer (as `cliSessionId` or in `priorCliSessionIds`); 1 was started in the CLI and 2 in VS Code, and none of those 3 has a pointer |
-| Same ids? | The Desktop pointer has its own id (`local_<uuid>`, `sessionId`) and `cliSessionId` (the transcript id). `priorCliSessionIds` and `rewindEdges` list earlier transcripts of the same Desktop session (a Desktop session can span several transcripts after a rewind or restart) |
+| Same ids? | The Desktop pointer has its own id (`local_<uuid>`, `sessionId`) and `cliSessionId` (the transcript id). `priorCliSessionIds` and `rewindEdges` list earlier transcripts of the same Desktop session (a Desktop session can span several transcripts after a rewind or restart). `priorCliSessionIds` is in order, the last one left at the end; Desktop shows one session and opens only `cliSessionId` |
 | Does the CLI see Desktop sessions? | Yes, as ordinary sessions of their working directory: `claude --resume <cliSessionId>` works (by design; not run here) |
 | Does Desktop see CLI sessions? | No. A session started in the CLI (or VS Code) has no pointer, so it does not appear in the Desktop sidebar. Visibility is one-way: the CLI can open every transcript, Desktop shows only those with a pointer in the signed-in account's folder |
 | Can a session move between surfaces? | Yes, and it is recorded. `entrypoint` is written on every record, so it changes mid-file when a session is continued elsewhere. 4 transcripts here were started in Desktop and continued in the CLI (one then went back to Desktop) |

@@ -56,6 +56,8 @@ services:
       - ${HOME}/.config/Claude:/host-home/.config/Claude:ro
       # Claude Desktop on macOS, instead of the line above (the container reads it in the Linux layout):
       # - "${HOME}/Library/Application Support/Claude:/host-home/.config/Claude:ro"
+      # Claude Desktop's third-party inference mode, if you use it (it can be read without this line):
+      # - ${HOME}/.config/Claude-3p:/host-home/.config/Claude-3p:rw
       # Codex (the CLI and the ChatGPT desktop app share this folder)
       - ${HOME}/.codex:/host-home/.codex:ro
     # secrets:

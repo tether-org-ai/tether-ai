@@ -41,12 +41,14 @@ def _session_of(context: "WriteContext", params: dict[str, Any], method: str) ->
 
 def _guards(meta: SessionMeta, *, changes_it: bool = True) -> list[GuardSpec]:
     """The profile that holds the session, and every Desktop account that lists it. In the profile the plan waits for
-    the session's own transcript to be quiet, and for nothing when it only makes a new session: a running agent is a
-    note on the plan, since the plan is snapshotted and can be undone."""
+    the session's own transcript to be quiet, and for nothing when it only makes a new session, there or in an account:
+    a running agent is a note on the plan, since the plan is snapshotted and can be undone."""
     profiles = dict.fromkeys([meta.ref.profile_id, *meta.listed_in])
     own = [meta.ref.native_id] if changes_it else []
     return [
-        GuardSpec(agent=meta.ref.agent, profile_id=p, sessions=own if p == meta.ref.profile_id else None)
+        GuardSpec(
+            agent=meta.ref.agent, profile_id=p, sessions=own if p == meta.ref.profile_id or not changes_it else None
+        )
         for p in profiles
     ]
 

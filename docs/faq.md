@@ -59,7 +59,7 @@ tether doctor
 tether list --agent claude
 ```
 
-`tether doctor` lists the profiles it found and where it looked. Claude Code folders are found at `~/.claude`, any `~/.claude-*` folder with Claude content, and the folder in `CLAUDE_CONFIG_DIR`. Claude Desktop is read from `~/.config/Claude` on Linux and `~/Library/Application Support/Claude` on macOS. Codex, the CLI and the ChatGPT desktop app alike, is read from `~/.codex`, any `~/.codex-*` folder with Codex content, and the folder in `CODEX_HOME`. New and changed sessions appear by themselves within a few seconds while the server runs.
+`tether doctor` lists the profiles it found and where it looked. Claude Code folders are found at `~/.claude`, any `~/.claude-*` folder with Claude content, and the folder in `CLAUDE_CONFIG_DIR`. Claude Desktop is read from `~/.config/Claude` on Linux and `~/Library/Application Support/Claude` on macOS; the sessions of its third-party inference mode, in the `Claude-3p` folder beside it, are shown as an account of their own. Codex, the CLI and the ChatGPT desktop app alike, is read from `~/.codex`, any `~/.codex-*` folder with Codex content, and the folder in `CODEX_HOME`. New and changed sessions appear by themselves within a few seconds while the server runs.
 
 A session you archived in Claude Desktop or Codex is not in the list, and neither is a project whose sessions are all archived. Unarchive it there and it comes back. Search still finds it, and `tether list --archived` lists it.
 

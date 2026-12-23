@@ -112,8 +112,32 @@ def test_the_account_filter_matches_the_account_that_is_shown(conn: sqlite3.Conn
     assert set(shown(conn, "account:iris@example.com")) == {"s3", "s4", "s6", "s7"}
 
 
-def test_the_account_facet_counts_the_account_that_is_shown(conn: sqlite3.Connection) -> None:
-    assert {f.value: f.count for f in facets(conn).accounts} == {"iris@example.com": 4, "School": 3}
+def test_the_account_facet_counts_what_each_desktop_account_lists_and_the_rest_as_claude_code(
+    conn: sqlite3.Connection,
+) -> None:
+    assert {f.value: (f.name, f.count) for f in facets(conn).accounts} == {
+        DESK_IRIS: ("Work · iris@example.com", 3),  # s5, s6, s7
+        DESK_OTHER: ("School", 3),  # s1, s5, s6
+        CLI: ("Claude Code", 3),  # s2, s3, s4: no Desktop account lists them
+    }
+
+
+def test_the_filter_for_a_desktop_account_finds_exactly_the_sessions_it_lists(conn: sqlite3.Connection) -> None:
+    assert set(shown(conn, f"account:{DESK_IRIS}")) == {"s5", "s6", "s7"}
+    assert set(shown(conn, f"account:{DESK_OTHER}")) == {"s1", "s5", "s6"}
+    assert set(shown(conn, f"account:{CLI}")) == {"s2", "s3", "s4"}
+
+
+def test_a_second_claude_code_folder_is_named_by_its_path(conn: sqlite3.Connection) -> None:
+    work = "claude:~/.claude-work"
+    Repo(conn).upsert_profile(profile(work, "config-dir", "a-iris"), now=T0)
+    meta = session("s10", "a-iris", [])
+    Repo(conn).upsert_session(
+        meta.model_copy(update={"ref": SessionRef(agent="claude", profile_id=work, native_id="s10")})
+    )
+
+    assert {f.value: f.name for f in facets(conn).accounts}[work] == "Claude Code · ~/.claude-work"
+    assert set(shown(conn, f"account:{work}")) == {"s10"}
 
 
 def test_an_account_with_no_name_on_file_is_numbered(conn: sqlite3.Connection) -> None:
@@ -125,24 +149,26 @@ def test_an_account_with_no_name_on_file_is_numbered(conn: sqlite3.Connection) -
     (item,) = [i for i in list_sessions(conn, parse("")).items if i.meta.ref.native_id == "s8"]
 
     assert (item.account_email, item.account_name) == (None, "Account1")
+    repo.upsert_session(session("s11", nameless, [f"claude:desktop/{nameless}/o3"]), now=T0)
     names = {f.value: f.name for f in facets(conn).accounts}
     assert names[f"claude:desktop/{nameless}/o3"] == "Account1"
     assert shown(conn)["s1"] == OTHER, "a named account keeps its own name"
-    assert set(shown(conn, "account:account1")) == {"s8"}, "the number is something to filter by"
+    assert set(shown(conn, "account:account1")) == {"s8", "s11"}, "the number is something to filter by"
 
 
 def test_the_account_filter_names_an_account_with_its_name_and_its_e_mail(conn: sqlite3.Connection) -> None:
     names = {f.value: f.name for f in facets(conn).accounts}
 
-    assert names["iris@example.com"] == "Work · iris@example.com"
-    assert names["School"] == "School"
+    assert names[DESK_IRIS] == "Work · iris@example.com"
+    assert names[DESK_OTHER] == "School"
 
 
 def test_a_folder_that_is_not_a_desktop_account_is_numbered_like_any_other(conn: sqlite3.Connection) -> None:
     nameless = "2de12aab-70a8-410f-a2c8-16c10b538c7d"
     repo = Repo(conn)
     repo.upsert_profile(profile("codex:~/.codex", "config-dir", nameless), now=T0)
-    repo.upsert_session(session("s9", nameless, []), now=T0)
+    ref = SessionRef(agent="codex", profile_id="codex:~/.codex", native_id="s9")
+    repo.upsert_session(session("s9", nameless, []).model_copy(update={"ref": ref}), now=T0)
 
     (item,) = [i for i in list_sessions(conn, parse("")).items if i.meta.ref.native_id == "s9"]
 

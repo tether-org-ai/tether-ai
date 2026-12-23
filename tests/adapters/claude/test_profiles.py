@@ -197,3 +197,34 @@ def test_an_organization_is_never_named_after_another_accounts_login(isolated_ho
     foreign = profiles[f"{ACCOUNT_B}/{ORG_A}"].account
     assert foreign is not None
     assert (foreign.email, foreign.org_name) == ("b@example.test", None)
+
+
+def test_the_third_party_mode_of_claude_desktop_is_an_account_of_its_own(isolated_home: Path) -> None:
+    """Desktop keeps the sessions run with another model provider in a data folder beside its own."""
+    for app in ("Claude", "Claude-3p"):
+        (isolated_home / ".config" / app / "claude-code-sessions" / ACCOUNT_A / ORG_A).mkdir(parents=True)
+    adapter = Adapter(home=isolated_home, env={}, platform="linux")
+
+    signed_in, third_party = adapter.detect()
+
+    assert signed_in.id == f"claude:desktop/{ACCOUNT_A}/{ORG_A}"
+    assert signed_in.account is not None
+    assert signed_in.account.display_name is None
+    assert third_party.id == f"claude:desktop-3p/{ACCOUNT_A}/{ORG_A}"
+    assert third_party.kind == "desktop-account"
+    assert third_party.root.is_relative_to(isolated_home / ".config" / "Claude-3p")
+    assert third_party.account is not None
+    assert (third_party.account.display_name, third_party.account.email) == ("Third-party inference", None)
+
+
+def test_the_third_party_mode_has_its_own_mcp_servers(isolated_home: Path) -> None:
+    for app in ("Claude", "Claude-3p"):
+        data = isolated_home / ".config" / app
+        (data / "claude-code-sessions" / ACCOUNT_A / ORG_A).mkdir(parents=True)
+        (data / "claude_desktop_config.json").write_text(json.dumps({"mcpServers": {app: {"command": "x"}}}))
+    adapter = Adapter(home=isolated_home, env={}, platform="linux")
+
+    for profile, app in zip(adapter.detect(), ("Claude", "Claude-3p"), strict=True):
+        config = isolated_home / ".config" / app / "claude_desktop_config.json"
+        assert [e.server.name for e in adapter.read_mcp(profile)] == [app]
+        assert adapter.config_sources(profile) == [config]

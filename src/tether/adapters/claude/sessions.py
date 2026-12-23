@@ -118,12 +118,14 @@ def meta_for(
     *,
     live: bool = False,
     pointers: Sequence[Pointer] = (),
+    earlier: Sequence[Path] = (),
     account_uuid: str | None = None,
 ) -> SessionMeta | None:
     """The listing entry for one transcript, or None when it holds no conversation.
 
-    `pointers` are the Desktop pointers that name this transcript (ADR-10): they add their title, their file to the
-    sources and their account to `listed_in`.
+    `pointers` are the Desktop pointers that open this transcript (ADR-10): they add their title, their file to the
+    sources and their account to `listed_in`. `earlier` are the transcripts the same Desktop session has left behind:
+    files of this session, not sessions.
     """
     scan = scan_transcript(path)
     if scan.conversation_records == 0:
@@ -138,6 +140,7 @@ def meta_for(
     title = scan.custom_title or pointer_title or scan.ai_title or first_prompt
     stamps = [FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns)]
     stamps += [p.stamp for p in pointers if p.stamp]
+    stamps += [FileStamp(path=p, size=(old := p.stat()).st_size, mtime_ns=old.st_mtime_ns) for p in earlier]
     return SessionMeta(
         ref=SessionRef(agent=agent, profile_id=profile_id, native_id=path.stem),
         title=clean_title(title) if title else None,
@@ -154,6 +157,7 @@ def meta_for(
         sources=[
             SessionSource(role="transcript", path=path),
             *(SessionSource(role="pointer", path=p.path) for p in pointers),
+            *(SessionSource(role="earlier", path=p) for p in earlier),
         ],
         fingerprint=fingerprint(stamps),
         live=live,

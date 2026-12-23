@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
 from tether.domain.session import SessionMeta
-from tether.index.account import RESOLVED_PROFILE, facet_name
+from tether.index.account import ACCOUNT_FACETS, RESOLVED_PROFILE
 from tether.index.query import Query
 from tether.index.repo import TIME_FORMAT, Repo
 from tether.index.search import session_filters
@@ -167,7 +167,8 @@ def facets(conn: sqlite3.Connection) -> Facets:
     """The values the list can be filtered by, with counts over every session the list shows (SDD 13.2's facet
     panel): not the hidden ones, and not those archived in their agent.
 
-    An account is named the way its filter matches it: by e-mail, else name, else profile id.
+    An account is named the way its filter matches it: a Claude Desktop account and a Claude Code folder beside it by
+    profile id, others by e-mail, else name, else profile id.
     """
 
     def counted(sql: str) -> list[Facet]:
@@ -179,10 +180,8 @@ def facets(conn: sqlite3.Connection) -> Facets:
             "GROUP BY agent ORDER BY n DESC, agent LIMIT ?"
         ),
         accounts=counted(
-            "SELECT coalesce(p.email, p.display_name, p.id) AS value, count(*) AS n, "  # noqa: S608 - fixed fragments
-            f"max({facet_name('p')}) AS name "
-            f"FROM sessions s JOIN profiles p ON p.id = {RESOLVED_PROFILE} "
-            "WHERE s.hidden = 0 AND s.archived = 0 GROUP BY value ORDER BY n DESC, value LIMIT ?"
+            f"SELECT value, count(*) AS n, max(name) AS name FROM ({ACCOUNT_FACETS}) "  # noqa: S608 - fixed fragments
+            "GROUP BY value ORDER BY n DESC, value LIMIT ?"
         ),
         projects=counted(
             "SELECT cwd, count(*) AS n FROM sessions "

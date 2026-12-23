@@ -61,7 +61,7 @@ class SessionPage(BaseModel):
 
 
 class SourceFile(BaseModel):
-    role: Literal["transcript", "pointer", "index-row", "tombstone"]
+    role: Literal["transcript", "pointer", "index-row", "tombstone", "earlier"]
     path: Path
 
 

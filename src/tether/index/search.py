@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import PurePosixPath
 
 from tether.domain.session import SessionMeta
-from tether.index.account import RESOLVED_PROFILE
+from tether.index.account import HELD_BY, RESOLVED_PROFILE
 from tether.index.query import Query, match_expression
 from tether.index.repo import TIME_FORMAT, Repo
 
@@ -178,17 +178,18 @@ def session_filters(query: Query) -> tuple[str, list[object]]:
         params += [_like(p) for p in query.projects]
     if query.accounts:
         # A session belongs to the account it shows (see tether.index.account): the filter matches that profile's
-        # e-mail, name or title (`Account1`), or the account id itself.
+        # e-mail, name or title (`Account1`), or the account id itself. A profile id is exact: what that profile holds.
         match = (
             "lower(coalesce(ap.email, '')) LIKE ? ESCAPE '\\' "
             "OR lower(coalesce(ap.display_name, '')) LIKE ? ESCAPE '\\' "
-            "OR lower(ap.title) LIKE ? ESCAPE '\\' OR ap.account_uuid = ? OR ap.id = ?"
+            "OR lower(ap.title) LIKE ? ESCAPE '\\' OR ap.account_uuid = ?"
         )
         per = []
         for account in query.accounts:
-            per.append(f"EXISTS (SELECT 1 FROM profiles ap WHERE ap.id = {RESOLVED_PROFILE} AND ({match}))")  # noqa: S608 - fixed fragments; input reaches only the `?` parameters
+            named = f"EXISTS (SELECT 1 FROM profiles ap WHERE ap.id = {RESOLVED_PROFILE} AND ({match}))"  # noqa: S608 - fixed fragments; input reaches only the `?` parameters
+            per.append(f"{named} OR {HELD_BY}")
             like = _like(account)
-            params += [like, like, like, account, account]
+            params += [like, like, like, account, account, account]
         where.append("(" + " OR ".join(per) + ")")
     if query.after:
         where.append("s.updated_at >= ?")
