@@ -120,8 +120,9 @@ def _ids(params: dict[str, Any], key: str) -> set[str]:
     return set(value)
 
 
-def _first_prompt_left(context: "WriteContext", meta: SessionMeta, remove: set[str]) -> str | None:
-    """The first thing the person typed that stays in the fork, as a title."""
+def _first_prompt_left(context: "WriteContext", meta: SessionMeta, remove: set[str], words: list[str]) -> str | None:
+    """The first thing the person typed that stays in the fork, as a title. More goes than was asked for (a tool call
+    takes its result along), so each prompt is also compared with the `words` that went."""
     try:
         session = context.services.reader.read(meta)
     except SessionUnreadable:
@@ -129,7 +130,7 @@ def _first_prompt_left(context: "WriteContext", meta: SessionMeta, remove: set[s
     for message in session.messages:
         if message.role == "user" and message.id not in remove:
             said = user_words("\n".join(b.text for b in message.blocks if isinstance(b, TextBlock)))[0]
-            if said.strip():
+            if said.strip() and not repeats(said, words):
                 return clean_title(said)
     return None
 
@@ -152,7 +153,7 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         raise PlanRefused("INVALID_REQUEST", f"Not in this session: {', '.join(error.ids)}.") from error
     named = isinstance(wanted, str) and bool(wanted.strip())
     if not named and repeats(meta.title or "", draft.words):  # the title was a prompt that is now removed
-        title = f"{_first_prompt_left(context, meta, remove) or 'Pruned session'} (fork)"
+        title = f"{_first_prompt_left(context, meta, remove, draft.words) or 'Pruned session'} (fork)"
         draft = adapter.plan_fork(meta, new_id, remove, trim, title)
     draft = replace(draft, actions=host_paths.on_host(context.services.settings, draft.actions))
     saved = max(draft.tokens_before - draft.tokens_after, 0)

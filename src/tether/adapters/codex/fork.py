@@ -7,6 +7,7 @@ without the words that were removed: Codex writes most of a conversation twice, 
 """
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -95,33 +96,84 @@ def _twins(records: dict[int, dict[str, Any]], dropped: set[int]) -> set[int]:
 
 
 _MESSAGE_ITEMS = {"AgentMessage", "Reasoning", "UserMessage"}
-_OUTPUT_KEYS = ("aggregated_output", "formatted_output", "output", "stderr", "stdout")
+_INPUT_KEYS = frozenset(
+    {
+        "action",
+        "arguments",
+        "changes",
+        "command",
+        "cwd",
+        "duration",
+        "exit_code",
+        "id",
+        "parsed_cmd",
+        "process_id",
+        "query",
+        "server",
+        "source",
+        "status",
+        "tool",
+        "type",
+    }
+)
+"""What a tool event says about the call. Everything else in it is what came back, under names that differ by tool."""
+
+
+def _tool_item(data: dict[str, Any]) -> dict[str, Any] | None:
+    payload = data.get("payload")
+    item = payload.get("item") if data.get("type") == "event_msg" and isinstance(payload, dict) else None
+    return item if isinstance(item, dict) and item.get("type") not in _MESSAGE_ITEMS else None
+
+
+def _plain(text: str) -> str:
+    """Without quotes, backslashes and line breaks: a command is escaped in a call's script and not in its event."""
+    return re.sub(r"(?:\\[nrt]|[\\\"'\s])+", " ", text)
 
 
 def _tool_events(records: dict[int, dict[str, Any]], calls: set[str]) -> set[int]:
     """The events that show what these tool calls ran and printed. An event has an id of its own, so it is known by its
-    place: Codex writes it after the call and before the call's output (or the next item, when it has no output)."""
+    command and its place. Codex writes it before the call's output, or later, when the command went on in the
+    background; then it may stand inside another call, or after them all. When nothing tells whose it is, it counts
+    as one of these calls': a missing event costs less than one that shows what was removed."""
+    asked: dict[str, str] = {}
+    open_now: list[str] = []
+    turn: list[str] = []
     found: set[int] = set()
-    numbers = sorted(records)
-    for start in (n for n in numbers if _call_id(records[n]) in calls and not _is_output(records[n])):
-        call, inside = _call_id(records[start]), []
-        ends = {n for n in numbers if n > start and _is_output(records[n]) and _call_id(records[n]) == call}
-        for number in (n for n in numbers if n > start):
-            data = records[number]
-            if number in ends or (not ends and data.get("type") == "response_item"):
-                break
-            payload = data.get("payload")
-            item = payload.get("item") if data.get("type") == "event_msg" and isinstance(payload, dict) else None
-            if isinstance(item, dict) and item.get("type") not in _MESSAGE_ITEMS:
-                inside.append(number)
-        found |= set(inside)
+    for number in sorted(records):
+        data = records[number]
+        call = _call_id(data)
+        payload = data.get("payload")
+        if data.get("type") == "event_msg" and isinstance(payload, dict) and payload.get("type") == "task_started":
+            open_now, turn = [], []
+        elif call and _is_output(data):
+            open_now = [c for c in open_now if c != call]
+        elif call and data.get("type") == "response_item":
+            asked[call] = _plain(" ".join(words_of(payload)))
+            open_now.append(call)
+            turn.append(call)
+        elif (item := _tool_item(data)) is not None:
+            command = item.get("command")
+            ran = _plain(str(command[-1] if isinstance(command, list) and command else command or "")).strip()
+            of_command = [c for c, text in asked.items() if ran and ran in text]
+            owners = [c for c in open_now if c in of_command] or of_command or open_now or turn or list(asked)
+            if calls & set(owners):
+                found.add(number)
     return found
 
 
+def _blank(value: Any) -> Any:
+    if isinstance(value, str):
+        return PLACEHOLDER if value else value
+    if isinstance(value, dict):
+        return {k: v if k == "type" else _blank(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_blank(v) for v in value]
+    return value
+
+
 def _without_output(data: dict[str, Any]) -> dict[str, Any]:
-    item = data["payload"]["item"]
-    cut = {k: PLACEHOLDER for k in _OUTPUT_KEYS if item.get(k)}
-    return {**data, "payload": {**data["payload"], "item": {**item, **cut}}}
+    item = {k: v if k in _INPUT_KEYS else _blank(v) for k, v in data["payload"]["item"].items()}
+    return {**data, "payload": {**data["payload"], "item": item}}
 
 
 def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> Forked:

@@ -210,3 +210,69 @@ def test_a_command_event_is_known_by_its_place_and_not_by_its_words(tmp_path: Pa
     shown = {r["payload"]["item"]["id"]: r["payload"]["item"] for r in rows(forked.content) if r["type"] == "event_msg"}
     assert shown["exec-2"]["aggregated_output"] == "kept"
     assert ("exec-1" in shown) == (prune == {"trim"})
+
+
+def test_the_event_of_a_command_that_ended_later_goes_with_its_own_call(tmp_path: Path) -> None:
+    """A command left running prints its event inside a later call, or after them all."""
+
+    def ran(ident: str, command: str) -> dict[str, Any]:
+        item_ = {
+            "type": "CommandExecution",
+            "id": ident,
+            "command": ["bash", "-lc", command],
+            "aggregated_output": "77",
+        }
+        return _event("item_completed", item=item_)
+
+    def call(ident: str, command: str) -> list[dict[str, Any]]:
+        script = f"await tools.exec_command({json.dumps({'cmd': command})})"
+        return [
+            item({"type": "custom_tool_call", "name": "exec", "call_id": ident, "input": script}),
+            item({"type": "custom_tool_call_output", "call_id": ident, "output": "Still running"}),
+        ]
+
+    path = tmp_path / f"rollout-2026-12-01T10-00-00-{OLD}.jsonl"
+    slow, other = call("c1", 'sleep 9\necho "77"'), call("c2", "ls -la")
+    lines = [
+        line("session_meta", {"id": OLD, "timestamp": "2026-12-01T10:00:00.000Z", "cwd": "/w"}),
+        _event("task_started"),
+        message("user", "go", "m1"),
+        *slow,
+        other[0],
+        ran("exec-slow", 'sleep 9\necho "77"'),
+        ran("exec-ls", "ls -la"),
+        other[1],
+        ran("exec-late", 'sleep 9\necho "77"'),
+        ran("exec-unknown", "something else"),
+    ]
+    path.write_text("".join(json.dumps(r) + "\n" for r in lines))
+
+    forked = fork_rollout(path, NEW, set(), {"c1"})
+
+    items = [r["payload"]["item"] for r in rows(forked.content) if "item" in r["payload"]]
+    assert {i["id"]: i["aggregated_output"] for i in items} == {
+        "exec-slow": PLACEHOLDER,
+        "exec-ls": "77",
+        "exec-late": PLACEHOLDER,
+        "exec-unknown": PLACEHOLDER,
+    }
+
+
+def test_what_any_tool_returned_is_blanked_whatever_the_field_is_called(tmp_path: Path) -> None:
+    path = tmp_path / f"rollout-2026-12-01T10-00-00-{OLD}.jsonl"
+    result = {"content": [{"type": "text", "text": "7391"}], "isError": False}
+    lines = [
+        line("session_meta", {"id": OLD, "timestamp": "2026-12-01T10:00:00.000Z", "cwd": "/w"}),
+        message("user", "go", "m1"),
+        item({"type": "function_call", "name": "pin", "call_id": "c1", "arguments": "{}"}),
+        _event("item_completed", item={"type": "McpToolCall", "id": "x", "tool": "pin", "result": result}),
+        item({"type": "function_call_output", "call_id": "c1", "output": "Wall time 1s. 7391"}),
+    ]
+    path.write_text("".join(json.dumps(r) + "\n" for r in lines))
+
+    forked = fork_rollout(path, NEW, set(), {"c1"})
+
+    assert b"7391" not in forked.content
+    shown = next(r["payload"]["item"] for r in rows(forked.content) if "item" in r["payload"])
+    assert (shown["tool"], shown["result"]["isError"]) == ("pin", False)
+    assert shown["result"]["content"] == [{"type": "text", "text": PLACEHOLDER}]

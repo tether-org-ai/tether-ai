@@ -6,6 +6,7 @@ import json
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -258,3 +259,32 @@ def test_a_package_has_no_account_ids_from_the_agents_own_records() -> None:
     assert org not in text
     assert document["passthrough"][0]["data"]["payload"] == {"id": "n"}
     assert document["messages"][0]["native"]["data"] == {"type": "user", "message": {"content": "mail me@example.test"}}
+
+
+def test_an_address_in_a_sentence_and_an_id_outside_a_folder_name_are_hidden_too() -> None:
+    """Claude Code writes `userEmail` as a sentence and repeats it in what it sent to the API."""
+    from tether.domain.uir import RawRecord, UIRSession, UIRSource
+    from tether.services.sharing import build_package
+
+    now = datetime(2026, 12, 20, tzinfo=UTC)
+    org = "11111111-2222-4333-8444-555555555555"
+    sentence = "The user's email address is me.too@mail.example.test. Use it only for attribution."
+    records: list[dict[str, Any]] = [
+        {"attachment": {"context": {"userEmail": sentence}, "organizationUuid": org}},
+        {"rendered": [{"content": f"# userEmail\n{sentence}"}]},
+        {"note": f"org {org}", org: 1, "cwd": f"/home/u/workspaces/{org}/dir"},
+    ]
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="claude", native_id="n"),
+        created_at=now,
+        updated_at=now,
+        passthrough=[RawRecord(format="claude-jsonl", data=r) for r in records],
+    )
+
+    with zipfile.ZipFile(io.BytesIO(build_package(session, shared_by="Dana").content)) as archive:
+        document = archive.read("session.uir.json").decode()
+
+    assert "me.too" not in document
+    assert document.count(org) == 1, "only in the folder name"
+    assert json.loads(document)["passthrough"][2]["data"]["cwd"] == f"/home/u/workspaces/{org}/dir"
