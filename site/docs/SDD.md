@@ -118,7 +118,7 @@ All routes live under `/tether-ai/`. The table lists them without that prefix.
 | `/docs/guides/prune-and-fork/` | Trim a long session and save it as a fork | Docs: guide |
 | `/docs/guides/share-sessions/` | Export and open `.tether` files, and the secrets check | Docs: guide |
 | `/docs/guides/skills/` | The skills matrix: compare, copy, edit | Docs: guide |
-| `/docs/guides/mcp-servers/` | The MCP matrix: compare, copy, edit, masked secrets | Docs: guide |
+| `/docs/guides/mcp-servers/` | The MCP matrix (beta): compare, masked secrets; copy and edit from the terminal | Docs: guide |
 | `/docs/guides/accounts/` | Profiles: find, add, rename, read-only agents | Docs: guide |
 | `/docs/guides/undo/` | History and trash: undo a change, restore a deleted item | Docs: guide |
 | `/docs/guides/docker/` | Run with Docker and Compose | Docs: guide |
@@ -147,6 +147,8 @@ The canvas "Tether.ai landing page" (boards Landing page, Feature illustration a
 8. **Install** (`#install`). "Install Tether.ai": tabs for uvx and Docker and for Linux, macOS and Windows (the system is guessed from the browser), numbered steps with a copy button on each command, the MIT line and a link to the install guide.
 9. **Questions people ask** (`#faq`). The last section before the footer: four small boxes in two columns, in this order: does it do the same thing as T3 Code, which agents it works with, does anything leave my machine, does it cost anything. A link "More answers in the docs" sits beside the heading. Where there is a pointer, a box is small and shows its question and a plus; while the pointer or keyboard focus is on it, the box grows downwards over what is below it, glows like a station card, and unveils the answer. Its slot never changes size, so the page does not move, and the section leaves room below for the bottom boxes to grow into. Where there is no hover, as on a phone, every box is open. The answer is always real text in the page. The T3 Code answer says only what each product is (a front end for running agents; manages what agents leave on the computer) and claims nothing about what the other lacks.
 10. **Footer.** Lockup, link columns (Product, Docs, Project, with the MIT license) and the non-affiliation notice.
+
+**Beta.** Skills and MCP servers are a read-only beta in the app, so the site says so with one label (`BetaBadge`, *تجريبي* in Arabic): on their two words in the hero title, their station, their two guides (title and sidebar) and their part of the tour. `beta: true` on a station or a page in the site map adds it. No text promises a change on those screens; the guides give the terminal commands that make them.
 
 **Themes.** Every colour is a CSS variable (`--c-*`), light by default and dark under `[data-theme="dark"]`. One button in the header shows the other theme. Until it is used the page follows the operating system and changes with it while the page is open; a click shows the other theme and saves it (`localStorage`, key `tether-theme`), and a click that lands on the theme the system has saves nothing, so the page goes back to following the system. A script in the head sets the theme from the saved choice or the system setting before the first paint, so the page never flashes, and the button reads the system again when it loads. The agent marks drawn in black use the theme's ink. Axe with contrast runs in both themes.
 

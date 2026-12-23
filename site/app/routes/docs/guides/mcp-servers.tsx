@@ -11,9 +11,10 @@ export default function McpServers() {
   return (
     <DocPage id="mcp-servers">
       <p>
-        The <strong>MCP</strong> screen shows every MCP server your agents are set up with, one row per server and one
-        column per config file.
+        The <strong>MCP servers</strong> screen shows every MCP server your agents are set up with, one row per server and one
+        column per config file. The servers that come with Claude and Codex plugins are listed too.
       </p>
+      <Note>This screen is a beta, and read-only for now: you can look at everything and change nothing from it.</Note>
       <Section id="compare" title="Compare">
         <p>
           A cell says set up, different settings or not set up. Where two agents read the same file, such as Cursor and
@@ -21,10 +22,10 @@ export default function McpServers() {
         </p>
         <Screen
           src={mcpServers}
-          width={1186}
-          height={685}
-          alt="The MCP servers screen: servers ticked to copy to Codex, and a side panel previewing the change to Codex's config file with a secret masked"
-          caption="Tick servers to copy. The side panel previews the exact change to the other agent's config file, and secrets stay masked until you choose Reveal."
+          width={1440}
+          height={810}
+          alt="The MCP servers screen, marked Beta and read-only: a row per server and a column per agent, with the selected server's settings on the right and its secret masked"
+          caption="A row per server and a column per agent. Open a server to see its settings; its secrets stay masked until you choose Reveal."
         />
       </Section>
       <Section id="secrets" title="Secrets stay hidden">
@@ -33,19 +34,17 @@ export default function McpServers() {
           value at a time, read from the agent's own file.
         </p>
       </Section>
-      <Section id="change" title="Copy, edit and delete">
+      <Section id="terminal" title="Copy, edit and delete, in the terminal">
+        <CodeBlock
+          code={"tether mcp list\ntether mcp copy github --to codex\ntether mcp disable github\ntether mcp delete github"}
+          lang="shell"
+        />
         <p>
-          Copy servers to other agents and Tether.ai writes each one in the target's own format. Only the MCP part of the
-          file changes; your other settings and comments stay, and you see the difference before it is written. Edit a
-          server with a form or as raw JSON, or turn it off.
+          Tether.ai writes a copied server in the target's own format. Only the MCP part of the file changes; your other
+          settings and comments stay, and you see the difference before it is written. <Code>tether mcp edit --help</Code>{" "}
+          shows how to change one. The servers of a plugin can only be viewed.
         </p>
-        <Note>Some agents run only local (stdio) servers. A remote server cannot be copied to them, and you are told why.</Note>
-      </Section>
-      <Section id="terminal" title="In the terminal">
-        <CodeBlock code={"tether mcp list\ntether mcp copy --help\ntether mcp check --help"} lang="shell" />
-        <p>
-          <Code>check</Code> starts or calls the server and lists its tools. It only runs when you ask.
-        </p>
+        <p>Some agents run only local (stdio) servers. A remote server cannot be copied to them, and you are told why.</p>
       </Section>
     </DocPage>
   );

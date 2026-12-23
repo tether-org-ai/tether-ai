@@ -141,7 +141,7 @@ function Sync() {
         <span className="text-left font-mono text-[13px]">playwright</span>
         {yes}{yes}<span className="font-semibold text-warn">Differs</span>
       </div>
-      <span className="mt-1 self-start rounded-[10px] bg-ink px-4 py-2.5 font-medium text-surface">Add postgres to Codex</span>
+      <div className="border-t border-hair pt-3 text-[13px] text-quiet">3 servers across 3 agents, 1 missing and 1 different</div>
     </>
   );
 }
@@ -195,7 +195,7 @@ function Undo() {
   return (
     <>
       <Change logos={["claude", "codex"]} title="Moved Fix flaky auth test" when="2 minutes ago" />
-      <Change logos={["codex"]} title="Edited the skill release-notes" when="this morning" />
+      <Change logos={["codex"]} title="Pruned Upload test on Linux" when="this morning" />
       <Change logos={["cursor"]} title="Deleted 14 empty sessions" when="yesterday" />
     </>
   );

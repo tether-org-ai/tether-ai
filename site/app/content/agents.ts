@@ -27,7 +27,7 @@ const inHome = (...names: string[]) => ({ linux: home(...names), macos: home(...
 const writes = [
   "Delete, prune, fork and edit sessions, each with a snapshot you can undo",
   "Send a session to another agent, or receive one",
-  "Copy, edit and delete skills and MCP servers",
+  "Copy and delete skills and MCP servers, from the terminal (beta)",
 ];
 
 export const agents: readonly Agent[] = [

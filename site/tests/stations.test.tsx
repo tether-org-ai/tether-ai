@@ -20,7 +20,7 @@ describe("stations", () => {
   it("shows the six features in order, alternating right and left", () => {
     const found = [...container.querySelectorAll<HTMLElement>("[data-station]")];
     expect(found.map((el) => within(el).getByRole("heading", { level: 3 }).textContent)).toEqual(
-      stations.map((s) => s.title),
+      stations.map((s) => (s.beta ? `${s.title} Beta` : s.title)),
     );
     expect(stations).toHaveLength(6);
     expect(found.map((el) => el.dataset.side)).toEqual(["right", "left", "right", "left", "right", "left"]);

@@ -1,5 +1,6 @@
 import type { Station as StationData } from "../content/stations";
 import { useMessages } from "../i18n";
+import { BetaBadge } from "./BetaBadge";
 import { FeatureDemo } from "./FeatureDemo";
 import { Rich } from "./Rich";
 
@@ -11,7 +12,10 @@ export function Station({ station, side, nodeRef }: Props) {
   return (
     <div data-station={station.kind} data-side={side} className="cord-row">
       <div className="cord-text relative z-2 flex flex-col gap-3.5 py-14">
-        <h3 className="m-0 text-4xl leading-[1.05]">{text.title}</h3>
+        <h3 className="m-0 text-4xl leading-[1.05]">
+          {text.title}
+          {station.beta && <> <BetaBadge className="text-sm" /></>}
+        </h3>
         <p className="m-0 max-w-[420px] text-[17px] leading-[1.65] text-body"><Rich>{text.body}</Rich></p>
       </div>
       <div className="cord-gutter">

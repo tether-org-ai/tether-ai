@@ -4,6 +4,8 @@ export type Station = {
   kind: StationKind;
   title: string;
   body: string;
+  /** The app flags the feature as a beta. */
+  beta?: true;
 };
 
 export const stations: readonly Station[] = [
@@ -24,8 +26,9 @@ export const stations: readonly Station[] = [
   },
   {
     kind: "sync",
-    title: "Keep skills and MCP servers matching",
-    body: "See which agent has which skill and MCP server, and which are missing or different. Copy one to another agent in a click.",
+    title: "Compare skills and MCP servers",
+    body: "See which agent has which skill and MCP server, and which are missing or different. Read-only for now: you can look at everything and change nothing.",
+    beta: true,
   },
   {
     kind: "share",

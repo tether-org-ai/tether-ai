@@ -44,8 +44,8 @@ export default function DocsHome() {
             <Link to={href("share-sessions")}>Share a session</Link> with a teammate as one file.
           </li>
           <li>
-            Keep <Link to={href("skills")}>skills</Link> and <Link to={href("mcp-servers")}>MCP servers</Link> the same
-            across your agents.
+            Compare the <Link to={href("skills")}>skills</Link> and <Link to={href("mcp-servers")}>MCP servers</Link> of
+            your agents (beta).
           </li>
         </ul>
       </Section>

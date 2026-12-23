@@ -15,6 +15,8 @@ export type PageEntry = {
   description: string;
   section: Section;
   order: number;
+  /** The app flags the screen that the page is about as a beta. */
+  beta?: true;
 };
 
 const SECTIONS: [Section, string][] = [
@@ -131,18 +133,20 @@ export const pages: readonly PageEntry[] = [
     path: "/docs/guides/skills/",
     file: "routes/docs/guides/skills.tsx",
     title: "Skills",
-    description: "See which agent has which skill, spot copies that differ, and copy, edit or delete them.",
+    description: "See which agent has which skill and spot copies that differ. A read-only beta for now.",
     section: "guides",
     order: 5,
+    beta: true,
   },
   {
     id: "mcp-servers",
     path: "/docs/guides/mcp-servers/",
     file: "routes/docs/guides/mcp-servers.tsx",
     title: "MCP servers",
-    description: "Compare MCP servers across your agents and copy, edit or remove them, with secrets masked.",
+    description: "Compare MCP servers across your agents, with secrets masked. A read-only beta for now.",
     section: "guides",
     order: 6,
+    beta: true,
   },
   {
     id: "accounts",
@@ -411,7 +415,7 @@ export function href(id: string, hash?: string): string {
   return hash ? `${page(id).path}#${hash}` : page(id).path;
 }
 
-export type NavPage = { id: string; title: string; to: string; lang: Locale };
+export type NavPage = { id: string; title: string; to: string; lang: Locale; beta?: true };
 
 /** The sidebar: in Arabic, every page with its Arabic title and address, and the pages still in English as they are. */
 export function docsNav(locale: Locale = "en"): { section: Section; title: string; pages: NavPage[] }[] {
@@ -424,7 +428,7 @@ export function docsNav(locale: Locale = "en"): { section: Section; title: strin
       .sort((a, b) => a.order - b.order)
       .map((p) => {
         const arabic = locale === "ar" && TRANSLATED.includes(p.id);
-        return { id: p.id, title: textOf(p, arabic ? "ar" : "en").title, to: arabic ? `/ar${p.path}` : p.path, lang: (arabic ? "ar" : "en") as Locale };
+        return { id: p.id, title: textOf(p, arabic ? "ar" : "en").title, to: arabic ? `/ar${p.path}` : p.path, lang: (arabic ? "ar" : "en") as Locale, beta: p.beta };
       }),
   })).filter((group) => group.pages.length > 0);
 }

@@ -3,6 +3,7 @@ import type { Messages } from "./messages";
 
 export const en: Messages = {
   skip: "Skip to content",
+  beta: "Beta",
   header: {
     homeLabel: "Tether.ai home",
     features: "Features",
@@ -57,7 +58,7 @@ export const en: Messages = {
     line2: "for the agent you like",
     line3: "in one place",
     description:
-      "Tether.ai puts every coding agent's conversations, skills and MCP servers in one app. Search, share, and move them between agents with one click.",
+      "Tether.ai puts every coding agent's conversations, skills and MCP servers in one app. Search, share, and move conversations between agents with one click. Skills and MCP servers are a read-only beta for now.",
     install: "Install",
     docs: "Read the docs",
     github: "View on GitHub",
@@ -73,7 +74,7 @@ export const en: Messages = {
     body: "Tether.ai isn't another place to launch or chat with agents. It manages what they leave on your computer: sessions, skills, MCP servers and accounts. Keep using Claude Code, Codex or Desktop exactly as you do today.",
     points: [
       ["Works on their own files", "It sits in front of nothing and replaces nothing."],
-      ["Every agent in one place", "Search and manage the sessions, skills and MCP servers of all your agents together."],
+      ["Every agent in one place", "Search and manage the sessions of all your agents together, and see their skills and MCP servers."],
       ["Safe by default", "Every change is shown first, saved first, and can be undone."],
     ],
   },

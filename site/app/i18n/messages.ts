@@ -7,6 +7,8 @@ type Pair = readonly [title: string, body: string];
 
 export type Messages = {
   skip: string;
+  /** The label of a feature that is not finished. */
+  beta: string;
   header: {
     homeLabel: string;
     features: string;

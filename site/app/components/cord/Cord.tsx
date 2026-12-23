@@ -1,6 +1,6 @@
 // The cord over the home page and the dot that follows the reader's scroll. Scrolling writes to the DOM directly;
 // React renders again only when the dot's logo changes.
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { LogoId } from "../../content/agents";
 import { AgentLogo } from "../AgentLogo";
 import { atHeight, buildCordPath, logoAfter, sampleCord, stationsPassed, type Point, type Sample } from "./path";
@@ -26,7 +26,8 @@ function CordOverlay({ anchors, root }: Props) {
   const [logo, setLogo] = useState<LogoId>("claude");
   const [pop, setPop] = useState(false);
 
-  useEffect(() => {
+  // Before the browser paints, so the dot is never seen at the corner.
+  useLayoutEffect(() => {
     const page = root.current;
     const overlay = svg.current;
     // Without ResizeObserver the cord could drift off its stations, so it is not drawn at all.

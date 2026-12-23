@@ -75,7 +75,7 @@ export default function Home() {
         <RotatingTitle paused={focusIn} />
         {/* On wide screens the title sits at the bottom of the row and the text drops by half the height difference, so both are centred on the same line. */}
         <div className="flex flex-col gap-6 min-[1400px]:translate-y-[35px]">
-          <p className="m-0 text-[19px] leading-[1.6] text-body">
+          <p data-hero-text className="m-0 text-[19px] leading-[1.6] text-body">
             {m.hero.description}
           </p>
           <div className="flex flex-wrap gap-3">

@@ -16,7 +16,7 @@ describe("station text", () => {
       "Find any conversation",
       "Read them all the same way",
       "Continue in another agent",
-      "Keep skills and MCP servers matching",
+      "Compare skills and MCP servers",
       "Send a session to your teammate with one click",
       "Undo any change",
     ]);
