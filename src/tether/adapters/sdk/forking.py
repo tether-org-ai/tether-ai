@@ -3,6 +3,7 @@ estimate, and the draft an adapter returns. Adapters build the new file; the eng
 
 import contextlib
 import json
+import re
 from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from typing import Any
@@ -98,6 +99,21 @@ def erase(value: Any, words: Collection[str], key: str = "") -> Any:
     return value
 
 
+TITLE_START = 24
+"""A title that begins with this much of a removed text was made from it, whatever follows."""
+
+
+def repeats(title: str, words: Iterable[str]) -> bool:
+    """Whether a title gives away removed words: an unnamed session is called by its first prompt, cut to a line."""
+    start = re.sub(r"(?: \(fork\))+$", "", " ".join(title.split())).rstrip("…").rstrip()
+    lines = [" ".join(w.split()) for w in words]
+    return any(
+        w.startswith(start) or (len(w) >= COPY_LENGTH and w in start) or start[:TITLE_START] == w[:TITLE_START]
+        for w in lines
+        if w
+    )
+
+
 def estimate_tokens(characters: int) -> int:
     """Characters divided by 4, the estimate the UI labels "estimated" (SDD 6.2)."""
     return characters // 4
@@ -113,6 +129,8 @@ class ForkDraft:
     trimmed_outputs: int
     tokens_before: int
     tokens_after: int
+    words: list[str] = field(default_factory=list)
+    """Every text that was taken out, longest first: the fork's title must not bring it back."""
     notes: list[str] = field(default_factory=list)
 
 

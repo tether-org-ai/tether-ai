@@ -11,13 +11,16 @@ from dataclasses import replace
 from typing import TYPE_CHECKING, Any, cast
 
 from tether.adapters.base import SessionWriter
-from tether.adapters.sdk.forking import UnknownSelection
+from tether.adapters.sdk.forking import UnknownSelection, repeats
 from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import AGENT_NAMES
 from tether.domain.operations import FileAction, GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
 from tether.domain.session import SessionMeta
+from tether.domain.transfer import user_words
+from tether.domain.uir import TextBlock
 from tether.engine.guards import PlanRefused
 from tether.services import host_paths
+from tether.services.reader import SessionUnreadable
 
 if TYPE_CHECKING:
     from tether.services.writes import PlanBuilder, WriteContext
@@ -117,6 +120,21 @@ def _ids(params: dict[str, Any], key: str) -> set[str]:
     return set(value)
 
 
+def _first_prompt_left(context: "WriteContext", meta: SessionMeta, remove: set[str], words: list[str]) -> str | None:
+    """The first thing the person typed that stays in the fork, as a title. More goes than was asked for (a tool call
+    takes its result along), so each prompt is also compared with the `words` that went."""
+    try:
+        session = context.services.reader.read(meta)
+    except SessionUnreadable:
+        return None
+    for message in session.messages:
+        if message.role == "user" and message.id not in remove:
+            said = user_words("\n".join(b.text for b in message.blocks if isinstance(b, TextBlock)))[0]
+            if said.strip() and not repeats(said, words):
+                return clean_title(said)
+    return None
+
+
 def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     """A copy of the session as a new one, with messages removed and tool outputs shortened if asked (FR-SES-09,
     FR-SES-10). The original is not in the plan's actions: it is never changed."""
@@ -133,6 +151,10 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         draft = adapter.plan_fork(meta, new_id, remove, trim, title)
     except UnknownSelection as error:
         raise PlanRefused("INVALID_REQUEST", f"Not in this session: {', '.join(error.ids)}.") from error
+    named = isinstance(wanted, str) and bool(wanted.strip())
+    if not named and repeats(meta.title or "", draft.words):  # the title was a prompt that is now removed
+        title = f"{_first_prompt_left(context, meta, remove, draft.words) or 'Pruned session'} (fork)"
+        draft = adapter.plan_fork(meta, new_id, remove, trim, title)
     draft = replace(draft, actions=host_paths.on_host(context.services.settings, draft.actions))
     saved = max(draft.tokens_before - draft.tokens_after, 0)
     summary = f"New session “{title}”: about {draft.tokens_after:,} tokens (estimated), was {draft.tokens_before:,}"

@@ -221,23 +221,80 @@ def _redact(value: Any, hidden: list[str]) -> Any:
     return value
 
 
-def _emails(value: Any) -> set[str]:
-    """The e-mail addresses an agent's own records give as the user's."""
+_IDENTITY_KEYS = frozenset(
+    {
+        "account",
+        "accountUuid",
+        "creator_account_id",
+        "creator_user_id",
+        "displayName",
+        "emailAddress",
+        "organizationName",
+        "organizationUuid",
+        "ownerAccountUuid",
+        "ownerOrganizationUuid",
+        "owner_account_id",
+        "userEmail",
+    }
+)
+"""Where Claude Code and Codex note, in their own records, whose account a session ran in."""
+
+
+_EMAIL = re.compile(r"[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+")
+_FOLDER_KEY = re.compile(r"(?:cwd|dir|directory|path|root)s?$", re.IGNORECASE)
+_WORD = re.compile(r"""[^\s"'`=,;:()<>\[\]{}]+(?:://[^\s"'`]+)?""")
+
+
+def _identities(value: Any) -> set[str]:
+    """What the fields about the account say, wherever they are in an agent's records."""
     if isinstance(value, dict):
-        own = value.get("userEmail")
-        return {e for v in value.values() for e in _emails(v)} | ({own} if isinstance(own, str) and own else set())
+        own = {v for k, v in value.items() if k in _IDENTITY_KEYS and isinstance(v, str)}
+        return own | {i for v in value.values() for i in _identities(v)}
     if isinstance(value, list):
-        return {e for v in value for e in _emails(v)}
+        return {i for v in value for i in _identities(v)}
     return set()
 
 
+def _unnamed(value: Any) -> Any:
+    """`value` without the fields that say whose account it is. Older versions of the agents write none, so a session
+    without them opens as those do."""
+    if isinstance(value, dict):
+        return {k: _unnamed(v) for k, v in value.items() if k not in _IDENTITY_KEYS or isinstance(v, (dict, list))}
+    if isinstance(value, list):
+        return [_unnamed(v) for v in value]
+    return value
+
+
+def _hide_ids(value: Any, ids: list[str], key: str = "") -> Any:
+    """Every account id hidden, except in the name of a folder: a field that holds one, or a path inside a text."""
+    if isinstance(value, str):
+        if not any(i in value for i in ids) or (_FOLDER_KEY.search(key) and value.startswith(("/", "~"))):
+            return value
+        return _WORD.sub(lambda m: m[0] if m[0].startswith(("/", "~/")) else _redact(m[0], ids), value)
+    if isinstance(value, dict):
+        return {_redact(k, ids): _hide_ids(v, ids, k) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_hide_ids(v, ids, key) for v in value]
+    return value
+
+
 def _without_account(document: dict[str, Any]) -> dict[str, Any]:
-    """The session without whose account it ran in: the package says who shares it, and nothing else. The address is
-    hidden in the agent's own records, which nobody sees when sharing; what was said in the conversation is kept."""
+    """The session without whose account it ran in: the package says who shares it, and nothing else. The fields that
+    say so are left out of the agent's own records. The addresses and ids in them are hidden wherever else those
+    records repeat them, since nobody sees them when sharing. What was said in the conversation is kept, and so are
+    folder names: Claude Desktop puts account ids in the names of its workspaces, and the session needs its folder."""
+    records = [*document["passthrough"], *(m["native"] for m in document["messages"] if m.get("native"))]
     account = document.get("account") or {}
-    emails = _emails(document["passthrough"]) | ({account["email"]} if account.get("email") else set())
-    hidden = sorted(emails, key=len, reverse=True)
-    return {**document, "account": None, "passthrough": _redact(document["passthrough"], hidden)}
+    said = _identities(records) | {v for k in ("account_uuid", "org_uuid", "email") if (v := account.get(k))}
+    # `userEmail` is a sentence in Claude Code's records ("The user's email address is ...")
+    whole = {text for text in said if "@" in text and not re.search(r"\s", text)}
+    emails = sorted(whole | {e for text in said for e in _EMAIL.findall(text)}, key=len, reverse=True)
+    ids = sorted((i for i in said if len(i) >= 16 and "@" not in i and " " not in i), key=len, reverse=True)
+    for message in document["messages"]:
+        if message.get("native"):  # it holds what was said, where an address may have been typed on purpose
+            message["native"] = _unnamed(message["native"])
+    records = _hide_ids(_redact(_unnamed(document["passthrough"]), emails), ids)
+    return {**document, "account": None, "passthrough": records}
 
 
 def _counts(session: UIRSession) -> dict[str, int]:

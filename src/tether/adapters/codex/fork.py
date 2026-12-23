@@ -7,6 +7,7 @@ without the words that were removed: Codex writes most of a conversation twice, 
 """
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -27,6 +28,8 @@ from tether.adapters.sdk.jsonl import read_jsonl
 @dataclass(frozen=True)
 class Forked:
     content: bytes
+    words: list[str]
+    """Every text that was taken out, longest first."""
     removed_messages: int
     trimmed_outputs: int
     tokens_before: int
@@ -92,6 +95,107 @@ def _twins(records: dict[int, dict[str, Any]], dropped: set[int]) -> set[int]:
     return found
 
 
+_MESSAGE_ITEMS = {"AgentMessage", "Reasoning", "UserMessage"}
+_INPUT_KEYS = frozenset(
+    {
+        "action",
+        "arguments",
+        "changes",
+        "command",
+        "cwd",
+        "duration",
+        "exit_code",
+        "id",
+        "parsed_cmd",
+        "process_id",
+        "query",
+        "readOnlyHint",
+        "server",
+        "source",
+        "status",
+        "tool",
+        "type",
+    }
+)
+"""What a tool event says about the call. Everything else in it is what came back, under names that differ by tool."""
+
+
+def _tool_item(data: dict[str, Any]) -> dict[str, Any] | None:
+    payload = data.get("payload")
+    item = payload.get("item") if data.get("type") == "event_msg" and isinstance(payload, dict) else None
+    return item if isinstance(item, dict) and item.get("type") not in _MESSAGE_ITEMS else None
+
+
+def _plain(text: str) -> str:
+    """Without quotes, backslashes and line breaks: a command is escaped in a call's script and not in its event."""
+    return re.sub(r"(?:\\[nrt]|[\\\"'\s])+", " ", text)
+
+
+def _command_of(item: dict[str, Any]) -> str:
+    command = item.get("command")
+    return _plain(str(command[-1] if isinstance(command, list) and command else command or "")).strip()
+
+
+def _tool_events(records: dict[int, dict[str, Any]], calls: set[str]) -> set[int]:
+    """The events that show what these tool calls ran and printed. An event has an id of its own, so it is known by its
+    command and its place. Codex writes it before the call's output, or later, when the command went on in the
+    background; then it may stand inside another call, or after them all. When it may be of one of these calls, it
+    counts as theirs, even if another call ran the same: a missing event costs less than one that shows what was
+    removed."""
+    asked: dict[str, str] = {}
+    shown: set[tuple[str, str]] = set()
+    """The calls whose event for a command has been seen, so that a later event of the same command is not theirs."""
+    open_now: list[str] = []
+    turn: list[str] = []
+    found: set[int] = set()
+    for number in sorted(records):
+        data = records[number]
+        call = _call_id(data)
+        payload = data.get("payload")
+        if data.get("type") == "event_msg" and isinstance(payload, dict) and payload.get("type") == "task_started":
+            open_now, turn = [], []
+        elif call and _is_output(data):
+            open_now = [c for c in open_now if c != call]
+        elif call and data.get("type") == "response_item":
+            asked[call] = _plain(" ".join(words_of(payload)))
+            open_now.append(call)
+            turn.append(call)
+        elif (item := _tool_item(data)) is not None:
+            ran = _command_of(item)
+            whole = re.compile(rf"(?<!\w){re.escape(ran)}(?!\w)") if ran else None
+            of_command = [c for c, text in asked.items() if whole and whole.search(text)]
+            waiting = [c for c in of_command if (c, ran) not in shown]
+            owners = waiting or of_command or open_now or turn or list(asked)
+            if len(owners) == 1:
+                shown.add((owners[0], ran))
+            if calls & set(owners):
+                found.add(number)
+    return found
+
+
+def _blank(value: Any) -> Any:
+    """What came back with nothing of it left, in the shape Codex reads: numbers and the names of fields may say as
+    much as the texts, so only the frame of a tool's result stays. None is for a field to leave out."""
+    if isinstance(value, str):
+        return PLACEHOLDER if value else value
+    if isinstance(value, list):
+        return [_blank(v) for v in value if isinstance(v, (str, dict))]
+    if not isinstance(value, dict):
+        return None
+    if "type" in value:
+        return {"type": "text", "text": PLACEHOLDER}
+    frame = {k: _blank(value[k]) for k in ("Ok", "Err", "content") if k in value}
+    if isinstance(value.get("isError"), bool):
+        frame["isError"] = value["isError"]
+    return frame
+
+
+def _without_output(data: dict[str, Any]) -> dict[str, Any]:
+    fields = data["payload"]["item"].items()
+    item = {k: kept for k, v in fields if (kept := v if k in _INPUT_KEYS else _blank(v)) is not None}
+    return {**data, "payload": {**data["payload"], "item": item}}
+
+
 def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> Forked:
     lines: dict[str, list[int]] = {}
     read_rollout(path, "", None, lines)
@@ -106,7 +210,8 @@ def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> F
     dropped |= {n for n, d in records.items() if _call_id(d) in calls}
     removed = {m for m, numbers in lines.items() if set(numbers) & dropped}
 
-    twins = _twins(records, dropped)
+    twins = _twins(records, dropped) | _tool_events(records, calls)
+    shortened = _tool_events(records, trim)
     gone = longest_first({w for n in dropped for w in words_of(records[n].get("payload"))})
     long = [w for w in gone if len(w) >= COPY_LENGTH]
     cut = longest_first(
@@ -131,6 +236,8 @@ def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> F
                     continue
             elif gone:
                 data = erase(data, gone)
+            if number in shortened:
+                data = _without_output(data)
             if cut:
                 data = erase(data, cut)
         after += size
@@ -144,7 +251,14 @@ def fork_rollout(path: Path, new_id: str, remove: set[str], trim: set[str]) -> F
             trimmed += 1
         out.append(data)
     text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in out)
-    return Forked(text.encode(), len(removed), trimmed, estimate_tokens(before), estimate_tokens(after))
+    return Forked(
+        text.encode(),
+        longest_first({*gone, *cut}),
+        len(removed),
+        trimmed,
+        estimate_tokens(before),
+        estimate_tokens(after),
+    )
 
 
 def edit_text(path: Path, message: str, text: str, block: int) -> tuple[bytes, str]:

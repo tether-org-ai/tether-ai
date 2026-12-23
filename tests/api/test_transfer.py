@@ -599,3 +599,21 @@ def test_a_codex_fork_gets_the_row_codex_lists_it_from_with_the_hosts_path(both:
     undo = api.client.post(f"/api/operations/{result['result']['operation_id']}/undo", json={})
     assert wait(api, undo)["status"] == "done"
     assert rows() == []
+
+
+@pytest.mark.parametrize("native", [CLAUDE_SESSIONS[0], CODEX_SESSION])
+def test_a_fork_is_not_named_after_a_prompt_that_was_removed(both: Api, native: str) -> None:
+    api = both
+    key = key_of(api, native)
+    messages = api.client.get(f"/api/sessions/{key}/messages").json()["items"]
+    first = next(m for m in messages if m["role"] == "user" and any(b["type"] == "text" for b in m["blocks"]))
+    prompt = " ".join(next(b["text"] for b in first["blocks"] if b["type"] == "text").split())
+    with api.services.index() as conn:
+        conn.execute("UPDATE sessions SET title = ? WHERE key = ?", (prompt[:40], key))
+
+    kept = api.client.post("/api/plans/fork", json={"session": key}).json()["preview"][0]["summary"]
+    pruned = api.client.post("/api/plans/fork", json={"session": key, "remove": [first["id"]]})
+
+    assert prompt[:40] in kept
+    assert pruned.status_code == 200, pruned.text
+    assert prompt[:40] not in pruned.json()["preview"][0]["summary"]

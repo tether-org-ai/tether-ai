@@ -6,6 +6,7 @@ import json
 import zipfile
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -221,3 +222,90 @@ def test_a_package_does_not_say_whose_account_the_session_ran_in() -> None:
     assert "me@example.test" not in document
     assert "other@example.test" not in document
     assert "boss@example.test" in document, "what was said in the conversation is kept"
+
+
+def test_a_package_has_no_account_ids_from_the_agents_own_records() -> None:
+    from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource
+    from tether.services.sharing import build_package
+
+    now = datetime(2026, 12, 20, tzinfo=UTC)
+    user, org = "user-skAAAAAAAAAAAAAAAAAA", "11111111-2222-4333-8444-555555555555"
+    meta = {"type": "session_meta", "payload": {"id": "n", "creator_user_id": user, "creator_account_id": org}}
+    said = {"type": "user", "accountUuid": org, "message": {"content": "mail me@example.test"}}
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="codex", native_id="n"),
+        created_at=now,
+        updated_at=now,
+        messages=[
+            UIRMessage(
+                id="1",
+                role="user",
+                blocks=[TextBlock(text="mail me@example.test")],
+                native=RawRecord(format="claude-jsonl", data=said),
+            )
+        ],
+        passthrough=[
+            RawRecord(format="codex-rollout", data=meta),
+            RawRecord(format="codex-rollout", data={"cwd": "/w/me", "owner": {"ownerOrganizationUuid": org}}),
+        ],
+    )
+
+    with zipfile.ZipFile(io.BytesIO(build_package(session, shared_by="Dana").content)) as archive:
+        document = json.loads(archive.read("session.uir.json"))
+
+    text = json.dumps(document)
+    assert user not in text
+    assert org not in text
+    assert document["passthrough"][0]["data"]["payload"] == {"id": "n"}
+    assert document["messages"][0]["native"]["data"] == {"type": "user", "message": {"content": "mail me@example.test"}}
+
+
+def test_an_address_in_a_sentence_and_an_id_outside_a_folder_name_are_hidden_too() -> None:
+    """Claude Code writes `userEmail` as a sentence and repeats it in what it sent to the API."""
+    from tether.domain.uir import RawRecord, UIRSession, UIRSource
+    from tether.services.sharing import build_package
+
+    now = datetime(2026, 12, 20, tzinfo=UTC)
+    org = "11111111-2222-4333-8444-555555555555"
+    sentence = "The user's email address is me.too@mail.example.test. Use it only for attribution."
+    records: list[dict[str, Any]] = [
+        {"attachment": {"context": {"userEmail": sentence}, "organizationUuid": org}},
+        {"rendered": [{"content": f"# userEmail\n{sentence}"}]},
+        {"note": f"org {org}", org: 1, "cwd": f"/home/u/workspaces/{org}/dir"},
+    ]
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="claude", native_id="n"),
+        created_at=now,
+        updated_at=now,
+        passthrough=[RawRecord(format="claude-jsonl", data=r) for r in records],
+    )
+
+    with zipfile.ZipFile(io.BytesIO(build_package(session, shared_by="Dana").content)) as archive:
+        document = archive.read("session.uir.json").decode()
+
+    assert "me.too" not in document
+    assert document.count(org) == 1, "only in the folder name"
+    assert json.loads(document)["passthrough"][2]["data"]["cwd"] == f"/home/u/workspaces/{org}/dir"
+
+
+def test_ids_joined_to_other_words_and_unusual_addresses_are_hidden() -> None:
+    from tether.services.sharing import _without_account
+
+    org = "11111111-2222-4333-8444-555555555555"
+    folder = f"/home/u/My Work/{org}/dir"
+    records = [
+        {"organizationUuid": org, "userEmail": "The user's email address is o'brien@example.test."},
+        {"user_id": f"user_ab_account_{org}_session_1", "url": f"https://x.test/{org}/a", "cwd": folder},
+        {"text": f"cd /home/u/{org}/dir && id={org} for o'brien@example.test and root@localhost"},
+    ]
+    document = {"account": {"email": "root@localhost"}, "messages": [], "passthrough": records}
+
+    first, second, third = _without_account(document)["passthrough"]
+
+    assert first == {}
+    assert org not in second["user_id"] + second["url"]
+    assert second["cwd"] == folder
+    hidden = "[hidden by sharer]"
+    assert third["text"] == f"cd /home/u/{org}/dir && id={hidden} for {hidden} and {hidden}"

@@ -17,6 +17,9 @@ from typing import Any
 from tether.adapters.sdk.forking import PLACEHOLDER, UnknownSelection, erase, estimate_tokens, longest_first, words_of
 from tether.adapters.sdk.jsonl import read_jsonl
 
+TITLES = frozenset({"ai-title", "custom-title"})
+"""Earlier names of the session. The last one counts, and an earlier one may be a prompt that was removed."""
+
 COPIES = frozenset(
     {"api-request", "api-request-blob", "api-request-shape", "call-started", "last-prompt", "queue-operation"}
 )
@@ -26,6 +29,8 @@ COPIES = frozenset(
 @dataclass(frozen=True)
 class Forked:
     content: bytes
+    words: list[str]
+    """Every text that was taken out, longest first."""
     removed_messages: int
     trimmed_outputs: int
     tokens_before: int
@@ -125,6 +130,8 @@ def fork_transcript(path: Path, new_id: str, remove: set[str], trim: set[str], t
         before += size
         if uuid in dropped or ((dropped or trim) and data.get("type") in COPIES):
             continue
+        if title and (dropped or trim) and data.get("type") in TITLES:
+            continue
         data = dict(data) if uuid in head_of or not words else erase(data, words)
         after += size
         if "sessionId" in data:
@@ -150,6 +157,7 @@ def fork_transcript(path: Path, new_id: str, remove: set[str], trim: set[str], t
     text = "".join(json.dumps(d, ensure_ascii=False, separators=(",", ":")) + "\n" for d in out)
     return Forked(
         content=text.encode(),
+        words=words,
         removed_messages=len(dropped_heads),
         trimmed_outputs=trimmed,
         tokens_before=estimate_tokens(before),

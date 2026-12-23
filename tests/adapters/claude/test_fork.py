@@ -270,3 +270,27 @@ def test_a_trimmed_output_is_erased_from_the_other_records(tmp_path: Path) -> No
 
     assert b"PELICAN" not in forked.content
     assert rows(forked.content)[-1]["toolUseID"] == "toolu_0123456789abcdef"
+
+
+def test_an_earlier_title_made_from_a_removed_prompt_is_not_kept(tmp_path: Path) -> None:
+    from tether.adapters.sdk.forking import repeats
+
+    path = tmp_path / f"{SESSION}.jsonl"
+    prompt = SECRET + " and " + "more words " * 20
+    old = prompt[:60] + "… (fork)"
+    write(
+        path,
+        [
+            record("user", "u1", None, prompt),
+            record("user", "u2", "u1", "go on"),
+            {"type": "custom-title", "customTitle": old, "sessionId": SESSION},
+        ],
+    )
+
+    forked = fork_transcript(path, NEW, {"u1"}, set(), "Clean")
+
+    assert b"PELICAN" not in forked.content
+    assert [r["customTitle"] for r in rows(forked.content) if r["type"] == "custom-title"] == ["Clean"]
+    assert repeats(old, forked.words)
+    assert repeats(f"{prompt[:60]}… (fork) (fork)", forked.words)
+    assert not repeats("Fix the login bug (fork)", forked.words)
