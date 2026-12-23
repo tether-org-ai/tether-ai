@@ -238,6 +238,14 @@ describe("a skill picked in the matrix", () => {
     }
   });
 
+  it("names a place once when its label already has the agent", async () => {
+    const columns = MATRIX.columns.map((c, i) => (i === 0 ? { ...c, agent_names: ["Claude"] } : c));
+    server({ "/api/skills": () => json({ ...MATRIX, columns }) });
+    renderApp("/skills/review?place=c1");
+    expect(await screen.findByRole("button", { name: "Make all copies match Claude · global" })).toBeInTheDocument();
+    expect(screen.getByText("The Claude · global copy differs from the others.")).toBeInTheDocument();
+  });
+
   it("names the plugin a skill comes from", async () => {
     server({ "/api/skills/k-review-1": () => json({ ...DETAIL, scope: "plugin", plugin: "design" }) });
     renderApp("/skills/review?place=c1");
