@@ -36,14 +36,16 @@ interface MatrixTableProps {
 
 function ColumnHeader({ column, profile }: { column: Column; profile: boolean }) {
   const agent = column.agent_names[0];
+  // The label starts with the agent, which is already above it.
+  const plugins = column.scope === "plugin" ? column.label.split(" · ").slice(1).join(" · ") : null;
   return (
     <th scope="col" className="border-b border-line px-3 py-[14px] font-medium" title={column.path}>
       <span className="inline-flex items-center gap-2 text-ink">
         <AgentMark agent={column.agents[0] ?? ""} />
         {agent ?? column.label}
       </span>
-      {(profile || column.scope === "plugin") && agent !== undefined && (
-        <div className="font-normal">{column.label}</div>
+      {(profile || plugins !== null) && agent !== undefined && (
+        <div className="font-normal">{plugins ?? column.label}</div>
       )}
     </th>
   );

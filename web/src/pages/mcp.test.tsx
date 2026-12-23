@@ -156,7 +156,7 @@ describe("the MCP matrix", () => {
     server(PLUGIN_ROUTES);
     renderApp("/mcp");
     const table = await screen.findByRole("table");
-    expect(within(table).getByText("Claude · plugins · Ann")).toBeInTheDocument();
+    expect(within(table).getByText("plugins · Ann")).toBeInTheDocument();
     expect(within(table).getByText("Remote, over HTTP · design plugin")).toBeInTheDocument();
   });
 

@@ -26,7 +26,7 @@ def install(home: Path, name: str, mcp: object, *, on: bool = True, recorded_hom
     write(folder / ".claude-plugin" / "plugin.json", {"name": name})
     write(folder / ".mcp.json", mcp)
     record = plugins / "installed_plugins.json"
-    installed = json.loads(record.read_text()) if record.exists() else {"version": 2, "plugins": {}}
+    installed: dict[str, Any] = json.loads(record.read_text()) if record.exists() else {"version": 2, "plugins": {}}
     path = (recorded_home or home) / folder.relative_to(home)
     installed["plugins"][f"{name}@market"] = [{"scope": "user", "installPath": str(path)}]
     write(record, installed)

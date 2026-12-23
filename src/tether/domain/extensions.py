@@ -215,7 +215,7 @@ class McpEntry(Model):
     project: Path | None = None
     """The project folder for project and local scope entries, and for a plugin installed in one project."""
     plugin: str | None = None
-    """The plugin that brings the server (scope `plugin`). Its next update replaces its files, so only it changes them."""
+    """The plugin that brings the server (scope `plugin`). Its next update replaces its files, so they are only read."""
     place: Path | None = None
     """The folder this plugin and others are in, which is one column of the matrix. Any other server's is its source."""
     server: McpServer
