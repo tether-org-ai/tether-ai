@@ -109,6 +109,7 @@ _INPUT_KEYS = frozenset(
         "parsed_cmd",
         "process_id",
         "query",
+        "readOnlyHint",
         "server",
         "source",
         "status",
@@ -130,12 +131,20 @@ def _plain(text: str) -> str:
     return re.sub(r"(?:\\[nrt]|[\\\"'\s])+", " ", text)
 
 
+def _command_of(item: dict[str, Any]) -> str:
+    command = item.get("command")
+    return _plain(str(command[-1] if isinstance(command, list) and command else command or "")).strip()
+
+
 def _tool_events(records: dict[int, dict[str, Any]], calls: set[str]) -> set[int]:
     """The events that show what these tool calls ran and printed. An event has an id of its own, so it is known by its
     command and its place. Codex writes it before the call's output, or later, when the command went on in the
-    background; then it may stand inside another call, or after them all. When nothing tells whose it is, it counts
-    as one of these calls': a missing event costs less than one that shows what was removed."""
+    background; then it may stand inside another call, or after them all. When it may be of one of these calls, it
+    counts as theirs, even if another call ran the same: a missing event costs less than one that shows what was
+    removed."""
     asked: dict[str, str] = {}
+    shown: set[tuple[str, str]] = set()
+    """The calls whose event for a command has been seen, so that a later event of the same command is not theirs."""
     open_now: list[str] = []
     turn: list[str] = []
     found: set[int] = set()
@@ -152,27 +161,38 @@ def _tool_events(records: dict[int, dict[str, Any]], calls: set[str]) -> set[int
             open_now.append(call)
             turn.append(call)
         elif (item := _tool_item(data)) is not None:
-            command = item.get("command")
-            ran = _plain(str(command[-1] if isinstance(command, list) and command else command or "")).strip()
-            of_command = [c for c, text in asked.items() if ran and ran in text]
-            owners = [c for c in open_now if c in of_command] or of_command or open_now or turn or list(asked)
+            ran = _command_of(item)
+            whole = re.compile(rf"(?<!\w){re.escape(ran)}(?!\w)") if ran else None
+            of_command = [c for c, text in asked.items() if whole and whole.search(text)]
+            waiting = [c for c in of_command if (c, ran) not in shown]
+            owners = waiting or of_command or open_now or turn or list(asked)
+            if len(owners) == 1:
+                shown.add((owners[0], ran))
             if calls & set(owners):
                 found.add(number)
     return found
 
 
 def _blank(value: Any) -> Any:
+    """What came back with nothing of it left, in the shape Codex reads: numbers and the names of fields may say as
+    much as the texts, so only the frame of a tool's result stays. None is for a field to leave out."""
     if isinstance(value, str):
         return PLACEHOLDER if value else value
-    if isinstance(value, dict):
-        return {k: v if k == "type" else _blank(v) for k, v in value.items()}
     if isinstance(value, list):
-        return [_blank(v) for v in value]
-    return value
+        return [_blank(v) for v in value if isinstance(v, (str, dict))]
+    if not isinstance(value, dict):
+        return None
+    if "type" in value:
+        return {"type": "text", "text": PLACEHOLDER}
+    frame = {k: _blank(value[k]) for k in ("Ok", "Err", "content") if k in value}
+    if isinstance(value.get("isError"), bool):
+        frame["isError"] = value["isError"]
+    return frame
 
 
 def _without_output(data: dict[str, Any]) -> dict[str, Any]:
-    item = {k: v if k in _INPUT_KEYS else _blank(v) for k, v in data["payload"]["item"].items()}
+    fields = data["payload"]["item"].items()
+    item = {k: kept for k, v in fields if (kept := v if k in _INPUT_KEYS else _blank(v)) is not None}
     return {**data, "payload": {**data["payload"], "item": item}}
 
 

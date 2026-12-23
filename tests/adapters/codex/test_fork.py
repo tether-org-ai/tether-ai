@@ -260,7 +260,11 @@ def test_the_event_of_a_command_that_ended_later_goes_with_its_own_call(tmp_path
 
 def test_what_any_tool_returned_is_blanked_whatever_the_field_is_called(tmp_path: Path) -> None:
     path = tmp_path / f"rollout-2026-12-01T10-00-00-{OLD}.jsonl"
-    result = {"content": [{"type": "text", "text": "7391"}], "isError": False}
+    result = {
+        "content": [{"type": "text", "text": "7391"}, {"type": "image", "data": "7391", "mimeType": "image/png"}],
+        "structuredContent": {"pin": 7391, "by_pin": {"7391": True}},
+        "isError": False,
+    }
     lines = [
         line("session_meta", {"id": OLD, "timestamp": "2026-12-01T10:00:00.000Z", "cwd": "/w"}),
         message("user", "go", "m1"),
@@ -274,5 +278,36 @@ def test_what_any_tool_returned_is_blanked_whatever_the_field_is_called(tmp_path
 
     assert b"7391" not in forked.content
     shown = next(r["payload"]["item"] for r in rows(forked.content) if "item" in r["payload"])
-    assert (shown["tool"], shown["result"]["isError"]) == ("pin", False)
-    assert shown["result"]["content"] == [{"type": "text", "text": PLACEHOLDER}]
+    assert shown["tool"] == "pin"
+    assert shown["result"] == {"content": [{"type": "text", "text": PLACEHOLDER}] * 2, "isError": False}
+
+
+def test_two_calls_with_the_same_command_never_leave_the_removed_output(tmp_path: Path) -> None:
+    """The first call runs on in the background and the second one runs the same command: until the first has shown
+    its event, an event of that command may be its own."""
+
+    def ran(ident: str) -> dict[str, Any]:
+        item_ = {"type": "CommandExecution", "id": ident, "command": ["sh", "-c", "make"], "aggregated_output": "77"}
+        return _event("item_completed", item=item_)
+
+    def call(ident: str, *events: dict[str, Any]) -> list[dict[str, Any]]:
+        script = 'await tools.exec_command({cmd:"make"})'
+        return [
+            item({"type": "custom_tool_call", "name": "exec", "call_id": ident, "input": script}),
+            *events,
+            item({"type": "custom_tool_call_output", "call_id": ident, "output": "Done"}),
+        ]
+
+    def outputs(*lines: dict[str, Any]) -> dict[str, str]:
+        path = tmp_path / f"rollout-2026-12-01T10-00-00-{OLD}.jsonl"
+        head = line("session_meta", {"id": OLD, "timestamp": "2026-12-01T10:00:00.000Z", "cwd": "/w"})
+        path.write_text("".join(json.dumps(r) + "\n" for r in [head, message("user", "go", "m1"), *lines]))
+        forked = rows(fork_rollout(path, NEW, set(), {"c1"}).content)
+        items = [r["payload"]["item"] for r in forked if "item" in r["payload"]]
+        return {i["id"]: i["aggregated_output"] for i in items}
+
+    late = outputs(*call("c1"), *call("c2", ran("first"), ran("second")))
+    own = outputs(*call("c1", ran("first")), *call("c2", ran("second")))
+
+    assert late == {"first": PLACEHOLDER, "second": PLACEHOLDER}
+    assert own == {"first": PLACEHOLDER, "second": "77"}

@@ -240,7 +240,9 @@ _IDENTITY_KEYS = frozenset(
 """Where Claude Code and Codex note, in their own records, whose account a session ran in."""
 
 
-_EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_EMAIL = re.compile(r"[\w.!#$%&'*+/=?^`{|}~-]+@[\w-]+(?:\.[\w-]+)+")
+_FOLDER_KEY = re.compile(r"(?:cwd|dir|directory|path|root)s?$", re.IGNORECASE)
+_WORD = re.compile(r"""[^\s"'`=,;:()<>\[\]{}]+(?:://[^\s"'`]+)?""")
 
 
 def _identities(value: Any) -> set[str]:
@@ -263,13 +265,16 @@ def _unnamed(value: Any) -> Any:
     return value
 
 
-def _hide_ids(value: Any, ids: re.Pattern[str]) -> Any:
+def _hide_ids(value: Any, ids: list[str], key: str = "") -> Any:
+    """Every account id hidden, except in the name of a folder: a field that holds one, or a path inside a text."""
     if isinstance(value, str):
-        return ids.sub(HIDDEN, value)
+        if not any(i in value for i in ids) or (_FOLDER_KEY.search(key) and value.startswith(("/", "~"))):
+            return value
+        return _WORD.sub(lambda m: m[0] if m[0].startswith(("/", "~/")) else _redact(m[0], ids), value)
     if isinstance(value, dict):
-        return {ids.sub(HIDDEN, k): _hide_ids(v, ids) for k, v in value.items()}
+        return {_redact(k, ids): _hide_ids(v, ids, k) for k, v in value.items()}
     if isinstance(value, list):
-        return [_hide_ids(v, ids) for v in value]
+        return [_hide_ids(v, ids, key) for v in value]
     return value
 
 
@@ -282,15 +287,13 @@ def _without_account(document: dict[str, Any]) -> dict[str, Any]:
     account = document.get("account") or {}
     said = _identities(records) | {v for k in ("account_uuid", "org_uuid", "email") if (v := account.get(k))}
     # `userEmail` is a sentence in Claude Code's records ("The user's email address is ...")
-    emails = sorted({e for text in said for e in _EMAIL.findall(text)}, key=len, reverse=True)
+    whole = {text for text in said if "@" in text and not re.search(r"\s", text)}
+    emails = sorted(whole | {e for text in said for e in _EMAIL.findall(text)}, key=len, reverse=True)
     ids = sorted((i for i in said if len(i) >= 16 and "@" not in i and " " not in i), key=len, reverse=True)
     for message in document["messages"]:
         if message.get("native"):  # it holds what was said, where an address may have been typed on purpose
             message["native"] = _unnamed(message["native"])
-    records = _redact(_unnamed(document["passthrough"]), emails)
-    if ids:
-        whole = "|".join(map(re.escape, ids))
-        records = _hide_ids(records, re.compile(rf"(?<![\w/-])(?:{whole})(?![\w/-])"))
+    records = _hide_ids(_redact(_unnamed(document["passthrough"]), emails), ids)
     return {**document, "account": None, "passthrough": records}
 
 

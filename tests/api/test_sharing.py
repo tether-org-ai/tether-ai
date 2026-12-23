@@ -288,3 +288,24 @@ def test_an_address_in_a_sentence_and_an_id_outside_a_folder_name_are_hidden_too
     assert "me.too" not in document
     assert document.count(org) == 1, "only in the folder name"
     assert json.loads(document)["passthrough"][2]["data"]["cwd"] == f"/home/u/workspaces/{org}/dir"
+
+
+def test_ids_joined_to_other_words_and_unusual_addresses_are_hidden() -> None:
+    from tether.services.sharing import _without_account
+
+    org = "11111111-2222-4333-8444-555555555555"
+    folder = f"/home/u/My Work/{org}/dir"
+    records = [
+        {"organizationUuid": org, "userEmail": "The user's email address is o'brien@example.test."},
+        {"user_id": f"user_ab_account_{org}_session_1", "url": f"https://x.test/{org}/a", "cwd": folder},
+        {"text": f"cd /home/u/{org}/dir && id={org} for o'brien@example.test and root@localhost"},
+    ]
+    document = {"account": {"email": "root@localhost"}, "messages": [], "passthrough": records}
+
+    first, second, third = _without_account(document)["passthrough"]
+
+    assert first == {}
+    assert org not in second["user_id"] + second["url"]
+    assert second["cwd"] == folder
+    hidden = "[hidden by sharer]"
+    assert third["text"] == f"cd /home/u/{org}/dir && id={hidden} for {hidden} and {hidden}"
