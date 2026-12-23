@@ -98,6 +98,8 @@ class SkillDetail(BaseModel):
     scope: str
     project: str | None
     path: str
+    plugin: str | None
+    """The plugin that brings the skill, which is then view-only."""
     content_hash: str
     exists: bool
     tree: list[TreeEntry]
@@ -152,6 +154,7 @@ def skill_detail(conn: sqlite3.Connection, key: str, shown: Callable[[str], str]
         scope=row["scope"],
         project=row["project"],
         path=shown(row["path"]),
+        plugin=row["plugin"],
         content_hash=row["content_hash"],
         exists=exists,
         tree=tree,

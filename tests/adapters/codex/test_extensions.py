@@ -60,7 +60,7 @@ def test_a_broken_config_lists_nothing(tmp_path: Path) -> None:
     assert adapter.read_mcp(adapter.detect()[0]) == []
 
 
-def test_global_and_project_skills_without_the_system_ones(tmp_path: Path) -> None:
+def test_global_built_in_and_project_skills(tmp_path: Path) -> None:
     project = tmp_path / "app"
     adapter = home_with(tmp_path, f'[projects."{project}"]\ntrust_level = "untrusted"\n')
     skill(tmp_path / ".codex" / "skills", "review")
@@ -69,4 +69,4 @@ def test_global_and_project_skills_without_the_system_ones(tmp_path: Path) -> No
 
     found = adapter.list_skills(adapter.detect()[0])
 
-    assert [(s.scope, s.name) for s in found] == [("global", "review"), ("project", "deploy")]
+    assert [(s.scope, s.name) for s in found] == [("global", "review"), ("system", "imagegen"), ("project", "deploy")]

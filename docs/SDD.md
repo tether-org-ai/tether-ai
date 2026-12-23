@@ -697,6 +697,7 @@ Both services follow one pattern: collect entries from every adapter, group them
 
 ### 10.1 Skills service
 
+- **Plugins and built-in skills.** A skill of a plugin is named `<plugin>:<name>`, as both agents name it, and the skills of a group of plugins (the installed ones, or those of one claude.ai account) share a column. They and the ones Codex has built in are view-only. A skill is read again only when the size or time of one of its files changed, as every scan lists them.
 - **Matrix.** Rows are skill names; columns are profiles. A cell is `same` when its `content_hash` matches the row's most common hash, `differs` when it does not, and `absent` when the skill is missing (FR-SKL-02).
 - **Copy plan.** One `copytree` action per target, or one `symlink` action when the user picks linking. An existing target folder with a different hash needs the user to tick "overwrite"; it is then snapshotted first.
 - **Compatibility check.** Each adapter declares `skill_frontmatter_fields` and `skill_features`. Unknown front-matter keys or features become plan warnings (FR-SKL-05).
@@ -930,8 +931,8 @@ The web app is a React single-page app built with Vite and TypeScript. It holds 
 | `/sessions/$key`           | Session viewer    | Header (title, agent, account, path, tokens, "Shared by" label); action bar (Resume, Export, Share, Prune, Fork, Transfer, Delete); virtualised message timeline |
 | `/packages/$id`            | Shared session    | Who shared it and when, source agent, repository match and commit state, target agent and folder, plan preview; "Read first" opens the viewer                    |
 | `/search?q=`               | Search            | Results grouped by session with highlighted snippets; filter chips                                                                                               |
-| `/skills`, `/skills/$name` | Skills            | Matrix of skills by profiles (Installed, Differs, Not installed; a dashed Add pill); the picked skill opens in a panel beside it with its files and `SKILL.md`   |
-| `/mcp`, `/mcp/$name`       | MCP servers       | Matrix (Set up, Different settings, Not set up); the picked server opens in a panel beside it with Form and JSON tabs and masked secrets with Reveal             |
+| `/skills`, `/skills/$name` | Skills (beta)     | Matrix of skills by places (Installed, Differs, Not installed; a dashed Add pill); the picked skill opens in a panel beside it with its files and `SKILL.md`. Read-only: every button that changes something is disabled |
+| `/mcp`, `/mcp/$name`       | MCP servers (beta) | Matrix (Set up, Different settings, Not set up); the picked server opens in a panel beside it with Form and JSON tabs and masked secrets with Reveal. Read-only, like Skills |
 | `/accounts`                | Accounts          | Profiles grouped by agent, one row each: the account's name (or Account1...), its e-mail and organization, folder, session count, "Changes allowed" or "Read only for now"               |
 | `/history`                 | History and trash | Tabs All changes and Deleted items; a read-only table of operations (When, Change, Where, Result), with no undo or restore       |
 | `/settings`                | Settings          | Profiles and paths, retention, handoff provider, theme; **Account** tab: username, password change, active sessions, sign out everywhere                         |

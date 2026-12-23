@@ -156,18 +156,25 @@ def mask_url(url: str | None) -> str | None:
         return mask_secret(url)
 
 
+SkillScope = Literal["global", "project", "plugin", "system"]
+
+
 class Skill(Model):
-    """A skill folder (SKILL.md and its files) as found in one agent."""
+    """A skill folder (SKILL.md and its files) as found in one agent. One that a plugin brings (`plugin`) or that the
+    agent has built in (`system`) is view-only."""
 
     agent: AgentId
     profile_id: str
-    scope: Literal["global", "project"]
+    scope: SkillScope
     project: Path | None = None
     name: str
     description: str | None = None
     path: Path
     content_hash: str
     frontmatter: dict[str, Any] = Field(default_factory=dict)
+    plugin: str | None = None
+    place: Path | None = None
+    """For a plugin's skill: the plugin, and the folder that its column stands for."""
 
 
 def skill_content_hash(files: Iterable[tuple[str, bytes]]) -> str:

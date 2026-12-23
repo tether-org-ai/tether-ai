@@ -180,11 +180,11 @@ function withAgents(status: object = STATUS) {
 }
 
 describe("the rail", () => {
-  it("lists the six screens in the design's order, and Settings is not one of them", async () => {
+  it("lists the six screens in the design's order, two of them in beta, and Settings is not one of them", async () => {
     signedIn();
     renderApp("/");
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    const screens = ["Sessions", "Search", "Skills", "MCP servers", "Accounts", "History"];
+    const screens = ["Sessions", "Search", "Skills Beta", "MCP servers Beta", "Accounts", "History"];
     const links = within(nav)
       .getAllByRole("link")
       .map((link) => link.textContent);
@@ -227,7 +227,7 @@ describe("the rail", () => {
     withAgents();
     renderApp("/skills/frontend-design");
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("link", { name: "Skills" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Skills Beta" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Sessions" })).not.toHaveAttribute("aria-current");
   });
 });

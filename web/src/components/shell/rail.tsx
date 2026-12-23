@@ -21,11 +21,13 @@ const NAV: readonly {
   to: "/" | "/search" | "/skills" | "/mcp" | "/accounts" | "/history";
   label: string;
   icon: ComponentType<IconProps>;
+  /** Not finished yet, and read-only: the rail says so. */
+  beta?: boolean;
 }[] = [
   { to: "/", label: "Sessions", icon: SessionsIcon },
   { to: "/search", label: "Search", icon: RailSearchIcon },
-  { to: "/skills", label: "Skills", icon: SkillsIcon },
-  { to: "/mcp", label: "MCP servers", icon: McpIcon },
+  { to: "/skills", label: "Skills", icon: SkillsIcon, beta: true },
+  { to: "/mcp", label: "MCP servers", icon: McpIcon, beta: true },
   { to: "/accounts", label: "Accounts", icon: AccountsIcon },
   { to: "/history", label: "History", icon: HistoryIcon },
 ];
@@ -77,7 +79,7 @@ export function Rail() {
         <span className="font-display text-[20px] font-semibold">tether.ai</span>
       </Link>
       <div className="flex flex-col gap-0.5">
-        {NAV.map(({ to, label, icon: Icon }) => {
+        {NAV.map(({ to, label, icon: Icon, beta }) => {
           const on = isOn(to, path);
           return (
             <RailLink
@@ -91,6 +93,14 @@ export function Rail() {
             >
               <Icon />
               {label}
+              {beta === true && (
+                <>
+                  {" "}
+                  <span className="ml-auto rounded-[10px] border border-rail-quiet px-1.5 text-[11px] text-rail-bright">
+                    Beta
+                  </span>
+                </>
+              )}
             </RailLink>
           );
         })}

@@ -1497,6 +1497,8 @@ export interface components {
             name: string;
             /** Path */
             path: string;
+            /** Plugin */
+            plugin: string | null;
             /** Profile Id */
             profile_id: string;
             /** Project */

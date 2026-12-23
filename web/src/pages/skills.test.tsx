@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { READ_ONLY } from "../components/extensions/read-only";
 import { authStatus, EMPTY_SESSIONS, json, renderApp, STATUS, stubApi } from "../test-utils";
 
 afterEach(() => {
@@ -55,6 +56,7 @@ const DETAIL = {
   scope: "global",
   project: null,
   path: "/home/me/.claude/skills/review",
+  plugin: null as string | null,
   content_hash: "abc",
   exists: true,
   tree: [
@@ -101,7 +103,7 @@ describe("the skills matrix", () => {
     expect(deploy.getAllByText("Installed")).toHaveLength(2);
     const add = deploy.getByRole("button", { name: "Add deploy to Cursor · global" });
     expect(add).toBeDisabled();
-    expect(add).toHaveAttribute("title", "Comes in release 2");
+    expect(add).toHaveAttribute("title", READ_ONLY);
     const review = within(within(table).getByRole("row", { name: /^review/ }));
     expect(review.getByText("Differs")).toBeInTheDocument();
   });
@@ -121,6 +123,23 @@ describe("the skills matrix", () => {
     expect(description).toHaveAttribute("title", "Ship a build.");
   });
 
+  it("offers no Add in a column of plugins, which only the plugins can fill", async () => {
+    const plugins = { ...column("c4", "Claude · plugins · Ann", "/home/me/.claude/plugins/synced/x"), scope: "plugin" };
+    const rows = [{ name: "deploy", cells: { c1: MATRIX.rows[0]?.cells.c1, c4: { state: "absent", detail: {} } } }];
+    server({ "/api/skills": () => json({ columns: [MATRIX.columns[0], plugins], rows }) });
+    renderApp("/skills");
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("Not installed")).toBeInTheDocument();
+    expect(within(table).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("is flagged as a read-only beta", async () => {
+    server();
+    renderApp("/skills");
+    const heading = await screen.findByRole("heading", { level: 1, name: "Skills" });
+    expect(heading.parentElement).toHaveTextContent("SkillsBetaRead-only for now");
+  });
+
   it("explains the three marks in a legend", async () => {
     server();
     renderApp("/skills");
@@ -132,19 +151,19 @@ describe("the skills matrix", () => {
     ).toEqual(["Installed, same as the others", "Installed, contents differ", "Not installed"]);
   });
 
-  it("counts the skills and profiles in the subtitle, and says how many have copies that differ", async () => {
+  it("counts the skills and places in the subtitle, and says how many have copies that differ", async () => {
     server();
     renderApp("/skills");
-    expect(await screen.findByText("2 skills in 3 profiles. 1 has copies that differ.")).toBeInTheDocument();
+    expect(await screen.findByText("2 skills in 3 places. 1 has copies that differ.")).toBeInTheDocument();
   });
 
-  it("has the release 2 buttons of the design, disabled with a tip", async () => {
+  it("has the buttons of the design, disabled with a tip", async () => {
     server();
     renderApp("/skills");
     for (const name of ["Show project skills", "Copy skills"]) {
       const button = await screen.findByRole("button", { name });
       expect(button).toBeDisabled();
-      expect(button).toHaveAttribute("title", "Comes in release 2");
+      expect(button).toHaveAttribute("title", READ_ONLY);
     }
   });
 
@@ -179,7 +198,7 @@ describe("the skills matrix", () => {
     server();
     renderApp("/skills");
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("link", { name: "Skills" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "Skills Beta" })).toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -207,100 +226,30 @@ describe("a skill picked in the matrix", () => {
     expect(await screen.findByText("The Claude · global copy differs from the others.")).toBeInTheDocument();
   });
 
-  it("has the actions of the design, the ones that change files off with the reason until changes are on", async () => {
-    server();
+  it("is read-only in the beta: no action works, also when changes are switched on", async () => {
+    server({ "/api/system/status": () => json({ ...STATUS, writes_enabled: true }) });
     renderApp("/skills/review?place=c1");
     const aside = await screen.findByRole("complementary", { name: "Selected skill" });
-    for (const name of ["Make all copies match Claude · global", "Compare copies"]) {
+    await within(aside).findByRole("list", { name: "Files" });
+    for (const name of ["Make all copies match Claude · global", "Compare copies", "Copy to…", "Remove"]) {
       const button = within(aside).getByRole("button", { name });
       expect(button).toBeDisabled();
-      expect(button).toHaveAttribute("title", "Comes in release 2");
+      expect(button).toHaveAttribute("title", READ_ONLY);
     }
-    const remove = await within(aside).findByRole("button", { name: "Remove" });
-    expect(remove).toBeDisabled();
-    expect(remove).toHaveAttribute("title", "Changing skills is not switched on yet");
   });
 
-  it("removes a skill after a preview and offers Undo", async () => {
-    const calls: string[] = [];
-    server({
-      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
-      "POST /api/plans/skill_delete": async (request) => {
-        calls.push(JSON.stringify(await request.json()));
-        return json({
-          id: "p1",
-          kind: "skill_delete",
-          title: "Delete review",
-          preview: [
-            {
-              path: "/home/me/.claude/skills/review",
-              change: "delete",
-              summary: "Delete the skill review",
-              diff: null,
-            },
-          ],
-          warnings: [],
-          cautions: [],
-          expires_at: "2026-12-10T10:10:00Z",
-        });
-      },
-      "POST /api/plans/p1/apply": () => json({ job_id: "j1" }, 202),
-      "/api/jobs/j1": () =>
-        json({ id: "j1", status: "done", result: { operation_id: "op-1" }, error: null, error_code: null }),
-    });
+  it("names a place once when its label already has the agent", async () => {
+    const columns = MATRIX.columns.map((c, i) => (i === 0 ? { ...c, agent_names: ["Claude"] } : c));
+    server({ "/api/skills": () => json({ ...MATRIX, columns }) });
     renderApp("/skills/review?place=c1");
-    const remove = await screen.findByRole("button", { name: "Remove" });
-    await waitFor(() => {
-      expect(remove).toBeEnabled();
-    });
-    await userEvent.click(remove);
-    const dialog = await screen.findByRole("dialog", { name: "Delete review" });
-    expect(calls).toEqual(['{"keys":["k-review-1"]}']);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
-    expect(await screen.findByText("Skill removed")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Make all copies match Claude · global" })).toBeInTheDocument();
+    expect(screen.getByText("The Claude · global copy differs from the others.")).toBeInTheDocument();
   });
 
-  it("copies to the places chosen, as a link when asked", async () => {
-    const calls: string[] = [];
-    const withProfiles = {
-      ...MATRIX,
-      columns: MATRIX.columns.map((c, i) => ({ ...c, profile_ids: [`prof-${String(i)}`] })),
-    };
-    server({
-      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
-      "/api/skills": () => json(withProfiles),
-      "/api/skills/k-review-1": () => json({ ...DETAIL, profile_id: "prof-0" }),
-      "POST /api/plans/skill_copy": async (request) => {
-        calls.push(JSON.stringify(await request.json()));
-        return json({
-          id: "p2",
-          kind: "skill_copy",
-          title: "Copy review",
-          preview: [{ path: "/home/me/.codex/skills/review", change: "create", summary: "A link", diff: null }],
-          warnings: ["“review”: Codex does not read `allowed-tools`."],
-          cautions: [],
-          expires_at: "2026-12-10T10:10:00Z",
-        });
-      },
-    });
+  it("names the plugin a skill comes from", async () => {
+    server({ "/api/skills/k-review-1": () => json({ ...DETAIL, scope: "plugin", plugin: "design" }) });
     renderApp("/skills/review?place=c1");
-    await waitFor(async () => {
-      expect(await screen.findByRole("button", { name: "Copy to…" })).toBeEnabled();
-    });
-    await userEvent.click(screen.getByRole("button", { name: "Copy to…" }));
-    const choose = await screen.findByRole("dialog", { name: "Copy review" });
-    expect(within(choose).getByRole("button", { name: "Preview" })).toBeDisabled();
-    expect(within(choose).queryByRole("checkbox", { name: "Claude · global" })).not.toBeInTheDocument();
-    await userEvent.click(within(choose).getByRole("checkbox", { name: "Codex · global" }));
-    await userEvent.click(within(choose).getByRole("checkbox", { name: "Link to the original instead of copying it" }));
-    await userEvent.click(within(choose).getByRole("button", { name: "Preview" }));
-    expect(await screen.findByText(/does not read `allowed-tools`/)).toBeInTheDocument();
-    expect(JSON.parse(calls[0] ?? "{}") as object).toMatchObject({
-      keys: ["k-review-1"],
-      mode: "symlink",
-      targets: [{ profile_id: "prof-1", scope: "global" }],
-    });
+    expect(await screen.findByText("It comes from the design plugin.")).toBeInTheDocument();
   });
 
   it("still shows the SKILL.md rendered, with its front matter apart, under the actions", async () => {

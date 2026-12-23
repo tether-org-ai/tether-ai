@@ -168,7 +168,7 @@ The skills module shows which skill is installed in which agent and keeps them i
 
 | ID        | Requirement                                                                                                                                               | Priority | Release |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------- |
-| FR-SKL-01 | **Inventory.** List skills per agent, at global and project scope. Show name and description (from the `SKILL.md` front matter), path and size.           | Must     | R1      |
+| FR-SKL-01 | **Inventory.** List skills per agent, at global and project scope, those the agent has built in, and those of the plugins that are on, installed or synced for a claude.ai account. A plugin's or built-in skill is view-only. Show name and description (from the `SKILL.md` front matter), path and size. | Must | R1 |
 | FR-SKL-02 | **Matrix view.** A grid of skills by agents showing where each skill is installed. Flag copies of the same skill whose contents differ (by content hash). | Must     | R1      |
 | FR-SKL-03 | **View.** Render `SKILL.md` and show the skill's file tree.                                                                                               | Must     | R1      |
 | FR-SKL-04 | **Copy** a skill to one or more agents, at global or project scope. The user picks a real copy or a symlink.                                              | Must     | R2      |
@@ -486,7 +486,8 @@ The biggest risk is that agents change their internal formats without notice. Ve
 
 ### 14.3 Change control
 
-- This SRS is version **0.15 (draft)**, dated 23 December 2026.
+- This SRS is version **0.16 (draft)**, dated 23 December 2026.
+- 0.16: the skills of Claude and Codex plugins, those claude.ai syncs for an account and those Codex has built in are listed, view-only (FR-SKL-01). The Skills and MCP servers screens are a **beta and read-only**: their buttons for FR-SKL-04 to 06 and FR-MCP-04 to 08 are shown disabled, while the API and the command line keep them. No requirement ID changes. Reason: the next releases are about sessions only.
 - 0.15: the MCP servers of Claude and Codex plugins are listed, view-only, with a column for each group of plugins; they can be copied (FR-MCP-01).
 - 0.14: each Claude Desktop account shows the same sessions in Tether.ai as in Claude Desktop. The earlier transcripts of a Desktop session are part of it, not sessions (FR-SES-01, FR-SES-08); a fork of a Desktop session is added to its accounts (FR-SES-10); Claude Desktop's third-party inference mode is an account (FR-ACC-01); and the counts of an account are those of its own list (FR-ACC-03). No requirement ID changes. Reason: the two lists had different sessions and different counts.
 - 0.13: sessions archived in their agent, and projects with no active session, are no longer in the sessions list, its filters or the sidebar counts (FR-SES-01). Search still finds them; the API and `tether list` give them on request. No requirement ID changes. Reason: the person archived them to get them out of the way.

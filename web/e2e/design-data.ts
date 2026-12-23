@@ -663,6 +663,7 @@ export const SKILL_DETAIL = {
   scope: "global",
   project: null,
   path: "~/.claude-work/skills/frontend-design",
+  plugin: null,
   content_hash: "a1b2c3",
   exists: true,
   skill_md: "# Frontend design\n\nGuidance for distinctive visual design.",

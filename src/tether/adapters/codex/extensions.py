@@ -2,8 +2,9 @@
 
 MCP servers are `[mcp_servers.<name>]` tables in `config.toml`: the home's for every folder, and a trusted project's
 `.codex/config.toml`. A plugin that is on (`[plugins."<name>@<marketplace>"]`) brings those of its own `.mcp.json`, in
-`<home>/plugins/cache/<marketplace>/<name>/<version>/`. Skills are folders with a SKILL.md under `<home>/skills/` and
-`<project>/.agents/skills/`. Projects are the `[projects."<path>"]` tables of the home's config.
+`<home>/plugins/cache/<marketplace>/<name>/<version>/`, and its `skills/`. Skills are folders with a SKILL.md under
+`<home>/skills/` and `<project>/.agents/skills/`; the ones Codex has built in are in `<home>/skills/.system/`.
+Projects are the `[projects."<path>"]` tables of the home's config.
 """
 
 import tomllib
@@ -13,8 +14,8 @@ from typing import Any
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.mcp import entries, secrets
 from tether.adapters.sdk.mcp_write import McpChange, Place, UnsupportedChange, plan_changes, secret_values
-from tether.adapters.sdk.plugins import plugin_servers
-from tether.adapters.sdk.skills import skills_in
+from tether.adapters.sdk.plugins import plugin_servers, plugin_skill_folders
+from tether.adapters.sdk.skills import read_skill, skills_in
 from tether.domain.extensions import McpEntry, McpServer, Skill
 from tether.domain.identity import AgentId, Profile
 from tether.domain.operations import FileAction
@@ -104,9 +105,19 @@ def _is_name(*parts: str) -> bool:
 
 
 def list_skills(profile: Profile, agent: AgentId) -> list[Skill]:
+    config = load_toml(profile.root / "config.toml")
     found = skills_in(profile.root / "skills", agent, profile.id, "global")
-    for folder in project_folders(load_toml(profile.root / "config.toml")):
+    found += skills_in(profile.root / "skills" / ".system", agent, profile.id, "system")
+    for folder in project_folders(config):
         found += skills_in(folder / ".agents" / "skills", agent, profile.id, "project", folder)
+    cache = profile.root / "plugins" / "cache"
+    for plugin, folder in _plugins_on(config, cache):
+        for path in plugin_skill_folders(folder, PLUGIN_MANIFEST):
+            skill = read_skill(
+                path, agent, profile.id, "plugin", None, plugin, cache, plugin if path == folder else None
+            )
+            if skill is not None:
+                found.append(skill)
     return found
 
 
