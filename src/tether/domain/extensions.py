@@ -206,13 +206,17 @@ def mcp_spec_hash(server: McpServer, key: bytes) -> str:
 
 
 class McpEntry(Model):
-    """A server as found in one config file of one agent."""
+    """A server as found in one config file of one agent, or in a file of one of its plugins."""
 
     agent: AgentId
     profile_id: str
-    scope: Literal["user", "project", "local"]
+    scope: Literal["user", "project", "local", "plugin"]
     source: Path
     project: Path | None = None
-    """The project folder for project and local scope entries."""
+    """The project folder for project and local scope entries, and for a plugin installed in one project."""
+    plugin: str | None = None
+    """The plugin that brings the server (scope `plugin`). Its next update replaces its files, so they are only read."""
+    place: Path | None = None
+    """The folder this plugin and others are in, which is one column of the matrix. Any other server's is its source."""
     server: McpServer
     spec_hash: str

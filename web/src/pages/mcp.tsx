@@ -210,11 +210,13 @@ function McpBody({ serverKey, matrix }: { serverKey: string; matrix: Matrix }) {
   );
 }
 
-/** Where a server runs, from the transport its cells carry: `stdio` is a program on this computer. */
+/** Where a server runs, from the transport its cells carry (`stdio` is a program on this computer), and its plugin. */
 function kindOf(row: MatrixRow): string {
   for (const cell of Object.values(row.cells)) {
-    const transport = cell.detail?.transport;
-    if (typeof transport === "string") return transport === "stdio" ? "Runs on this computer" : "Remote, over HTTP";
+    const { transport, plugin } = cell.detail ?? {};
+    if (typeof transport !== "string") continue;
+    const where = transport === "stdio" ? "Runs on this computer" : "Remote, over HTTP";
+    return typeof plugin === "string" ? `${where} · ${plugin} plugin` : where;
   }
   return "";
 }

@@ -247,8 +247,8 @@ class Repo:
         self.conn.execute("DELETE FROM mcp_entries WHERE profile_id = ?", (profile_id,))
         self.conn.executemany(
             """INSERT OR REPLACE INTO mcp_entries (key, agent, profile_id, scope, project, source, name, transport,
-                                                    enabled, spec_masked, spec_hash, indexed_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                                    enabled, plugin, place, spec_masked, spec_hash, indexed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             [
                 (
                     _key(e.agent, e.profile_id, e.scope, e.source, e.project, e.server.name),
@@ -260,6 +260,8 @@ class Repo:
                     e.server.name,
                     e.server.transport,
                     int(e.server.enabled),
+                    e.plugin,
+                    str(e.place) if e.place else None,
                     mask_spec(e),
                     e.spec_hash,
                     stamp,

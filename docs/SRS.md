@@ -184,7 +184,7 @@ The MCP module reads each agent's MCP section into one neutral shape and writes 
 
 | ID        | Requirement                                                                                                                                                          | Priority | Release |
 | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- | ------- |
-| FR-MCP-01 | **Inventory.** List MCP servers per agent and scope (user, project). Show name, transport (stdio, HTTP, SSE), command or URL, arguments, env keys and enabled state. | Must     | R1      |
+| FR-MCP-01 | **Inventory.** List MCP servers per agent and scope (user, project), and those of the plugins that are on, installed or synced for a claude.ai account. A plugin's server is view-only and can be copied. Show name, transport (stdio, HTTP, SSE), command or URL, arguments, env keys and enabled state. | Must     | R1      |
 | FR-MCP-02 | **Matrix view.** A grid of servers by agents. Flag servers with the same name but different settings.                                                                | Must     | R1      |
 | FR-MCP-03 | **Secret masking.** Env values and headers that look like secrets are masked in the UI and in logs. They are shown only after an explicit click.                     | Must     | R1      |
 | FR-MCP-04 | **Edit** a server with a form or as raw JSON. Validate it before saving.                                                                                             | Must     | R2      |
@@ -486,7 +486,8 @@ The biggest risk is that agents change their internal formats without notice. Ve
 
 ### 14.3 Change control
 
-- This SRS is version **0.14 (draft)**, dated 23 December 2026.
+- This SRS is version **0.15 (draft)**, dated 23 December 2026.
+- 0.15: the MCP servers of Claude and Codex plugins are listed, view-only, with a column for each group of plugins; they can be copied (FR-MCP-01).
 - 0.14: each Claude Desktop account shows the same sessions in Tether.ai as in Claude Desktop. The earlier transcripts of a Desktop session are part of it, not sessions (FR-SES-01, FR-SES-08); a fork of a Desktop session is added to its accounts (FR-SES-10); Claude Desktop's third-party inference mode is an account (FR-ACC-01); and the counts of an account are those of its own list (FR-ACC-03). No requirement ID changes. Reason: the two lists had different sessions and different counts.
 - 0.13: sessions archived in their agent, and projects with no active session, are no longer in the sessions list, its filters or the sidebar counts (FR-SES-01). Search still finds them; the API and `tether list` give them on request. No requirement ID changes. Reason: the person archived them to get them out of the way.
 - 0.12: from a container, a change to the whole of a Claude Desktop account (settings, MCP servers, skills) no longer stops with "Claude is in use"; it goes ahead with a caution that Claude Desktop could not be checked (FR-SAFE-03, ADR-16). No requirement ID changes. Reason: a running agent is a caution, not a block, and the block could not be lifted from a container.

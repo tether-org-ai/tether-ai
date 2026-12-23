@@ -150,6 +150,7 @@ Parse all lines, keep `user`, `assistant`, `attachment` and `system` records, bu
 ## MCP and skills
 
 - **Claude Code MCP:** `~/.claude.json` top-level `mcpServers` (user scope) and `projects.<abs-path>.mcpServers` (local scope), project `.mcp.json` (shared). Shape: `{ "<name>": { "type": "stdio"|"http"|"sse", "command", "args", "env", "url", "headers" } }`. `enabledMcpjsonServers` / `disabledMcpjsonServers` per project record approvals. Secrets sit in `env` and `headers`: mask every value.
+- **Plugin MCP:** a plugin's `.mcp.json` (servers at the top or under `mcpServers`), or what `mcpServers` in its `.claude-plugin/plugin.json` names. Installed plugins: `~/.claude/plugins/installed_plugins.json` (`plugins.<name>@<marketplace>[].installPath`), on when `enabledPlugins` of `settings.json` says so. Plugins of a claude.ai account: `~/.claude/plugins/synced/<org>_<account>/`, where `manifest.json` lists the folders and `~g2`, `~g3` at the end of a folder's name marks a newer copy. `claude mcp list` names them `plugin:<plugin>:<name>`. claude.ai connectors are not in any of these files.
 - **Desktop MCP:** `claude_desktop_config.json` key `mcpServers` (same stdio shape), plus extensions (DXT) in `Claude Extensions`, and per-tool toggles in `mcp-user-tool-toggles.json`. No servers are configured on this machine, so the shape is TBV.
 - **Skills:** `~/.claude/skills/<name>/SKILL.md`, project `.claude/skills/`, and plugin skills under `~/.claude/plugins/`.
 

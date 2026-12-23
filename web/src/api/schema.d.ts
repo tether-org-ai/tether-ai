@@ -963,6 +963,8 @@ export interface components {
             key: string;
             /** Name */
             name: string;
+            /** Plugin */
+            plugin: string | null;
             /** Profile Id */
             profile_id: string;
             /** Project */

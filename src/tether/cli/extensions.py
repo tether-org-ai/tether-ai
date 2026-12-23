@@ -248,6 +248,7 @@ def print_mcp(d: McpDetail) -> None:
         ("Name", d.name),
         ("Agent", d.agent_name),
         ("Scope", d.scope + (f" ({short_home(d.project)})" if d.project else "")),
+        ("Plugin", d.plugin or ""),
         ("Config file", d.source),
         ("Transport", d.transport),
         ("Enabled", "yes" if d.enabled else "no"),

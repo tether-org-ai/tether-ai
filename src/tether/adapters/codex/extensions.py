@@ -1,8 +1,9 @@
 """Codex skills and MCP servers (docs/formats/codex.md, SRS FR-SKL and FR-MCP).
 
 MCP servers are `[mcp_servers.<name>]` tables in `config.toml`: the home's for every folder, and a trusted project's
-`.codex/config.toml`. Skills are folders with a SKILL.md under `<home>/skills/` and `<project>/.agents/skills/`.
-Projects are the `[projects."<path>"]` tables of the home's config.
+`.codex/config.toml`. A plugin that is on (`[plugins."<name>@<marketplace>"]`) brings those of its own `.mcp.json`, in
+`<home>/plugins/cache/<marketplace>/<name>/<version>/`. Skills are folders with a SKILL.md under `<home>/skills/` and
+`<project>/.agents/skills/`. Projects are the `[projects."<path>"]` tables of the home's config.
 """
 
 import tomllib
@@ -12,11 +13,13 @@ from typing import Any
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.mcp import entries, secrets
 from tether.adapters.sdk.mcp_write import McpChange, Place, UnsupportedChange, plan_changes, secret_values
+from tether.adapters.sdk.plugins import plugin_servers
 from tether.adapters.sdk.skills import skills_in
 from tether.domain.extensions import McpEntry, McpServer, Skill
 from tether.domain.identity import AgentId, Profile
 from tether.domain.operations import FileAction
 
+PLUGIN_MANIFEST = ".codex-plugin/plugin.json"
 KNOWN_KEYS = {"command", "args", "env", "url", "http_headers", "enabled"}
 
 
@@ -71,7 +74,33 @@ def read_mcp(profile: Profile, agent: AgentId, key: bytes) -> list[McpEntry]:
         if shared.is_file() and shared.resolve() != source.resolve():
             servers = load_toml(shared).get("mcp_servers")
             found += entries(agent, profile.id, "project", shared, servers, key, parse_server, project=folder)
+    cache = profile.root / "plugins" / "cache"
+    for plugin, folder in _plugins_on(config, cache):
+        for part in plugin_servers(folder, PLUGIN_MANIFEST):
+            found += entries(
+                agent, profile.id, "plugin", part.source, part.servers, key, parse_server, plugin=plugin, place=cache
+            )
     return found
+
+
+def _plugins_on(config: dict[str, Any], cache: Path) -> list[tuple[str, Path]]:
+    """The name and folder of each plugin the config has on: the version that was put there last."""
+    plugins = config.get("plugins")
+    found: list[tuple[str, Path]] = []
+    for plugin_id, state in plugins.items() if isinstance(plugins, dict) else []:
+        name, _, marketplace = plugin_id.rpartition("@")
+        if not isinstance(state, dict) or state.get("enabled") is False or not _is_name(name, marketplace):
+            continue
+        folder = cache / marketplace / name
+        versions = [p for p in folder.iterdir() if p.is_dir()] if folder.is_dir() else []
+        if versions:
+            found.append((name, max(versions, key=lambda p: p.stat().st_mtime)))
+    return found
+
+
+def _is_name(*parts: str) -> bool:
+    """Whether each part is the plain name of one folder."""
+    return all(part and part != ".." and "/" not in part for part in parts)
 
 
 def list_skills(profile: Profile, agent: AgentId) -> list[Skill]:

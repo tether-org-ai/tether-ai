@@ -65,6 +65,36 @@ const SERVER = {
   env: { GITHUB_TOKEN: "••••efgh", REGION: "eu" },
   headers: { Authorization: "••••9876" },
   extra_keys: ["timeout"],
+  plugin: null as string | null,
+};
+
+const PLUGIN_NAME = "plugin:design:figma";
+const PLUGIN_MATRIX = {
+  columns: [
+    { ...nth(MATRIX.columns, 0), label: "Claude · user", scope: "user", profile_ids: ["p"], agents: ["claude"] },
+    {
+      ...column("m3", "Claude · plugins · Ann", "/home/me/.claude/plugins/synced/x"),
+      scope: "plugin",
+      profile_ids: ["p"],
+      agents: ["claude"],
+      agent_names: ["Claude"],
+    },
+  ],
+  rows: [
+    {
+      name: PLUGIN_NAME,
+      cells: {
+        m1: { state: "absent", detail: {} },
+        m3: { state: "same", key: "s-figma", detail: { transport: "http", enabled: true, plugin: "design" } },
+      },
+    },
+  ],
+};
+const PLUGIN_ROUTES = {
+  "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+  "/api/mcp": () => json(PLUGIN_MATRIX),
+  "/api/mcp/s-figma": () =>
+    json({ ...SERVER, key: "s-figma", name: PLUGIN_NAME, scope: "plugin", transport: "http", plugin: "design" }),
 };
 
 function server(routes: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
@@ -120,6 +150,31 @@ describe("the MCP matrix", () => {
     server();
     renderApp("/mcp");
     expect(await screen.findByText(/^2 servers configured across 0 agents\./)).toBeInTheDocument();
+  });
+
+  it("says whose plugins a column has, and which plugin a server comes from", async () => {
+    server(PLUGIN_ROUTES);
+    renderApp("/mcp");
+    const table = await screen.findByRole("table");
+    expect(within(table).getByText("plugins · Ann")).toBeInTheDocument();
+    expect(within(table).getByText("Remote, over HTTP · design plugin")).toBeInTheDocument();
+  });
+
+  it("shows a plugin's server view-only, with a copy to the agent's own servers", async () => {
+    server(PLUGIN_ROUTES);
+    renderApp(`/mcp/${PLUGIN_NAME}?place=m3`);
+    expect(await screen.findByText(/it comes from the design plugin/)).toBeInTheDocument();
+    for (const name of ["Edit", "Switch off", "Delete"]) {
+      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
+    }
+    const copy = screen.getByRole("button", { name: "Copy to…" });
+    await waitFor(() => {
+      expect(copy).toBeEnabled();
+    });
+    await userEvent.click(copy);
+    const choose = await screen.findByRole("dialog", { name: `Copy ${PLUGIN_NAME}` });
+    expect(within(choose).getAllByRole("checkbox")).toHaveLength(1);
+    expect(within(choose).getByRole("checkbox", { name: "Claude · user" })).toBeInTheDocument();
   });
 
   it("says when there are none, and when they cannot be read", async () => {

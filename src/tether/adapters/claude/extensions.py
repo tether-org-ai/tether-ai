@@ -1,19 +1,21 @@
 """Claude skills and MCP servers (SDD 5.4, 5.5 and 10; SRS FR-SKL and FR-MCP).
 
 Claude Code keeps MCP servers in `.claude.json` (user scope at the top, local scope per project) and in a project's
-`.mcp.json` (shared scope). Claude Desktop keeps its own in `claude_desktop_config.json`. Skills are folders with a
+`.mcp.json` (shared scope). Claude Desktop keeps its own in `claude_desktop_config.json`. Plugins bring servers of their
+own (`plugins.py`). Skills are folders with a
 SKILL.md under `<config>/skills/` (global) and `<project>/.claude/skills/` (project).
 """
 
-import json
 from collections.abc import Callable
 from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
+from tether.adapters.claude.plugins import read_plugin_mcp, synced_dir
 from tether.adapters.claude.profiles import claude_json_path
 from tether.adapters.sdk.mcp import entries, secrets
 from tether.adapters.sdk.mcp_write import McpChange, Place, UnsupportedChange, plan_changes, secret_values
+from tether.adapters.sdk.plugins import load_json
 from tether.adapters.sdk.skills import skills_in
 from tether.domain.extensions import McpEntry, McpServer, Skill
 from tether.domain.identity import AgentId, Profile
@@ -21,17 +23,6 @@ from tether.domain.operations import FileAction
 
 DESKTOP_CONFIG = "claude_desktop_config.json"
 KNOWN_KEYS = {"type", "command", "args", "env", "url", "headers"}
-
-
-def load_json(path: Path) -> dict[str, Any] | None:
-    """A JSON object from a file that another program may be rewriting: one retry, then None."""
-    for _ in range(2):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        return data if isinstance(data, dict) else None
-    return None
 
 
 def project_folders(profile: Profile, home: Path) -> list[Path]:
@@ -86,11 +77,12 @@ def _name_list(value: object) -> frozenset[str]:
 
 
 def read_mcp(profile: Profile, home: Path, desktop_data: Path, agent: AgentId, key: bytes) -> list[McpEntry]:
-    """Every MCP server defined in the config files this profile reads."""
+    """Every MCP server defined in the config files this profile reads, and those of its plugins."""
+    plugins = read_plugin_mcp(profile, home, agent, key, parse_server)
     if profile.kind == "desktop-account":
         source = desktop_data / DESKTOP_CONFIG
         data = load_json(source) or {}
-        return entries(agent, profile.id, "user", source, data.get("mcpServers"), key, parse_server)
+        return entries(agent, profile.id, "user", source, data.get("mcpServers"), key, parse_server) + plugins
     source = claude_json_path(profile.root, home)
     data = load_json(source) or {}
     found = entries(agent, profile.id, "user", source, data.get("mcpServers"), key, parse_server)
@@ -108,7 +100,7 @@ def read_mcp(profile: Profile, home: Path, desktop_data: Path, agent: AgentId, k
             servers = (load_json(shared) or {}).get("mcpServers")
             parse_shared = partial(_parse_shared, disabled=disabled)
             found += entries(agent, profile.id, "project", shared, servers, key, parse_shared, project=folder)
-    return found
+    return found + plugins
 
 
 # --- skills --------------------------------------------------------------------------------------
@@ -127,7 +119,8 @@ def list_skills(profile: Profile, home: Path, agent: AgentId) -> list[Skill]:
 def config_sources(profile: Profile, home: Path, desktop_data: Path) -> list[Path]:
     """Files whose contents feed this profile's skills and MCP view, so agents that share one share a column."""
     if profile.kind == "desktop-account":
-        return [desktop_data / DESKTOP_CONFIG]
+        synced = synced_dir(profile, home)
+        return [desktop_data / DESKTOP_CONFIG, *([synced] if synced is not None else [])]
     return [claude_json_path(profile.root, home), profile.root / "skills"]
 
 

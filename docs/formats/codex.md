@@ -200,6 +200,7 @@ Other DBs:
 
 - Expected sections (TBV, not present): `model`, `approval_policy`, `sandbox_mode`, `[profiles.*]`, `[projects."<path>"] trust_level`, `notify`, `cli_auth_credentials_store`.
 - MCP management: `codex mcp` (do not run). Servers are `[mcp_servers.<name>]` with `command/args/env/url`.
+- Plugin MCP: `plugins/cache/<marketplace>/<name>/<version>/.mcp.json`, for each `[plugins."<name>@<marketplace>"]` that is on. `codex mcp list` shows them under their plain names, with `enabled` as the file has it.
 - Skills: `~/.codex/skills/<name>/SKILL.md` (system skills under `.system/`), bundled copies at `/usr/lib/chatgpt/resources/skills`. Repo `.agents/skills` and `~/.agents/skills` are TBV (neither exists). Plugins carry their own skills under `plugins/cache/<marketplace>/<plugin>/<version>/`.
 - Rules/prompts/AGENTS.md: none present. `world_state.state.agents_md` shows AGENTS.md content is injected into sessions; discovery order is TBV.
 

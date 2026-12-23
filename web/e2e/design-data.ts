@@ -711,6 +711,7 @@ export const MCP_DETAIL = {
   headers: {},
   enabled: true,
   extra_keys: [],
+  plugin: null,
 } satisfies S["McpDetail"];
 
 /** Every route a screen may ask for. `path` has no query string. */

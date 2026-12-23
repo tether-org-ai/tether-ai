@@ -1,7 +1,8 @@
 """Skills and MCP servers as matrices (SDD 10.1 and 10.2, FR-SKL-02, FR-MCP-02).
 
 Rows are names. Columns are the places a name can live: for skills the folder that holds the skill folders, for MCP
-servers the configuration file (plus the project, for project and local scope). Agents that read the same place share
+servers the configuration file (plus the project, for project and local scope), or the folder of a group of plugins:
+the installed ones, or those of one claude.ai account. Agents that read the same place share
 a column, so "Cursor + Cursor CLI" is one column and a change to it is one change. A cell says whether the entry is
 `same` as most of its row, `differs`, or is `absent` from that place.
 """
@@ -53,10 +54,10 @@ def column_id(*parts: object) -> str:
     return hashlib.sha256("\0".join(str(p) for p in parts).encode()).hexdigest()[:10]
 
 
-def _label(agents: tuple[str, ...], scope: str, project: str | None) -> str:
+def _label(agents: tuple[str, ...], scope: str, project: str | None, account: str | None = None) -> str:
     names = " + ".join(AGENT_NAMES.get(a, a) for a in agents)
-    where = f"{scope} · {PurePath(project).name}" if project else scope
-    return f"{names} · {where}"
+    parts = [names, "plugins" if scope == "plugin" else scope, account, PurePath(project).name if project else None]
+    return " · ".join(part for part in parts if part)
 
 
 def _majority(values: list[str]) -> str:
@@ -66,9 +67,13 @@ def _majority(values: list[str]) -> str:
     return min(v for v, n in counts.items() if n == top)
 
 
-def _build(entries: list[dict[str, object]], where: dict[str, tuple[str, str, str | None]]) -> Matrix:
+def _build(
+    entries: list[dict[str, object]],
+    where: dict[str, tuple[str, str, str | None]],
+    accounts: dict[str, str] | None = None,
+) -> Matrix:
     """`entries` have name, column, key, digest, agent, profile_id and detail; `where` maps a column id to its path,
-    scope and project."""
+    scope and project; `accounts` has the title of each account whose plugins have a column of their own."""
     members: dict[str, list[dict[str, object]]] = {}
     for entry in entries:
         members.setdefault(str(entry["column"]), []).append(entry)
@@ -77,7 +82,8 @@ def _build(entries: list[dict[str, object]], where: dict[str, tuple[str, str, st
         path, scope, project = where[column_key]
         agents = tuple(sorted({str(e["agent"]) for e in found}))
         profiles = tuple(sorted({str(e["profile_id"]) for e in found}))
-        columns.append(Column(column_key, _label(agents, scope, project), path, agents, profiles, scope, project))
+        label = _label(agents, scope, project, (accounts or {}).get(column_key))
+        columns.append(Column(column_key, label, path, agents, profiles, scope, project))
     by_name: dict[str, dict[str, dict[str, object]]] = {}
     for entry in entries:
         by_name.setdefault(str(entry["name"]), {})[str(entry["column"])] = entry
@@ -124,9 +130,16 @@ def skills_matrix(conn: sqlite3.Connection) -> Matrix:
 def mcp_matrix(conn: sqlite3.Connection) -> Matrix:
     entries: list[dict[str, object]] = []
     where: dict[str, tuple[str, str, str | None]] = {}
-    for row in conn.execute("SELECT * FROM mcp_entries"):
-        column = column_id(row["source"], row["scope"], row["project"])
-        where[column] = (row["source"], row["scope"], row["project"])
+    accounts: dict[str, str] = {}
+    for row in conn.execute(
+        "SELECT m.*, p.kind AS profile_kind, p.title AS profile_title "
+        "FROM mcp_entries m LEFT JOIN profiles p ON p.id = m.profile_id"
+    ):
+        place = row["place"] or row["source"]
+        column = column_id(place, row["scope"], row["project"])
+        where[column] = (place, row["scope"], row["project"])
+        if row["scope"] == "plugin" and row["profile_kind"] == "desktop-account":
+            accounts[column] = row["profile_title"]
         entries.append(
             {
                 "name": row["name"],
@@ -135,7 +148,11 @@ def mcp_matrix(conn: sqlite3.Connection) -> Matrix:
                 "digest": row["spec_hash"],
                 "agent": row["agent"],
                 "profile_id": row["profile_id"],
-                "detail": {"transport": row["transport"], "enabled": bool(row["enabled"])},
+                "detail": {
+                    "transport": row["transport"],
+                    "enabled": bool(row["enabled"]),
+                    **({"plugin": row["plugin"]} if row["plugin"] else {}),
+                },
             }
         )
-    return _build(entries, where)
+    return _build(entries, where, accounts)

@@ -59,6 +59,36 @@ def _entry(context: "WriteContext", key: str) -> tuple[Profile, McpEntry]:
     raise PlanRefused("NOT_FOUND", "The server is no longer in its config file.")
 
 
+def _own_scope(entry: McpEntry) -> Scope:
+    """The scope of a server its agent's config holds. A plugin's server is refused: it is the plugin's to change."""
+    if entry.scope == "plugin":
+        raise PlanRefused(
+            "UNSUPPORTED",
+            f"“{entry.server.name}” comes from the {entry.plugin} plugin, whose next update would undo a change made "
+            "here. Switch the plugin off in its agent, or copy the server.",
+        )
+    return entry.scope
+
+
+def _plain_name(entry: McpEntry) -> str:
+    """The server's own name: Claude shows a plugin's server as `plugin:<plugin>:<name>`."""
+    return entry.server.name.removeprefix(f"plugin:{entry.plugin}:") if entry.plugin else entry.server.name
+
+
+def _needs_its_plugin(context: "WriteContext", entry: McpEntry) -> bool:
+    """Whether a plugin's server runs from the plugin's own folder, which the next update of the plugin removes."""
+    if entry.scope != "plugin":
+        return False
+    server = entry.server
+    values = [server.command or "", *server.args, server.url or "", json.dumps(server.extra, default=str)]
+    values += [v.get_secret_value() for v in [*server.env.values(), *server.headers.values()]]
+    inside = ["${CLAUDE_PLUGIN_"]
+    if entry.place is not None:
+        inside += [str(entry.place), context.services.settings.shown(entry.place)]
+    relative = any(v.startswith(("./", "../")) for v in [server.command or "", *server.args])
+    return relative or any(part in value for part in inside for value in values)
+
+
 def validate(server: McpServer) -> None:
     """A server the agents would accept: a command for a local one, a web address for a remote one (FR-MCP-04)."""
     if not NAME.match(server.name):
@@ -225,6 +255,7 @@ def plan_edit(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     if not isinstance(key, str) or not isinstance(wanted, dict):
         raise PlanRefused("INVALID_REQUEST", 'Say which server and what it becomes: {"key": ..., "server": {...}}.')
     profile, entry = _entry(context, key)
+    scope = _own_scope(entry)
     if wanted.get("transport") not in (None, "stdio", "http", "sse"):
         raise PlanRefused("INVALID_REQUEST", "The transport is stdio, http or sse.")
     server = _merge(entry.server, wanted)
@@ -234,8 +265,8 @@ def plan_edit(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         raise PlanRefused("UNSUPPORTED", f"{AGENT_NAMES[profile.agent]} cannot run a {server.transport} server.")
     changes = []
     if server.name != entry.server.name:
-        changes.append(McpChange(entry.scope, entry.project, entry.server.name, None))
-    changes.append(McpChange(entry.scope, entry.project, server.name, server))
+        changes.append(McpChange(scope, entry.project, entry.server.name, None))
+    changes.append(McpChange(scope, entry.project, server.name, server))
     diffs = {entry.source: [_diff(server.name, entry.server, server)]}
     return _plan(
         "mcp_edit",
@@ -257,7 +288,7 @@ def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     for key in _keys(params):
         profile, entry = _entry(context, key)
         by_profile.setdefault(profile.id, (profile, []))[1].append(
-            McpChange(entry.scope, entry.project, entry.server.name, None)
+            McpChange(_own_scope(entry), entry.project, entry.server.name, None)
         )
         diffs.setdefault(entry.source, []).append(_diff(entry.server.name, entry.server, None))
         names.append(f"{entry.server.name} ({AGENT_NAMES.get(profile.agent, profile.agent)})")
@@ -277,7 +308,7 @@ def plan_enable(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         profile, entry = _entry(context, key)
         server = entry.server.model_copy(update={"enabled": enabled})
         by_profile.setdefault(profile.id, (profile, []))[1].append(
-            McpChange(entry.scope, entry.project, server.name, server)
+            McpChange(_own_scope(entry), entry.project, server.name, server)
         )
         diffs.setdefault(entry.source, []).append(_diff(server.name, entry.server, server))
         names.append(server.name)
@@ -316,9 +347,16 @@ def plan_copy(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         existing = {(e.server.name, e.scope, e.project): e for e in context.adapter(target.agent).read_mcp(target)}
         for _, source in sources:
             server = source.server.model_copy(
-                update={"extra": source.server.extra if target.agent == source.agent else {}, "enabled": True}
+                update={
+                    "name": _plain_name(source),
+                    "extra": source.server.extra if target.agent == source.agent else {},
+                    "enabled": True,
+                }
             )
             where = f"{AGENT_NAMES.get(target.agent, target.agent)}"
+            if _needs_its_plugin(context, source):
+                warnings.append(f"“{server.name}” runs from its plugin's own folder, so it was not copied.")
+                continue
             if server.transport not in writer.mcp_transports:
                 kind = "a remote server" if server.transport != "stdio" else "a local server"
                 warnings.append(
