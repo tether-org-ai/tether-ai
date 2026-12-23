@@ -73,21 +73,33 @@ export function McpActions({ serverKey, server, matrix }: { serverKey: string; s
     void queryClient.invalidateQueries();
   }
 
-  const targets: Column[] = matrix.columns.filter((column) => !column.profile_ids.includes(server.profile_id));
+  // A plugin's server is the plugin's to change, so it is view-only; its copy can go to the agent's own servers too.
+  const fromPlugin = server.plugin !== null;
+  const targets: Column[] = matrix.columns.filter(
+    (column) => column.scope !== "plugin" && (fromPlugin || !column.profile_ids.includes(server.profile_id)),
+  );
   const reason = canWrite ? undefined : "Changing servers is not switched on yet";
   return (
     <>
+      {fromPlugin && (
+        <p className="text-[13px] text-quiet">
+          View only: it comes from the {server.plugin} plugin, and an update of the plugin would undo a change made
+          here.
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
-        <Button
-          disabled={!canWrite}
-          title={reason}
-          onClick={() => {
-            setFormError(null);
-            setEditing(serverJson(server));
-          }}
-        >
-          Edit
-        </Button>
+        {!fromPlugin && (
+          <Button
+            disabled={!canWrite}
+            title={reason}
+            onClick={() => {
+              setFormError(null);
+              setEditing(serverJson(server));
+            }}
+          >
+            Edit
+          </Button>
+        )}
         <Button
           disabled={!canWrite || targets.length === 0}
           title={reason}
@@ -98,21 +110,25 @@ export function McpActions({ serverKey, server, matrix }: { serverKey: string; s
         >
           Copy to…
         </Button>
-        <Button
-          disabled={!canWrite}
-          title={reason}
-          onClick={() => void make("mcp_enable", { keys: [serverKey], enabled: !server.enabled })}
-        >
-          {server.enabled ? "Switch off" : "Switch on"}
-        </Button>
-        <Button
-          variant="danger"
-          disabled={!canWrite}
-          title={reason}
-          onClick={() => void make("mcp_delete", { keys: [serverKey] })}
-        >
-          Delete
-        </Button>
+        {!fromPlugin && (
+          <>
+            <Button
+              disabled={!canWrite}
+              title={reason}
+              onClick={() => void make("mcp_enable", { keys: [serverKey], enabled: !server.enabled })}
+            >
+              {server.enabled ? "Switch off" : "Switch on"}
+            </Button>
+            <Button
+              variant="danger"
+              disabled={!canWrite}
+              title={reason}
+              onClick={() => void make("mcp_delete", { keys: [serverKey] })}
+            >
+              Delete
+            </Button>
+          </>
+        )}
       </div>
 
       <Dialog

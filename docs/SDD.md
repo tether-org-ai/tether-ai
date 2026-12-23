@@ -424,7 +424,7 @@ CREATE VIRTUAL TABLE messages_fts USING fts5(
 CREATE TABLE skills (key TEXT PRIMARY KEY, agent TEXT, profile_id TEXT, scope TEXT,
   project TEXT, name TEXT, description TEXT, path TEXT, content_hash TEXT, indexed_at TEXT);
 CREATE TABLE mcp_entries (key TEXT PRIMARY KEY, agent TEXT, profile_id TEXT, scope TEXT,
-  source TEXT, name TEXT, transport TEXT, spec_masked TEXT, spec_hash TEXT, indexed_at TEXT);
+  source TEXT, name TEXT, transport TEXT, plugin TEXT, place TEXT, spec_masked TEXT, spec_hash TEXT, indexed_at TEXT);
 ```
 
 If `meta.schema_version` does not match the code, the app deletes `index.db` and rebuilds it. No migrations are needed for a cache.
@@ -707,6 +707,7 @@ Both services follow one pattern: collect entries from every adapter, group them
 ### 10.2 MCP service
 
 - **Read.** Each adapter's `read_mcp` converts native entries to `McpServer`. Keys the model does not know go into `extra`, so a write back to the same agent loses nothing.
+- **Plugins.** A plugin that is on brings servers of its own (`adapters/sdk/plugins.py`): Claude's installed plugins, the ones claude.ai syncs for the account of the profile, and Codex's. They have the scope `plugin` and the name their agent shows (`plugin:<plugin>:<name>` in Claude). One group of plugins is one column. They are view-only, because the next update of the plugin replaces its files: edit, switch and delete are refused, and a copy gets the plain name. A server that runs from its plugin's folder is not copied.
 - **Matrix.** Rows are server names; columns are profiles. Cells compare `spec_hash`, computed over the normalised server with `enabled` and secrets excluded, so the same server with different keys is still `same` (FR-MCP-02).
 - **Masking.** A value is a secret when its key matches `(key|token|secret|password|auth|cookie)` (case-insensitive) or the value matches known prefixes or long high-entropy strings. Every environment and header value is masked, and so are secrets in `args` (the value after a flag such as `--token`, `NAME=value` with a secret-like name, known key formats) and in the `url` (a password, secret-like query values). The API and the index hold `••••` plus the last 4 characters, never the clear value. `POST /api/mcp/reveal` reads the one value asked for (`env`, `headers`, `args` by position, or `url`) from the agent's own config file and is logged without the value (FR-MCP-03).
 - **Copy plan.** For each target: check the transport against the adapter's `mcp_transports` (block remote servers for Codex, FR-MCP-06); convert to the target shape; ask the adapter for a `replace` action that changes only the MCP section (FR-MCP-07).

@@ -182,6 +182,8 @@ class McpDetail(BaseModel):
     scope: str
     project: str | None
     source: str
+    plugin: str | None
+    """The plugin that brings the server, which is then view-only: it can be copied, not changed."""
     transport: str
     enabled: bool
     command: str | None
@@ -208,6 +210,7 @@ def mcp_detail(conn: sqlite3.Connection, key: str, shown: Callable[[str], str] =
         scope=row["scope"],
         project=row["project"],
         source=shown(row["source"]),
+        plugin=row["plugin"],
         transport=row["transport"],
         enabled=bool(row["enabled"]),
         command=spec.get("command"),

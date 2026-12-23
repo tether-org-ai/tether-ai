@@ -945,6 +945,17 @@
             "title": "Name",
             "type": "string"
           },
+          "plugin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plugin"
+          },
           "profile_id": {
             "title": "Profile Id",
             "type": "string"
@@ -993,6 +1004,7 @@
           "scope",
           "project",
           "source",
+          "plugin",
           "transport",
           "enabled",
           "command",

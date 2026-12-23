@@ -42,7 +42,9 @@ function ColumnHeader({ column, profile }: { column: Column; profile: boolean })
         <AgentMark agent={column.agents[0] ?? ""} />
         {agent ?? column.label}
       </span>
-      {profile && agent !== undefined && <div className="font-normal">{column.label}</div>}
+      {(profile || column.scope === "plugin") && agent !== undefined && (
+        <div className="font-normal">{column.label}</div>
+      )}
     </th>
   );
 }

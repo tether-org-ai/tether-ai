@@ -18,13 +18,15 @@ def secrets(raw: object) -> dict[str, SecretStr]:
 def entries(
     agent: AgentId,
     profile_id: str,
-    scope: Literal["user", "project", "local"],
+    scope: Literal["user", "project", "local", "plugin"],
     source: Path,
     servers: object,
     key: bytes,
     parse: Callable[[str, object], McpServer | None],
     *,
     project: Path | None = None,
+    plugin: str | None = None,
+    place: Path | None = None,
 ) -> list[McpEntry]:
     """One entry per definition in `servers` that `parse` recognises as a server."""
     found: list[McpEntry] = []
@@ -38,6 +40,8 @@ def entries(
                     scope=scope,
                     source=source,
                     project=project,
+                    plugin=plugin,
+                    place=place,
                     server=server,
                     spec_hash=mcp_spec_hash(server, key),
                 )

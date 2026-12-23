@@ -1,7 +1,7 @@
 """index.db schema (SDD 7.1). It is a cache: a version mismatch deletes the file and rebuilds it, so there are
 no migrations."""
 
-SCHEMA_VERSION = 6  # 6: a profile has a title, no label; 5: its organization's name; 4: summaries are system text
+SCHEMA_VERSION = 7  # 7: MCP servers of plugins; 6: a profile has a title, no label; 5: its organization's name
 
 PRAGMAS = (
     "PRAGMA busy_timeout = 30000",  # the scan, the watcher and requests share the file; wait for each other. First,
@@ -43,5 +43,6 @@ TABLES = (
     """CREATE TABLE mcp_entries (
       key TEXT PRIMARY KEY, agent TEXT NOT NULL, profile_id TEXT NOT NULL, scope TEXT NOT NULL, project TEXT,
       source TEXT NOT NULL, name TEXT NOT NULL, transport TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1,
+      plugin TEXT, place TEXT,    -- for a plugin's server: the plugin, and the folder its column stands for
       spec_masked TEXT NOT NULL, spec_hash TEXT NOT NULL, indexed_at TEXT NOT NULL)""",
 )
