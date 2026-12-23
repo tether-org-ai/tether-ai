@@ -1,9 +1,9 @@
 """Claude skills and MCP servers (SDD 5.4, 5.5 and 10; SRS FR-SKL and FR-MCP).
 
 Claude Code keeps MCP servers in `.claude.json` (user scope at the top, local scope per project) and in a project's
-`.mcp.json` (shared scope). Claude Desktop keeps its own in `claude_desktop_config.json`. Plugins bring servers of their
-own (`plugins.py`). Skills are folders with a
-SKILL.md under `<config>/skills/` (global) and `<project>/.claude/skills/` (project).
+`.mcp.json` (shared scope). Claude Desktop keeps its own in `claude_desktop_config.json`. Skills are folders with a
+SKILL.md under `<config>/skills/` (global) and `<project>/.claude/skills/` (project). Plugins bring servers and skills
+of their own (`plugins.py`).
 """
 
 from collections.abc import Callable
@@ -11,7 +11,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Literal
 
-from tether.adapters.claude.plugins import read_plugin_mcp, synced_dir
+from tether.adapters.claude.plugins import read_plugin_mcp, read_plugin_skills, synced_dirs
 from tether.adapters.claude.profiles import claude_json_path
 from tether.adapters.sdk.mcp import entries, secrets
 from tether.adapters.sdk.mcp_write import McpChange, Place, UnsupportedChange, plan_changes, secret_values
@@ -107,20 +107,20 @@ def read_mcp(profile: Profile, home: Path, desktop_data: Path, agent: AgentId, k
 
 
 def list_skills(profile: Profile, home: Path, agent: AgentId) -> list[Skill]:
-    """Global skills of a config folder and the project skills of every project it knows."""
+    """Global skills of a config folder, the project skills of every project it knows, and those of its plugins."""
+    plugins = read_plugin_skills(profile, home, agent)
     if profile.kind != "config-dir":
-        return []  # Desktop's Code tab uses the config folder's skills
+        return plugins  # Desktop's Code tab uses the config folder's own skills
     found = skills_in(profile.root / "skills", agent, profile.id, "global")
     for folder in project_folders(profile, home):
         found += skills_in(folder / ".claude" / "skills", agent, profile.id, "project", folder)
-    return found
+    return found + plugins
 
 
 def config_sources(profile: Profile, home: Path, desktop_data: Path) -> list[Path]:
     """Files whose contents feed this profile's skills and MCP view, so agents that share one share a column."""
     if profile.kind == "desktop-account":
-        synced = synced_dir(profile, home)
-        return [desktop_data / DESKTOP_CONFIG, *([synced] if synced is not None else [])]
+        return [desktop_data / DESKTOP_CONFIG, *synced_dirs(profile, home)]
     return [claude_json_path(profile.root, home), profile.root / "skills"]
 
 

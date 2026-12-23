@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { Aside } from "../components/extensions/aside";
 import { FileTree } from "../components/extensions/file-tree";
 import { MatrixTable } from "../components/extensions/matrix-table";
-import { SkillActions } from "../components/extensions/skill-actions";
+import { PluginNote, ReadOnlyButton } from "../components/extensions/read-only";
 import { Legend, SKILL_WORDS } from "../components/extensions/state-cell";
 import { Page } from "../components/shell/page";
 import { Markdown } from "../components/sessions/markdown";
@@ -89,13 +89,17 @@ function SkillAside({ matrix, name, place }: { matrix: Matrix; name: string; pla
             </>
           )}
           <div className="flex flex-col gap-2">
-            <Button variant="primary" releaseTwo className="h-auto min-h-10 py-2 whitespace-normal">
+            <PluginNote plugin={s?.plugin ?? null} />
+            <ReadOnlyButton variant="primary" className="h-auto min-h-10 py-2 whitespace-normal">
               Make all copies match {targetName(chosen.column)}
-            </Button>
-            <Button releaseTwo>Compare copies</Button>
-            {key !== null && s !== undefined && (
-              <SkillActions skillKey={key} name={name} profileId={s.profile_id} matrix={matrix} />
-            )}
+            </ReadOnlyButton>
+            <ReadOnlyButton>Compare copies</ReadOnlyButton>
+            <div className="flex gap-2">
+              <ReadOnlyButton className="flex-1">Copy to…</ReadOnlyButton>
+              <ReadOnlyButton variant="danger" className="flex-1">
+                Remove
+              </ReadOnlyButton>
+            </div>
           </div>
           {s !== undefined && parts !== null && (
             <details className="text-[13px]">
@@ -136,7 +140,7 @@ export function SkillsPage({ name, place }: { name?: string; place?: string }) {
     data === undefined
       ? undefined
       : `${String(data.rows.length)} ${data.rows.length === 1 ? "skill" : "skills"} in ${String(data.columns.length)} ${
-          data.columns.length === 1 ? "profile" : "profiles"
+          data.columns.length === 1 ? "place" : "places"
         }.${
           differing === undefined || differing.length === 0
             ? ""
@@ -146,14 +150,13 @@ export function SkillsPage({ name, place }: { name?: string; place?: string }) {
   return (
     <Page
       title="Skills"
+      beta
       subtitle={subtitle}
       width={1300}
       actions={
         <>
-          <Button releaseTwo>Show project skills</Button>
-          <Button variant="primary" releaseTwo>
-            Copy skills
-          </Button>
+          <ReadOnlyButton>Show project skills</ReadOnlyButton>
+          <ReadOnlyButton variant="primary">Copy skills</ReadOnlyButton>
         </>
       }
     >

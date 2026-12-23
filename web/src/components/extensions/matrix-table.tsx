@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "../../lib/cn";
 import type { Column, Matrix, Row } from "../../lib/extensions";
 import { AgentMark } from "../agent-mark";
-import { RELEASE_TWO } from "../ui/button";
+import { READ_ONLY } from "./read-only";
 import { AddPill, StateWord, type StateWords } from "./state-cell";
 
 export interface Target {
@@ -27,17 +27,20 @@ interface MatrixTableProps {
   /** The small line under a name. */
   note: (row: Row) => ReactNode;
   noteClassName: string;
-  /** Skills show the profile under each agent; a missing skill can be added (release 2). */
+  /** Skills show the profile under each agent; a missing skill has an Add pill, except where only a plugin can add. */
   profiles: boolean;
-  /** MCP servers have a column of checkboxes to pick servers to copy (release 2). */
+  /** MCP servers have a column of checkboxes to pick servers to copy, disabled in the beta. */
   selectColumn: boolean;
   minWidth: number;
 }
 
+/** Whether a place is the person's to fill, not one of plugins or of what the agent has built in. */
+const isOwn = (column: Column) => column.scope !== "plugin" && column.scope !== "system";
+
 function ColumnHeader({ column, profile }: { column: Column; profile: boolean }) {
   const agent = column.agent_names[0];
   // The label starts with the agent, which is already above it.
-  const plugins = column.scope === "plugin" ? column.label.split(" · ").slice(1).join(" · ") : null;
+  const plugins = isOwn(column) ? null : column.label.split(" · ").slice(1).join(" · ");
   return (
     <th scope="col" className="border-b border-line px-3 py-[14px] font-medium" title={column.path}>
       <span className="inline-flex items-center gap-2 text-ink">
@@ -132,7 +135,7 @@ export function MatrixTable({
                   <input
                     type="checkbox"
                     disabled
-                    title={RELEASE_TWO}
+                    title={READ_ONLY}
                     aria-label={`Select ${row.name}`}
                     className="m-0 size-[17px] accent-ink"
                   />
@@ -159,7 +162,7 @@ export function MatrixTable({
                 return (
                   <td key={column.id} className="border-b border-rule px-3 py-[14px] text-[13px] whitespace-nowrap">
                     {state === "absent" ? (
-                      profiles ? (
+                      profiles && isOwn(column) ? (
                         <AddPill label={`Add ${row.name} to ${column.label}`} />
                       ) : (
                         <StateWord state="absent" words={words} />

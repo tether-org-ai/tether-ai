@@ -30,7 +30,7 @@ If you use more than one coding agent, your work is scattered: Claude Code sessi
 
 - **Find anything.** Full-text search across every agent's sessions, with filters for agent, project, account and date.
 - **Read sessions the same way.** One viewer for every agent, with tool calls, thinking and images.
-- **Keep MCP servers and skills in sync.** A matrix shows what each agent has, what differs and what is missing.
+- **See every MCP server and skill** *(beta, read-only)*. A matrix shows what each agent has, plugins included, what differs and what is missing.
 - **Know which account owns what.** Claude Desktop accounts, Claude Code profiles, Codex homes and OpenCode credentials, mapped to their sessions.
 - **Move work between agents** *(planned for v0.2)*. Send a session from Claude Code to Codex and resume it there; copy a session to another Claude Desktop account; share a session with a teammate as a `.tether` file.
 
@@ -98,7 +98,7 @@ The [quick start](https://github.com/tether-org-ai/tether-ai/blob/main/docs/quic
 |---|---|
 | **v0.1** | Read-only hub, Claude first, Codex in 0.1.2 and the other agents in later 0.1.x releases: sessions, search, viewer, export, MCP and skills matrices, accounts, admin sign-in, Docker image |
 | **v0.2** | Safe writes for Claude and Codex: delete, prune, fork, transfer between agents, copy between accounts, session sharing |
-| **v0.3** | Writes for the other agents, handoff summaries, sync groups for MCP servers and skills |
+| **v0.3** | Sessions first: writes for the other agents, handoff summaries. The Skills and MCP servers screens stay a read-only beta until sessions are complete |
 | **v1.0** | Windows support and complete documentation |
 
 Releases are cut automatically from [Conventional Commits](https://www.conventionalcommits.org/); the changelog (`CHANGELOG.md`) appears with the first release.

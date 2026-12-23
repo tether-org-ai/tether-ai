@@ -2,6 +2,7 @@ import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { READ_ONLY } from "../components/extensions/read-only";
 import { authStatus, EMPTY_SESSIONS, json, nth, renderApp, STATUS, stubApi } from "../test-utils";
 import { REVEAL_SECONDS } from "./mcp";
 
@@ -136,14 +137,16 @@ describe("the MCP matrix", () => {
     );
   });
 
-  it("has the select column and the Add server button of the design, disabled until release 2", async () => {
+  it("has the select column and the Add server button of the design, disabled with a tip", async () => {
     server();
     renderApp("/mcp");
     const table = await screen.findByRole("table");
     const box = within(table).getByRole("checkbox", { name: "Select github" });
     expect(box).toBeDisabled();
-    expect(box).toHaveAttribute("title", "Comes in release 2");
-    expect(screen.getByRole("button", { name: "Add server" })).toBeDisabled();
+    expect(box).toHaveAttribute("title", READ_ONLY);
+    const add = screen.getByRole("button", { name: "Add server" });
+    expect(add).toBeDisabled();
+    expect(add).toHaveAttribute("title", READ_ONLY);
   });
 
   it("counts the servers and agents in the subtitle", async () => {
@@ -160,21 +163,17 @@ describe("the MCP matrix", () => {
     expect(within(table).getByText("Remote, over HTTP · design plugin")).toBeInTheDocument();
   });
 
-  it("shows a plugin's server view-only, with a copy to the agent's own servers", async () => {
+  it("names the plugin a server comes from", async () => {
     server(PLUGIN_ROUTES);
     renderApp(`/mcp/${PLUGIN_NAME}?place=m3`);
-    expect(await screen.findByText(/it comes from the design plugin/)).toBeInTheDocument();
-    for (const name of ["Edit", "Switch off", "Delete"]) {
-      expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
-    }
-    const copy = screen.getByRole("button", { name: "Copy to…" });
-    await waitFor(() => {
-      expect(copy).toBeEnabled();
-    });
-    await userEvent.click(copy);
-    const choose = await screen.findByRole("dialog", { name: `Copy ${PLUGIN_NAME}` });
-    expect(within(choose).getAllByRole("checkbox")).toHaveLength(1);
-    expect(within(choose).getByRole("checkbox", { name: "Claude · user" })).toBeInTheDocument();
+    expect(await screen.findByText("It comes from the design plugin.")).toBeInTheDocument();
+  });
+
+  it("is flagged as a read-only beta", async () => {
+    server();
+    renderApp("/mcp");
+    const heading = await screen.findByRole("heading", { level: 1, name: "MCP servers" });
+    expect(heading.parentElement).toHaveTextContent("MCP serversBetaRead-only for now");
   });
 
   it("says when there are none, and when they cannot be read", async () => {
@@ -191,7 +190,7 @@ describe("the MCP matrix", () => {
     server();
     renderApp("/mcp");
     const nav = await screen.findByRole("navigation", { name: "Main" });
-    expect(within(nav).getByRole("link", { name: "MCP servers" })).toHaveAttribute("aria-current", "page");
+    expect(within(nav).getByRole("link", { name: "MCP servers Beta" })).toHaveAttribute("aria-current", "page");
   });
 });
 
@@ -369,97 +368,14 @@ describe("an MCP server's settings", () => {
     expect(screen.getByRole("link", { name: "Back to MCP servers" })).toHaveAttribute("href", "/mcp");
   });
 
-  it("has its change buttons off, with the reason, while changes are not switched on", async () => {
-    server();
+  it("is read-only in the beta: no change button works, also when changes are switched on", async () => {
+    server({ "/api/system/status": () => json({ ...STATUS, writes_enabled: true }) });
     renderApp("/mcp/github?place=m1");
-    const edit = await screen.findByRole("button", { name: "Edit" });
-    expect(edit).toBeDisabled();
-    expect(edit).toHaveAttribute("title", "Changing servers is not switched on yet");
-    expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
-  });
-
-  it("deletes after a preview and offers Undo", async () => {
-    const calls: string[] = [];
-    server({
-      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
-      "POST /api/plans/mcp_delete": async (request) => {
-        calls.push(JSON.stringify(await request.json()));
-        return json({
-          id: "p1",
-          kind: "mcp_delete",
-          title: "Delete github (Claude)",
-          preview: [{ path: "/home/me/.claude.json", change: "change", summary: "Delete github", diff: "- gone" }],
-          warnings: [],
-          cautions: [],
-          expires_at: "2026-12-10T10:10:00Z",
-        });
-      },
-      "POST /api/plans/p1/apply": () => json({ job_id: "j1" }, 202),
-      "/api/jobs/j1": () =>
-        json({ id: "j1", status: "done", result: { operation_id: "op-1" }, error: null, error_code: null }),
-    });
-    renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Delete" }));
-    const dialog = await screen.findByRole("dialog", { name: "Delete github (Claude)" });
-    expect(calls).toEqual(['{"keys":["s-github-1"]}']);
-    await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
-    expect(await screen.findByText("Server deleted")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Undo" })).toBeInTheDocument();
-  });
-
-  it("copies to the places chosen and shows what was left out", async () => {
-    const calls: string[] = [];
-    server({
-      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
-      "POST /api/plans/mcp_copy": async (request) => {
-        calls.push(JSON.stringify(await request.json()));
-        return json({
-          id: "p2",
-          kind: "mcp_copy",
-          title: "Copy github",
-          preview: [{ path: "/home/me/.cursor/mcp.json", change: "change", summary: "Copy github", diff: null }],
-          warnings: ["“remote” is a remote server (http); Codex cannot run it, so it was not copied."],
-          cautions: [],
-          expires_at: "2026-12-10T10:10:00Z",
-        });
-      },
-    });
-    renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Copy to…" }));
-    const choose = await screen.findByRole("dialog", { name: "Copy github" });
-    expect(within(choose).getByRole("button", { name: "Preview" })).toBeDisabled();
-    await userEvent.click(within(choose).getByRole("checkbox", { name: "Cursor · global" }));
-    await userEvent.click(within(choose).getByRole("button", { name: "Preview" }));
-    expect(await screen.findByText(/Codex cannot run it/)).toBeInTheDocument();
-    expect(JSON.parse(calls[0] ?? "{}") as object).toMatchObject({
-      keys: ["s-github-1"],
-      targets: [{ scope: "global" }],
-    });
-  });
-
-  it("edits as JSON and previews", async () => {
-    const calls: string[] = [];
-    server({
-      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
-      "POST /api/plans/mcp_edit": async (request) => {
-        calls.push(JSON.stringify(await request.json()));
-        return json({
-          id: "p3",
-          kind: "mcp_edit",
-          title: "Edit github in Claude",
-          preview: [{ path: "/home/me/.claude.json", change: "change", summary: "Edit", diff: null }],
-          warnings: [],
-          cautions: [],
-          expires_at: "2026-12-10T10:10:00Z",
-        });
-      },
-    });
-    renderApp("/mcp/github?place=m1");
-    await userEvent.click(await screen.findByRole("button", { name: "Edit" }));
-    const field = await screen.findByRole("textbox", { name: "Settings" });
-    expect((field as HTMLTextAreaElement).value).toContain("••••efgh");
-    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
-    await screen.findByRole("dialog", { name: "Edit github in Claude" });
-    expect(JSON.parse(calls[0] ?? "{}") as object).toMatchObject({ key: "s-github-1", server: { command: "npx" } });
+    await screen.findByText("GITHUB_TOKEN");
+    for (const name of ["Edit", "Copy to…", "Switch off", "Delete"]) {
+      const button = screen.getByRole("button", { name });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAttribute("title", READ_ONLY);
+    }
   });
 });

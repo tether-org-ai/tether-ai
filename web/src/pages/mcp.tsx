@@ -3,8 +3,8 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
 import { Aside } from "../components/extensions/aside";
-import { McpActions } from "../components/extensions/mcp-actions";
 import { MatrixTable } from "../components/extensions/matrix-table";
+import { PluginNote, ReadOnlyButton } from "../components/extensions/read-only";
 import { MCP_WORDS } from "../components/extensions/state-cell";
 import { SecretValue, type SecretState } from "../components/extensions/secret-value";
 import { Page } from "../components/shell/page";
@@ -159,7 +159,7 @@ function McpForm({ server, secrets }: { server: McpDetail; secrets: ReturnType<t
   );
 }
 
-function McpBody({ serverKey, matrix }: { serverKey: string; matrix: Matrix }) {
+function McpBody({ serverKey }: { serverKey: string }) {
   const server = useQuery(mcpServerQuery(serverKey));
   const secrets = useReveal(serverKey);
   if (server.isPending) return <Spinner label="Opening the server" />;
@@ -182,7 +182,13 @@ function McpBody({ serverKey, matrix }: { serverKey: string; matrix: Matrix }) {
           {s.source}
         </p>
       </div>
-      <McpActions serverKey={serverKey} server={s} matrix={matrix} />
+      <PluginNote plugin={s.plugin} />
+      <div className="flex flex-wrap gap-2">
+        <ReadOnlyButton>Edit</ReadOnlyButton>
+        <ReadOnlyButton>Copy to…</ReadOnlyButton>
+        <ReadOnlyButton>{s.enabled ? "Switch off" : "Switch on"}</ReadOnlyButton>
+        <ReadOnlyButton variant="danger">Delete</ReadOnlyButton>
+      </div>
       <p className="text-[13px] text-quiet">
         Secrets are masked; <em>Reveal</em> reads one from the config file and hides it again after {REVEAL_SECONDS}{" "}
         seconds.
@@ -238,7 +244,7 @@ function McpAside({ matrix, name, place }: { matrix: Matrix; name: string; place
         <>
           <h2 className="pr-8 font-mono text-[17px] font-medium">{name}</h2>
           {/* Keyed by the server, so a secret shown for one place is gone when another is chosen. */}
-          <McpBody key={key} serverKey={key} matrix={matrix} />
+          <McpBody key={key} serverKey={key} />
         </>
       )}
     </Aside>
@@ -264,6 +270,7 @@ export function McpPage({ name, place }: { name?: string; place?: string }) {
   return (
     <Page
       title="MCP servers"
+      beta
       subtitle={
         data === undefined
           ? undefined
@@ -272,7 +279,7 @@ export function McpPage({ name, place }: { name?: string; place?: string }) {
             }. Open one to see its settings.`
       }
       width={1320}
-      actions={<Button releaseTwo>Add server</Button>}
+      actions={<ReadOnlyButton>Add server</ReadOnlyButton>}
     >
       {matrix.isPending && <Spinner label="Reading the MCP servers" />}
       {matrix.isError && (

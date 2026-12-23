@@ -1,6 +1,6 @@
 import { cn } from "../../lib/cn";
 import type { CellState } from "../../lib/extensions";
-import { RELEASE_TWO } from "../ui/button";
+import { READ_ONLY } from "./read-only";
 
 /** What each state of a cell is called on a screen: skills are installed, MCP servers are set up. */
 export interface StateWords {
@@ -44,13 +44,13 @@ export function StateWord({ state, words }: { state: CellState; words: StateWord
   );
 }
 
-/** The dashed "Add" pill of a skill that a place does not have. Adding is release 2, so it is drawn and disabled. */
+/** The dashed "Add" pill of a skill that a place does not have. The screen is read-only, so it is drawn and disabled. */
 export function AddPill({ label }: { label: string }) {
   return (
     <button
       type="button"
       disabled
-      title={RELEASE_TWO}
+      title={READ_ONLY}
       aria-label={label}
       className="inline-flex h-[30px] items-center gap-2 rounded-[15px] border border-dashed border-[color:var(--color-dashed)] bg-surface py-0 pr-2.5 pl-1.5 text-[13px] text-body-2 disabled:cursor-not-allowed disabled:opacity-60"
     >

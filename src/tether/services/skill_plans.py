@@ -41,6 +41,10 @@ def _skills(context: "WriteContext", params: dict[str, Any]) -> list[_Skill]:
             row = conn.execute("SELECT * FROM skills WHERE key = ?", (key,)).fetchone()
             if row is None:
                 raise PlanRefused("NOT_FOUND", "There is no skill with this key.")
+            if row["scope"] in {"plugin", "system"}:
+                agent = AGENT_NAMES.get(row["agent"], row["agent"])
+                whose = f"comes from the {row['plugin']} plugin" if row["plugin"] else f"is built into {agent}"
+                raise PlanRefused("UNSUPPORTED", f"“{row['name']}” {whose}, so it can only be viewed here.")
             found.append(_Skill(row))
     return found
 

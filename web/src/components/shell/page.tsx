@@ -1,6 +1,7 @@
 import { useContext, type ReactNode } from "react";
 
 import { cn } from "../../lib/cn";
+import { Badge } from "../ui/badge";
 import { AlertsSlot } from "./alerts-slot";
 
 /** The widest a screen's content gets in the design, in px, by screen. */
@@ -16,6 +17,7 @@ export function Page({
   actions,
   width,
   loose = false,
+  beta = false,
   children,
 }: {
   title: string;
@@ -24,6 +26,8 @@ export function Page({
   width: PageWidth;
   /** The accounts screen spaces its parts 22 px apart, the others 20. */
   loose?: boolean;
+  /** Flags the screen as a beta, which is read-only. */
+  beta?: boolean;
   children: ReactNode;
 }) {
   const alerts = useContext(AlertsSlot);
@@ -36,7 +40,15 @@ export function Page({
       {alerts}
       <div className="flex flex-wrap items-end gap-4">
         <div className="min-w-[320px] flex-1">
-          <h1 className="font-display text-page-title font-semibold">{title}</h1>
+          <div className="flex items-center gap-3">
+            <h1 className="font-display text-page-title font-semibold">{title}</h1>
+            {beta && (
+              <>
+                <Badge tone="caution">Beta</Badge>
+                <span className="text-[13px] text-quiet">Read-only for now</span>
+              </>
+            )}
+          </div>
           {subtitle === undefined ? null : <p className="mt-1 leading-[18px] text-quiet">{subtitle}</p>}
         </div>
         {actions}

@@ -153,6 +153,7 @@ def print_skill(d: SkillDetail) -> None:
         ("Description", d.description or ""),
         ("Agent", d.agent_name),
         ("Scope", d.scope + (f" ({short_home(d.project)})" if d.project else "")),
+        ("Plugin", d.plugin or ""),
         ("Folder", d.path + ("" if d.exists else "  (missing)")),
         ("Content hash", d.content_hash[:16]),
     ]

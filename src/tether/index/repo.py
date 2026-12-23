@@ -224,7 +224,8 @@ class Repo:
         self.conn.execute("DELETE FROM skills WHERE profile_id = ?", (profile_id,))
         self.conn.executemany(
             """INSERT OR REPLACE INTO skills (key, agent, profile_id, scope, project, name, description, path,
-                                               content_hash, indexed_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                               content_hash, plugin, place, indexed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             [
                 (
                     _key(s.agent, s.profile_id, s.scope, s.project, s.name, s.path),
@@ -236,6 +237,8 @@ class Repo:
                     s.description,
                     str(s.path),
                     s.content_hash,
+                    s.plugin,
+                    str(s.place) if s.place else None,
                     stamp,
                 )
                 for s in skills
