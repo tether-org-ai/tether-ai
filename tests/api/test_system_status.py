@@ -33,12 +33,43 @@ def test_status_lists_the_adapters_the_index_and_no_secrets(api_over_fixtures: A
     assert "sessions.read" in claude["capabilities"]
     assert claude["writable"] is True, "the adapter can make changes; whether the app lets it is writes_enabled"
     assert claude["profiles"] >= 1
-    assert body["index"]["sessions"] == 6
+    assert body["index"]["sessions"] == 5, "the fixture has six, one of them archived"
     assert body["index"]["last_full_scan"] is not None
     assert body["index"]["scan"]["running"] is False
     assert body["index"]["scan"]["started_at"] is None, "no background scan was started in this test"
     assert body["index"]["watcher"] == "off"
     assert str(api_over_fixtures.home) not in str(body), "no path of the user's machine is revealed"
+
+
+def test_the_counts_leave_out_archived_and_hidden_sessions(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    before = get_status(client)["index"]["sessions"]
+    with api_over_fixtures.services.index() as conn:
+        first, second = [
+            r[0] for r in conn.execute("SELECT key FROM sessions WHERE hidden = 0 AND archived = 0 LIMIT 2")
+        ]
+        conn.execute("UPDATE sessions SET archived = 1 WHERE key = ?", (first,))
+        conn.execute("UPDATE sessions SET hidden = 1 WHERE key = ?", (second,))
+
+    assert get_status(client)["index"]["sessions"] == before - 2
+    assert client.get("/api/sessions").json()["total"] == before - 2, "the same number as the list itself"
+
+
+def test_only_profiles_with_a_session_in_the_list_are_counted(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    accounts = client.get("/api/accounts").json()["accounts"]
+    active = [a["id"] for a in accounts if a["sessions"]]
+    assert get_status(client)["index"]["profiles"] == len(active)
+
+    emptied = next(a["id"] for a in accounts if a["kind"] == "config-dir")
+    with api_over_fixtures.services.index() as conn:
+        conn.execute("UPDATE sessions SET archived = 1 WHERE listed_in = '[]' AND profile_id = ?", (emptied,))
+    assert get_status(client)["index"]["profiles"] == len(active) - 1
+
+    with api_over_fixtures.services.index() as conn:
+        conn.execute("UPDATE sessions SET archived = 1")
+    index = get_status(client)["index"]
+    assert (index["sessions"], index["profiles"]) == (0, 0)
 
 
 def test_an_agent_newer_than_the_tested_versions_is_shown_and_not_warned_about(
