@@ -23,7 +23,16 @@ export function SiteHeader() {
   const m = useMessages();
   const href = useHref();
   const [open, setOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+
+  // Runs once at the start too: a reload or a link to a section opens the page already scrolled.
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 0);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -48,8 +57,12 @@ export function SiteHeader() {
   );
 
   return (
-    <header className="relative z-20 mx-auto w-full max-w-[1200px] px-5 py-5 md:px-10 md:py-6">
-      <div className="flex items-center justify-between gap-3">
+    <header data-scrolled={scrolled || undefined} className="site-header sticky top-0 z-20">
+      {/* Without JavaScript nothing says that the page has scrolled, so the bar is solid from the start. */}
+      <noscript>
+        <style>{".site-header{background:var(--c-page)!important}"}</style>
+      </noscript>
+      <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-5 py-3 md:px-10 md:py-4">
         <Link to={href("home")} aria-label={m.header.homeLabel} className="flex shrink-0">
           <img src={lockup} alt="" width={124} height={30} className="theme-light h-[22px] w-auto min-[360px]:h-[26px] min-[400px]:h-[30px]" />
           <img src={lockupDark} alt="" width={124} height={30} className="theme-dark h-[22px] w-auto min-[360px]:h-[26px] min-[400px]:h-[30px]" />
@@ -88,7 +101,7 @@ export function SiteHeader() {
         </div>
       </div>
       {open && (
-        <nav id="mobile-nav" aria-label={m.header.mainNav} className="mt-3 flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 text-base md:hidden">
+        <nav id="mobile-nav" aria-label={m.header.mainNav} className="absolute inset-x-5 top-full flex max-h-[calc(100dvh-var(--header-height)-12px)] flex-col gap-4 overflow-y-auto rounded-2xl border border-line bg-surface p-5 text-base md:hidden">
           {links}
         </nav>
       )}

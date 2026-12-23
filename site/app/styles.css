@@ -154,7 +154,19 @@ html[lang="ar"] :is(h1, h2, h3) {
 
 @layer base {
   html {
+    --header-height: 65px;
     scroll-behavior: smooth;
+  }
+  @media (width >= 48rem) {
+    html {
+      --header-height: 73px;
+    }
+  }
+  /* The header stays at the top, so a link to a part of a page, and a control reached with the keyboard, stop below it.
+     Not scroll-padding on the page: that also scrolls the page each time a button in the header gets the focus. */
+  main,
+  main :is([id], a, button, input, summary, [tabindex]) {
+    scroll-margin-top: calc(var(--header-height) + 24px);
   }
   body {
     background: var(--c-page);
@@ -260,6 +272,24 @@ html[lang="ar"] :is(h1, h2, h3) {
     background-color 0.3s,
     border-color 0.3s;
 }
+/* The header is clear at the top of a page, and gets a background and a line once the page scrolls under it. */
+.site-header {
+  border-bottom: 1px solid transparent;
+  transition:
+    background-color 0.2s,
+    border-color 0.2s;
+}
+.site-header[data-scrolled] {
+  border-color: var(--c-line);
+  background-color: color-mix(in srgb, var(--c-page) 92%, transparent);
+  backdrop-filter: blur(12px);
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-header {
+    transition: none;
+  }
+}
+
 /* A station's card lights up while the pointer or keyboard focus is anywhere in its row. */
 .station-card {
   transition:
