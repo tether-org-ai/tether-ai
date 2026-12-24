@@ -50,7 +50,9 @@ const SCREENS: Record<Screen, ScreenSpec> = {
     route: `/search?q=${encodeURIComponent(`${SEARCH_QUERY} after:2026-11-01`)}`,
     quiet: true,
   },
-  skills: { board: "06-skills.html", route: "/skills/frontend-design?place=claude-work", quiet: true },
+  // The board opens a skill beside the matrix; the app opens it as a page of its own and gives the matrix the whole
+  // width, so what is under the title is not compared.
+  skills: { board: "06-skills.html", route: "/skills", quiet: true, masks: [[253, 110, 1187, 790]] },
   // The board's aside is the copy preview (release 2): the app shows the open server there, so it is not compared.
   mcp: {
     board: "07-mcp-servers-copy-preview.html",
