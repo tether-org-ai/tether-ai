@@ -8,6 +8,7 @@ import { authStatus, EMPTY_SESSIONS, json, renderApp, STATUS, stubApi } from "..
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 function signedIn(status: object = STATUS) {
@@ -229,6 +230,53 @@ describe("the rail", () => {
     const nav = await screen.findByRole("navigation", { name: "Main" });
     expect(within(nav).getByRole("link", { name: "Skills Beta" })).toHaveAttribute("aria-current", "page");
     expect(within(nav).getByRole("link", { name: "Sessions" })).not.toHaveAttribute("aria-current");
+  });
+});
+
+describe("hiding the sidebar", () => {
+  it("leaves only the button that brings it back, which keeps the focus", async () => {
+    withAgents();
+    renderApp("/");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    await within(nav).findByRole("list", { name: "Agents" });
+    await userEvent.click(within(nav).getByRole("button", { name: "Hide sidebar" }));
+
+    expect(within(nav).queryAllByRole("link")).toEqual([]);
+    expect(within(nav).queryByText("Index up to date")).not.toBeInTheDocument();
+    const show = within(nav).getByRole("button", { name: "Show sidebar" });
+    expect(show).toHaveFocus();
+    expect(screen.getByRole("heading", { name: "Sessions" })).toBeInTheDocument();
+
+    await userEvent.click(show);
+    expect(within(nav).getByRole("link", { name: "Sessions" })).toBeInTheDocument();
+    expect(within(nav).getByRole("button", { name: "Hide sidebar" })).toHaveFocus();
+  });
+
+  it("is remembered the next time the app is opened, on any screen", async () => {
+    withAgents();
+    const first = renderApp("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Hide sidebar" }));
+    first.unmount();
+
+    renderApp("/history");
+    await userEvent.click(await screen.findByRole("button", { name: "Show sidebar" }));
+    expect(screen.getByRole("link", { name: "History" })).toBeInTheDocument();
+  });
+
+  it("still works in a browser that refuses to store anything", async () => {
+    vi.stubGlobal("localStorage", {
+      getItem: () => {
+        throw new Error("refused");
+      },
+      setItem: () => {
+        throw new Error("refused");
+      },
+      clear: () => undefined,
+    });
+    withAgents();
+    renderApp("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Hide sidebar" }));
+    expect(screen.getByRole("button", { name: "Show sidebar" })).toBeInTheDocument();
   });
 });
 

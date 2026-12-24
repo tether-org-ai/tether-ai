@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLinkProps, useRouterState } from "@tanstack/react-router";
+import { PanelLeft } from "lucide-react";
 import type { ComponentType, ReactNode } from "react";
 
 import { agentName } from "../../lib/agents";
@@ -7,6 +8,7 @@ import { systemStatusQuery } from "../../lib/auth";
 import { relativeTime } from "../../lib/format";
 import { cn } from "../../lib/cn";
 import { facetsQuery } from "../../lib/sessions";
+import { useSidebarHidden } from "../../lib/sidebar";
 import mark from "../../assets/tether-mark-on-dark.svg";
 import { AgentMark } from "../agent-mark";
 import { AccountsIcon, HistoryIcon, McpIcon, SearchIcon, SessionsIcon, SkillsIcon, type IconProps } from "./icons";
@@ -61,8 +63,43 @@ function isOn(to: string, path: string): boolean {
   return path === to || path.startsWith(`${to}/`);
 }
 
-/** The dark side rail: the logo, the six screens, the agents with how many sessions each has, and the index's state. */
+/** The dark side rail. It can be hidden, which leaves a narrow strip with the button that brings it back. */
 export function Rail() {
+  const [hidden, toggle] = useSidebarHidden();
+  const label = hidden ? "Show sidebar" : "Hide sidebar";
+  return (
+    <nav
+      aria-label="Main"
+      className={cn(
+        "flex shrink-0 flex-col gap-7 overflow-y-auto bg-ink py-5 text-rail-bright",
+        hidden ? "w-11 px-1.5" : "w-[220.66px] px-[14px]",
+      )}
+    >
+      <div className="flex items-center justify-between">
+        {!hidden && (
+          <Link to="/" aria-label="Tether.ai home" className="flex items-center gap-[10px] px-2 py-0.5 text-white">
+            <img src={mark} alt="" width={40} height={40} className="-m-1 block flex-none" />
+            <span className="font-display text-[20px] font-semibold">tether.ai</span>
+          </Link>
+        )}
+        {/* The same button in both states, so it keeps the focus when it is pressed. */}
+        <button
+          type="button"
+          aria-label={label}
+          title={label}
+          onClick={toggle}
+          className="flex size-8 flex-none items-center justify-center rounded-control text-rail-text hover:bg-rail-active/60 hover:text-white"
+        >
+          <PanelLeft size={18} strokeWidth={1.8} aria-hidden="true" />
+        </button>
+      </div>
+      {!hidden && <RailContent />}
+    </nav>
+  );
+}
+
+/** The six screens, the agents with how many sessions each has, and the index's state. */
+function RailContent() {
   const path = useRouterState({ select: (state) => state.location.pathname });
   const facets = useQuery(facetsQuery);
   const status = useQuery(systemStatusQuery);
@@ -70,14 +107,7 @@ export function Rail() {
   const index = status.data?.index;
   const lastChange = index?.last_change ?? null;
   return (
-    <nav
-      aria-label="Main"
-      className="flex w-[220.66px] shrink-0 flex-col gap-7 overflow-y-auto bg-ink px-[14px] py-5 text-rail-bright"
-    >
-      <Link to="/" aria-label="Tether.ai home" className="flex items-center gap-[10px] px-2 py-0.5 text-white">
-        <img src={mark} alt="" width={40} height={40} className="-m-1 block flex-none" />
-        <span className="font-display text-[20px] font-semibold">tether.ai</span>
-      </Link>
+    <>
       <div className="flex flex-col gap-0.5">
         {NAV.map(({ to, label, icon: Icon, beta }) => {
           const on = isOn(to, path);
@@ -129,6 +159,6 @@ export function Rail() {
         <div>{index?.scan?.running === true ? "Indexing…" : "Index up to date"}</div>
         {lastChange !== null && <div>Last change {relativeTime(lastChange)}</div>}
       </div>
-    </nav>
+    </>
   );
 }
