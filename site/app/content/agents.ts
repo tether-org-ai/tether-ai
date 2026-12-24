@@ -13,7 +13,6 @@ export type Agent = {
   folders: { linux: string[]; macos: string[]; windows: string[] };
   reads: string[];
   changes: string[];
-  neverOpens: string[];
   resume?: string;
   limits: string[];
 };
@@ -48,11 +47,6 @@ export const agents: readonly Agent[] = [
       "The signed-in account's email and name, where Claude Code records them in .claude.json",
     ],
     changes: [...writes, "Move or copy a session between Claude Desktop accounts"],
-    neverOpens: [
-      ".credentials.json",
-      "The desktop app's config.json, which holds sign-in tokens",
-      "Cookies and browser storage",
-    ],
     resume: "claude --resume <id>",
     limits: [
       "Signed thinking blocks cannot be carried to another agent",
@@ -70,15 +64,11 @@ export const agents: readonly Agent[] = [
       "Session files from the CLI and the desktop app",
       "Skills from .codex/skills and a project's .agents/skills",
       "MCP servers from config.toml",
+      "The signed-in account's email and name",
     ],
     changes: writes,
-    neverOpens: [
-      "auth.json",
-      "Cookies and browser storage of the desktop app",
-    ],
     resume: "codex resume <id>",
     limits: [
-      "The account name is kept only with the login, so you name the profile yourself",
       "Codex runs only local (stdio) MCP servers, so remote servers cannot be copied to it",
       "ChatGPT cloud threads have no local file, so they are not shown",
     ],
@@ -99,11 +89,6 @@ export const agents: readonly Agent[] = [
       "MCP servers from .cursor/mcp.json",
     ],
     changes: writes,
-    neverOpens: [
-      "Sign-in tokens kept in Cursor's database",
-      "The keys that encrypt stored chats are never exported",
-      "MCP sign-in tokens, cookies and browser storage",
-    ],
     limits: [
       "Cursor's message storage is only partly documented: a chat that cannot be read is listed with its title and dates, marked as not supported yet",
       "Sessions are reopened inside Cursor; there is no command to resume them",
@@ -120,10 +105,6 @@ export const agents: readonly Agent[] = [
       "Skills and MCP servers, shared with Cursor",
     ],
     changes: writes,
-    neverOpens: [
-      ".grok/auth.json",
-      "MCP sign-in tokens",
-    ],
     resume: "agent --resume <id>",
     limits: [
       "Chats from the Cursor editor do not appear in the command line, and the other way round",
@@ -141,11 +122,6 @@ export const agents: readonly Agent[] = [
       "MCP servers and skills from its configuration",
     ],
     changes: writes,
-    neverOpens: [
-      "Stored provider keys, which share the database with your sessions",
-      "service.json, which holds the local service password",
-      "Cookies and browser storage of the desktop app",
-    ],
     resume: "opencode --session <id>",
     limits: [
       "Only the session tables of the database are read",
@@ -163,11 +139,6 @@ export const agents: readonly Agent[] = [
       "Skills and MCP servers from .gemini/config",
     ],
     changes: writes,
-    neverOpens: [
-      "The Google sign-in kept in your system keyring",
-      "Cookies, browser storage and files that hold session tokens",
-      "plugin-secrets.json",
-    ],
     limits: [
       "A conversation without a transcript is listed, marked as not supported yet",
       "The desktop app and the command line share skills, MCP servers and one Google account",
@@ -185,11 +156,6 @@ export const agents: readonly Agent[] = [
       "Skills and MCP servers from .gemini/config",
     ],
     changes: writes,
-    neverOpens: [
-      "The Google sign-in kept in your system keyring",
-      "Cookies, browser storage and files that hold session tokens",
-      "plugin-secrets.json",
-    ],
     resume: "agy --conversation <id>",
     limits: [
       "A conversation without a transcript is listed, marked as not supported yet",
@@ -209,11 +175,6 @@ export const agents: readonly Agent[] = [
       "MCP servers from mcp-config.json",
     ],
     changes: writes,
-    neverOpens: [
-      "config.json and sign-in tokens",
-      "The system keyring",
-      "Logs",
-    ],
     resume: "copilot --resume <id>",
     limits: [
       "GitHub syncs sessions to your account by default: Tether.ai reads and changes only the copy on your machine",
@@ -234,10 +195,6 @@ export const agents: readonly Agent[] = [
       "MCP servers from mcp.json",
     ],
     changes: writes,
-    neverOpens: [
-      "Sign-in tokens and the system keyring",
-      "Extension storage and logs",
-    ],
     limits: [
       "Chats are reopened from VS Code's chat history; there is no command to resume them",
       "Separate from Copilot CLI, which keeps its own sessions",

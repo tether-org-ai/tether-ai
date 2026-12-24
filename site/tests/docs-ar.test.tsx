@@ -65,7 +65,6 @@ describe("the Arabic docs", () => {
     for (const agent of agents) {
       const text = agentsAr[agent.slug]!;
       expect(text.reads.length, agent.slug).toBe(agent.reads.length);
-      expect(text.neverOpens.length, agent.slug).toBe(agent.neverOpens.length);
       expect(text.limits.length, agent.slug).toBe(agent.limits.length);
       expect(text.changes.length, agent.slug).toBe(agent.changes.length);
     }

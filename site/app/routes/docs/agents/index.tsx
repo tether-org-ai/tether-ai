@@ -12,8 +12,8 @@ export default function Agents() {
   return (
     <DocPage id="agents">
       <p>
-        Tether.ai works with nine agents. Each page says where that agent keeps its data, what is read and can be
-        changed, and what is never opened.
+        Tether.ai works with nine agents. Each page says where that agent keeps its data, what is read and what
+        can be changed.
       </p>
       <Section id="list" title="Where each one keeps its data">
         <Table

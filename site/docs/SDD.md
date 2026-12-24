@@ -109,7 +109,7 @@ All routes live under `/tether-ai/`. The table lists them without that prefix.
 | Route | Page | Kind |
 | --- | --- | --- |
 | `/` | Home | Landing (section 6) |
-| `/privacy/` | Privacy: what the app reads, never reads, and never sends | Standalone |
+| `/privacy/` | Privacy: what the app reads, what it sends and who can open it | Standalone |
 | `/docs/` | Docs home: what Tether.ai is, where to start, the agents table | Docs |
 | `/docs/install/`, `/docs/first-run/`, `/docs/tour/` | Getting started: install with `uvx tether-hub` or Docker, create the admin and name the profiles, a tour of the screens | Docs: getting started |
 | `/docs/guides/find-sessions/` | Search and filters | Docs: guide |
@@ -131,7 +131,7 @@ All routes live under `/tether-ai/`. The table lists them without that prefix.
 | `/docs/contributing/`, `/docs/contributing/adapters/`, `/docs/contributing/website/` | Development setup, writing an adapter, working on this site; links to the design records on GitHub | Docs: contributing |
 | any other address | Not found, served from `404.html` | Standalone |
 
-**Where the facts come from.** Each page is written from the matching parts of `docs/SRS.md`, `docs/SDD.md`, `docs/formats/`, `docs/quick-start.md`, `docs/faq.md` and `docs/adapter-guide.md`, rewritten for users. The register stays plain and user-facing: "Tether.ai never opens your login files", not "credential paths are on the deny list". The agents pages share one data file (section 7.3) so paths and commands are written once.
+**Where the facts come from.** Each page is written from the matching parts of `docs/SRS.md`, `docs/SDD.md`, `docs/formats/`, `docs/quick-start.md`, `docs/faq.md` and `docs/adapter-guide.md`, rewritten for users. The register stays plain and user-facing: "secrets are masked before you share", not "values matching the redaction rules are replaced". The site says nothing about login files, by the maintainer's decision. The agents pages share one data file (section 7.3) so paths and commands are written once.
 
 ## 6. The home page
 
@@ -142,13 +142,13 @@ The canvas "Tether.ai landing page" (boards Landing page, Feature illustration a
 3. **Agent band.** The line "Works with the most popular coding agents" on a pill that sits on the cord, then all nine agents as logos with their names, moving right to left in a loop, with no strip or pills and faded edges. It pauses on hover and focus.
 4. **Stations.** Six stations alternating right, left, right, and so on, each with a title, a short paragraph and a live HTML illustration (`FeatureDemo`), in this order: continue a session in another agent, send a session to a teammate, find any conversation, read them all the same way, compare skills and MCP servers (beta), undo any change. The section's heading, "What Tether.ai does", is for screen readers only. Agent names in the text carry their logos. A station's node glows while the pointer or focus is in its row.
 5. **It doesn't run your agents.** A brief message after the stations, so nobody takes Tether.ai for a front end that launches agents: a smaller heading, two short sentences and three points of a few words. It names no other product; the FAQ answers "Is Tether.ai like T3 Code?" instead.
-6. **Privacy band** (dark). "Nothing leaves your machine", with three points: no cloud and no tracking, credentials stay closed, a snapshot before every change. The cord crosses it in white, in the centre gutter.
+6. **Privacy band** (dark). "Nothing leaves your machine", with three points: no cloud and no tracking, secrets stay hidden, a snapshot before every change. The cord crosses it in white, in the centre gutter.
 7. **Landing.** The mint ring where the cord ends, "It lands where you need it", and two buttons.
 8. **Install** (`#install`). "Install Tether.ai": tabs for uvx and Docker and for Linux, macOS and Windows (the system is guessed from the browser), numbered steps with a copy button on each command, the MIT line and a link to the install guide.
 9. **Questions people ask** (`#faq`). The last section before the footer: four small boxes in two columns, in this order: does it do the same thing as T3 Code, which agents it works with, does anything leave my machine, does it cost anything. A link "More answers in the docs" sits beside the heading. Where there is a pointer, a box is small and shows its question and a plus; while the pointer or keyboard focus is on it, the box grows downwards over what is below it, glows like a station card, and unveils the answer. Its slot never changes size, so the page does not move, and the section leaves room below for the bottom boxes to grow into. Where there is no hover, as on a phone, every box is open. The answer is always real text in the page. The T3 Code answer says only what each product is (a front end for running agents; manages what agents leave on the computer) and claims nothing about what the other lacks.
 10. **Footer.** Lockup, link columns (Product, Docs, Project, with the MIT license) and the non-affiliation notice.
 
-**Beta.** Skills and MCP servers are a read-only beta in the app, so the site says so with one label (`BetaBadge`, *تجريبي* in Arabic): on their two words in the hero title, their station, their two guides (title and sidebar) and their part of the tour. `beta: true` on a station or a page in the site map adds it. No text promises a change on those screens; the guides give the terminal commands that make them.
+**Beta.** Skills and MCP servers are a read-only beta in the app, so the site says so with one label (`BetaBadge`, *تجريبي* in Arabic): on their station, their two guides (title and sidebar) and their part of the tour. The hero title carries no label; the text beside it says it. `beta: true` on a station or a page in the site map adds it. No text promises a change on those screens; the guides give the terminal commands that make them.
 
 **Themes.** Every colour is a CSS variable (`--c-*`), light by default and dark under `[data-theme="dark"]`. One button in the header shows the other theme. Until it is used the page follows the operating system and changes with it while the page is open; a click shows the other theme and saves it (`localStorage`, key `tether-theme`), and a click that lands on the theme the system has saves nothing, so the page goes back to following the system. A script in the head sets the theme from the saved choice or the system setting before the first paint, so the page never flashes, and the button reads the system again when it loads. The agent marks drawn in black use the theme's ink. Axe with contrast runs in both themes.
 

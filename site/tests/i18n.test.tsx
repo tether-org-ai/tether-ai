@@ -182,7 +182,7 @@ describe("the Arabic home page", () => {
 });
 
 describe("the Arabic privacy page", () => {
-  it("has the same five sections, with the same anchors, as the English one", () => {
+  it("has the same four sections, with the same anchors, as the English one", () => {
     const ids = (container: HTMLElement) => [...container.querySelectorAll("h2")].map((h) => h.id);
     const english = render(<MemoryRouter initialEntries={["/privacy/"]}><Privacy /></MemoryRouter>);
     const englishIds = ids(english.container);
@@ -190,7 +190,7 @@ describe("the Arabic privacy page", () => {
     const arabic = render(<MemoryRouter initialEntries={["/ar/privacy/"]}><Privacy /></MemoryRouter>);
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("الخصوصية");
     expect(ids(arabic.container)).toEqual(englishIds);
-    expect(englishIds).toHaveLength(5);
+    expect(englishIds).toHaveLength(4);
   });
 });
 
