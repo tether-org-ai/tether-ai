@@ -17,14 +17,13 @@ from tether.adapters.base import SessionImporter, SessionReimporter
 from tether.adapters.sdk.forking import ImportRefused
 from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import AGENT_NAMES, SessionRef, session_key
-from tether.domain.operations import FileAction, GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
+from tether.domain.operations import GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
 from tether.engine.guards import PlanRefused
 from tether.infra.fingerprint import state_of
-from tether.services import host_paths, transfers
+from tether.services import destinations, host_paths, transfers
 from tether.services.reader import SessionUnreadable
 
 if TYPE_CHECKING:
-    from tether.domain.identity import Profile
     from tether.domain.session import SessionMeta
     from tether.services.writes import PlanBuilder, WriteContext
 
@@ -70,10 +69,6 @@ def project_of_worktree(folder: str) -> str | None:
     return repo
 
 
-def _is_rollout(action: FileAction) -> bool:
-    return action.path.suffix == ".jsonl" and "session_index" not in action.path.name
-
-
 def _earlier(
     context: "WriteContext", source_key: str, target_profile: str, adapter: object
 ) -> "tuple[SessionMeta, bool] | None":
@@ -95,24 +90,6 @@ def _earlier(
     return meta, state_of(transcript) != found.content_hash
 
 
-def _guarded(context: "WriteContext", target: "Profile", rollout: FileAction | None) -> list[str]:
-    """The profiles the plan touches: the target, and for a Desktop account the folder that keeps its transcripts, which
-    is the one the index reads the new session from."""
-    found = [target.id]
-    if target.kind == "desktop-account" and rollout is not None:
-        store = next(
-            (
-                p
-                for p in context.profiles()
-                if p.agent == target.agent and p.kind == "config-dir" and rollout.path.is_relative_to(p.root)
-            ),
-            None,
-        )
-        if store is not None:
-            found.append(store.id)
-    return found
-
-
 def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     key, target_id = _text(params, "session"), _text(params, "target")
     if key is None or target_id is None:
@@ -120,7 +97,7 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     meta = context.session(key)
     target = context.profile(target_id)
     source_name = AGENT_NAMES.get(meta.ref.agent, meta.ref.agent)
-    target_name = AGENT_NAMES.get(target.agent, target.agent)
+    target_name = destinations.name_of(target)
     if target.agent == meta.ref.agent:
         raise PlanRefused(
             "UNSUPPORTED", f"This is already a {source_name} session. To copy it, fork it; to move it, use its account."
@@ -149,8 +126,10 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             f"The working folder changed from {was} to {folder}."
         )
         notes.append("A note at the end of the conversation says the working folder changed.")
-    if not Path(folder).is_dir():
-        notes.append(f"{folder} is not a folder on this computer. {target_name} lists the session for that path.")
+    notes += [
+        *destinations.missing_folder(context.services.settings, folder, target),
+        *destinations.shows_in(context, target),
+    ]
     title = clean_title(_text(params, "title") or f"{meta.title or meta.ref.native_id} (from {source_name})")
     earlier = _earlier(context, meta.key, target.id, adapter)
     cautions: list[str] = []
@@ -174,7 +153,8 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         raise PlanRefused("UNSUPPORTED", str(error)) from error
     draft = replace(draft, actions=host_paths.on_host(context.services.settings, draft.actions))
     ref = SessionRef(agent=target.agent, profile_id=target.id, native_id=draft.native_id)
-    rollout = next((a for a in draft.actions if _is_rollout(a)), None)
+    rollout = destinations.transcript_in(draft.actions)
+    store = destinations.store_of(context, target, rollout)
     return WritePlan.model_validate(
         {
             "id": "",
@@ -192,7 +172,7 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
                     sessions=[] if earlier is None else [draft.native_id],
                     window_seconds=None if earlier is None else UPDATE_WINDOW,
                 )
-                for profile_id in _guarded(context, target, rollout)
+                for profile_id in dict.fromkeys((target.id, store.id))
             ],
             "verify": VerifySpec(sessions=[SessionCheck(ref=ref, title=title)]),
             "preview": [
@@ -205,12 +185,8 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
                             if earlier is None
                             else f"Write the conversation again over the {target_name} session “{title}”"
                         )
-                        if _is_rollout(a)
-                        else (
-                            f"List the new session in the sidebar of {target_name} Desktop account"
-                            if a.path.suffix == ".json"
-                            else "Give the new session its name in the agent's list"
-                        )
+                        if a is rollout
+                        else (destinations.sidebar_summary(a) or "Give the new session its name in the agent's list")
                     ),
                 )
                 for a in draft.actions

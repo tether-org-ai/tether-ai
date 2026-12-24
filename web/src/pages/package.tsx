@@ -13,7 +13,7 @@ import { Field } from "../components/ui/field";
 import { Panel } from "../components/ui/panel";
 import { Spinner } from "../components/ui/spinner";
 import { useToast } from "../components/ui/use-toast";
-import { accountTitle, accountsQuery } from "../lib/accounts";
+import { accountsQuery, destinationHint, destinationText } from "../lib/accounts";
 import { agentName } from "../lib/agents";
 import { systemStatusQuery } from "../lib/auth";
 import { buildPlan, undoNow, type Plan } from "../lib/changes";
@@ -60,9 +60,13 @@ export function PackagePage({ id }: { id: string }) {
   const canWrite = status.data?.writes_enabled === true;
   // The agent that wrote the session first: the same agent takes it back as it was, another one as a conversation.
   const profiles = (accounts.data ?? [])
-    .filter((account) => account.kind === "config-dir" && (account.agent === "claude" || account.agent === "codex"))
+    .filter((account) => account.agent === "claude" || account.agent === "codex")
     .sort((a, b) => Number(b.agent === manifest.source.agent) - Number(a.agent === manifest.source.agent));
   const chosenTarget = target === "" ? (profiles[0]?.id ?? "") : target;
+  const hint = destinationHint(
+    profiles.find((account) => account.id === chosenTarget),
+    profiles,
+  );
   const found = clones.data?.clones ?? [];
   const suggested = found[0]?.path;
   const chosenFolder = folder ?? suggested ?? manifest.cwd ?? "";
@@ -223,11 +227,12 @@ export function PackagePage({ id }: { id: string }) {
               >
                 {profiles.map((account) => (
                   <option key={account.id} value={account.id}>
-                    {agentName(account.agent)}: {accountTitle(account)}
+                    {destinationText(account)}
                   </option>
                 ))}
               </select>
             </label>
+            {hint !== null && <p className="text-[13px] text-quiet">{hint}</p>}
             {profiles.length === 0 && (
               <p className="text-quiet">No Claude Code or Codex folder was found on this computer to add it to.</p>
             )}

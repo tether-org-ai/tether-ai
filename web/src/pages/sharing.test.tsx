@@ -231,6 +231,54 @@ describe("a package someone sent", () => {
     ]);
   });
 
+  it("offers every account, Claude Desktop ones too, and says where the session will show", async () => {
+    const asked: unknown[] = [];
+    const desktop = { ...ACCOUNT, kind: "desktop-account" };
+    server({
+      "/api/accounts": () =>
+        json({
+          accounts: [
+            { ...ACCOUNT, id: "codex:~/.codex", agent: "codex", title: "Yasser" },
+            { ...ACCOUNT, title: "Iris" },
+            { ...desktop, id: "claude:desktop/a1/o1", title: "Iris", email: "me@iris.example" },
+            { ...desktop, id: "claude:desktop/a2/o2", title: "Account1" },
+          ],
+        }),
+      "POST /api/plans/import": async (request) => {
+        asked.push(await request.json());
+        return json({ code: "UNSUPPORTED", detail: "stop here", status: 422 }, 422);
+      },
+    });
+    renderApp("/packages/01J0000000000000000000000X");
+    const choice = await screen.findByLabelText("Add to");
+    await waitFor(() => {
+      expect(
+        within(choice)
+          .getAllByRole("option")
+          .map((option) => option.textContent),
+      ).toEqual([
+        "Claude Code: Iris",
+        "Claude Desktop: Iris · me@iris.example",
+        "Claude Desktop: Account1",
+        "Codex: Yasser",
+      ]);
+    });
+    expect(screen.getByText(/It will not show in Claude Desktop/)).toBeInTheDocument();
+
+    await userEvent.selectOptions(choice, "claude:desktop/a2/o2");
+    expect(screen.queryByText(/It will not show in Claude Desktop/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Restart Claude Desktop to see it/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.getByLabelText("Your folder for this project")).toHaveValue("/work/billing");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
+    await waitFor(() => {
+      expect(asked).toEqual([
+        { package: "01J0000000000000000000000X", target: "claude:desktop/a2/o2", cwd: "/work/billing" },
+      ]);
+    });
+  });
+
   it("tells the reason when a file is not a package", async () => {
     uploads.mockRejectedValueOnce(
       new ApiError({ status: 422, code: "PACKAGE_INVALID", message: "This file is not a zip." }),
