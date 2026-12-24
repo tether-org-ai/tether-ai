@@ -63,6 +63,19 @@ tether list --agent claude
 
 A session you archived in Claude Desktop or Codex is not in the list, and neither is a project whose sessions are all archived. Unarchive it there and it comes back. Search still finds it, and `tether list --archived` lists it.
 
+## Why does Claude Code in the terminal list more sessions than Tether.ai?
+
+No session is missing. Claude Code's own list in the terminal shows every session file saved for a folder. Tether.ai shows your active sessions, as Claude Desktop does, so it leaves out two kinds of files:
+
+- **Archived sessions.** Archiving a session in Claude Desktop hides it there, but its file stays on disk and the terminal still lists it.
+- **Older parts of a session.** Claude Desktop sometimes continues a session in a new file. Tether.ai shows one session, with its newest part; the terminal lists each file, so the same title can appear more than once.
+
+To see the archived sessions too:
+
+```bash
+tether list --archived --all
+```
+
 ## Docker: who owns the files, and why `TETHER_UID`?
 
 The container runs as the user id and group id you give it, so the files it writes in `~/.tether` belong to you. Create `~/.tether` before the first start: a folder Docker creates for a mount belongs to root. The variables are `TETHER_UID` and `TETHER_GID` because `UID` is a read-only variable in Bash.
