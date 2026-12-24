@@ -1,13 +1,21 @@
+import { type LucideIcon, Monitor, Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
 
 /** "system" follows the operating system, also when it changes while the page is open. */
 export type Theme = "system" | "light" | "dark";
 
-export const THEMES: readonly { value: Theme; label: string }[] = [
-  { value: "system", label: "System" },
-  { value: "light", label: "Light" },
-  { value: "dark", label: "Dark" },
+/** In the order they are shown. Only the icon is drawn: the label is its name on hover and for a screen reader. */
+export const THEMES: readonly { value: Theme; label: string; Icon: LucideIcon }[] = [
+  { value: "light", label: "Light", Icon: Sun },
+  { value: "dark", label: "Dark", Icon: Moon },
+  { value: "system", label: "System", Icon: Monitor },
 ];
+
+/** The look of the switch, in Settings and in the account menu: a row of icons where the chosen one is filled. */
+export const THEME_ROW = "inline-flex gap-0.5 rounded-button border border-control-edge bg-page p-0.5";
+export const THEME_OPTION = "flex h-7 w-9 cursor-pointer items-center justify-center rounded-control";
+export const THEME_ON = "bg-control-edge text-ink";
+export const THEME_OFF = "text-quiet hover:text-ink";
 
 const KEY = "tether.theme"; // public/theme.js reads it too, before the page is drawn
 const listeners = new Set<() => void>();

@@ -1,13 +1,26 @@
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { Link } from "@tanstack/react-router";
-import { Check, LogOut, Settings, User } from "lucide-react";
-import { useState } from "react";
+import { LogOut, Settings, User } from "lucide-react";
+import { type KeyboardEvent, useState } from "react";
 
-import { setTheme, THEMES, useTheme } from "../../lib/theme";
+import { cn } from "../../lib/cn";
+import { setTheme, THEME_OFF, THEME_ON, THEME_OPTION, THEME_ROW, THEMES, useTheme } from "../../lib/theme";
 import { Button } from "../ui/button";
 
 const ITEM =
   "flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-body outline-none data-[highlighted]:bg-hover";
+
+/** The themes are side by side, and Radix only moves through a menu with up and down: this adds left and right. */
+function moveSideways(event: KeyboardEvent<HTMLElement>) {
+  const item = event.target as HTMLElement;
+  const next =
+    event.key === "ArrowRight"
+      ? item.nextElementSibling
+      : event.key === "ArrowLeft"
+        ? item.previousElementSibling
+        : null;
+  if (next instanceof HTMLElement) next.focus();
+}
 
 /** The signed-in username, with the theme, Settings and Sign out. Radix gives it the menu roles and arrow-key navigation. */
 export function AccountMenu({ username, onSignOut }: { username: string; onSignOut: () => void }) {
@@ -30,27 +43,29 @@ export function AccountMenu({ username, onSignOut }: { username: string; onSignO
             className="z-10 min-w-44 rounded-panel border border-line bg-surface p-1"
           >
             <Menu.Label className="px-2 py-1 text-label text-quiet">Signed in as {username}</Menu.Label>
-            <Menu.RadioGroup value={theme} aria-label="Theme" className="my-1 border-y border-line py-1">
-              <Menu.Label className="px-2 py-1 text-label text-quiet">Theme</Menu.Label>
-              {THEMES.map(({ value, label }) => (
-                <Menu.RadioItem
-                  key={value}
-                  value={value}
-                  className={ITEM}
-                  onSelect={(event) => {
-                    event.preventDefault(); // The menu stays open: you see the theme and can try another.
-                    setTheme(value);
-                  }}
-                >
-                  <span className="size-4">
-                    <Menu.ItemIndicator>
-                      <Check aria-hidden="true" className="size-4" />
-                    </Menu.ItemIndicator>
-                  </span>
-                  {label}
-                </Menu.RadioItem>
-              ))}
-            </Menu.RadioGroup>
+            <div className="my-1 flex items-center justify-between gap-4 border-y border-line px-2 py-1.5">
+              <span aria-hidden="true" className="text-label text-quiet">
+                Theme
+              </span>
+              <Menu.RadioGroup value={theme} aria-label="Theme" className={THEME_ROW} onKeyDown={moveSideways}>
+                {THEMES.map(({ value, label, Icon }) => (
+                  <Menu.RadioItem
+                    key={value}
+                    value={value}
+                    textValue={label}
+                    aria-label={label}
+                    title={label}
+                    className={cn(THEME_OPTION, theme === value ? THEME_ON : THEME_OFF)}
+                    onSelect={(event) => {
+                      event.preventDefault(); // The menu stays open: you see the theme and can try another.
+                      setTheme(value);
+                    }}
+                  >
+                    <Icon aria-hidden="true" className="size-4" />
+                  </Menu.RadioItem>
+                ))}
+              </Menu.RadioGroup>
+            </div>
             <Menu.Item asChild>
               <Link to="/settings" className={ITEM}>
                 <Settings aria-hidden="true" className="size-4" />
