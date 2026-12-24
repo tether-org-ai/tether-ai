@@ -487,6 +487,7 @@ The biggest risk is that agents change their internal formats without notice. Ve
 ### 14.3 Change control
 
 - This SRS is version **0.16 (draft)**, dated 23 December 2026.
+- 0.17: a session whose file changed in the last 20 seconds is tagged "In use" in the list and on its page, also when Tether.ai runs in a container (FR-SES-01). No requirement ID changes. Reason: the tag depended on seeing the agent's process, so it hardly ever showed.
 - 0.16: the skills of Claude and Codex plugins, those claude.ai syncs for an account and those Codex has built in are listed, view-only (FR-SKL-01). The Skills and MCP servers screens are a **beta and read-only**: their buttons for FR-SKL-04 to 06 and FR-MCP-04 to 08 are shown disabled, while the API and the command line keep them. No requirement ID changes. Reason: the next releases are about sessions only.
 - 0.15: the MCP servers of Claude and Codex plugins are listed, view-only, with a column for each group of plugins; they can be copied (FR-MCP-01).
 - 0.14: each Claude Desktop account shows the same sessions in Tether.ai as in Claude Desktop. The earlier transcripts of a Desktop session are part of it, not sessions (FR-SES-01, FR-SES-08); a fork of a Desktop session is added to its accounts (FR-SES-10); Claude Desktop's third-party inference mode is an account (FR-ACC-01); and the counts of an account are those of its own list (FR-ACC-03). No requirement ID changes. Reason: the two lists had different sessions and different counts.

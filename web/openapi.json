@@ -684,6 +684,22 @@
         "title": "ImageBlock",
         "type": "object"
       },
+      "InUse": {
+        "properties": {
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Keys",
+            "type": "array"
+          }
+        },
+        "required": [
+          "keys"
+        ],
+        "title": "InUse",
+        "type": "object"
+      },
       "IndexStatus": {
         "properties": {
           "last_change": {
@@ -4479,6 +4495,28 @@
           }
         },
         "summary": "Session Facets",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/in-use": {
+      "get": {
+        "description": "The sessions whose file changed in the last 20 seconds. Quick, so a screen can ask every few seconds.",
+        "operationId": "sessions_in_use_api_sessions_in_use_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InUse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Sessions In Use",
         "tags": [
           "sessions"
         ]

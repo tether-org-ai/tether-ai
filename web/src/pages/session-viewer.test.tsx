@@ -479,12 +479,27 @@ describe("the session viewer", () => {
   });
 
   it("has no resume line when the agent cannot say how to resume", async () => {
-    server({ "/api/sessions/abc123": () => json({ ...DETAIL, resume_command: null, archived: true, live: true }) });
+    server({ "/api/sessions/abc123": () => json({ ...DETAIL, resume_command: null, archived: true }) });
     renderApp("/sessions/abc123");
     await screen.findByRole("heading", { name: "Fix the login bug" });
     expect(screen.queryByRole("heading", { name: /^Resume in/ })).not.toBeInTheDocument();
     expect(screen.getByText("Archived")).toBeInTheDocument();
-    expect(screen.getByText("In use now")).toBeInTheDocument();
+    expect(screen.queryByText("In use")).not.toBeInTheDocument();
+  });
+
+  it("says the session is in use while its file is changing, and stops saying so afterwards", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let keys = ["abc123"];
+    server({ "/api/sessions/in-use": () => json({ keys }) });
+    renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { name: "Fix the login bug" });
+    expect(await screen.findByText("In use")).toHaveAttribute("title", "Changed in the last 20 seconds");
+    keys = ["another"];
+    await act(() => vi.advanceTimersByTimeAsync(5_500));
+    await waitFor(() => {
+      expect(screen.queryByText("In use")).not.toBeInTheDocument();
+    });
+    vi.useRealTimers();
   });
 
   it("renders a window of a long session, and loads the page of the messages scrolled to", async () => {

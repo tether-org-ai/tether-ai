@@ -136,3 +136,14 @@ export const facetsQuery = queryOptions({
   queryFn: async ({ signal }) => unwrap(await api.GET("/api/sessions/facets", { signal })),
   staleTime: 30_000,
 });
+
+/**
+ * The keys of the sessions whose file changed in the last 20 seconds. Asked for every 5 seconds while the page is in
+ * view: a session stops being in use without anything happening, so no event says so.
+ */
+export const inUseQuery = queryOptions({
+  queryKey: ["sessions", "in-use"],
+  queryFn: async ({ signal }) => unwrap(await api.GET("/api/sessions/in-use", { signal })),
+  select: (body) => new Set(body.keys),
+  refetchInterval: 5_000,
+});
