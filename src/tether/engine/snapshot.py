@@ -19,6 +19,7 @@ from tether.domain.base import Model
 from tether.domain.credentials import CredentialAccessError, is_denied
 from tether.domain.operations import FileAction
 from tether.engine.files import file_hash, remove, sqlite_state, state_of, sync_folder, walk, write_atomic, written_path
+from tether.engine.rows import RowChange, are_back, changes_of, conflicts, put_back
 
 FORMAT = 1
 MANIFEST = "manifest.json"
@@ -42,6 +43,12 @@ class SnapshotEntry(Model):
     whole: bool = False
     """For a folder a delete took whole: every path inside it is in the manifest, so anything else found there
     when the change is undone was put there by the write (a copy that replaced it) and goes."""
+    rows: list[RowChange] | None = None
+    """For a database: the rows the write changes, the only ones that go back. None in older snapshots, and when the
+    statements could not be tried on a copy: the whole database goes back."""
+    log: bool = False
+    """The agent adds lines to the end of this file: what was added since the write stays."""
+    size_after: int | None = None
 
 
 class Manifest(Model):
@@ -85,7 +92,15 @@ class SnapshotStore:
     def record_after(self, op_id: str) -> Manifest:
         """Note how the write left each path, so that undo can tell whether it changed since."""
         manifest = self.load(op_id)
-        entries = [entry.model_copy(update={"sha256_after": state_now(entry)}) for entry in manifest.entries]
+        entries = [
+            entry.model_copy(
+                update={
+                    "sha256_after": state_now(entry),
+                    "size_after": entry.path.stat().st_size if entry.log and entry.path.is_file() else None,
+                }
+            )
+            for entry in manifest.entries
+        ]
         manifest = manifest.model_copy(update={"entries": entries})
         self._save(manifest)
         return manifest
@@ -115,7 +130,7 @@ class SnapshotStore:
                 except (OSError, sqlite3.Error):
                     failed.append(str(entry.path))
         failed += _clear_strays(manifest)
-        failed += [str(e.path) for e in manifest.entries if str(e.path) not in failed and not _is_back(e)]
+        failed += [str(e.path) for e in manifest.entries if str(e.path) not in failed and not _is_back(e, folder)]
         if failed:
             raise SnapshotError(f"could not restore {', '.join(failed)}")
 
@@ -141,16 +156,22 @@ class SnapshotStore:
     def _entries(self, folder: Path, actions: Sequence[FileAction]) -> list[SnapshotEntry]:
         entries: dict[Path, SnapshotEntry] = {}
 
-        def add(path: Path, made: Literal["file", "folder", "tree", "link"], database: bool = False) -> None:
+        def add(
+            path: Path, made: Literal["file", "folder", "tree", "link"], database: bool = False, log: bool = False
+        ) -> None:
             if path in entries:
                 return
             if not path.is_symlink() and not path.exists():
                 for parent in reversed(path.parents):
                     if not parent.exists() and parent not in entries:
                         entries[parent] = SnapshotEntry(path=parent, kind="missing", made="folder")
-                entries[path] = SnapshotEntry(path=path, kind="missing", made=made)
+                entries[path] = SnapshotEntry(path=path, kind="missing", made=made, log=log)
                 return
-            entries[path] = _copy(path, folder, database)
+            entry = _copy(path, folder, database)
+            if entry.kind == "sqlite" and entry.blob:
+                statements = [s for a in actions if a.kind == "sqlite" and written_path(a) == path for s in a.sql or []]
+                entry = entry.model_copy(update={"rows": changes_of(folder / entry.blob, statements)})
+            entries[path] = entry.model_copy(update={"log": log and entry.kind == "file"})
 
         for action in actions:
             path = written_path(action)
@@ -165,7 +186,7 @@ class SnapshotStore:
                     "copytree": "tree",
                     "symlink": "link",
                 }
-                add(path, made.get(action.kind, "file"), database=action.kind == "sqlite")
+                add(path, made.get(action.kind, "file"), database=action.kind == "sqlite", log=action.log)
         return list(entries.values())
 
 
@@ -225,14 +246,38 @@ def _blob_is_whole(blob: Path, entry: SnapshotEntry) -> bool:
 
 def state_now(entry: SnapshotEntry) -> str | None:
     """How the entry's path is now, as `sha256_after` records it. None for folders: they hold other files too."""
+    if entry.rows is not None:
+        return None  # its rows say what the write changed; the agent goes on writing to the others
     if entry.made == "folder" or (entry.kind == "folder" and entry.path.is_dir()):
         return None  # other files may come and go in a folder; its contents have entries of their own
     return sqlite_state(entry.path) if entry.kind == "sqlite" else state_of(entry.path)
 
 
+def changed_since(entry: SnapshotEntry) -> bool:
+    """Whether something else changed what the write changed, so that undoing it would lose that."""
+    if entry.rows is not None:
+        return conflicts(entry.path, entry.rows)
+    if entry.sha256_after is None or state_now(entry) == entry.sha256_after:
+        return False
+    return _added_since(entry) is None
+
+
+def _added_since(entry: SnapshotEntry) -> bytes | None:
+    """What the agent added to the end of a log since the write. None when the file is not a log, or no longer starts
+    with what the write left there."""
+    if not entry.log or entry.size_after is None or not entry.path.is_file():
+        return None
+    body = entry.path.read_bytes()
+    left = hashlib.sha256(body[: entry.size_after]).hexdigest()
+    return body[entry.size_after :] if left == entry.sha256_after else None
+
+
 def _unmake(entry: SnapshotEntry) -> None:
     if entry.made != "folder":
-        remove(entry.path)
+        if added := _added_since(entry):
+            write_atomic(entry.path, added)
+        else:
+            remove(entry.path)
     elif entry.path.is_dir():
         with contextlib.suppress(OSError):  # someone else put a file in it: it stays
             entry.path.rmdir()
@@ -266,18 +311,26 @@ def _put_back(entry: SnapshotEntry, folder: Path) -> None:
             path.unlink()
         path.mkdir(exist_ok=True)
         path.chmod(entry.mode or 0o700)
+    elif entry.rows is not None and path.is_file():
+        put_back(path, entry.rows)
     elif entry.kind == "sqlite":
         _backup(folder / str(entry.blob), path)
         path.chmod(entry.mode or 0o600)
     else:
         if path.is_dir() or path.is_symlink():
             remove(path)
-        write_atomic(path, (folder / str(entry.blob)).read_bytes(), entry.mode, entry.mtime_ns)
+        added = _added_since(entry)
+        body = (folder / str(entry.blob)).read_bytes()
+        write_atomic(path, body + (added or b""), entry.mode, None if added else entry.mtime_ns)
 
 
-def _is_back(entry: SnapshotEntry) -> bool:
+def _is_back(entry: SnapshotEntry, folder: Path) -> bool:
     if entry.kind == "missing":
-        return entry.made == "folder" or state_of(entry.path) == "absent"
+        return entry.made == "folder" or entry.log or state_of(entry.path) == "absent"
+    if entry.rows is not None:
+        return are_back(entry.path, entry.rows)
+    if entry.log and entry.blob and entry.path.is_file():
+        return entry.path.read_bytes().startswith((folder / entry.blob).read_bytes())
     if entry.kind == "folder":
         return entry.path.is_dir()
     current = sqlite_state(entry.path) if entry.kind == "sqlite" else state_of(entry.path)

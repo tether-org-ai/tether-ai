@@ -115,14 +115,20 @@ def _thread_row_actions(database: Path, native: str, row: dict[str, object], *, 
     return [FileAction(kind="sqlite", path=database, sql=statements)]
 
 
-def _has_thread_row(database: Path, native: str) -> bool:
-    """Whether Codex's database has a `threads` row for this session (read only; a missing or odd database says no)."""
+THREAD_ROW = "FROM threads WHERE id = ?"
+CATALOG_ROW = "FROM local_thread_catalog WHERE host_id = 'local' AND thread_id = ?"
+"""The ChatGPT desktop app's own list of sessions, in `sqlite/codex.db`. It is compared with the sessions on disk only
+now and then, so a session deleted elsewhere stays in it; the app itself deletes this row when it deletes one."""
+
+
+def _has_row(database: Path, row: str, native: str) -> bool:
+    """Whether one of Codex's databases has this row for a session (read only; a missing or odd database says no)."""
     if not database.is_file():
         return False
     try:
         conn = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
         try:
-            return conn.execute("SELECT 1 FROM threads WHERE id = ?", (native,)).fetchone() is not None
+            return conn.execute(f"SELECT 1 {row}", (native,)).fetchone() is not None
         finally:
             conn.close()
     except sqlite3.Error:
@@ -245,7 +251,8 @@ class Adapter:
             )
 
     def plan_delete(self, meta: SessionMeta) -> list[FileAction]:
-        """The rollout, the thread's name in session_index.jsonl and its row in Codex's `state_5.sqlite` (FR-SES-08).
+        """The rollout, the thread's name in session_index.jsonl, its row in Codex's `state_5.sqlite` and its row in the
+        desktop app's list, `sqlite/codex.db` (FR-SES-08).
 
         Other sessions' lines in the index are kept byte for byte. The database row is only removed when the table and
         the row are there; Codex rebuilds that index from the rollouts, which is why it is safe to touch.
@@ -269,13 +276,13 @@ class Adapter:
                     kept.append(line)
             if found:
                 actions.append(
-                    FileAction(kind="replace", path=index, content=b"".join(kept), expected_hash=state_of(index))
+                    FileAction(
+                        kind="replace", path=index, content=b"".join(kept), expected_hash=state_of(index), log=True
+                    )
                 )
-        database = root / "state_5.sqlite"
-        if _has_thread_row(database, native):
-            actions.append(
-                FileAction(kind="sqlite", path=database, sql=[("DELETE FROM threads WHERE id = ?", (native,))])
-            )
+        for database, row in ((root / "state_5.sqlite", THREAD_ROW), (root / "sqlite" / "codex.db", CATALOG_ROW)):
+            if _has_row(database, row, native):
+                actions.append(FileAction(kind="sqlite", path=database, sql=[(f"DELETE {row}", (native,))]))
         return actions
 
     def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
@@ -292,9 +299,11 @@ class Adapter:
             body = index.read_bytes()
             if body and not body.endswith(b"\n"):
                 body += b"\n"
-            actions = [FileAction(kind="replace", path=index, content=body + line, expected_hash=state_of(index))]
+            actions = [
+                FileAction(kind="replace", path=index, content=body + line, expected_hash=state_of(index), log=True)
+            ]
         else:
-            actions = [FileAction(kind="create", path=index, content=line)]
+            actions = [FileAction(kind="create", path=index, content=line, log=True)]
         database = root / "state_5.sqlite"
         if _thread_has_name(database, meta.ref.native_id):
             actions.append(
@@ -344,10 +353,10 @@ class Adapter:
                 if body and not body.endswith(b"\n"):
                     body += b"\n"
                 actions.append(
-                    FileAction(kind="replace", path=index, content=body + line, expected_hash=state_of(index))
+                    FileAction(kind="replace", path=index, content=body + line, expected_hash=state_of(index), log=True)
                 )
             else:
-                actions.append(FileAction(kind="create", path=index, content=line))
+                actions.append(FileAction(kind="create", path=index, content=line, log=True))
         return ImportDraft(
             native_id=native,
             actions=actions,
@@ -432,11 +441,15 @@ class Adapter:
                 body += b"" if not body or body.endswith(b"\n") else b"\n"
                 actions.append(
                     FileAction(
-                        kind="replace", path=index, content=body + line.encode() + b"\n", expected_hash=state_of(index)
+                        kind="replace",
+                        path=index,
+                        content=body + line.encode() + b"\n",
+                        expected_hash=state_of(index),
+                        log=True,
                     )
                 )
             else:
-                actions.append(FileAction(kind="create", path=index, content=line.encode() + b"\n"))
+                actions.append(FileAction(kind="create", path=index, content=line.encode() + b"\n", log=True))
         return ForkDraft(
             native_id=new_id,
             actions=actions,

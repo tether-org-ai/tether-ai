@@ -50,8 +50,17 @@ def _session(key: str, conn: IndexDep, services: ServicesDep):  # type: ignore[n
         raise ApiError("SESSION_UNREADABLE", str(exc)) from None
 
 
+def _login_name() -> str:
+    """The user's login. A container runs as the host's user id, which has no entry in its passwd file: then there is no
+    name to give, and the person types one in the dialog."""
+    try:
+        return getpass.getuser()
+    except (KeyError, OSError):
+        return "me"
+
+
 def _name(services: ServicesDep, cwd: Path | None) -> str:
-    return services.settings.sharing.display_name.strip() or sharing.git_user_name(cwd) or getpass.getuser()
+    return services.settings.sharing.display_name.strip() or sharing.git_user_name(cwd) or _login_name()
 
 
 @router.get("/sessions/{key}/share/check")

@@ -503,6 +503,8 @@ Run once when the plan is built, and again just before apply:
 
 - Files that will be created are recorded with `existed: false`, so rollback deletes them.
 - SQLite files are copied with the SQLite backup API, never with a byte copy.
+- **Rows** (`engine/rows.py`). An agent writes to its database all the time, so the whole file is not what goes back. The statements are first run on a temporary copy, and the rows they change (table, key, before, after) are kept in the entry's `rows`. Rollback and undo touch only these: a deleted row is inserted again, an added one is deleted, and of a changed one only the columns the change set are written. A row or column the agent changed again since is a conflict. The full copy is still taken; it goes back whole only when `rows` is null (an older snapshot, or statements that could not be tried) or when the database is gone.
+- **Logs** (`FileAction.log`). Codex adds lines to the end of `session_index.jsonl`. When such a file still starts with what the write left there, undo puts back the old content and keeps the lines added since.
 - The snapshot folder and its manifest are written and flushed before step 4 starts. `sha256_after` is filled in at commit and used by undo.
 
 ### 8.3 Apply (step 4)
@@ -539,7 +541,7 @@ At start-up, before the API opens, the engine finds every operation still `apply
 
 ### 8.7 Undo, trash and retention
 
-- **Undo** builds a new plan from the snapshot: for each entry, put back the "before" state. Its guards expect each file's current hash to equal `sha256_after`. If a file has changed since, the user sees which file and may force the undo. The new operation records `undo_of` (FR-SAFE-06).
+- **Undo** builds a new plan from the snapshot: for each entry, put back the "before" state. Its guards expect each file's current hash to equal `sha256_after` (databases and logs: section 8.2). If a file has changed since, the user sees which file and may force the undo. The new operation records `undo_of` (FR-SAFE-06).
 - **Trash** is the list of `delete` operations whose snapshots still exist. The web app lists them but offers no restore; `tether undo` does it.
 - **Retention.** A daily job, also run by `tether gc`, deletes snapshots older than `retention_days`, then the oldest ones until the total is under `retention_gb`. It never deletes the snapshot of an operation that is `applying` or `failed` (FR-SAFE-08).
 
