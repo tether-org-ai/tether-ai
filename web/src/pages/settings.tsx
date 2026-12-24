@@ -5,6 +5,7 @@ import { AgentMark } from "../components/agent-mark";
 import { Page } from "../components/shell/page";
 import { PasswordForm, UsernameForm } from "../components/settings/change-forms";
 import { SignIns } from "../components/settings/sign-ins";
+import { ThemeChoice } from "../components/settings/theme-choice";
 import { Spinner } from "../components/ui/spinner";
 import { Table, Td, Th } from "../components/ui/table";
 import { Tabs } from "../components/ui/tabs";
@@ -13,7 +14,7 @@ import { adminAccountQuery } from "../lib/admin";
 import { formatCount, formatMoment } from "../lib/format";
 import { describeError } from "../lib/problem";
 
-/** A section of Settings: a white panel, its heading 16 px, as the design draws its panels. */
+/** A section of Settings: a panel, its heading 16 px, as the design draws its panels. */
 const PANEL = "rounded-panel border border-line bg-surface p-5";
 
 function AccountTab() {
@@ -103,7 +104,7 @@ function ProfilesTab() {
   );
 }
 
-/** `/settings`: the admin account, and the profiles and paths read-only (SDD 13.2). */
+/** `/settings`: the admin account, the theme, and the profiles and paths read-only (SDD 13.2). */
 export function SettingsPage() {
   return (
     <Page title="Settings" width={1180}>
@@ -111,6 +112,15 @@ export function SettingsPage() {
         label="Settings sections"
         items={[
           { value: "account", label: "Account", content: <AccountTab /> },
+          {
+            value: "appearance",
+            label: "Appearance",
+            content: (
+              <div className={PANEL}>
+                <ThemeChoice />
+              </div>
+            ),
+          },
           { value: "profiles", label: "Profiles and paths", content: <ProfilesTab /> },
         ]}
       />

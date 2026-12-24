@@ -270,9 +270,9 @@ describe("the design's controls", () => {
         </Button>
       </>,
     );
-    expect(screen.getByRole("button", { name: "A" })).toHaveClass("h-10", "bg-ink", "text-white");
+    expect(screen.getByRole("button", { name: "A" })).toHaveClass("h-10", "bg-ink", "text-on-ink");
     expect(screen.getByRole("button", { name: "B" })).toHaveClass("h-[30px]");
-    expect(screen.getByRole("button", { name: "C" })).toHaveClass("h-9", "bg-surface", "font-semibold");
+    expect(screen.getByRole("button", { name: "C" })).toHaveClass("h-9", "bg-white", "font-semibold");
     expect(screen.getByRole("button", { name: "D" })).toHaveClass("h-[38px]", "text-danger");
   });
 

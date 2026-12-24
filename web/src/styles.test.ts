@@ -93,9 +93,61 @@ describe("the design tokens", () => {
   it("counts space in pixels, so a different browser font size does not change the layout", () => {
     expect(token("--spacing")).toBe("4px");
   });
+});
 
-  it("has one light theme: no dark colours and no switch between themes", () => {
-    expect(css).not.toMatch(/data-theme|prefers-color-scheme|color-scheme:\s*dark/);
+/** The colours of one theme by name: the light ones are the tokens, the dark ones are what `@variant dark` changes. */
+function palette(theme: "light" | "dark"): Map<string, string> {
+  const dark = css.indexOf("@variant dark");
+  expect(dark).toBeGreaterThan(0);
+  const read = (text: string) =>
+    [...text.matchAll(/--color-([\w-]+):\s*(#[0-9a-f]{6});/gi)].map(([, name, hex]) => [name, hex] as [string, string]);
+  const light = read(css.slice(0, dark));
+  return new Map(theme === "light" ? light : [...light, ...read(css.slice(dark))]);
+}
+
+/** The WCAG contrast ratio of two colours. */
+function contrast(one: string, two: string): number {
+  const luminance = (hex: string) => {
+    const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => {
+      const c = parseInt(hex.slice(at, at + 2), 16) / 255;
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [low = 0, high = 0] = [luminance(one), luminance(two)].sort((x, y) => x - y);
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** Text and what it is written on, as the screens use them. */
+const TEXT_ON: [string, string[]][] = [
+  ["ink", ["page", "surface", "hover", "selected", "chip", "match", "mine"]],
+  ["body-2", ["surface", "chip", "rule", "track"]],
+  ["quiet", ["page", "surface", "hover", "mine"]],
+  ["mine-ink", ["mine"]],
+  ["success-fg", ["success-bg"]],
+  ["caution-fg", ["caution-bg", "surface"]],
+  ["danger-fg", ["danger-bg"]],
+  ["danger", ["surface", "page"]],
+  ["on-ink", ["ink", "ink-hover", "danger"]],
+  ["rail-bright", ["night"]],
+  ["rail-text", ["night", "rail-active", "first-run"]],
+  ["rail-quiet", ["night", "first-run"]],
+  ["night-caution", ["night"]],
+];
+
+describe("the two themes", () => {
+  it("follow the system, unless one of them was chosen", () => {
+    expect(css).toMatch(/@media \(prefers-color-scheme: dark\)\s*{\s*&:where\(:root:not\(\[data-theme="light"\]\)/);
+    expect(css).toMatch(/&:where\(:root\[data-theme="dark"\]/);
+  });
+
+  it.each(
+    (["light", "dark"] as const).flatMap((theme) =>
+      TEXT_ON.flatMap(([text, grounds]) => grounds.map((ground) => [theme, text, ground] as const)),
+    ),
+  )("%s: %s can be read on %s", (theme, text, ground) => {
+    const colours = palette(theme);
+    expect(contrast(colours.get(text) ?? "#000000", colours.get(ground) ?? "#000000")).toBeGreaterThanOrEqual(4.5);
   });
 });
 

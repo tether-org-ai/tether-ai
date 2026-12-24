@@ -23,28 +23,37 @@ const MARKS: Readonly<Record<string, { light: string; dark?: string; chip?: bool
 };
 
 /**
- * An agent's mark from `docs/design/brand/`, in the version that suits the surface: `onDark` is for the side rail and
- * dark panels, where Codex, Cursor and Copilot use their white marks. It is decoration: the name next to it says which
- * agent it is, so it has no text of its own. An agent without a mark shows nothing.
+ * An agent's mark from `docs/design/brand/`, in the version that suits what it is on: the page, which is light or dark
+ * with the theme, or something that is `dark` (the side rail) or `white` in both themes. On dark, Codex, Cursor and
+ * Copilot use their white marks. It is decoration: the name next to it says which agent it is, so it has no text of its
+ * own. An agent without a mark shows nothing.
  */
 export function AgentMark({
   agent,
   className,
-  onDark = false,
+  on = "page",
 }: {
   agent: string;
   className?: string;
-  onDark?: boolean;
+  on?: "page" | "dark" | "white";
 }) {
   const mark = MARKS[agent];
   if (mark === undefined) return null;
+  const image = cn("size-4 shrink-0", className);
   return (
     <span
       aria-hidden="true"
       data-agent={agent}
       className={cn("inline-flex", mark.chip === true && "rounded-[3px] bg-white")}
     >
-      <img src={(onDark ? mark.dark : undefined) ?? mark.light} alt="" className={cn("size-4 shrink-0", className)} />
+      {on === "page" && mark.dark !== undefined ? (
+        <>
+          <img src={mark.light} alt="" className={cn(image, "dark:hidden")} />
+          <img src={mark.dark} alt="" className={cn(image, "hidden dark:block")} />
+        </>
+      ) : (
+        <img src={(on === "dark" ? mark.dark : undefined) ?? mark.light} alt="" className={image} />
+      )}
     </span>
   );
 }
