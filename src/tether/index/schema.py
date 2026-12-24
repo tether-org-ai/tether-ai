@@ -1,7 +1,7 @@
 """index.db schema (SDD 7.1). It is a cache: a version mismatch deletes the file and rebuilds it, so there are
 no migrations."""
 
-SCHEMA_VERSION = 9  # 9: no live flag; 8: skills of plugins; 7: their MCP servers; 6: a profile has a title, no label
+SCHEMA_VERSION = 10  # 10: the preview is the latest message; 9: no live flag; 8: skills of plugins
 
 PRAGMAS = (
     "PRAGMA busy_timeout = 30000",  # the scan, the watcher and requests share the file; wait for each other. First,
@@ -21,7 +21,7 @@ TABLES = (
       key TEXT PRIMARY KEY, agent TEXT NOT NULL, profile_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE,
       native_id TEXT NOT NULL, title TEXT, cwd TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
       message_count INTEGER NOT NULL, size_bytes INTEGER NOT NULL, est_tokens INTEGER,
-      preview TEXT,               -- the first user message, on one line, at most 160 characters
+      preview TEXT,               -- the latest message, on one line, at most 160 characters
       models TEXT NOT NULL,       -- JSON array
       surfaces TEXT NOT NULL,     -- JSON array, in order of first use
       account_uuid TEXT, archived INTEGER NOT NULL DEFAULT 0,

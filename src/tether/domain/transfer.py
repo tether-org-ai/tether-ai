@@ -9,6 +9,7 @@ person does not)."""
 
 import json
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
@@ -25,7 +26,6 @@ from tether.domain.uir_rules import active_path
 RESULT_LIMIT = 8000
 """A tool output longer than this is cut in its middle when it is carried as text, and the report says so."""
 
-_PASTED = re.compile(r"<pasted_content(?:\s[^>]*)?>(.*?)</pasted_content(?:\s[^>]*)?>", re.DOTALL)
 _ADDED = (
     "system-reminder",
     "task-notification",
@@ -36,10 +36,20 @@ _ADDED = (
     "ide_opened_file",
     "ide_selection",
 )
-_ADDED_BLOCK = re.compile(rf"<({'|'.join(_ADDED)})(?:\s[^>]*)?>.*?</\1(?:\s[^>]*)?>", re.DOTALL)
-_COMMAND_MESSAGE = re.compile(r"<command-message>.*?</command-message>\s*", re.DOTALL)
-_COMMAND_NAME = re.compile(r"<command-name>(.*?)</command-name>", re.DOTALL)
-_COMMAND_ARGS = re.compile(r"\s*<command-args>(.*?)</command-args>", re.DOTALL)
+
+
+def _tags(*names: str) -> re.Pattern[str]:
+    """The opening and closing tags of these names. Attributes have a limit, so that a tag that never ends is cheap."""
+    return re.compile(rf"<(/?)({'|'.join(names)})(?:\s[^>]{{0,1000}})?>")
+
+
+_PASTED = _tags("pasted_content")
+_ADDED_BLOCK = _tags(*_ADDED)
+_COMMAND_MESSAGE = _tags("command-message")
+_COMMAND_NAME = _tags("command-name")
+_COMMAND_ARGS = _tags("command-args")
+_NESTED = 10
+"""How many times text is looked over for blocks that only show once another block is gone."""
 
 _CMD = re.compile(r'\bcmd\s*:\s*("(?:[^"\\]|\\.)*")')
 _WORKDIR = re.compile(r'\bworkdir\s*:\s*("(?:[^"\\]|\\.)*")')
@@ -142,22 +152,58 @@ def exec_command(call: ToolCallBlock) -> dict[str, Any] | None:
     return {"command": command, "description": "Run a shell command"}
 
 
+def _replace_blocks(
+    text: str,
+    pattern: re.Pattern[str],
+    replace: Callable[[str], str],
+    *,
+    trim: Literal["before", "after"] | None = None,
+) -> tuple[str, int]:
+    """`text` with each `<name>body</name>` as `replace(body)`, and how many there were. `trim` drops the white space on
+    that side of it. A block ends at the first closing tag of its name; a tag without one stays.
+
+    It is one pass over the tags: a lazy pattern would look through the rest of the text again from every tag that is
+    never closed, and this runs on every message that is indexed."""
+    tags = list(pattern.finditer(text))
+    closing: dict[str, list[re.Match[str]]] = {}
+    for tag in reversed(tags):  # so that the next one is always the last in its list
+        if tag.group(1):
+            closing.setdefault(tag.group(2), []).append(tag)
+    out: list[str] = []
+    done = count = 0
+    for tag in tags:
+        if tag.group(1) or tag.start() < done:
+            continue
+        ends = closing.get(tag.group(2), [])
+        while ends and ends[-1].start() < tag.end():
+            ends.pop()
+        if not ends:
+            continue
+        before = text[done : tag.start()]
+        out += [before.rstrip() if trim == "before" else before, replace(text[tag.end() : ends[-1].start()])]
+        done = ends[-1].end()
+        while trim == "after" and done < len(text) and text[done].isspace():
+            done += 1
+        count += 1
+    return "".join([*out, text[done:]]), count
+
+
 def user_words(text: str) -> tuple[str, int]:
     """What the person typed in a user message, and how many blocks the agent added around it were taken out.
 
     Claude Code puts its own notes in the user's turn: reminders, task notices, the output of a local command, what the
     editor had open. They are for the model and the person never typed them, so the other agent must not show them as
     the person's words. What was pasted stays (its wrapper goes), and a slash command is the command that was typed."""
-    text = _PASTED.sub(lambda found: found.group(1), text)
+    text, _ = _replace_blocks(text, _PASTED, lambda body: body)
     removed = 0
-    while True:
-        text, count = _ADDED_BLOCK.subn("", text)
+    for _ in range(_NESTED):
+        text, count = _replace_blocks(text, _ADDED_BLOCK, lambda _body: "")
         if not count:
             break
         removed += count
-    text = _COMMAND_MESSAGE.sub("", text)
-    text = _COMMAND_NAME.sub(lambda found: found.group(1).strip(), text)
-    text = _COMMAND_ARGS.sub(lambda found: f" {found.group(1).strip()}", text)
+    text, _ = _replace_blocks(text, _COMMAND_MESSAGE, lambda _body: "", trim="after")
+    text, _ = _replace_blocks(text, _COMMAND_NAME, lambda body: body.strip())
+    text, _ = _replace_blocks(text, _COMMAND_ARGS, lambda body: f" {body.strip()}", trim="before")
     return re.sub(r"\n{3,}", "\n\n", text).strip(), removed
 
 

@@ -331,7 +331,7 @@ def test_a_busy_session_that_is_slow_to_read_is_listed_at_once_and_its_text_read
     row = slow.row()
     assert row["message_count"] == before["message_count"] + 2, "the list is up to date"
     assert row["updated_at"].startswith("2026-12-20")
-    assert (row["preview"], row["est_tokens"] is not None) == (before["preview"], True)
+    assert (row["preview"], row["est_tokens"] is not None) == ("one", True), "the latest message that was read"
     assert not slow.found("two")
     assert slow.found("one"), "what was read before can still be searched"
     assert not row["fingerprint"].startswith(UNREAD), "it is not a session that could not be read"
@@ -343,6 +343,7 @@ def test_a_busy_session_that_is_slow_to_read_is_listed_at_once_and_its_text_read
     report = scanner.rescan(scanner.due())
     assert (report.changed, spy.reads) == (1, [slow.file.stem] * 2)
     assert slow.found("two")
+    assert slow.row()["preview"] == "two"
     assert scanner.due() == set()
 
 

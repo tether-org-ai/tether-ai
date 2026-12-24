@@ -35,7 +35,7 @@ class SessionSummary(BaseModel):
     account_name: str | None
     title: str | None
     preview: str | None
-    """The first thing the person said, on one line and at most 160 characters."""
+    """The latest message, from the person or the agent, on one line and at most 160 characters."""
     cwd: str | None
     created_at: datetime
     updated_at: datetime
