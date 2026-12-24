@@ -1,3 +1,4 @@
+import time
 from datetime import UTC, datetime
 from typing import Any
 
@@ -181,3 +182,33 @@ def test_a_session_where_nobody_said_anything_has_no_preview() -> None:
     assert extract(conversation(message("assistant", call, mid="a"))).preview is None
     assert extract(conversation(message("user", TextBlock(text="   "), mid="u"))).preview is None
     assert extract(session()).preview is None
+
+
+@pytest.mark.parametrize(
+    ("role", "unit"),
+    [
+        ("assistant", "["),
+        ("assistant", "![a]("),
+        ("assistant", "\n"),
+        ("assistant", "```"),
+        ("user", " "),
+        ("user", "<system-reminder>"),
+        ("user", "<system-reminder "),
+        ("user", "<pasted_content>"),
+        ("user", "<command-message>"),
+        ("user", "<command-name>"),
+        ("user", "<command-args>"),
+    ],
+)
+def test_a_long_odd_message_does_not_slow_the_index_down(role: str, unit: str) -> None:
+    """Patterns that look again from every character took minutes on this; a pass over the text takes milliseconds."""
+    text = unit * (400_000 // len(unit)) + "end"
+    started = time.perf_counter()
+    extract(conversation(message(role, TextBlock(text=text), mid="m")))
+    assert time.perf_counter() - started < 2
+
+
+def test_words_after_a_very_long_reminder_are_still_the_preview() -> None:
+    reminder = f"<system-reminder>{'note ' * 20_000}</system-reminder>"
+    said = extract(conversation(message("user", TextBlock(text=f"{reminder}\nmerge it"), mid="u")))
+    assert said.preview == "merge it"

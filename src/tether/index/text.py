@@ -26,8 +26,10 @@ INDEXED_ROLES = frozenset({"user", "assistant", "tool"})
 PREVIEW_CHARS = 160
 MARKER = re.compile(r"\[Request interrupted by user[^\]]*\]|No response requested\.")
 """What Claude Code writes in place of a message when there was none."""
-_LINK = re.compile(r"!?\[([^\]]*)\]\([^)\s]*\)")
-_MARKUP = re.compile(r"^\s*(?:#{1,6}|[-*>])\s+|^\s*```.*$|\*\*|`", re.MULTILINE)
+_READ_CHARS = 4000
+"""How much of a message is looked at for its preview: enough for `PREVIEW_CHARS` once the Markdown signs are gone."""
+_LINK = re.compile(r"!?\[([^\[\]\n]{0,300})\]\([^()\s]{0,2000}\)")
+_MARKUP = re.compile(r"^[^\S\n]*(?:#{1,6}|[-*>])[^\S\n]+|^[^\S\n]*```.*$|\*\*|`", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -80,8 +82,8 @@ def _said(message: UIRMessage) -> str:
     if message.role == "user":
         text, _ = user_words(text)
     else:
-        text = _MARKUP.sub("", _LINK.sub(r"\1", text))
-    line = " ".join(text.split())
+        text = _MARKUP.sub("", _LINK.sub(r"\1", text.lstrip()[:_READ_CHARS]))
+    line = " ".join(text.lstrip()[:_READ_CHARS].split())
     return "" if MARKER.fullmatch(line) else line
 
 
