@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from tether.adapters.claude.adapter import Adapter
-from tether.adapters.claude.sessions import live_session_ids, prompt_text, recently_written
+from tether.adapters.claude.sessions import prompt_text, recently_written
 from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import Profile
 from tether.domain.session import SessionMeta
@@ -172,7 +172,7 @@ def test_prompt_text_ignores_tool_results_and_meta_messages() -> None:
     assert prompt_text({"isMeta": True, "message": {"content": "hi"}}) is None
 
 
-def test_a_session_with_a_running_process_is_live(isolated_home: Path) -> None:
+def test_a_running_process_makes_the_profile_live(isolated_home: Path) -> None:
     write_transcript(isolated_home, [user("hello")])
     sessions = isolated_home / ".claude" / "sessions"
     sessions.mkdir()
@@ -180,8 +180,6 @@ def test_a_session_with_a_running_process_is_live(isolated_home: Path) -> None:
     (sessions / "99999999.json").write_text(json.dumps({"pid": 99999999, "sessionId": "dead"}))  # no such process
     (sessions / "broken.json").write_text("{")
     (sessions / f"{os.getpid()}.abc.key").write_text("peer-token-never-read")
-    assert live_session_ids(isolated_home / ".claude") == {SID}
-    assert listed(isolated_home)[0].live is True
     adapter = Adapter(home=isolated_home, env={}, platform="linux")
     assert adapter.is_live(adapter.detect()[0]) is True
 
@@ -196,7 +194,6 @@ def test_a_transcript_written_seconds_ago_makes_the_profile_live(isolated_home: 
     adapter = Adapter(home=isolated_home, env={}, platform="linux")
     profile: Profile = adapter.detect()[0]
     assert adapter.is_live(profile) is False
-    assert listed(isolated_home)[0].live is False
 
 
 def test_an_unknown_surface_and_missing_timestamps_still_list(isolated_home: Path) -> None:

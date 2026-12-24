@@ -8,7 +8,7 @@ tiny `deleted_<id>` tombstone. The account whose folder holds a pointer is the a
 
 import json
 from collections.abc import Collection, Iterable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -94,36 +94,54 @@ def archived_ids(folder: Path) -> set[str]:
     return {item for item in archived if isinstance(item, str)} if isinstance(archived, list) else set()
 
 
+_read: dict[Path, tuple[tuple[int, int, int], Pointer | None]] = {}
+"""Pointer file -> its inode, size and time, and what it said. Every scan needs them all, and few change."""
+
+
+def _read_pointer(path: Path, profile_id: str) -> Pointer | None:
+    """What one pointer file says, or None when it is not a pointer. Raises `OSError` when it cannot be read."""
+    stat = path.stat()  # before reading: what is written meanwhile makes the next stamp differ
+    stamp = (stat.st_ino, stat.st_size, stat.st_mtime_ns)
+    known = _read.get(path)
+    if known is not None and known[0] == stamp:
+        return known[1]
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        data = None
+    pointer: Pointer | None = None
+    if isinstance(data, dict):
+        prior = data.get("priorCliSessionIds")
+        pointer = Pointer(
+            path=path,
+            profile_id=profile_id,
+            local_id=path.stem,
+            cli_session_id=_text(data.get("cliSessionId")),
+            prior_ids=tuple(i for i in prior if isinstance(i, str)) if isinstance(prior, list) else (),
+            title=_text(data.get("title")),
+            cwd=_text(data.get("cwd")),
+            created=_millis(data.get("createdAt")),
+            last_activity=_millis(data.get("lastActivityAt")),
+            model=_text(data.get("model")),
+            archived=data.get("isArchived") is True,
+            stamp=FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns),
+        )
+    _read[path] = (stamp, pointer)
+    return pointer
+
+
 def read_pointers(folder: Path, profile_id: str) -> list[Pointer]:
     """The live pointers of one Desktop account folder. Deleted sessions and unreadable files are left out."""
     deleted, archived = tombstones(folder), archived_ids(folder)
     found: list[Pointer] = []
     for path in sorted(folder.glob(f"{LOCAL_PREFIX}*.json")):
-        local_id = path.stem
-        if local_id in deleted:
+        if path.stem in deleted:
             continue
         try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-            stat = path.stat()
-        except (OSError, ValueError):
+            pointer = _read_pointer(path, profile_id)
+        except OSError:
             continue
-        if not isinstance(data, dict):
-            continue
-        prior = data.get("priorCliSessionIds")
-        found.append(
-            Pointer(
-                path=path,
-                profile_id=profile_id,
-                local_id=local_id,
-                cli_session_id=_text(data.get("cliSessionId")),
-                prior_ids=tuple(i for i in prior if isinstance(i, str)) if isinstance(prior, list) else (),
-                title=_text(data.get("title")),
-                cwd=_text(data.get("cwd")),
-                created=_millis(data.get("createdAt")),
-                last_activity=_millis(data.get("lastActivityAt")),
-                model=_text(data.get("model")),
-                archived=data.get("isArchived") is True or local_id in archived,
-                stamp=FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns),
-            )
-        )
+        if pointer is not None:
+            is_archived = pointer.archived or pointer.local_id in archived
+            found.append(replace(pointer, profile_id=profile_id, archived=is_archived))
     return found

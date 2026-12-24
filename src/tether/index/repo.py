@@ -125,15 +125,15 @@ class Repo:
         self.conn.execute(
             """INSERT INTO sessions (key, agent, profile_id, native_id, title, cwd, created_at, updated_at,
                  message_count, size_bytes, est_tokens, preview, models, surfaces, account_uuid, archived, listed_in,
-                 sources, fingerprint, live, indexed_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 sources, fingerprint, indexed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(key) DO UPDATE SET title=excluded.title, cwd=excluded.cwd, created_at=excluded.created_at,
                  updated_at=excluded.updated_at, message_count=excluded.message_count,
                  size_bytes=excluded.size_bytes, est_tokens=excluded.est_tokens, preview=excluded.preview,
                  models=excluded.models,
                  surfaces=excluded.surfaces, account_uuid=excluded.account_uuid, archived=excluded.archived,
                  listed_in=excluded.listed_in, sources=excluded.sources, fingerprint=excluded.fingerprint,
-                 live=excluded.live, indexed_at=excluded.indexed_at""",
+                 indexed_at=excluded.indexed_at""",
             (
                 meta.key,
                 meta.ref.agent,
@@ -154,18 +154,22 @@ class Repo:
                 json.dumps(meta.listed_in),
                 json.dumps([s.model_dump(mode="json") for s in meta.sources]),
                 meta.fingerprint,
-                int(meta.live),
                 iso(now or datetime.now(UTC)),
             ),
         )
+
+    def update_listing(self, meta: SessionMeta, *, now: datetime | None = None) -> None:
+        """What the list shows of a session that is known, keeping what comes from reading its text."""
+        row = self.conn.execute("SELECT est_tokens, preview FROM sessions WHERE key = ?", (meta.key,)).fetchone()
+        self.upsert_session(meta, est_tokens=row["est_tokens"], preview=row["preview"], now=now)
 
     def session_fingerprints(self, profile_id: str) -> dict[str, str]:
         rows = self.conn.execute("SELECT key, fingerprint FROM sessions WHERE profile_id = ?", (profile_id,))
         return {row["key"]: row["fingerprint"] for row in rows}
 
-    def live_keys(self, profile_id: str) -> set[str]:
-        rows = self.conn.execute("SELECT key FROM sessions WHERE profile_id = ? AND live = 1", (profile_id,))
-        return {row["key"] for row in rows}
+    def stored_fingerprint(self, key: str) -> str | None:
+        row = self.conn.execute("SELECT fingerprint FROM sessions WHERE key = ?", (key,)).fetchone()
+        return row["fingerprint"] if row else None
 
     def delete_sessions(self, keys: Iterable[str]) -> None:
         for key in keys:
@@ -175,10 +179,6 @@ class Repo:
     def get_session(self, key: str) -> SessionMeta | None:
         row = self.conn.execute("SELECT * FROM sessions WHERE key = ?", (key,)).fetchone()
         return self._meta(row) if row else None
-
-    def set_live(self, keys: Iterable[str], live: bool) -> None:
-        for key in keys:
-            self.conn.execute("UPDATE sessions SET live = ? WHERE key = ?", (int(live), key))
 
     def archived_keys(self, profile_id: str) -> set[str]:
         rows = self.conn.execute("SELECT key FROM sessions WHERE profile_id = ? AND archived = 1", (profile_id,))
@@ -204,7 +204,6 @@ class Repo:
             listed_in=json.loads(row["listed_in"]),
             sources=[SessionSource.model_validate(s) for s in json.loads(row["sources"])],
             fingerprint=row["fingerprint"],
-            live=bool(row["live"]),
         )
 
     # --- message text ----------------------------------------------------------------------------

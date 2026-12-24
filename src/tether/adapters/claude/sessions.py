@@ -1,7 +1,7 @@
 """List Claude Code sessions from transcripts (SDD 5.4, SRS FR-SES-01 and FR-SES-18).
 
-One streaming pass per file tolerates a half-written last line and reads only what a listing needs. The index
-caches the result by fingerprint, so a transcript is scanned again only when its file changes.
+One streaming pass per file tolerates a half-written last line and reads only what a listing needs. The result is
+remembered, so a transcript that did not change is not read again, and one that grew is read from where it ended.
 """
 
 import json
@@ -13,8 +13,9 @@ from pathlib import Path
 from typing import Any
 
 from tether.adapters.claude.desktop import Pointer
-from tether.adapters.sdk.jsonl import read_jsonl
-from tether.adapters.sdk.live import pid_alive, read_pid
+from tether.adapters.sdk.file_scans import FileScans
+from tether.adapters.sdk.jsonl import JsonlRecord
+from tether.adapters.sdk.live import read_pid
 from tether.adapters.sdk.text import RECENT_SECONDS, any_written_recently, clean_title, parse_time
 from tether.domain.identity import SessionRef, Surface
 from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
@@ -38,6 +39,8 @@ class TranscriptScan:
     conversation_records: int = 0
     owner: str | None = None
     """The account Claude Code wrote into the file as the one running the session (`session-owner`, first record)."""
+    last_assistant: object = None
+    """The message.id of the assistant record just before, to merge split replies."""
 
 
 def prompt_text(record: dict[str, Any]) -> str | None:
@@ -53,53 +56,55 @@ def prompt_text(record: dict[str, Any]) -> str | None:
     return None
 
 
+def _add_record(scan: TranscriptScan, record: JsonlRecord) -> None:
+    data = record.data
+    if data is None:
+        return
+    kind = data.get("type")
+    if kind == "custom-title" and isinstance(data.get("customTitle"), str):
+        scan.custom_title = data["customTitle"]
+    elif kind == "ai-title" and isinstance(data.get("aiTitle"), str):
+        scan.ai_title = data["aiTitle"]
+    elif kind == "relocated" and isinstance(data.get("relocatedCwd"), str):
+        scan.relocated_cwd = data["relocatedCwd"]
+    elif kind == "session-owner" and scan.owner is None and isinstance(data.get("accountUuid"), str):
+        scan.owner = data["accountUuid"]
+    if kind not in {"user", "assistant", "attachment", "system"}:
+        return
+    scan.conversation_records += 1
+    when = parse_time(data.get("timestamp"))
+    if when:
+        scan.created = min(scan.created, when) if scan.created else when
+        scan.updated = max(scan.updated, when) if scan.updated else when
+    if scan.cwd is None and isinstance(data.get("cwd"), str):
+        scan.cwd = data["cwd"]
+    surface = SURFACES.get(data["entrypoint"], data["entrypoint"]) if isinstance(data.get("entrypoint"), str) else None
+    if surface and surface not in scan.surfaces:
+        scan.surfaces.append(surface)
+    if kind == "user":
+        scan.last_assistant = None
+        text = prompt_text(data)
+        if text is not None:
+            scan.messages += 1
+            if scan.first_prompt is None and text.strip():
+                scan.first_prompt = text
+    elif kind == "assistant":
+        message = data.get("message") or {}
+        message_id = message.get("id")
+        if message_id is None or message_id != scan.last_assistant:
+            scan.messages += 1
+        scan.last_assistant = message_id
+        model = message.get("model")
+        if isinstance(model, str) and model and not PSEUDO_MODEL.match(model) and model not in scan.models:
+            scan.models.append(model)
+
+
+_scans = FileScans(TranscriptScan, _add_record)
+
+
 def scan_transcript(path: Path) -> TranscriptScan:
-    scan = TranscriptScan()
-    last_assistant: object = None  # the message.id of the assistant record just before, to merge split replies
-    for record in read_jsonl(path):
-        data = record.data
-        if data is None:
-            continue
-        kind = data.get("type")
-        if kind == "custom-title" and isinstance(data.get("customTitle"), str):
-            scan.custom_title = data["customTitle"]
-        elif kind == "ai-title" and isinstance(data.get("aiTitle"), str):
-            scan.ai_title = data["aiTitle"]
-        elif kind == "relocated" and isinstance(data.get("relocatedCwd"), str):
-            scan.relocated_cwd = data["relocatedCwd"]
-        elif kind == "session-owner" and scan.owner is None and isinstance(data.get("accountUuid"), str):
-            scan.owner = data["accountUuid"]
-        if kind not in {"user", "assistant", "attachment", "system"}:
-            continue
-        scan.conversation_records += 1
-        when = parse_time(data.get("timestamp"))
-        if when:
-            scan.created = min(scan.created, when) if scan.created else when
-            scan.updated = max(scan.updated, when) if scan.updated else when
-        if scan.cwd is None and isinstance(data.get("cwd"), str):
-            scan.cwd = data["cwd"]
-        surface = (
-            SURFACES.get(data["entrypoint"], data["entrypoint"]) if isinstance(data.get("entrypoint"), str) else None
-        )
-        if surface and surface not in scan.surfaces:
-            scan.surfaces.append(surface)
-        if kind == "user":
-            last_assistant = None
-            text = prompt_text(data)
-            if text is not None:
-                scan.messages += 1
-                if scan.first_prompt is None and text.strip():
-                    scan.first_prompt = text
-        elif kind == "assistant":
-            message = data.get("message") or {}
-            message_id = message.get("id")
-            if message_id is None or message_id != last_assistant:
-                scan.messages += 1
-            last_assistant = message_id
-            model = message.get("model")
-            if isinstance(model, str) and model and not PSEUDO_MODEL.match(model) and model not in scan.models:
-                scan.models.append(model)
-    return scan
+    """What a listing needs from one transcript. Shared between callers: do not change it."""
+    return _scans.scan(path)
 
 
 def transcripts(root: Path) -> Iterator[Path]:
@@ -116,7 +121,6 @@ def meta_for(
     profile_id: str,
     agent: str,
     *,
-    live: bool = False,
     pointers: Sequence[Pointer] = (),
     earlier: Sequence[Path] = (),
     account_uuid: str | None = None,
@@ -160,28 +164,7 @@ def meta_for(
             *(SessionSource(role="earlier", path=p) for p in earlier),
         ],
         fingerprint=fingerprint(stamps),
-        live=live,
     )
-
-
-def live_session_ids(root: Path) -> set[str]:
-    """Sessions with a running Claude Code process: sessions/<pid>.json with a live pid (.key files are never read)."""
-    found: set[str] = set()
-    folder = root / "sessions"
-    if not folder.is_dir():
-        return found
-    for path in folder.glob("*.json"):
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        pid, session = (
-            data.get("pid") if isinstance(data, dict) else None,
-            data.get("sessionId") if isinstance(data, dict) else None,
-        )
-        if isinstance(pid, int) and isinstance(session, str) and pid_alive(pid):
-            found.add(session)
-    return found
 
 
 def recently_written(
