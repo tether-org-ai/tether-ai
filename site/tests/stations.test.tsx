@@ -40,7 +40,7 @@ describe("stations", () => {
     const privacy = screen.getByRole("region", { name: "Nothing leaves your machine" });
     expect(within(privacy).getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual([
       "No cloud, no tracking",
-      "Credentials stay closed",
+      "Secrets stay hidden",
       "A snapshot before every change",
     ]);
     expect(screen.getByRole("heading", { level: 2, name: "It lands where you need it" })).toBeTruthy();

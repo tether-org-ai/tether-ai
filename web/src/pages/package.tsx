@@ -186,7 +186,7 @@ export function PackagePage({ id }: { id: string }) {
                         </span>
                       </label>
                       {clone.command != null && (
-                        <div className="flex items-center gap-2 rounded-button bg-ink py-2 pr-2 pl-3 text-rail-bright">
+                        <div className="flex items-center gap-2 rounded-button bg-night py-2 pr-2 pl-3 text-rail-bright">
                           <code className="min-w-0 flex-1 truncate font-mono text-code select-all">
                             {clone.command}
                           </code>

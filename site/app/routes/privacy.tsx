@@ -1,4 +1,4 @@
-import { Code, Path, Section } from "../components/docs/blocks";
+import { Code, Section } from "../components/docs/blocks";
 import { useLocale } from "../i18n";
 import { localeOfPath } from "../i18n/locale";
 import { pageMeta } from "../meta";
@@ -16,19 +16,12 @@ function PrivacyEn() {
         <h1>Privacy</h1>
         <p>
           Tether.ai reads private conversations and settings, so it is built to keep them on your machine. This page says
-          what it reads, what it never opens and what it never sends.
+          what it reads, what it sends and who can open it.
         </p>
         <Section id="reads" title="What it reads">
           <p>
             The session files, skills folders and MCP settings that your coding agents already keep on your computer,
-            and, to label accounts, the plain account details some agents record.
-          </p>
-        </Section>
-        <Section id="never" title="What it never opens">
-          <p>
-            Login files and tokens, such as <Path>auth.json</Path> and <Path>.credentials.json</Path>, your system
-            keyring, and the cookies and browser storage of desktop apps. They are refused by name, also through a link.
-            Snapshots, logs and exports never include them.
+            and, to label accounts, the name and email your agents keep for them.
           </p>
         </Section>
         <Section id="sends" title="What it sends">
@@ -64,20 +57,13 @@ function PrivacyAr() {
       <article className="doc mx-auto">
         <h1>الخصوصية</h1>
         <p>
-          يقرأ Tether.ai محادثات وإعدادات خاصة، ولذلك صُمّم ليبقيها على جهازك. تذكر هذه الصفحة ما يقرؤه، وما لا يفتحه أبدًا،
-          وما لا يرسله أبدًا.
+          يقرأ Tether.ai محادثات وإعدادات خاصة، ولذلك صُمّم ليبقيها على جهازك. تذكر هذه الصفحة ما يقرؤه،
+          وما يرسله، ومن يستطيع فتحه.
         </p>
         <Section id="reads" title="ما الذي يقرؤه">
           <p>
             ملفات المحادثات ومجلدات المهارات وإعدادات MCP التي يحتفظ بها وكلاء البرمجة أصلًا على حاسوبك، وكذلك، لتسمية
-            الحسابات، تفاصيل الحساب البسيطة التي تسجّلها بعض الوكلاء.
-          </p>
-        </Section>
-        <Section id="never" title="ما الذي لا يفتحه أبدًا">
-          <p>
-            ملفات تسجيل الدخول والرموز، مثل <Path>auth.json</Path> و<Path>.credentials.json</Path>، وحافظة مفاتيح النظام،
-            وملفات تعريف الارتباط وتخزين المتصفح في تطبيقات سطح المكتب. وهي ممنوعة بالاسم، وكذلك عبر الروابط. ولا تتضمنها
-            اللقطات ولا السجلات ولا الملفات المُصدَّرة.
+            الحسابات، الاسم والبريد اللذان يحتفظ بهما وكلاؤك لها.
           </p>
         </Section>
         <Section id="sends" title="ما الذي يرسله">

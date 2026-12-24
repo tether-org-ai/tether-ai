@@ -5,7 +5,7 @@ export type PageText = { title: string; description: string };
 
 const agentText = (name: string): PageText => ({
   title: name,
-  description: `أين يحتفظ ${name} ببياناته، وما يقرؤه Tether.ai ويمكنه تغييره، وما لا يفتحه أبدًا، وكيف تستأنف المحادثة.`,
+  description: `أين يحتفظ ${name} ببياناته، وما يقرؤه Tether.ai ويمكنه تغييره، وكيف تستأنف المحادثة.`,
 });
 
 export const DOCS_AR: Record<string, PageText> = {

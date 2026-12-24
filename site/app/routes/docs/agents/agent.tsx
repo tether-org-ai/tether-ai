@@ -59,9 +59,6 @@ export default function AgentPage() {
           Every change follows <Link to={href("safe-changes")}>the same safe steps</Link>.
         </p>
       </Section>
-      <Section id="never" title="Never opened">
-        <List items={agent.neverOpens} />
-      </Section>
       <Section id="resume" title="Resume a session">
         {agent.resume ? <CodeBlock code={agent.resume} lang="shell" /> : <p>There is no command: reopen the session in the app.</p>}
       </Section>

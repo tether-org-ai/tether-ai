@@ -349,7 +349,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
           {s.resume_command !== null && (
             <Panel className="flex flex-col gap-[10px] p-4">
               <h2 className="text-[15px] font-semibold">Resume in {agent}</h2>
-              <div className="flex items-center gap-2 rounded-button bg-ink py-2 pr-2 pl-3 text-rail-bright">
+              <div className="flex items-center gap-2 rounded-button bg-night py-2 pr-2 pl-3 text-rail-bright">
                 <code className="min-w-0 flex-1 truncate font-mono text-code select-all">{s.resume_command}</code>
                 <CopyButton compact text={s.resume_command} label="Copy the resume command" />
               </div>

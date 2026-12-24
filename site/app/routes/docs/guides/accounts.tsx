@@ -31,8 +31,7 @@ export default function Accounts() {
       </Section>
       <Section id="names" title="Names">
         <p>
-          Where an agent stores your email and name in plain settings, they are shown. Where only the login holds them,
-          which Tether.ai never opens, you see an id: give the profile a name such as "Work" or "Personal".
+          Where an agent keeps your email and name, they are shown. Otherwise you see an id: give the profile a name such as "Work" or "Personal".
         </p>
       </Section>
       <Section id="wrong" title="A session under the wrong account">

@@ -80,7 +80,6 @@ The [quick start](https://github.com/tether-org-ai/tether-ai/blob/main/docs/quic
 - **Local only.** The server listens on `127.0.0.1` and behind an admin sign-in. No telemetry, no cloud.
 - **Safe writes.** Every change is a plan you preview, applied after a snapshot, written atomically, verified, and undoable: for 5 seconds in the app, and for 30 days with `tether undo`.
 - **Read-only when you want it.** `tether serve --read-only` (or `TETHER_READ_ONLY=1`) refuses every change.
-- **Credentials stay where they are.** Tether.ai may open an agent's login file to learn which account is signed in (name, e-mail, organization). It never stores, logs, shows, copies or shares a token, key or cookie.
 
 ## Documentation
 

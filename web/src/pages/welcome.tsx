@@ -70,7 +70,7 @@ function ProfileList({ accounts }: { accounts: Account[] }) {
       <button
         type="button"
         onClick={() => void navigate({ to: "/" })}
-        className="mt-1.5 flex h-[46px] items-center justify-center rounded-[9px] bg-ink text-[15px] font-semibold text-white"
+        className="mt-1.5 flex h-[46px] items-center justify-center rounded-[9px] bg-ink text-[15px] font-semibold text-on-ink"
       >
         Open my sessions
       </button>
@@ -93,7 +93,7 @@ export function WelcomePage() {
   const scanning = status.data?.index.scan?.running === true;
 
   return (
-    <main className="min-h-full bg-ink px-8 py-14 text-[14px] leading-[normal] text-rail-bright">
+    <main className="min-h-full bg-night px-8 py-14 text-[14px] leading-[normal] text-rail-bright">
       <div className="mx-auto flex max-w-[1160px] flex-wrap items-start gap-12">
         <div className="flex min-w-0 flex-[1_1_420px] flex-col gap-7">
           <div className="flex items-center gap-[10px]">
@@ -103,7 +103,7 @@ export function WelcomePage() {
 
           {status.isPending && <Spinner label="Looking for your agents" />}
           {status.isError && (
-            <p role="alert" className="text-caution-line">
+            <p role="alert" className="text-night-caution">
               {describeError(status.error)}
             </p>
           )}
@@ -128,7 +128,7 @@ export function WelcomePage() {
                     return (
                       <li key={adapter.id} className="flex items-center gap-4 px-5 py-[14px]">
                         <span className="grid size-[38px] flex-none place-items-center rounded-[9px] bg-white">
-                          <AgentMark agent={adapter.id} className="size-6" />
+                          <AgentMark agent={adapter.id} on="white" className="size-6" />
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold text-white">{adapter.name}</div>
@@ -159,7 +159,7 @@ export function WelcomePage() {
                 <div
                   key={`${warning.code}:${warning.agent ?? ""}:${warning.message}`}
                   role="status"
-                  className="flex max-w-[560px] gap-3 rounded-panel border border-first-run-edge px-4 py-[14px] leading-[21px] text-caution-line"
+                  className="flex max-w-[560px] gap-3 rounded-panel border border-first-run-edge px-4 py-[14px] leading-[21px] text-night-caution"
                 >
                   <AlertTriangle aria-hidden="true" className="mt-0.5 size-[18px] flex-none" />
                   <span>{warning.message}</span>
@@ -171,7 +171,7 @@ export function WelcomePage() {
 
         {accounts.isPending && <Spinner label="Reading the profiles" />}
         {accounts.isError && (
-          <p role="alert" className="text-caution-line">
+          <p role="alert" className="text-night-caution">
             {describeError(accounts.error)}
           </p>
         )}

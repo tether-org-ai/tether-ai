@@ -43,7 +43,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           <div
             key={item.id}
             className={cn(
-              "flex items-center gap-3 rounded-button px-4 py-3 text-body text-white",
+              "flex items-center gap-3 rounded-button px-4 py-3 text-body text-on-ink",
               item.tone === "error" ? "bg-danger" : "bg-ink",
             )}
           >
@@ -54,7 +54,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <span>{item.text}</span>
                 <button
                   type="button"
-                  className="rounded-button border border-white/40 px-2.5 py-1 font-medium hover:bg-white/10"
+                  className="rounded-button border border-current/40 px-2.5 py-1 font-medium hover:bg-current/10"
                   onClick={() => {
                     item.action?.onClick();
                     dismiss(item.id);

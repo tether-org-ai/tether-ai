@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -100,13 +100,6 @@ describe("the command palette", () => {
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Go to" })).not.toBeInTheDocument();
     });
-  });
-
-  it("opens from the top bar button too, for a pointer or a touch screen", async () => {
-    server();
-    renderApp("/");
-    await userEvent.click(await screen.findByRole("button", { name: /Go to a screen or a session/ }));
-    expect(await palette()).toBeInTheDocument();
   });
 
   it("moves with the arrow keys, wrapping round, and goes to the screen on Enter", async () => {
@@ -215,34 +208,41 @@ describe("the command palette", () => {
   });
 });
 
-describe("the top bar search", () => {
-  it("searches every session for what was typed", async () => {
+describe("the search bar of the top bar", () => {
+  const bar = () => screen.findByRole("button", { name: /Search every message, title and project/ });
+
+  it("opens the same popup as Ctrl K when it is clicked, ready to type in", async () => {
     server();
     const { router } = renderApp("/");
-    await userEvent.type(
-      await screen.findByRole("searchbox", { name: "Search all sessions" }),
-      "  retry budget {Enter}",
-    );
+    await userEvent.click(await bar());
+    expect(await palette()).toBeInTheDocument();
+    expect(await box()).toHaveFocus();
+    await userEvent.keyboard("retry budget");
+    await userEvent.click(await screen.findByRole("option", { name: "Search all sessions for “retry budget”" }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/search");
     });
     expect(router.state.location.search).toMatchObject({ q: "retry budget" });
   });
 
-  it("does nothing for an empty box", async () => {
-    server();
-    const { router } = renderApp("/");
-    await userEvent.type(await screen.findByRole("searchbox", { name: "Search all sessions" }), "   {Enter}");
-    expect(router.state.location.pathname).toBe("/");
-  });
-
-  it("is a labelled search landmark", async () => {
+  it("opens it from the keyboard too, and has focus again when the popup is closed", async () => {
     server();
     renderApp("/");
-    await screen.findByRole("heading", { name: "Sessions" });
-    expect(screen.getAllByRole("search").length).toBeGreaterThan(0);
-    await act(async () => {
-      await Promise.resolve();
+    (await bar()).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(await palette()).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Go to" })).not.toBeInTheDocument();
     });
+    expect(await bar()).toHaveFocus();
+  });
+
+  it("is one button in a labelled search landmark, with no second box to type in", async () => {
+    server();
+    renderApp("/");
+    const landmark = await screen.findByRole("search", { name: "Quick search" });
+    expect(within(landmark).getAllByRole("button")).toHaveLength(1);
+    expect(within(landmark).queryByRole("searchbox")).not.toBeInTheDocument();
   });
 });
