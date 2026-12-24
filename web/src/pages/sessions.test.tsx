@@ -117,7 +117,7 @@ describe("the sessions screen", () => {
     expect(first.getByRole("link", { name: "Session 1" })).toHaveAttribute("href", "/sessions/k1");
     expect(first.getByText("Claude")).toBeInTheDocument();
     expect(first.getByText("CLI")).toBeInTheDocument();
-    expect(first.getByText("/work/tether")).toHaveAttribute("title", "/work/tether");
+    expect(first.getByText("tether")).toHaveAttribute("title", "/work/tether");
     expect(first.getByText("me@example.com")).toBeInTheDocument();
     expect(first.getByText("88k")).toBeInTheDocument();
     expect(first.getByText("The refresh-token test fails about one run in five.")).toBeInTheDocument();
