@@ -45,6 +45,25 @@ export default function Faq() {
           <Link to={href("agents")}>agents pages</Link>. Add an unusual folder in Settings.
         </p>
       </Section>
+      <Section id="terminal-count" title="Why does Claude Code in the terminal list more sessions?">
+        <p>
+          No session is missing. Claude Code's own list in the terminal shows every session file saved for a folder.
+          Tether.ai shows your active sessions, as Claude Desktop does, so it leaves out two kinds of files:
+        </p>
+        <ul>
+          <li>
+            <strong>Archived sessions.</strong> Archiving a session in Claude Desktop hides it there, but its file stays
+            on disk and the terminal still lists it.
+          </li>
+          <li>
+            <strong>Older parts of a session.</strong> Claude Desktop sometimes continues a session in a new file.
+            Tether.ai shows one session, with its newest part. The terminal lists each file, so the same title can appear
+            more than once.
+          </li>
+        </ul>
+        <p>Search still finds archived sessions. To list them too:</p>
+        <CodeBlock code="tether list --archived --all" lang="shell" />
+      </Section>
       <Section id="account" title="A session shows the wrong account">
         <p>
           See <Link to={href("accounts", "wrong")}>profiles and accounts</Link>.
