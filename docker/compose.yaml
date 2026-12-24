@@ -7,8 +7,8 @@
 #
 # The data folder ~/.tether is made for you. Docker creates a missing mount folder owned by root, so the `init` service
 # below hands it to your user id before Tether.ai starts; there is nothing to create by hand.
-# The container runs as your user id, so the files it writes in ~/.tether are yours. Your home folder is mounted
-# read-only at /host-home, and TETHER_HOME_MAP shows paths as they are on your machine. The port is published on
+# The container runs as your user id, so the files it writes are yours. Your home folder is mounted read-only at
+# /host-home, with the agent folders writable on top, and TETHER_HOME_MAP shows paths as they are on your machine. The port is published on
 # 127.0.0.1 only: put a reverse proxy in front of it to reach it from another machine.
 #
 # Why the whole home folder: Claude Code saves ~/.claude.json by writing a new file and replacing the old one, and a
@@ -19,6 +19,10 @@
 # rather not share the home folder, delete the `${HOME}:/host-home:ro` line: the agent mounts below still work, but
 # a login switch is then seen only after `docker compose restart tether`, and ~/.claude.json needs the single-file
 # mount `- ${HOME}/.claude.json:/host-home/.claude.json:ro` back.
+# What Tether.ai changes: only the agent folders, and only when you apply a change it has shown you. It keeps a copy
+# first, so `docker compose exec tether tether undo` can put it back. A container cannot see the programs running on
+# your machine: close an agent before you change its settings, and restart it to see a changed session. To allow no
+# changes at all, set TETHER_READ_ONLY below, and add `:ro` to the agent mounts if you want Docker to enforce it.
 # Remove the mount of any agent folder you do not have: Docker would create it, owned by root.
 name: tether
 services:
@@ -41,6 +45,8 @@ services:
       - "127.0.0.1:${TETHER_PORT:-8765}:8765"
     environment:
       TETHER_HOME_MAP: "${HOME}=/host-home"
+      # Refuse every change (see above):
+      # TETHER_READ_ONLY: "1"
       # Create the admin without the setup link, from a Docker secret (see `secrets` below):
       # TETHER_ADMIN_USERNAME: admin
       # TETHER_ADMIN_PASSWORD_FILE: /run/secrets/tether_admin_password
@@ -48,18 +54,17 @@ services:
       - ${HOME}/.tether:/data
       # Your home folder, read-only (see above)
       - ${HOME}:/host-home:ro
-      # The agent folders again, each as its own mount on top of the read-only home: change `:ro` to `:rw` on a line to
-      # let Tether.ai change that agent's files (version 0.2 and later).
+      # The agent folders again, each as its own writable mount on top of the read-only home
       # Claude Code
-      - ${HOME}/.claude:/host-home/.claude:ro
+      - ${HOME}/.claude:/host-home/.claude
       # Claude Desktop on Linux
-      - ${HOME}/.config/Claude:/host-home/.config/Claude:ro
+      - ${HOME}/.config/Claude:/host-home/.config/Claude
       # Claude Desktop on macOS, instead of the line above (the container reads it in the Linux layout):
-      # - "${HOME}/Library/Application Support/Claude:/host-home/.config/Claude:ro"
+      # - "${HOME}/Library/Application Support/Claude:/host-home/.config/Claude"
       # Claude Desktop's third-party inference mode, if you use it (it can be read without this line):
-      # - ${HOME}/.config/Claude-3p:/host-home/.config/Claude-3p:rw
+      # - ${HOME}/.config/Claude-3p:/host-home/.config/Claude-3p
       # Codex (the CLI and the ChatGPT desktop app share this folder)
-      - ${HOME}/.codex:/host-home/.codex:ro
+      - ${HOME}/.codex:/host-home/.codex
     # secrets:
     #   - tether_admin_password
     restart: unless-stopped

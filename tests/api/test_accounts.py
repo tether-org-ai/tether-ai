@@ -38,7 +38,7 @@ def test_every_profile_is_listed_with_its_account_and_session_count(api_over_fix
     assert code["email"] == "user4@example.com"
     unlisted = [s for s in listed_sessions(api_over_fixtures.client) if not s["listed_in"] and not s["archived"]]
     assert code["sessions"] == len(unlisted) == 2, "the sessions a Desktop account lists are counted there"
-    assert code["writable"] is False, "writes are off until the person turns them on"
+    assert code["writable"] is True, "changes are on by default"
     assert {"title", "display_name", "org_name", "account_uuid", "org_uuid", "agent_version", "root"} <= set(code)
 
 

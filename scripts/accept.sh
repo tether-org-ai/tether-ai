@@ -6,12 +6,15 @@
 #        scripts/accept.sh compose [IMAGE]    the sample docker/compose.yaml (default image: tether-ai:dev); runs AC-12
 #        ... -- ARGS                          ARGS go to playwright, e.g. `-- ac1` to run one spec
 #
-# It starts two servers: the main one on the fixture home with an admin created unattended, and a fresh one on an empty
-# data folder with no admin (AC-15). It exports, for the suite:
-#   TETHER_E2E_URL, TETHER_E2E_FRESH_URL   the two servers
+# It starts three servers: the main one on the fixture home with an admin created unattended, a fresh one on an empty
+# data folder with no admin (AC-15), and another person's, on a copy of that home (AC-13). It exports, for the suite:
+#   TETHER_E2E_URL, TETHER_E2E_FRESH_URL, TETHER_E2E_B_URL   the three servers
 #   TETHER_E2E_SETUP_URL                   the fresh server's setup link, with the code from its log
 #   TETHER_E2E_USERNAME, TETHER_E2E_PASSWORD   the main server's admin (generated per run, never printed)
 #   TETHER_E2E_HOME, TETHER_E2E_DATA       the fixture home copy and the main server's data folder
+#   TETHER_E2E_B_HOME                      the other person's home
+#   TETHER_E2E_CRASH_CLI                   like TETHER_E2E_CLI, but `tether` dies after the first file it changes (AC-10)
+#   TETHER_E2E_RECOVER                     starts a server on the main data folder for a moment, as after a crash
 #   TETHER_E2E_CLI, TETHER_E2E_FRESH_CLI   a command prefix that runs `tether` against each server's data folder
 #   TETHER_E2E_MODE                        wheel, image or compose
 #   TETHER_E2E_SECRET                      the secret written into the fixture copy's MCP server
@@ -72,7 +75,9 @@ chmod 0644 "$work/admin_password"
 home="$work/home"
 data="$work/data"
 fresh="$work/fresh"
-mkdir -p "$home" "$data" "$fresh"
+home_b="$work/home-b"
+data_b="$work/data-b"
+mkdir -p "$home" "$data" "$fresh" "$home_b" "$data_b"
 cp -a "$fixture/." "$home/"
 cp -a "$codex_fixture/." "$home/"
 # The fixture has no MCP server: add the ones AC-4 looks for (web/accept/fixture-overlay.json) to the copy.
@@ -98,6 +103,8 @@ update(`${home}/.claude.json`, overlay.claudeJson);
 update(`${home}/.config/Claude/claude_desktop_config.json`, overlay.desktopConfig);
 JS
 chmod -R u+rwX,go+rX "$home"
+# A second person's machine (AC-13), with the same agents.
+cp -a "$home/." "$home_b/"
 
 # wait_health URL: until /api/health answers.
 wait_health() {
@@ -129,39 +136,45 @@ case "$mode" in
     wheel="$(cd "$(dirname "$artefact")" && pwd)/$(basename "$artefact")"
     # uv keeps its cache and Pythons where it always does, while HOME is the fixture machine.
     uv_env=(UV_CACHE_DIR="$(uv cache dir)" UV_PYTHON_INSTALL_DIR="$(uv python dir)")
-    # start_wheel DATA LOG [admin]: serve the wheel with uvx; sets `url`.
+    # start_wheel DATA LOG ADMIN HOME: serve the wheel with uvx; sets `url`.
     start_wheel() {
       local port admin=()
       port="$(free_port)"
       [ "${3:-}" = admin ] && admin=(TETHER_ADMIN_USERNAME="$username" TETHER_ADMIN_PASSWORD_FILE="$work/admin_password")
       env -u XDG_CONFIG_HOME -u XDG_DATA_HOME -u XDG_STATE_HOME -u XDG_CACHE_HOME \
-        HOME="$home" TETHER_HOME="$1" "${uv_env[@]}" "${admin[@]}" \
+        HOME="$4" TETHER_HOME="$1" "${uv_env[@]}" "${admin[@]}" \
         uvx --from "$wheel" tether serve --no-browser --port "$port" >"$2" 2>&1 &
       pids+=("$!")
       logs+=("$2")
       url="http://127.0.0.1:$port"
       wait_health "$url"
     }
-    start_wheel "$data" "$work/main.log" admin
+    start_wheel "$data" "$work/main.log" admin "$home"
     main_url="$url"
-    start_wheel "$fresh" "$work/fresh.log"
+    start_wheel "$fresh" "$work/fresh.log" "" "$home"
     fresh_url="$url"
+    start_wheel "$data_b" "$work/b.log" admin "$home_b"
+    b_url="$url"
     cli() { printf 'env HOME=%q TETHER_HOME=%q %q %q uvx --from %q tether' "$home" "$1" "${uv_env[0]}" "${uv_env[1]}" "$wheel"; }
     main_cli="$(cli "$data")"
     fresh_cli="$(cli "$fresh")"
+    crash_cli="env TETHER_DEV=1 TETHER_FAULT=after_action:1:exit $main_cli"
+    recover="timeout 20 $main_cli serve --no-browser --port $(free_port)"
     ;;
   image)
     image="${artefact:-tether-ai:dev}"
     docker image inspect "$image" >/dev/null 2>&1 || fail "no image $image (build it with: make image)"
-    # start_container NAME DATA LOG [admin]: run the image as the host user, like the Compose file; sets `url`.
+    # start_container NAME DATA LOG ADMIN HOME: run the image as the host user, with the mounts of the Compose file; sets
+    # `url`. ADMIN is `admin` to create one, else empty.
     start_container() {
       local admin=() state="" port
       [ "${4:-}" = admin ] && admin=(-e TETHER_ADMIN_USERNAME="$username"
         -e TETHER_ADMIN_PASSWORD_FILE=/run/secrets/admin_password
         -v "$work/admin_password:/run/secrets/admin_password:ro")
       docker run -d --name "$1" --user "$(id -u):$(id -g)" -p 127.0.0.1::8765 \
-        -e TETHER_HOME_MAP="$home=/host-home" "${admin[@]}" \
-        -v "$home:/host-home:ro" -v "$2:/data" "$image" >/dev/null
+        -e TETHER_HOME_MAP="$5=/host-home" "${admin[@]}" \
+        -v "$5:/host-home:ro" -v "$5/.claude:/host-home/.claude" -v "$5/.codex:/host-home/.codex" \
+        -v "$5/.config/Claude:/host-home/.config/Claude" -v "$2:/data" "$image" >/dev/null
       containers+=("$1")
       logs+=("$3")
       for _ in $(seq 1 120); do
@@ -174,10 +187,14 @@ case "$mode" in
       port="$(docker port "$1" 8765/tcp | head -n 1 | sed 's/.*://')"
       url="http://127.0.0.1:$port"
     }
-    start_container "tether-accept-$$" "$data" "$work/main.log" admin
+    start_container "tether-accept-$$" "$data" "$work/main.log" admin "$home"
     main_url="$url"
-    start_container "tether-accept-fresh-$$" "$fresh" "$work/fresh.log"
+    start_container "tether-accept-fresh-$$" "$fresh" "$work/fresh.log" "" "$home"
     fresh_url="$url"
+    start_container "tether-accept-b-$$" "$data_b" "$work/b.log" admin "$home_b"
+    b_url="$url"
+    crash_cli="docker exec -e TETHER_DEV=1 -e TETHER_FAULT=after_action:1:exit tether-accept-$$ tether"
+    recover="docker exec tether-accept-$$ timeout 8 tether serve --no-browser --port 8799"
     main_cli="docker exec tether-accept-$$ tether"
     fresh_cli="docker exec tether-accept-fresh-$$ tether"
     ;;
@@ -214,6 +231,10 @@ if [ "$mode" != compose ]; then
   export TETHER_E2E_FRESH_URL="$fresh_url"
   export TETHER_E2E_SETUP_URL="$fresh_url/setup#code=$(setup_code "$work/fresh.log")"
   export TETHER_E2E_FRESH_CLI="$fresh_cli"
+  export TETHER_E2E_B_URL="$b_url"
+  export TETHER_E2E_B_HOME="$home_b"
+  export TETHER_E2E_CRASH_CLI="$crash_cli"
+  export TETHER_E2E_RECOVER="$recover"
 fi
 export TETHER_E2E_USERNAME="$username"
 export TETHER_E2E_PASSWORD="$password"

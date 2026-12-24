@@ -6,11 +6,13 @@ No. Tether.ai runs on your machine and reads files that are already there. It ha
 
 ## Can it change or break my agents' files?
 
-Not in version 0.1. Version 0.1 only reads: it opens transcripts and config files read-only and never writes to an agent's folders. With Docker, the sample Compose file mounts your home folder read-only. That lets the container see every file in it (`~/.ssh` too), but Tether.ai opens only the agents' own folders and files, and a test checks that. Changes (delete with undo, fork, move between accounts, copy MCP servers) come in version 0.2, behind a preview of every change and a snapshot that can undo it.
+Only when you apply a change. Tether.ai shows every change first (delete, rename, edit, fork, send to another agent or account, add a shared session), keeps a copy of the files, writes them, reads them back, and restores them if anything is wrong. You can take a change back for 5 seconds in the app, and for 30 days with `tether undo`. It refuses to change a session that was written to in the last 10 seconds, and says so in the preview when the agent is running. To allow no changes at all, start it with `tether serve --read-only` or set `TETHER_READ_ONLY=1`.
+
+With Docker, the sample Compose file mounts your home folder read-only and the agent folders writable. That lets the container see every file in your home folder (`~/.ssh` too), but Tether.ai opens only the agents' own folders and files, and a test checks that. A container cannot see which programs run on your computer, so close Claude Desktop before you change one of its accounts, and restart an agent to see a changed session.
 
 ## Which agents does it read?
 
-Version 0.1 reads Claude Code and Claude Desktop, and from 0.1.2 Codex. Cursor and Cursor CLI, OpenCode, Antigravity and Antigravity CLI, and GitHub Copilot follow in 0.1.x releases, each as soon as its format is documented and tested. How each agent stores its data is in [the agent formats](formats/README.md).
+Claude Code, Claude Desktop and Codex, and it can change their sessions. Cursor and Cursor CLI, OpenCode, Antigravity and Antigravity CLI, and GitHub Copilot follow in later releases, each as soon as its format is documented and tested. How each agent stores its data is in [the agent formats](formats/README.md).
 
 ## Which systems does it run on?
 

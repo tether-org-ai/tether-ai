@@ -1,6 +1,6 @@
 """The adapter contract (SRS 9.2, SDD 5.1), read side.
 
-Adapters read native files into domain models. They never write: from v0.2 they also return write plans
+Adapters read native files into domain models. They never write: they also return write plans
 for the safe-write engine, which is the only code that changes an agent's files.
 """
 

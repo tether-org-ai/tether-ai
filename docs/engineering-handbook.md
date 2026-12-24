@@ -643,8 +643,8 @@ services:
     volumes:
       - ${HOME}/.tether:/data                         # made for you: the `init` service gives it to your user
       - ${HOME}:/host-home:ro                         # the whole home, read-only (a mounted ~/.claude.json would go stale)
-      - ${HOME}/.claude:/host-home/.claude:ro         # the agent folders again: `:rw` lets Tether.ai change them
-      - ${HOME}/.config/Claude:/host-home/.config/Claude:ro
+      - ${HOME}/.claude:/host-home/.claude            # the agent folders again, writable: `:ro` keeps them as they are
+      - ${HOME}/.config/Claude:/host-home/.config/Claude
     restart: unless-stopped
 ```
 

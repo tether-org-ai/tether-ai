@@ -52,12 +52,12 @@ function ProfilesTab() {
   return (
     <div className="flex flex-col gap-3">
       <p className="text-meta text-quiet">
-        These are the folders Tether.ai reads, one per profile. In this version it only reads them: it never writes to
-        them. Give a profile a name of your own on the{" "}
+        These are the folders Tether.ai reads, one per profile. It changes their files only when you apply a change, and
+        keeps a copy first. The{" "}
         <Link to="/accounts" className="underline">
           Accounts
         </Link>{" "}
-        screen.
+        screen shows whose they are.
       </p>
       {accounts.isPending && <Spinner label="Reading the profiles" />}
       {accounts.isError && (
