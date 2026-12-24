@@ -45,8 +45,7 @@ export default function DocsHome() {
             <Link to={h("share-sessions")}>شارك محادثة</Link> مع زميل في ملف واحد.
           </li>
           <li>
-            أبقِ <Link to={h("skills")}>المهارات</Link> و<Link to={h("mcp-servers")}>خوادم MCP</Link> متطابقة بين
-            وكلائك.
+            قارن <Link to={h("skills")}>مهارات</Link> وكلائك و<Link to={h("mcp-servers")}>خوادم MCP</Link> (تجريبي).
           </li>
         </ul>
       </Section>

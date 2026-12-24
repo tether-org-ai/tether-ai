@@ -56,8 +56,8 @@ export default function Cli() {
       </Section>
       <Section id="more" title="Skills, MCP, accounts and history">
         {commands("Skills, MCP, account and history commands", [
-          ["tether skills list|show|copy|delete|sync", "Work with skills"],
-          ["tether mcp list|show|copy|edit|delete|check", "Work with MCP servers"],
+          ["tether skills list|show|copy|delete", "Work with skills (beta)"],
+          ["tether mcp list|show|copy|edit|enable|disable|delete", "Work with MCP servers (beta)"],
           ["tether accounts list|label|move", "Profiles, their names, and moving sessions between accounts"],
           ["tether history", "Every change made"],
           ["tether undo <op-id>", "Undo a change"],

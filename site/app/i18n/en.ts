@@ -3,6 +3,7 @@ import type { Messages } from "./messages";
 
 export const en: Messages = {
   skip: "Skip to content",
+  beta: "Beta",
   header: {
     homeLabel: "Tether.ai home",
     features: "Features",
@@ -57,7 +58,7 @@ export const en: Messages = {
     line2: "for the agent you like",
     line3: "in one place",
     description:
-      "Tether.ai puts every coding agent's conversations, skills and MCP servers in one app. Search, share, and move them between agents with one click.",
+      "Tether.ai puts every coding agent's conversations, skills and MCP servers in one app. Search, share, and move conversations between agents with one click. Skills and MCP servers are a read-only beta for now.",
     install: "Install",
     docs: "Read the docs",
     github: "View on GitHub",
@@ -70,12 +71,8 @@ export const en: Messages = {
   features: "What Tether.ai does",
   notRunning: {
     title: "It doesn't run your agents",
-    body: "Tether.ai isn't another place to launch or chat with agents. It manages what they leave on your computer: sessions, skills, MCP servers and accounts. Keep using Claude Code, Codex or Desktop exactly as you do today.",
-    points: [
-      ["Works on their own files", "It sits in front of nothing and replaces nothing."],
-      ["Every agent in one place", "Search and manage the sessions, skills and MCP servers of all your agents together."],
-      ["Safe by default", "Every change is shown first, saved first, and can be undone."],
-    ],
+    body: "Tether.ai manages what they leave on your computer. Keep using Claude Code, Codex or Desktop exactly as you do today.",
+    points: ["Works on their own files", "Every agent in one place", "Safe by default"],
   },
   stations: Object.fromEntries(stations.map((s) => [s.kind, { title: s.title, body: s.body }])) as Messages["stations"],
   privacyBand: {

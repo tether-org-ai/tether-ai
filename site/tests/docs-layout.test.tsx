@@ -25,7 +25,7 @@ describe("docs layout", () => {
   it("lists every docs page in the sidebar and marks the current one", () => {
     const sidebar = screen.getByRole("navigation", { name: "Docs" });
     const listed = docsNav().flatMap((g) => g.pages);
-    expect(within(sidebar).getAllByRole("link").map((a) => a.textContent)).toEqual(listed.map((p) => p.title));
+    expect(within(sidebar).getAllByRole("link").map((a) => a.textContent)).toEqual(listed.map((p) => (p.beta ? `${p.title} Beta` : p.title)));
     expect(within(sidebar).getByRole("link", { current: "page" }).textContent).toBe("Documentation");
   });
 

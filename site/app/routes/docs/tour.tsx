@@ -61,7 +61,7 @@ export default function Tour() {
           caption="Matches are grouped by session with the words highlighted. Narrow them by agent, project or who said it."
         />
       </Section>
-      <Section id="matrices" title="Skills and MCP servers">
+      <Section id="matrices" beta title="Skills and MCP servers">
         <p>
           One grid each: a row per skill or server, a column per config file, so you can see what is the same, what
           differs and what is missing. See <Link to={href("skills")}>skills</Link> and{" "}
@@ -69,17 +69,17 @@ export default function Tour() {
         </p>
         <Screen
           src={skills}
-          width={1198}
-          height={671}
-          alt="The Skills screen: a row per skill and a column per profile, showing installed, differs or not installed, with the selected skill's files on the right"
+          width={1440}
+          height={810}
+          alt="The Skills screen, marked Beta and read-only: a row per skill and a column per profile, showing installed, differs or not installed, with the selected skill's files on the right"
           caption="A row per skill and a column per profile. A filled dot is the same as the others, a ring means the contents differ, and a dashed dot means not installed."
         />
         <Screen
           src={mcpServers}
-          width={1186}
-          height={685}
-          alt="The MCP servers screen: servers ticked to copy to Codex, and a side panel previewing the change to Codex's config file with a secret masked"
-          caption="Tick servers to copy. The side panel previews the exact change to the other agent's config file, and secrets stay masked until you choose Reveal."
+          width={1440}
+          height={810}
+          alt="The MCP servers screen, marked Beta and read-only: a row per server and a column per agent, with the selected server's settings on the right and its secret masked"
+          caption="A row per server and a column per agent. Open a server to see its settings; its secrets stay masked until you choose Reveal."
         />
       </Section>
       <Section id="accounts" title="Accounts">

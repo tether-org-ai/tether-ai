@@ -1,6 +1,7 @@
 import { useLocale, useMessages } from "../../i18n";
 import { REPO } from "../../links";
 import { arabicPages, page, textOf } from "../../site-map";
+import { BetaBadge } from "../BetaBadge";
 import { collectSections } from "./blocks";
 import { PrevNext } from "./PrevNext";
 import { Toc } from "./Toc";
@@ -16,7 +17,10 @@ export function DocPage({ id, children }: { id: string; children: React.ReactNod
     <div className="flex min-w-0 flex-col min-[1200px]:grid min-[1200px]:grid-cols-[minmax(0,68ch)_220px] min-[1200px]:gap-12">
       <Toc sections={collectSections(children)} />
       <article data-pagefind-body className="doc min-w-0">
-        <h1>{title}</h1>
+        <h1>
+          {title}
+          {entry.beta && <> <BetaBadge className="text-[15px]" /></>}
+        </h1>
         {children}
         {/* Page furniture, kept out of search excerpts. */}
         <div data-pagefind-ignore>

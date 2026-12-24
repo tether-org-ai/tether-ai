@@ -23,17 +23,17 @@ describe("home hero", () => {
     expect(screen.getByText(/puts every coding agent's conversations, skills and MCP servers in one app/)).toBeTruthy();
   });
 
-  it("says before the stations that it does not run agents, in a few short points", () => {
+  it("says briefly, after the stations and before privacy, that it does not run agents", () => {
     const heading = screen.getByRole("heading", { level: 2, name: "It doesn't run your agents" });
     const block = heading.closest("div.cord-text") as HTMLElement;
-    expect(within(block).getByText(/isn't another place to launch or chat with agents/)).toBeTruthy();
     expect(within(block).getByText(/Keep using Claude Code, Codex or Desktop exactly as you do today/)).toBeTruthy();
-    for (const lead of ["Works on their own files", "Every agent in one place", "Safe by default"]) expect(within(block).getByText(lead)).toBeTruthy();
-    // It names no other product, and comes before the first station.
+    for (const point of ["Works on their own files", "Every agent in one place", "Safe by default"]) expect(within(block).getByText(point)).toBeTruthy();
+    expect(block.textContent!.split(/\s+/).length).toBeLessThan(45);
+    // It names no other product.
     expect(block.textContent).not.toMatch(/T3/);
-    const firstStation = screen.getAllByRole("heading", { level: 3 })[0]!;
-    expect(heading.compareDocumentPosition(firstStation) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.queryByText(/What Tether.ai manages|Follow one session down the cord/)).toBeNull();
+    const after = (a: Element, b: Element) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(after(screen.getByRole("heading", { level: 3, name: "Undo any change" }), heading)).toBe(true);
+    expect(after(heading, screen.getByRole("heading", { level: 2, name: "Nothing leaves your machine" }))).toBe(true);
   });
 
   it("ends with four questions, each in its own focusable box with the answer in the page", () => {

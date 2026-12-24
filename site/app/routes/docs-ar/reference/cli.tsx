@@ -56,8 +56,8 @@ export default function Cli() {
       </Section>
       <Section id="more" title="المهارات وMCP والحسابات والسجل">
         {commands("أوامر المهارات وMCP والحسابات والسجل", [
-          ["tether skills list|show|copy|delete|sync", "العمل مع المهارات"],
-          ["tether mcp list|show|copy|edit|delete|check", "العمل مع خوادم MCP"],
+          ["tether skills list|show|copy|delete", "العمل مع المهارات (تجريبي)"],
+          ["tether mcp list|show|copy|edit|enable|disable|delete", "العمل مع خوادم MCP (تجريبي)"],
           ["tether accounts list|label|move", "الملفات الشخصية وأسماؤها ونقل المحادثات بين الحسابات"],
           ["tether history", "كل تغيير أُجري"],
           ["tether undo <op-id>", "يتراجع عن تغيير"],

@@ -158,3 +158,17 @@ for (const width of [1440, 1100, 880, 390]) {
     expect(crossed).toEqual([]);
   });
 }
+
+// Left at the corner for even one frame, it hangs over the screen's edge, which in Arabic makes the page wider.
+test("the dot is in its place from the moment it is added", async ({ page }) => {
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      const added = document.querySelector<HTMLElement>("[data-cord-dot]");
+      if (!added) return;
+      observer.disconnect();
+      document.documentElement.dataset.dotAtFirst = added.style.transform || "not placed";
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await page.goto("ar/");
+  await expect(page.locator("html")).toHaveAttribute("data-dot-at-first", /^translate\(/);
+});

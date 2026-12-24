@@ -37,6 +37,7 @@ export default function Home() {
   const anchors = useRef<HomeAnchors>({
     start: null,
     featuresTop: null,
+    notRunning: null,
     stations: [],
     privacy: null,
     privacyTop: null,
@@ -50,6 +51,7 @@ export default function Home() {
     return {
       start: at("start"),
       featuresTop: at("featuresTop"),
+      notRunning: at("notRunning"),
       privacy: at("privacy"),
       privacyTop: at("privacyTop"),
       privacyBottom: at("privacyBottom"),
@@ -75,7 +77,7 @@ export default function Home() {
         <RotatingTitle paused={focusIn} />
         {/* On wide screens the title sits at the bottom of the row and the text drops by half the height difference, so both are centred on the same line. */}
         <div className="flex flex-col gap-6 min-[1400px]:translate-y-[35px]">
-          <p className="m-0 text-[19px] leading-[1.6] text-body">
+          <p data-hero-text className="m-0 text-[19px] leading-[1.6] text-body">
             {m.hero.description}
           </p>
           <div className="flex flex-wrap gap-3">
@@ -104,28 +106,31 @@ export default function Home() {
       <AgentBand />
 
       <section id="features" className="mx-auto max-w-[1200px] px-5 pt-28 pb-10 md:px-10">
-        <div className="cord-row" data-side="right">
-          <div className="cord-text relative z-2 flex flex-col gap-[18px] py-10">
-            <h2 className={`${h2} max-w-[480px]`}>{m.notRunning.title}</h2>
-            <p className="m-0 max-w-[440px] text-pretty text-lg leading-relaxed text-body">
-              {m.notRunning.body}
-            </p>
-            <dl className="m-0 flex max-w-[440px] flex-col gap-4">
-              {m.notRunning.points.map(([lead, text]) => (
-                <div key={lead} className="flex flex-col gap-1 border-t border-line pt-3">
-                  <dt className="font-sans text-[17px] font-semibold">{lead}</dt>
-                  <dd className="m-0 leading-relaxed text-body">{text}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-          <div className="cord-gutter">
-            <div ref={set.featuresTop} aria-hidden="true" className="cord-anchor top-1/2 max-[860px]:top-12" />
+        <h2 className="sr-only">{m.features}</h2>
+        {/* Brings the cord into its gutter above the first station: on a phone it would run through that title. */}
+        <div aria-hidden="true" className="cord-row">
+          <div className="cord-gutter !min-h-0">
+            <div ref={set.featuresTop} className="cord-anchor top-0" />
           </div>
         </div>
         {stations.map((station, i) => (
           <Station key={station.kind} station={station} side={i % 2 === 0 ? "right" : "left"} nodeRef={set.stations[i]} />
         ))}
+        {/* The row after six stations is on the right again. */}
+        <div className="cord-row" data-side="right">
+          <div className="cord-text relative z-2 flex flex-col gap-4 py-10">
+            <h2 className="m-0 max-w-[440px] text-[clamp(30px,3.4vw,40px)] leading-[1.05]">{m.notRunning.title}</h2>
+            <p className="m-0 max-w-[440px] text-pretty text-lg leading-relaxed text-body">{m.notRunning.body}</p>
+            <ul className="m-0 flex max-w-[440px] list-none flex-col gap-1 p-0 font-medium">
+              {m.notRunning.points.map((point) => (
+                <li key={point}>{point}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="cord-gutter">
+            <div ref={set.notRunning} aria-hidden="true" className="cord-anchor top-1/2 max-[860px]:top-12" />
+          </div>
+        </div>
       </section>
 
       <section id="privacy" ref={set.privacy} aria-labelledby="privacy-title" className="bg-night text-on-night">

@@ -146,7 +146,7 @@ describe("the Arabic home page", () => {
   it("has one h1 that reads as a whole Arabic sentence, and the same six stations, in the same order", () => {
     expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("إدارة المحادثات وخوادم MCP والمهارات");
     const titles = screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent).slice(0, 6);
-    expect(titles).toEqual(stations.map((s) => ar.stations[s.kind].title));
+    expect(titles).toEqual(stations.map((s) => ar.stations[s.kind].title + (s.beta ? ` ${ar.beta}` : "")));
   });
 
   it("has the same sections as the English page: the not-run message, privacy, landing, install and four questions", () => {

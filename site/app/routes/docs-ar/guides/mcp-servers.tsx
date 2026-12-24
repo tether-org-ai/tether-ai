@@ -11,8 +11,10 @@ export default function McpServers() {
   return (
     <DocPage id="mcp-servers">
       <p>
-        تعرض شاشة <strong lang="en">MCP</strong> كل خادم MCP أعدّه وكلاؤك، بصف لكل خادم وعمود لكل ملف إعدادات.
+        تعرض شاشة <strong lang="en">MCP servers</strong> كل خادم MCP أعدّه وكلاؤك، بصف لكل خادم وعمود لكل ملف إعدادات. وتُسرد أيضًا الخوادم التي تأتي مع
+        إضافات Claude وCodex.
       </p>
+      <Note>هذه الشاشة تجريبية وللقراءة فقط حاليًا: ترى كل شيء ولا تغيّر منها شيئًا.</Note>
       <Section id="compare" title="قارن">
         <p>
           تقول الخلية: معدّ، أو بإعدادات مختلفة، أو غير معدّ. وحيث يقرأ وكيلان الملف نفسه، مثل Cursor وCursor CLI،
@@ -20,10 +22,10 @@ export default function McpServers() {
         </p>
         <Screen
           src={mcpServers}
-          width={1186}
-          height={685}
-          alt="شاشة خوادم MCP: خوادم محدَّدة للنسخ إلى Codex، ولوحة جانبية تعاين التغيير في ملف إعدادات Codex مع إخفاء سر"
-          caption="حدّد الخوادم لنسخها. تعاين اللوحة الجانبية التغيير الدقيق في ملف إعدادات الوكيل الآخر، وتبقى الأسرار مخفية حتى تختار Reveal."
+          width={1440}
+          height={810}
+          alt="شاشة خوادم MCP بعلامة Beta وللقراءة فقط: صف لكل خادم وعمود لكل وكيل، وإعدادات الخادم المحدَّد على اليمين مع إخفاء سره"
+          caption="صف لكل خادم وعمود لكل وكيل. افتح خادمًا لترى إعداداته؛ وتبقى أسراره مخفية حتى تختار Reveal."
         />
       </Section>
       <Section id="secrets" title="تبقى الأسرار مخفية">
@@ -32,20 +34,17 @@ export default function McpServers() {
           ملف الوكيل نفسه.
         </p>
       </Section>
-      <Section id="change" title="انسخ وعدّل واحذف">
+      <Section id="terminal" title="انسخ وعدّل واحذف من الطرفية">
+        <CodeBlock
+          code={"tether mcp list\ntether mcp copy github --to codex\ntether mcp disable github\ntether mcp delete github"}
+          lang="shell"
+        />
         <p>
-          انسخ الخوادم إلى وكلاء آخرين فيكتب Tether.ai كلًّا منها بصيغة الوكيل المستهدف. ولا يتغير من الملف إلا جزء MCP؛
-          وتبقى إعداداتك الأخرى وتعليقاتك، وترى الفرق قبل أن يُكتب. وعدّل الخادم بنموذج أو بـ JSON خام، أو أوقفه.
+          يكتب Tether.ai الخادم المنسوخ بصيغة الوكيل المستهدف. ولا يتغير من الملف إلا جزء MCP؛ وتبقى إعداداتك الأخرى
+          وتعليقاتك، وترى الفرق قبل أن يُكتب. ويبيّن <Code>tether mcp edit --help</Code> كيف تعدّل خادمًا. أما خوادم
+          الإضافات فللعرض فقط.
         </p>
-        <Note>
-          بعض الوكلاء يشغّلون الخوادم المحلية (stdio) فقط. فلا يمكن نسخ خادم بعيد إليهم، ويُخبَرك بالسبب.
-        </Note>
-      </Section>
-      <Section id="terminal" title="في الطرفية">
-        <CodeBlock code={"tether mcp list\ntether mcp copy --help\ntether mcp check --help"} lang="shell" />
-        <p>
-          يشغّل <Code>check</Code> الخادم أو يستدعيه ويسرد أدواته. ولا يعمل إلا عندما تطلب.
-        </p>
+        <p>بعض الوكلاء يشغّلون الخوادم المحلية (stdio) فقط. فلا يمكن نسخ خادم بعيد إليهم، ويُخبَرك بالسبب.</p>
       </Section>
     </DocPage>
   );

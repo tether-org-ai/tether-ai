@@ -1,12 +1,13 @@
 // The building blocks docs pages are written with.
 import { Children, isValidElement } from "react";
 import { useMessages } from "../../i18n";
+import { BetaBadge } from "../BetaBadge";
 
 export type SectionEntry = { id: string; title: string; level: 2 | 3 };
 
-type SectionProps = { id: string; title: string; level?: 2 | 3; children?: React.ReactNode };
+type SectionProps = { id: string; title: string; level?: 2 | 3; beta?: boolean; children?: React.ReactNode };
 
-export function Section({ id, title, level = 2, children }: SectionProps) {
+export function Section({ id, title, level = 2, beta, children }: SectionProps) {
   const Heading = level === 2 ? "h2" : "h3";
   return (
     <section>
@@ -14,6 +15,7 @@ export function Section({ id, title, level = 2, children }: SectionProps) {
         <a href={`#${id}`} className="anchor">
           {title}
         </a>
+        {beta && <> <BetaBadge /></>}
       </Heading>
       {children}
     </section>

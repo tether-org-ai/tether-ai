@@ -4,9 +4,21 @@ export type Station = {
   kind: StationKind;
   title: string;
   body: string;
+  /** The app flags the feature as a beta. */
+  beta?: true;
 };
 
 export const stations: readonly Station[] = [
+  {
+    kind: "move",
+    title: "Continue a session in another agent",
+    body: "Start in Claude, finish in Codex. Move a session to another agent or account and pick up where you left off. The original stays untouched.",
+  },
+  {
+    kind: "share",
+    title: "Send a session to your teammate with one click",
+    body: "Export the session as one .tether file, with its secrets hidden. Your teammate imports it into Claude, Codex or whichever agent they use. That's it.",
+  },
   {
     kind: "search",
     title: "Find any conversation",
@@ -18,19 +30,10 @@ export const stations: readonly Station[] = [
     body: "Every agent stores sessions in its own way. Tether.ai opens them in one viewer, so questions, answers, commands and images look the same whichever agent wrote them.",
   },
   {
-    kind: "move",
-    title: "Continue in another agent",
-    body: "Start in Claude, finish in Codex. Move a session to another agent or account and pick up where you left off. The original stays untouched.",
-  },
-  {
     kind: "sync",
-    title: "Keep skills and MCP servers matching",
-    body: "See which agent has which skill and MCP server, and which are missing or different. Copy one to another agent in a click.",
-  },
-  {
-    kind: "share",
-    title: "Send a session to your teammate with one click",
-    body: "Export the session as one .tether file, with its secrets hidden. Your teammate imports it into Claude, Codex or whichever agent they use. That's it.",
+    title: "Compare skills and MCP servers",
+    body: "See which agent has which skill and MCP server, and which are missing or different. Read-only for now: you can look at everything and change nothing.",
+    beta: true,
   },
   {
     kind: "undo",

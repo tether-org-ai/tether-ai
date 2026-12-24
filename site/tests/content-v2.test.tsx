@@ -13,11 +13,11 @@ afterEach(cleanup);
 describe("station text", () => {
   it("is short, and each station says what it does in its title", () => {
     expect(stations.map((s) => s.title)).toEqual([
+      "Continue a session in another agent",
+      "Send a session to your teammate with one click",
       "Find any conversation",
       "Read them all the same way",
-      "Continue in another agent",
-      "Keep skills and MCP servers matching",
-      "Send a session to your teammate with one click",
+      "Compare skills and MCP servers",
       "Undo any change",
     ]);
     for (const s of stations) expect(s.body.length).toBeLessThanOrEqual(190);
