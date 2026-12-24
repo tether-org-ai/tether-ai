@@ -55,7 +55,7 @@ export type Messages = {
   };
   band: string;
   features: string;
-  notRunning: { title: string; body: string; points: readonly [Pair, Pair, Pair] };
+  notRunning: { title: string; body: string; points: readonly [string, string, string] };
   stations: Record<StationKind, { title: string; body: string }>;
   privacyBand: { title: string; body: string; points: readonly [Pair, Pair, Pair] };
   landing: { title: string; body: string; docs: string; github: string };

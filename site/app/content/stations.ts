@@ -10,6 +10,16 @@ export type Station = {
 
 export const stations: readonly Station[] = [
   {
+    kind: "move",
+    title: "Continue a session in another agent",
+    body: "Start in Claude, finish in Codex. Move a session to another agent or account and pick up where you left off. The original stays untouched.",
+  },
+  {
+    kind: "share",
+    title: "Send a session to your teammate with one click",
+    body: "Export the session as one .tether file, with its secrets hidden. Your teammate imports it into Claude, Codex or whichever agent they use. That's it.",
+  },
+  {
     kind: "search",
     title: "Find any conversation",
     body: "Search the messages of every agent and account in one box. Narrow by agent, project or date, then open the exact message that matched.",
@@ -20,20 +30,10 @@ export const stations: readonly Station[] = [
     body: "Every agent stores sessions in its own way. Tether.ai opens them in one viewer, so questions, answers, commands and images look the same whichever agent wrote them.",
   },
   {
-    kind: "move",
-    title: "Continue in another agent",
-    body: "Start in Claude, finish in Codex. Move a session to another agent or account and pick up where you left off. The original stays untouched.",
-  },
-  {
     kind: "sync",
     title: "Compare skills and MCP servers",
     body: "See which agent has which skill and MCP server, and which are missing or different. Read-only for now: you can look at everything and change nothing.",
     beta: true,
-  },
-  {
-    kind: "share",
-    title: "Send a session to your teammate with one click",
-    body: "Export the session as one .tether file, with its secrets hidden. Your teammate imports it into Claude, Codex or whichever agent they use. That's it.",
   },
   {
     kind: "undo",

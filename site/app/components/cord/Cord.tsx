@@ -76,7 +76,7 @@ function CordOverlay({ anchors, root }: Props) {
 
     function measure() {
       const a = anchors.current;
-      const elements = [a.start, a.featuresTop, ...a.stations, a.privacyTop, a.privacyBottom, a.ring];
+      const elements = [a.start, a.featuresTop, ...a.stations, a.notRunning, a.privacyTop, a.privacyBottom, a.ring];
       if (elements.some((el) => !el) || !a.privacy) return;
       const origin = page!.getBoundingClientRect();
       const points: Point[] = elements.map((el) => {

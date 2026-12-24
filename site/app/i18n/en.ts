@@ -71,12 +71,8 @@ export const en: Messages = {
   features: "What Tether.ai does",
   notRunning: {
     title: "It doesn't run your agents",
-    body: "Tether.ai isn't another place to launch or chat with agents. It manages what they leave on your computer: sessions, skills, MCP servers and accounts. Keep using Claude Code, Codex or Desktop exactly as you do today.",
-    points: [
-      ["Works on their own files", "It sits in front of nothing and replaces nothing."],
-      ["Every agent in one place", "Search and manage the sessions of all your agents together, and see their skills and MCP servers."],
-      ["Safe by default", "Every change is shown first, saved first, and can be undone."],
-    ],
+    body: "Tether.ai manages what they leave on your computer. Keep using Claude Code, Codex or Desktop exactly as you do today.",
+    points: ["Works on their own files", "Every agent in one place", "Safe by default"],
   },
   stations: Object.fromEntries(stations.map((s) => [s.kind, { title: s.title, body: s.body }])) as Messages["stations"],
   privacyBand: {

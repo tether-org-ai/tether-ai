@@ -323,6 +323,7 @@ html[lang="ar"] :is(h1, h2, h3) {
 /* Narrow: the cord runs down a gutter on the left, and everything else sits in one column beside it. */
 /* In Arabic the text beside the cord is aligned where Arabic starts, on the right, and not towards the cord. */
 html[dir="rtl"] .cord-row[data-side="right"] > .cord-text {
+  align-items: flex-start;
   text-align: start;
 }
 
