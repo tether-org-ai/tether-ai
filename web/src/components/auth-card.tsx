@@ -8,7 +8,7 @@ import mark from "../assets/tether-mark-on-dark.svg";
  */
 export function AuthCard({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
   return (
-    <main className="flex min-h-full items-center justify-center bg-ink px-8 py-14">
+    <main className="flex min-h-full items-center justify-center bg-night px-8 py-14">
       <div className="flex w-full max-w-[420px] flex-col gap-7">
         <div className="flex items-center gap-[10px]">
           <img src={mark} alt="" width={45} height={45} className="m-[-4.5px] block flex-none" />

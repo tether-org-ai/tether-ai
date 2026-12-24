@@ -71,7 +71,7 @@ export function Rail() {
     <nav
       aria-label="Main"
       className={cn(
-        "flex shrink-0 flex-col gap-7 overflow-y-auto bg-ink py-5 text-rail-bright",
+        "flex shrink-0 flex-col gap-7 overflow-y-auto bg-night py-5 text-rail-bright",
         hidden ? "w-11 px-1.5" : "w-[220.66px] px-[14px]",
       )}
     >
@@ -146,7 +146,7 @@ function RailContent() {
                   search={{ agent: [agent.value], account: [], project: [], model: [], sort: "updated", order: "desc" }}
                   className="flex items-center gap-[10px] rounded-control px-[10px] py-[7px] text-[13px] text-rail-text hover:bg-rail-active/60"
                 >
-                  <AgentMark agent={agent.value} onDark className="rounded-[3px]" />
+                  <AgentMark agent={agent.value} on="dark" className="rounded-[3px]" />
                   <span className="flex-1">{agentName(agent.value)}</span>
                   <span className="text-rail-quiet">{agent.count}</span>
                 </Link>
