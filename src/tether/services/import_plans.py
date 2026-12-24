@@ -1,21 +1,20 @@
 """The plan that adds a package's session to an agent (SDD 9.5, FR-SHR-04, FR-SHR-05).
 
 `{"package": <id>, "target": <profile id>, "cwd": <local folder>, "title": <optional>}`. The sharer's working folder is
-swapped for `cwd` wherever it appears. From the same agent the native records are written back; from another agent it
-waits for the transfer between agents (FR-SES-11)."""
+swapped for `cwd` wherever it appears. From the same agent the native records are written back; from another agent the
+conversation is carried over (FR-SES-11). The target can be a Claude Desktop account, which then lists the session."""
 
 import uuid
 from dataclasses import replace
-from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from tether.adapters.base import SessionImporter
 from tether.adapters.sdk.forking import ImportRefused
 from tether.adapters.sdk.text import clean_title
-from tether.domain.identity import AGENT_NAMES, SessionRef, session_key
+from tether.domain.identity import SessionRef, session_key
 from tether.domain.operations import GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
 from tether.engine.guards import PlanRefused
-from tether.services import clones, host_paths, packages
+from tether.services import clones, destinations, host_paths, packages
 from tether.services.packages import PackageError
 
 if TYPE_CHECKING:
@@ -36,13 +35,10 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     except PackageError as error:
         raise PlanRefused("NOT_FOUND", str(error)) from error
     target = context.profile(target_id)
-    if target.kind != "config-dir":
-        raise PlanRefused("UNSUPPORTED", "A session is added to an agent's own folder, not to a Desktop account.")
+    target_name = destinations.name_of(target)
     adapter = context.adapter(target.agent)
     if not callable(getattr(adapter, "plan_import", None)):
-        raise PlanRefused(
-            "UNSUPPORTED", f"{AGENT_NAMES.get(target.agent, target.agent)} cannot take a shared session yet."
-        )
+        raise PlanRefused("UNSUPPORTED", f"{target_name} cannot take a shared session yet.")
     manifest, session = opened.manifest, opened.session
     notes: list[str] = []
     wanted = _text(params, "cwd") or session.cwd
@@ -51,8 +47,10 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     if session.cwd and wanted != session.cwd:
         session = clones.rewrite_paths(session, session.cwd, wanted)
         notes.append(f"Paths under {manifest.cwd} now point into {wanted}.")
-    if not Path(wanted).is_dir():
-        notes.append(f"{wanted} is not a folder on this computer. Claude Code lists the session for that path.")
+    notes += [
+        *destinations.missing_folder(context.services.settings, wanted, target),
+        *destinations.shows_in(context, target),
+    ]
     title = clean_title(_text(params, "title") or manifest.title or session.title or "Shared session")
     new_id = str(uuid.uuid4())
     try:
@@ -61,13 +59,16 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         raise PlanRefused("UNSUPPORTED", str(error)) from error
     draft = replace(draft, actions=host_paths.on_host(context.services.settings, draft.actions))
     ref = SessionRef(agent=target.agent, profile_id=target.id, native_id=draft.native_id)
-    key = session_key(ref.agent, ref.profile_id, ref.native_id)
+    store = destinations.store_of(context, target, destinations.transcript_in(draft.actions))
+    # The index lists the session under the folder that keeps its transcript, so "Shared by" is remembered under that.
+    key = session_key(ref.agent, store.id, ref.native_id)
     when = manifest.shared_at.date().isoformat()
     preview = [
         PreviewItem(
             path=a.path,
             change="create" if a.kind == "create" else "change",
-            summary=(
+            summary=destinations.sidebar_summary(a)
+            or (
                 f"New session “{title}”, shared by {manifest.shared_by} on {when}"
                 if a.kind == "create"
                 else "Give the new session its name in the agent's list"
@@ -79,9 +80,12 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         {
             "id": "",
             "kind": "import",
-            "title": f"Add “{title}” to {AGENT_NAMES.get(target.agent, target.agent)}",
+            "title": f"Add “{title}” to {target_name}",
             "actions": draft.actions,
-            "guards": [GuardSpec(agent=target.agent, profile_id=target.id, sessions=[])],
+            "guards": [
+                GuardSpec(agent=target.agent, profile_id=profile_id, sessions=[])
+                for profile_id in dict.fromkeys((target.id, store.id))
+            ],
             "verify": VerifySpec(sessions=[SessionCheck(ref=ref, title=title)]),
             "preview": preview,
             "warnings": [*notes, *draft.notes],

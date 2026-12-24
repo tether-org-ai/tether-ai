@@ -105,7 +105,9 @@ describe("TransferButton", () => {
       "Claude Desktop: Account1",
     ]);
 
+    expect(within(dialog).getByText(/It will not show in Claude Desktop/)).toBeInTheDocument();
     await userEvent.selectOptions(within(dialog).getByLabelText("Send to"), "claude:desktop/a2/o2");
+    expect(within(dialog).getByText(/Restart Claude Desktop to see it/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByRole("button", { name: "Preview" }));
     await screen.findByRole("dialog", { name: "Send “Fix” to Codex" });
     expect(asked).toEqual(['{"session":"abc123","target":"claude:desktop/a2/o2","cwd":"/home/me/api"}']);

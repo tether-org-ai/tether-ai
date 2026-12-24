@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 
-import { accountTitle, accountsQuery, type Account } from "../../lib/accounts";
+import { accountsQuery, destinationHint, destinationText } from "../../lib/accounts";
 import { agentName } from "../../lib/agents";
 import { buildPlan, undoNow, type Plan } from "../../lib/changes";
 import { describeError } from "../../lib/problem";
@@ -16,13 +16,6 @@ const WORKTREE = /^(.+?)[/\\]\.claude[/\\]worktrees[/\\][^/\\]+[/\\]?$/;
 
 /** The agents that can take a session from another agent. */
 const TARGETS = new Set(["claude", "codex"]);
-
-/** What a choice says: the agent and where it lives there (Claude Code or Claude Desktop), the account and its e-mail. */
-function targetText(account: Account): string {
-  const where = account.kind === "desktop-account" ? " Desktop" : account.agent === "claude" ? " Code" : "";
-  const who = account.email ? `${accountTitle(account)} · ${account.email}` : accountTitle(account);
-  return `${agentName(account.agent)}${where}: ${who}`;
-}
 
 /**
  * Send the session to another agent as a new session there (FR-SES-11). The preview names what could not be carried over
@@ -58,7 +51,9 @@ export function TransferButton({
   const chosen = target === "" ? (choices[0]?.id ?? "") : target;
   const project = cwd === null ? null : (WORKTREE.exec(cwd)?.[1] ?? null);
   const where = folder ?? project ?? cwd ?? "";
-  const targetAgent = choices.find((account) => account.id === chosen)?.agent;
+  const chosenAccount = choices.find((account) => account.id === chosen);
+  const targetAgent = chosenAccount?.agent;
+  const hint = destinationHint(chosenAccount, choices);
 
   async function preview() {
     // From a worktree the server picks the project folder itself (and checks it with git) unless a folder was chosen.
@@ -150,11 +145,12 @@ export function TransferButton({
           >
             {choices.map((account) => (
               <option key={account.id} value={account.id}>
-                {targetText(account)}
+                {destinationText(account)}
               </option>
             ))}
           </select>
         </label>
+        {hint !== null && <p className="mt-1 text-[13px] text-quiet">{hint}</p>}
         {choices.length === 0 && (
           <p className="mt-2 text-quiet">There is no other agent on this computer that can take a session yet.</p>
         )}
