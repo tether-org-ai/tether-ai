@@ -5,7 +5,6 @@ export type AgentText = {
   about: string;
   reads: string[];
   changes: string[];
-  neverOpens: string[];
   limits: string[];
 };
 
@@ -25,11 +24,6 @@ export const agentsAr: Record<string, AgentText> = {
       "بريد الحساب المسجَّل دخوله واسمه، حيث يدوّنهما Claude Code في .claude.json",
     ],
     changes: [...writes, "انقل محادثة أو انسخها بين حسابات Claude Desktop"],
-    neverOpens: [
-      ".credentials.json",
-      "ملف config.json في تطبيق سطح المكتب، وفيه رموز تسجيل الدخول",
-      "ملفات تعريف الارتباط وتخزين المتصفح",
-    ],
     limits: [
       "كتل التفكير الموقَّعة لا يمكن نقلها إلى وكيل آخر",
       "سطر الأوامر وتطبيق سطح المكتب يسجّلان الدخول كلٌّ على حدة",
@@ -42,11 +36,10 @@ export const agentsAr: Record<string, AgentText> = {
       "ملفات المحادثات من سطر الأوامر وتطبيق سطح المكتب",
       "المهارات من .codex/skills ومن .agents/skills في المشروع",
       "خوادم MCP من config.toml",
+      "بريد الحساب المسجَّل دخوله واسمه",
     ],
     changes: writes,
-    neverOpens: ["auth.json", "ملفات تعريف الارتباط وتخزين المتصفح في تطبيق سطح المكتب"],
     limits: [
-      "اسم الحساب يُحفظ مع تسجيل الدخول فقط، فتسمّي الملف الشخصي بنفسك",
       "يشغّل Codex خوادم MCP المحلية (stdio) فقط، فلا يمكن نسخ الخوادم البعيدة إليه",
       "محادثات ChatGPT السحابية بلا ملف محلي، فلا تظهر",
     ],
@@ -55,11 +48,6 @@ export const agentsAr: Record<string, AgentText> = {
     about: "محرر Cursor.",
     reads: ["قائمة المحادثات ورسائلها من قواعد بيانات Cursor", "المهارات من .cursor/skills", "خوادم MCP من .cursor/mcp.json"],
     changes: writes,
-    neverOpens: [
-      "رموز تسجيل الدخول المحفوظة في قاعدة بيانات Cursor",
-      "المفاتيح التي تشفّر المحادثات المخزّنة لا تُصدَّر أبدًا",
-      "رموز تسجيل دخول MCP وملفات تعريف الارتباط وتخزين المتصفح",
-    ],
     limits: [
       "تخزين رسائل Cursor موثَّق جزئيًا فقط: المحادثة التي لا يمكن قراءتها تُعرض بعنوانها وتواريخها، مع علامة أنها غير مدعومة بعد",
       "تُعاد المحادثات إلى الفتح داخل Cursor، ولا يوجد أمر لاستئنافها",
@@ -69,7 +57,6 @@ export const agentsAr: Record<string, AgentText> = {
     about: "الأمر agent (Grok Build). محادثاته وتسجيل دخوله منفصلان عن محرر Cursor.",
     reads: ["قاعدة بيانات واحدة لكل محادثة", "المهارات وخوادم MCP، وهي مشتركة مع Cursor"],
     changes: writes,
-    neverOpens: [".grok/auth.json", "رموز تسجيل دخول MCP"],
     limits: [
       "محادثات محرر Cursor لا تظهر في سطر الأوامر، والعكس صحيح",
       "أي تغيير في مهارة أو خادم MCP يسري أيضًا على Cursor، لأنه يقرأ الملفات نفسها",
@@ -79,22 +66,12 @@ export const agentsAr: Record<string, AgentText> = {
     about: "OpenCode في سطر الأوامر وتطبيق سطح المكتب، ويتشاركان قاعدة بيانات واحدة.",
     reads: ["المحادثات والرسائل من قاعدة البيانات المشتركة", "خوادم MCP والمهارات من إعداداته"],
     changes: writes,
-    neverOpens: [
-      "مفاتيح المزوّدين المخزّنة، وهي في قاعدة البيانات نفسها مع محادثاتك",
-      "service.json، وفيه كلمة مرور الخدمة المحلية",
-      "ملفات تعريف الارتباط وتخزين المتصفح في تطبيق سطح المكتب",
-    ],
     limits: ["تُقرأ جداول المحادثات فقط من قاعدة البيانات", "قد يغيّر كل إصدار من OpenCode قاعدة البيانات"],
   },
   antigravity: {
     about: "تطبيق Antigravity لسطح المكتب.",
     reads: ["المحادثات وسجلاتها", "المهارات وخوادم MCP من .gemini/config"],
     changes: writes,
-    neverOpens: [
-      "تسجيل الدخول إلى Google المحفوظ في سلسلة مفاتيح النظام",
-      "ملفات تعريف الارتباط وتخزين المتصفح والملفات التي تحمل رموز الجلسات",
-      "plugin-secrets.json",
-    ],
     limits: [
       "المحادثة التي بلا سجل تُعرض مع علامة أنها غير مدعومة بعد",
       "يتشارك تطبيق سطح المكتب وسطر الأوامر المهارات وخوادم MCP وحساب Google واحدًا",
@@ -105,11 +82,6 @@ export const agentsAr: Record<string, AgentText> = {
     about: "سطر الأوامر agy.",
     reads: ["المحادثات وسجلاتها", "المهارات وخوادم MCP من .gemini/config"],
     changes: writes,
-    neverOpens: [
-      "تسجيل الدخول إلى Google المحفوظ في سلسلة مفاتيح النظام",
-      "ملفات تعريف الارتباط وتخزين المتصفح والملفات التي تحمل رموز الجلسات",
-      "plugin-secrets.json",
-    ],
     limits: [
       "المحادثة التي بلا سجل تُعرض مع علامة أنها غير مدعومة بعد",
       "يتشارك تطبيق سطح المكتب وسطر الأوامر المهارات وخوادم MCP وحساب Google واحدًا",
@@ -124,7 +96,6 @@ export const agentsAr: Record<string, AgentText> = {
       "خوادم MCP من mcp-config.json",
     ],
     changes: writes,
-    neverOpens: ["config.json ورموز تسجيل الدخول", "سلسلة مفاتيح النظام", "السجلات"],
     limits: [
       "تزامن GitHub المحادثات مع حسابك افتراضيًا: يقرأ Tether.ai النسخة الموجودة على جهازك ويغيّرها فقط",
     ],
@@ -133,7 +104,6 @@ export const agentsAr: Record<string, AgentText> = {
     about: "Copilot Chat داخل VS Code.",
     reads: ["المحادثات التي يحفظها VS Code، بمجلد مفتوح وبدونه", "خوادم MCP من mcp.json"],
     changes: writes,
-    neverOpens: ["رموز تسجيل الدخول وسلسلة مفاتيح النظام", "تخزين الإضافات والسجلات"],
     limits: [
       "تُعاد المحادثات إلى الفتح من سجل الدردشة في VS Code، ولا يوجد أمر لاستئنافها",
       "منفصل عن Copilot CLI، الذي يحتفظ بمحادثاته الخاصة",

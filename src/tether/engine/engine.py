@@ -4,6 +4,8 @@ It is the only code that changes an agent's files. A guard failure stops it befo
 while applying or checking restores every file from the snapshot. A crash is recovered at the next start.
 """
 
+import contextlib
+import sqlite3
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,7 +25,8 @@ from tether.engine.executor import WriteLock, execute
 from tether.engine.files import ABSENT, state_of, written_path
 from tether.engine.guards import PlanRefused, check_plan
 from tether.engine.journal import Journal, JournalError, new_id
-from tether.engine.snapshot import Manifest, SnapshotError, SnapshotStore, state_now
+from tether.engine.rows import undo_statements
+from tether.engine.snapshot import Manifest, SnapshotEntry, SnapshotError, SnapshotStore, changed_since
 
 NO_PROCESS_CHECK = (
     "Tether.ai cannot tell from here whether an agent is running, so it looked only at how recently the files "
@@ -167,7 +170,7 @@ class Engine:
             raise PlanRefused(
                 "NOT_FOUND", "The snapshot of this change is gone, so it can no longer be undone."
             ) from None
-        changed = [e.path for e in manifest.entries if e.sha256_after is not None and state_now(e) != e.sha256_after]
+        changed = [e.path for e in manifest.entries if changed_since(e)]
         if changed and not force:
             raise PlanRefused("HASH_CONFLICT", "These files changed since the change was made.", changed)
         self.check(self._undo_plan(original, manifest))  # the agent must not be using the files either
@@ -178,11 +181,14 @@ class Engine:
         actions: list[FileAction] = []
         for entry in manifest.entries:
             if entry.kind == "sqlite":
-                actions.append(FileAction(kind="sqlite", path=entry.path, sql=[("SELECT 1", ())]))
+                if statements := _undo_sql(entry):
+                    actions.append(FileAction(kind="sqlite", path=entry.path, sql=statements))
             elif entry.kind == "folder" or entry.made == "folder":
                 actions.append(FileAction(kind="mkdir", path=entry.path))
             else:
-                actions.append(FileAction(kind="delete", path=entry.path, expected_hash=state_of(entry.path)))
+                actions.append(
+                    FileAction(kind="delete", path=entry.path, expected_hash=state_of(entry.path), log=entry.log)
+                )
         return WritePlan(
             id=f"undo-{original.id}",
             kind="undo",
@@ -228,6 +234,15 @@ class Engine:
         if isinstance(error, Exception):
             return WriteFailed("INTERNAL_ERROR", f"The write failed and was rolled back: {error}", operation)
         return error
+
+
+def _undo_sql(entry: SnapshotEntry) -> list[tuple[str, tuple[object, ...]]]:
+    """What undoing does to a database: the statements for its rows, or one that only names the database when the
+    whole of it goes back."""
+    if entry.rows is not None:
+        with contextlib.suppress(sqlite3.Error):
+            return undo_statements(entry.path, entry.rows)
+    return [("SELECT 1", ())]
 
 
 def _not_as_planned(actions: Sequence[FileAction]) -> list[str]:

@@ -48,7 +48,7 @@ export const en: Messages = {
     privacy: {
       title: "Privacy",
       description:
-        "What Tether.ai reads on your machine, the files it never opens, and what it sends: nothing, unless you ask.",
+        "What Tether.ai reads on your machine and what it sends: nothing, unless you ask.",
     },
   },
   hero: {
@@ -80,7 +80,7 @@ export const en: Messages = {
     body: "The cord stays on your computer. Tether.ai reads the files your agents already keep and runs on your own machine, opening in your browser. The one exception is a handoff you choose to have a model write.",
     points: [
       ["No cloud, no tracking", "No account with us and no analytics. Fonts and icons ship inside the app, so it makes no request to any other site."],
-      ["Credentials stay closed", "Login and token files are on a list the app never opens. Secrets in a shared session are masked before the file is written."],
+      ["Secrets stay hidden", "Keys, tokens and passwords found in a session you share are masked before the file is written."],
       ["A snapshot before every change", "Each write is planned, shown to you, saved first and checked after. If anything looks wrong, it rolls back on its own."],
     ],
   },

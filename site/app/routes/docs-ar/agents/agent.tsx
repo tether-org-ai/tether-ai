@@ -62,9 +62,6 @@ export default function AgentPage() {
           يتبع كل تغيير <Link to={h("safe-changes")}>الخطوات الآمنة نفسها</Link>.
         </p>
       </Section>
-      <Section id="never" title="لا يُفتح أبدًا">
-        <List items={text.neverOpens} />
-      </Section>
       <Section id="resume" title="استأنف محادثة">
         {agent.resume ? <CodeBlock code={agent.resume} lang="shell" /> : <p>لا يوجد أمر: أعد فتح المحادثة في التطبيق.</p>}
       </Section>

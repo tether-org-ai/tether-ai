@@ -309,3 +309,21 @@ def test_ids_joined_to_other_words_and_unusual_addresses_are_hidden() -> None:
     assert second["cwd"] == folder
     hidden = "[hidden by sharer]"
     assert third["text"] == f"cd /home/u/{org}/dir && id={hidden} for {hidden} and {hidden}"
+
+
+def test_the_check_still_answers_when_the_user_id_has_no_name(
+    api_over_fixtures: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A container runs as the host's user id, which its passwd file does not know: getpass raises KeyError."""
+    import getpass
+
+    def unknown() -> str:
+        raise KeyError("getpwuid(): uid not found: 4242")
+
+    monkeypatch.setattr(getpass, "getuser", unknown)
+    api = api_over_fixtures
+
+    check = api.client.get(f"/api/sessions/{a_session(api)}/share/check")
+
+    assert check.status_code == 200, check.text
+    assert check.json()["shared_by"]

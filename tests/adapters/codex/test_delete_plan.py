@@ -134,3 +134,28 @@ def test_a_rename_changes_the_fingerprint_so_the_new_name_is_indexed(tmp_path: P
     assert after[SESSION][0] == "New name"
     assert after[SESSION][1] != before[SESSION][1]
     assert after[OTHER] == before[OTHER]
+
+
+def test_the_row_of_the_desktop_apps_own_list_is_removed_too(tmp_path: Path) -> None:
+    """The desktop app lists sessions from a catalog of its own, and seldom compares it with what is on disk."""
+    root = home_with_two(tmp_path)
+    catalog = root / "sqlite" / "codex.db"
+    catalog.parent.mkdir()
+    with closing(sqlite3.connect(catalog)) as conn:
+        conn.execute(
+            "CREATE TABLE local_thread_catalog (host_id TEXT, thread_id TEXT, PRIMARY KEY (host_id, thread_id))"
+        )
+        rows = [("local", SESSION), ("local", OTHER), ("chatgpt:me", SESSION)]
+        conn.executemany("INSERT INTO local_thread_catalog VALUES (?, ?)", rows)
+        conn.commit()
+
+    (action,) = [a for a in plan_for(tmp_path) if a.kind == "sqlite"]
+
+    assert action.path == catalog
+    assert action.sql == [("DELETE FROM local_thread_catalog WHERE host_id = 'local' AND thread_id = ?", (SESSION,))]
+
+
+def test_the_name_index_is_marked_as_a_file_codex_adds_lines_to(tmp_path: Path) -> None:
+    home_with_two(tmp_path)
+
+    assert [(a.path.name, a.log) for a in plan_for(tmp_path) if a.kind == "replace"] == [("session_index.jsonl", True)]

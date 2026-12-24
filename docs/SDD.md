@@ -503,6 +503,8 @@ Run once when the plan is built, and again just before apply:
 
 - Files that will be created are recorded with `existed: false`, so rollback deletes them.
 - SQLite files are copied with the SQLite backup API, never with a byte copy.
+- **Rows** (`engine/rows.py`). An agent writes to its database all the time, so the whole file is not what goes back. The statements are first run on a temporary copy, and the rows they change (table, key, before, after) are kept in the entry's `rows`. Rollback and undo touch only these: a deleted row is inserted again, an added one is deleted, and of a changed one only the columns the change set are written. A row or column the agent changed again since is a conflict. The full copy is still taken; it goes back whole only when `rows` is null (an older snapshot, or statements that could not be tried) or when the database is gone.
+- **Logs** (`FileAction.log`). Codex adds lines to the end of `session_index.jsonl`. When such a file still starts with what the write left there, undo puts back the old content and keeps the lines added since.
 - The snapshot folder and its manifest are written and flushed before step 4 starts. `sha256_after` is filled in at commit and used by undo.
 
 ### 8.3 Apply (step 4)
@@ -539,7 +541,7 @@ At start-up, before the API opens, the engine finds every operation still `apply
 
 ### 8.7 Undo, trash and retention
 
-- **Undo** builds a new plan from the snapshot: for each entry, put back the "before" state. Its guards expect each file's current hash to equal `sha256_after`. If a file has changed since, the user sees which file and may force the undo. The new operation records `undo_of` (FR-SAFE-06).
+- **Undo** builds a new plan from the snapshot: for each entry, put back the "before" state. Its guards expect each file's current hash to equal `sha256_after` (databases and logs: section 8.2). If a file has changed since, the user sees which file and may force the undo. The new operation records `undo_of` (FR-SAFE-06).
 - **Trash** is the list of `delete` operations whose snapshots still exist. The web app lists them but offers no restore; `tether undo` does it.
 - **Retention.** A daily job, also run by `tether gc`, deletes snapshots older than `retention_days`, then the oldest ones until the total is under `retention_gb`. It never deletes the snapshot of an operation that is `applying` or `failed` (FR-SAFE-08).
 
@@ -933,7 +935,7 @@ The web app is a React single-page app built with Vite and TypeScript. It holds 
 | `/sessions/$key`           | Session viewer    | Header (title, agent, account, path, tokens, "Shared by" label); action bar (Resume, Export, Share, Prune, Fork, Transfer, Delete); virtualised message timeline |
 | `/packages/$id`            | Shared session    | Who shared it and when, source agent, repository match and commit state, target agent and folder, plan preview; "Read first" opens the viewer                    |
 | `/search?q=`               | Search            | Results grouped by session with highlighted snippets; filter chips                                                                                               |
-| `/skills`, `/skills/$name` | Skills (beta)     | Matrix of skills by places (Installed, Differs, Not installed; a dashed Add pill); the picked skill opens in a panel beside it with its files and `SKILL.md`. Read-only: every button that changes something is disabled |
+| `/skills`, `/skills/$name` | Skills (beta)     | Matrix of skills by places (Installed, Differs, Not installed; a dashed Add pill); a skill opens as a page of its own, like a session, with its `SKILL.md`, its files and links to the other places it is in. Read-only: every button that changes something is disabled |
 | `/mcp`, `/mcp/$name`       | MCP servers (beta) | Matrix (Set up, Different settings, Not set up); the picked server opens in a panel beside it with Form and JSON tabs and masked secrets with Reveal. Read-only, like Skills |
 | `/accounts`                | Accounts          | Profiles grouped by agent, one row each: the account's name (or Account1...), its e-mail and organization, folder, session count, "Changes allowed" or "Read only for now"               |
 | `/history`                 | History and trash | Tabs All changes and Deleted items; a read-only table of operations (When, Change, Where, Result), with no undo or restore       |
@@ -942,7 +944,7 @@ The web app is a React single-page app built with Vite and TypeScript. It holds 
 | `/login`                   | Sign in           | Username and password; shows the wait time after too many failures                                                                                               |
 | `/welcome`                 | First run         | Own full-window page: agents and sessions found, warnings, the accounts found (name, e-mail, organization), "Open my sessions"                                                      |
 
-The app shell has a dark left navigation rail and an alert area for adapter warnings. A button in the rail hides it, leaving a narrow strip with the button that brings it back; the choice is kept in the browser. The sessions list has the top bar with the global search box, the read-only badge and the account menu (username, Settings, sign out); the other screens start with their own header, as their boards do, and `Ctrl/⌘ K` opens a command palette from anywhere, which also goes to Settings and signs out. `/setup`, `/login` and `/welcome` are full-window screens outside the shell, on the first-run board's ink page.
+The app shell has a dark left navigation rail and an alert area for adapter warnings. A button in the rail hides it, leaving a narrow strip with the button that brings it back; the choice is kept in the browser. The sessions list has the top bar with the global search bar (a button that opens the command palette), the read-only badge and the account menu (username, Settings, sign out); the other screens start with their own header, as their boards do, and `Ctrl/⌘ K` opens a command palette from anywhere, which also goes to Settings and signs out. `/setup`, `/login` and `/welcome` are full-window screens outside the shell, on the first-run board's ink page.
 
 ### 13.3 Session viewer
 
