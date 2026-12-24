@@ -1,6 +1,8 @@
 from datetime import UTC, datetime
 from typing import Any
 
+import pytest
+
 from tether.domain.uir import (
     ImageBlock,
     TextBlock,
@@ -29,6 +31,13 @@ def session(*messages: UIRMessage) -> UIRSession:
 
 def message(role: str, *blocks: Any, mid: str = "m", when: datetime | None = T0) -> UIRMessage:
     return UIRMessage(id=mid, role=role, timestamp=when, blocks=list(blocks))  # type: ignore[arg-type]
+
+
+def conversation(*messages: UIRMessage) -> UIRSession:
+    """Each message answers the one before it, as the adapters read them."""
+    parents = [None, *(m.id for m in messages)]
+    linked = [m.model_copy(update={"parent_id": parent}) for m, parent in zip(messages, parents, strict=False)]
+    return session(*linked)
 
 
 def test_user_and_assistant_text_is_indexed_in_full() -> None:
@@ -97,26 +106,78 @@ def test_the_size_estimate_counts_every_character_but_thinking() -> None:
     assert result.est_tokens == (400 + 8000) // 4, "the estimate is not capped, unlike the searchable text"
 
 
-def test_the_preview_is_the_first_user_message_with_its_whitespace_collapsed() -> None:
+def test_the_preview_is_the_latest_message_with_its_whitespace_collapsed() -> None:
+    asked = message("user", TextBlock(text="a first question"), mid="u1")
+    answered = message("assistant", TextBlock(text="an answer"), mid="a1")
+    assert extract(conversation(asked, answered)).preview == "an answer"
+    again = message("user", TextBlock(text="  Fix   the\nflaky test  "), mid="u2")
+    assert extract(conversation(asked, answered, again)).preview == "Fix the flaky test"
+
+
+def test_the_preview_passes_over_tool_calls_results_thinking_and_injected_messages() -> None:
     result = extract(
-        session(
+        conversation(
+            message("assistant", TextBlock(text="I will run the tests"), mid="a1"),
+            message("assistant", ToolCallBlock(call_id="t", name="Bash", input={"command": "pytest"}), mid="a2"),
+            message("tool", ToolResultBlock(call_id="t", output="3 passed"), mid="r"),
+            message("assistant", ThinkingBlock(text="hm"), mid="a3"),
             message("system", TextBlock(text="injected caveat"), mid="s"),
-            message("assistant", TextBlock(text="hello, I am first to speak"), mid="a"),
-            message("user", TextBlock(text="  Fix   the\nflaky test  "), mid="u1"),
-            message("user", TextBlock(text="a second question"), mid="u2"),
         )
     )
-    assert result.preview == "Fix the flaky test"
+    assert result.preview == "I will run the tests"
 
 
-def test_a_long_first_message_is_cut_to_160_characters() -> None:
-    result = extract(session(message("user", TextBlock(text="word " * 200), mid="u")))
+def test_the_preview_leaves_out_what_the_agent_added_to_a_message() -> None:
+    reminder = "<system-reminder> Linked sessions now (status) </system-reminder>"
+    answered = message("assistant", TextBlock(text="done"), mid="a")
+    typed = message("user", TextBlock(text=reminder), TextBlock(text=f"{reminder}\nmerge it"), mid="u")
+    assert extract(conversation(answered, typed)).preview == "merge it"
+    only_added = message("user", TextBlock(text=reminder), mid="u")
+    assert extract(conversation(answered, only_added)).preview == "done"
+
+
+@pytest.mark.parametrize(
+    ("role", "marker"),
+    [
+        ("user", "[Request interrupted by user]"),
+        ("user", "[Request interrupted by user for tool use]\n"),
+        ("assistant", "No response requested."),
+    ],
+)
+def test_the_preview_passes_over_the_markers_claude_code_writes(role: str, marker: str) -> None:
+    said = message("user", TextBlock(text="stop there"), mid="u")
+    assert extract(conversation(said, message(role, TextBlock(text=marker), mid="m"))).preview == "stop there"
+
+
+def test_the_preview_is_from_the_branch_the_viewer_shows() -> None:
+    """After an edit, the older branch may be the last one in the file; its messages are not on the screen."""
+    root = message("user", TextBlock(text="question"), mid="u")
+    newer = message("assistant", TextBlock(text="the new answer"), mid="new").model_copy(
+        update={"parent_id": "u", "timestamp": datetime(2026, 12, 1, 12, tzinfo=UTC)}
+    )
+    older = message("assistant", TextBlock(text="the old answer"), mid="old").model_copy(
+        update={"parent_id": "u", "timestamp": datetime(2026, 12, 1, 11, tzinfo=UTC)}
+    )
+    assert extract(session(root, newer, older)).preview == "the new answer"
+
+
+def test_the_preview_of_an_answer_reads_as_plain_text() -> None:
+    answer = "## Result\n\n- [PR #88](https://example.com/pull/88) is **merged**, run `make image`\n```bash\nls\n```"
+    said = extract(conversation(message("assistant", TextBlock(text=answer), mid="a"))).preview
+    assert said == "Result PR #88 is merged, run make image ls"
+    typed = extract(conversation(message("user", TextBlock(text="why does `a**b` fail?"), mid="u"))).preview
+    assert typed == "why does `a**b` fail?", "what the person typed stays as typed"
+
+
+def test_a_long_latest_message_is_cut_to_160_characters() -> None:
+    result = extract(conversation(message("user", TextBlock(text="word " * 200), mid="u")))
     assert result.preview is not None
     assert len(result.preview) == 160
     assert result.preview.startswith("word word")
 
 
-def test_a_session_with_no_user_text_has_no_preview() -> None:
-    assert extract(session(message("assistant", TextBlock(text="hi"), mid="a"))).preview is None
-    assert extract(session(message("user", TextBlock(text="   "), mid="u"))).preview is None
+def test_a_session_where_nobody_said_anything_has_no_preview() -> None:
+    call = ToolCallBlock(call_id="t", name="Bash", input={})
+    assert extract(conversation(message("assistant", call, mid="a"))).preview is None
+    assert extract(conversation(message("user", TextBlock(text="   "), mid="u"))).preview is None
     assert extract(session()).preview is None

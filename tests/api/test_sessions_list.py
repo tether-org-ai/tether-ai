@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -326,22 +327,20 @@ def test_facets_of_a_second_agent_and_account(api_over_fixtures: Api) -> None:
     assert {a["value"] for a in body["accounts"]} == {*LISTED, "Work"}
 
 
-def test_every_row_carries_a_preview_of_the_first_user_message(api_over_fixtures: Api) -> None:
+def test_every_row_carries_a_preview_of_the_latest_message(api_over_fixtures: Api) -> None:
     client = api_over_fixtures.client
     seen = 0
     for item in listing(client)["items"]:
         messages = client.get(f"/api/sessions/{item['key']}/messages").json()["items"]
-        first = next(
-            (
-                " ".join(block["text"].split())
-                for m in messages
-                if m["role"] == "user"
-                for block in m["blocks"]
-                if block.get("type") == "text" and block["text"].strip()
-            ),
-            None,
-        )
-        expected = None if first is None else first[:160]
-        assert item["preview"] == expected, item["key"]
-        seen += expected is not None
-    assert seen >= 1, "at least one fixture session has a user message"
+        said = [
+            " ".join(" ".join(b["text"] for b in m["blocks"] if b["type"] == "text").split())
+            for m in messages
+            if m["role"] in ("user", "assistant")
+        ]
+        latest = next((text for text in reversed(said) if text), "")
+        # an answer is shown without its Markdown signs
+        shown, full = (re.sub(r"[\s`*#>-]", "", text) for text in (item["preview"] or "", latest))
+        assert full.startswith(shown), item["key"]
+        assert bool(shown) == bool(full), item["key"]
+        seen += bool(shown)
+    assert seen >= 1, "at least one fixture session has a message"

@@ -407,7 +407,7 @@ CREATE TABLE sessions (
   key TEXT PRIMARY KEY, agent TEXT, profile_id TEXT REFERENCES profiles(id),
   native_id TEXT, title TEXT, cwd TEXT, created_at TEXT, updated_at TEXT,
   message_count INTEGER, size_bytes INTEGER, est_tokens INTEGER,
-  preview TEXT,         -- the first user message on one line, at most 160 characters (the list shows it under the title)
+  preview TEXT,         -- the latest message on one line, at most 160 characters (the list shows it under the title)
   models TEXT,          -- JSON array
   sources TEXT,         -- JSON array of SessionSource
   fingerprint TEXT, live INTEGER, hidden INTEGER,
