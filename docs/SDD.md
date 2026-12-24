@@ -443,7 +443,8 @@ If `meta.schema_version` does not match the code, the app deletes `index.db` and
 
 - `watchfiles` watches each adapter's declared watch roots.
 - Events are debounced for 1 second, mapped to the owning profile, and turned into a targeted rescan of those paths.
-- A session whose transcript changed in the last 10 seconds is marked `live`. A timer clears the flag.
+- A session whose transcript changed in the last 10 seconds is marked `live` in the index. A timer clears the flag.
+- The "In use" tag of the list and the session page does not wait for the index: `GET /api/sessions/in-use` looks at when each session's own file was last written (20 seconds, `services/in_use.py`), and the page asks every 5 seconds while it is in view. A rescan can take longer than that window, and a container cannot see the agents' processes.
 - Each change emits an `index.changed` event on the server's event stream, so the UI refreshes (section 11).
 - If the watcher cannot run (for example, too many inotify watches, or a database error), the app falls back to a full fingerprint scan every 60 seconds and shows a notice. Every 30 seconds it opens a new connection to the index and tries to watch again; when that works the notice goes away (`watcher.recovered`), so one failed batch does not leave file watching off until a restart.
 - Only a damaged `index.db` is deleted and rebuilt. A file that is locked or on a failing disk (`OperationalError`) is left alone and the command that met it fails: the server and the command-line tool share the file, and deleting it would pull it out from under the other one.
@@ -825,6 +826,7 @@ These apply to every request, signed in or not:
 | GET         | `/api/system/status`                                | Version, adapters, agent versions, writable flags, warnings, index state                                                                                                    |
 | GET         | `/api/sessions`                                     | Filter, sort and page sessions (cursor paging, 100 per page); without those archived in their agent unless `archived=true`                                                                                                                |
 | GET         | `/api/sessions/facets`                              | The values each filter can take, with counts over the sessions that are not archived (the 50 commonest per filter)                                                                                                  |
+| GET         | `/api/sessions/in-use`                              | The keys of the sessions whose file changed in the last 20 seconds                                                                                                                                                  |
 | GET         | `/api/sessions/{key}`                               | Session metadata and summary                                                                                                                                                |
 | GET         | `/api/sessions/{key}/messages`                      | Active-path messages in pages of 200, with `around=<message_id>`                                                                                                            |
 | GET         | `/api/sessions/{key}/export`                        | Markdown or UIR JSON download                                                                                                                                               |

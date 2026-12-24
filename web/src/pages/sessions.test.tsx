@@ -121,10 +121,34 @@ describe("the sessions screen", () => {
     expect(first.getByText("me@example.com")).toBeInTheDocument();
     expect(first.getByText("88k")).toBeInTheDocument();
     expect(first.getByText("The refresh-token test fails about one run in five.")).toBeInTheDocument();
-    expect(first.getByText("In use now")).toBeInTheDocument();
+    expect(first.getByText("In use")).toHaveAttribute("title", "Changed in the last 20 seconds");
     const second = within(nth(rows, 2));
     expect(second.getByRole("link", { name: "Untitled session" })).toBeInTheDocument();
-    expect(second.queryByText("In use now")).not.toBeInTheDocument();
+    expect(second.queryByText("In use")).not.toBeInTheDocument();
+  });
+
+  it("puts the tag on and takes it off as sessions change, without loading the list again", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    let keys = ["k1"];
+    const lists = vi.fn(() => page([row(1), row(2)]));
+    stubApi({
+      "/api/auth/status": () => authStatus(false, "yasser"),
+      "/api/system/status": () => json(STATUS),
+      "/api/sessions/facets": () => json(FACETS),
+      "/api/sessions/in-use": () => json({ keys }),
+      "/api/sessions": lists,
+    });
+    renderApp("/");
+    const table = await screen.findByRole("table", { name: "Sessions" });
+    const rowOf = (index: number) => within(nth(within(table).getAllByRole("row"), index));
+    expect(await rowOf(1).findByText("In use")).toBeInTheDocument();
+    expect(rowOf(2).queryByText("In use")).not.toBeInTheDocument();
+
+    keys = ["k2"];
+    await act(() => vi.advanceTimersByTimeAsync(5_500));
+    expect(await rowOf(2).findByText("In use")).toBeInTheDocument();
+    expect(rowOf(1).queryByText("In use")).not.toBeInTheDocument();
+    expect(lists).toHaveBeenCalledTimes(1);
   });
 
   it("cuts a very long title with an ellipsis instead of widening the row", async () => {

@@ -40,6 +40,7 @@ export const STATUS = {
 /** The sessions screen is what `/` shows: routes that give it an empty list. */
 export const EMPTY_SESSIONS = {
   "/api/sessions": () => json({ items: [], total: 0, next_cursor: null }),
+  "/api/sessions/in-use": () => json({ keys: [] }),
   "/api/sessions/facets": () => json({ agents: [], accounts: [], projects: [], models: [] }),
 };
 
