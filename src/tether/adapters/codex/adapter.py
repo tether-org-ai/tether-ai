@@ -242,7 +242,6 @@ class Adapter:
                 sources=[SessionSource(role="transcript", path=path)],
                 # the name is kept outside the rollout, so a rename must count as a change of the session
                 fingerprint=fingerprint([FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns)], name),
-                live=not archived and any_written_recently([path]),
             )
 
     def plan_delete(self, meta: SessionMeta) -> list[FileAction]:

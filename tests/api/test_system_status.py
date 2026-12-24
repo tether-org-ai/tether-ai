@@ -139,3 +139,22 @@ def test_status_says_whether_changes_can_be_made(api_over_fixtures: Api) -> None
 
     api.services.settings.read_only = True
     assert api.client.get("/api/system/status").json()["writes_enabled"] is False
+
+
+def test_the_first_scan_tells_the_screens_that_it_is_getting_on(
+    api_over_fixtures: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    services = api_over_fixtures.services
+    services.data.index_db.unlink()
+    monkeypatch.setattr("tether.services.background.PROGRESS_S", 0.0)
+    background = Background(services, watch=False)
+    with services.bus.subscribe() as events:
+        background.start()
+        try:
+            assert background.first_scan_done.wait(20)
+        finally:
+            background.stop()
+        told = []
+        while (event := events.get(0.05)) is not None:
+            told.append((event.data["scan"], event.data["new"]))
+    assert told == [*(("running", n) for n in range(1, 7)), ("done", 6)]

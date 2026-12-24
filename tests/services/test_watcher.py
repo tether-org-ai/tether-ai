@@ -174,25 +174,28 @@ def test_a_real_file_change_reaches_the_index_through_the_watcher(isolated_home:
         conn.close()
 
 
-def test_a_live_flag_is_cleared_on_a_quiet_tick_once_the_window_has_passed(
-    world: tuple[Watcher, EventBus, Path, Scanner],
+def test_text_that_was_put_off_is_read_on_a_later_tick_and_announced(
+    world: tuple[Watcher, EventBus, Path, Scanner], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    watcher, _, _home, scanner = world
-    clock = {"now": 1000.0}
-    watcher.clock = lambda: clock["now"]
-    profile_id = "claude:~/.claude"
-    key = next(iter(scanner.repo.session_fingerprints(profile_id)))
-    scanner.repo.set_live([key], True)
-    scanner.conn.commit()
-    watcher._last_scan[profile_id] = clock["now"]
+    watcher, bus, home, scanner = world
+    due: list[set[str]] = [set(), {"claude:~/.claude"}]
+    monkeypatch.setattr(scanner, "due", lambda: due.pop(0) if due else set())
+    transcript = next((home / ".claude" / "projects").glob("*/*.jsonl"))
+    with transcript.open("a") as handle:
+        handle.write(json.dumps({"type": "user", "uuid": "q", "message": {"role": "user", "content": "late"}}) + "\n")
 
-    assert watcher.clear_stale_live_flags() is None, "inside the window nothing is rescanned"
-    assert scanner.repo.live_keys(profile_id) == {key}
-    clock["now"] += 10.5
-    report = watcher.clear_stale_live_flags()
-    assert report is not None
-    assert scanner.repo.live_keys(profile_id) == set(), "the session file is old, so the flag is cleared"
-    assert watcher.clear_stale_live_flags() is None, "nothing live is left to look at"
+    def quiet(*roots: str, **options: Any) -> Iterator[set[tuple[Any, str]]]:
+        yield set()
+        assert scanner.conn.execute("SELECT count(*) FROM messages_fts WHERE text = 'late'").fetchone()[0] == 0
+        yield set()
+
+    watcher.watch_fn = quiet
+    with bus.subscribe() as events:
+        watcher.run(threading.Event())
+        event = events.get(0.5)
+    assert event is not None
+    assert (event.type, event.data["changed"]) == (INDEX_CHANGED, 1)
+    assert scanner.conn.execute("SELECT count(*) FROM messages_fts WHERE text = 'late'").fetchone()[0] == 1
 
 
 def test_a_failing_watch_falls_back_to_full_scans_and_says_so(world: tuple[Watcher, EventBus, Path, Scanner]) -> None:

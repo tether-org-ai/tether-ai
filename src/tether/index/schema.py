@@ -1,9 +1,7 @@
 """index.db schema (SDD 7.1). It is a cache: a version mismatch deletes the file and rebuilds it, so there are
 no migrations."""
 
-SCHEMA_VERSION = (
-    8  # 8: skills of plugins; 7: their MCP servers; 6: a profile has a title, no label; 5: its organization's name
-)
+SCHEMA_VERSION = 9  # 9: no live flag; 8: skills of plugins; 7: their MCP servers; 6: a profile has a title, no label
 
 PRAGMAS = (
     "PRAGMA busy_timeout = 30000",  # the scan, the watcher and requests share the file; wait for each other. First,
@@ -29,7 +27,7 @@ TABLES = (
       account_uuid TEXT, archived INTEGER NOT NULL DEFAULT 0,
       listed_in TEXT NOT NULL,    -- JSON array of profile ids (Desktop accounts that list the session)
       sources TEXT NOT NULL,      -- JSON array of SessionSource
-      fingerprint TEXT NOT NULL, live INTEGER NOT NULL DEFAULT 0, hidden INTEGER NOT NULL DEFAULT 0,
+      fingerprint TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0,
       shared_by TEXT, shared_at TEXT,
       indexed_at TEXT NOT NULL)""",
     "CREATE INDEX sessions_by_updated ON sessions(updated_at DESC)",

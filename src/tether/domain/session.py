@@ -60,7 +60,6 @@ class SessionMeta(Model):
     """Profile ids that also list this session: the Claude Desktop accounts whose pointers name it (FR-SES-18)."""
     sources: list[SessionSource]
     fingerprint: str
-    live: bool = False
 
     @property
     def key(self) -> str:

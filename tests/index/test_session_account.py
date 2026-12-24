@@ -46,7 +46,6 @@ def session(native_id: str, account: str, listed: list[str]) -> SessionMeta:
         listed_in=sorted(listed),
         sources=[SessionSource(role="transcript", path=Path(f"/home/u/.claude/projects/-p/{native_id}.jsonl"))],
         fingerprint=native_id,
-        live=False,
     )
 
 

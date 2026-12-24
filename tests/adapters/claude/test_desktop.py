@@ -5,6 +5,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from tether.adapters.claude.adapter import Adapter
 from tether.adapters.claude.desktop import archived_ids, read_pointers, tombstones
 from tether.domain.identity import Profile
@@ -346,3 +348,25 @@ def test_a_session_of_the_third_party_mode_is_listed_in_that_account(isolated_ho
 
     assert meta.listed_in == [desktop[ACCOUNT].id]
     assert [m.ref.native_id for m in adapter.list_sessions(desktop[ACCOUNT])] == [SID]
+
+
+def test_a_pointer_is_parsed_again_only_when_its_file_changed(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    pointer = tmp_path / "local_a.json"
+    pointer.write_text(json.dumps({"cliSessionId": "one", "title": "First"}))
+    parsed: list[str] = []
+    loads = json.loads
+
+    def counted(text: str) -> Any:
+        parsed.append(text)
+        return loads(text)
+
+    monkeypatch.setattr("tether.adapters.claude.desktop.json.loads", counted)
+
+    assert [p.title for p in read_pointers(tmp_path, "p")] == ["First"]
+    assert [p.archived for p in read_pointers(tmp_path, "p")] == [False]
+    assert len(parsed) == 1
+
+    pointer.write_text(json.dumps({"cliSessionId": "one", "title": "Renamed"}))
+    assert [p.title for p in read_pointers(tmp_path, "p")] == ["Renamed"]
+    (tmp_path / "archived-sessions.idx").write_text(json.dumps({"archived": ["local_a"]}))
+    assert [p.archived for p in read_pointers(tmp_path, "p")] == [True], "the archive index is looked at every time"

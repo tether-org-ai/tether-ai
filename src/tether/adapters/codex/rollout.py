@@ -17,7 +17,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from tether.adapters.sdk.jsonl import read_jsonl
+from tether.adapters.sdk.file_scans import FileScans
+from tether.adapters.sdk.jsonl import JsonlRecord, read_jsonl
 from tether.adapters.sdk.text import parse_time
 from tether.domain.identity import AccountInfo, Surface
 from tether.domain.uir import (
@@ -248,41 +249,47 @@ class Scan:
     first_prompt: str | None = None
     records: int = 0
     """Conversation records: a rollout without any holds no session yet."""
+    previous: str | None = None
+    """The role of the conversation record just before, to count a turn as one message."""
+
+
+def _add_record(scan: Scan, record: JsonlRecord) -> None:
+    data = record.data
+    if data is None:
+        return
+    kind, payload = data.get("type"), data.get("payload")
+    when = parse_time(data.get("timestamp"))
+    if when:
+        scan.created = min(scan.created, when) if scan.created else when
+        scan.updated = max(scan.updated, when) if scan.updated else when
+    if not isinstance(payload, dict):
+        return
+    if kind == "session_meta":
+        scan.meta = scan.meta or payload
+    elif kind == "turn_context":
+        model = payload.get("model")
+        if isinstance(model, str) and model and model not in scan.models:
+            scan.models.append(model)
+    turn = blocks_of(data)
+    if turn is None:
+        return
+    role, blocks = turn
+    scan.records += 1
+    # one assistant turn is one message however many records it takes; so are the outputs that follow it
+    if role in {"user", "system"} or role != scan.previous:
+        scan.messages += 1
+    scan.previous = role
+    if role == "user" and scan.first_prompt is None:
+        text = "\n".join(b.text for b in blocks if isinstance(b, TextBlock))
+        scan.first_prompt = text if text.strip() else None
+
+
+_scans = FileScans(Scan, _add_record)
 
 
 def scan_rollout(path: Path) -> Scan:
-    scan = Scan()
-    previous: str | None = None
-    for record in read_jsonl(path):
-        data = record.data
-        if data is None:
-            continue
-        kind, payload = data.get("type"), data.get("payload")
-        when = parse_time(data.get("timestamp"))
-        if when:
-            scan.created = min(scan.created, when) if scan.created else when
-            scan.updated = max(scan.updated, when) if scan.updated else when
-        if not isinstance(payload, dict):
-            continue
-        if kind == "session_meta":
-            scan.meta = scan.meta or payload
-        elif kind == "turn_context":
-            model = payload.get("model")
-            if isinstance(model, str) and model and model not in scan.models:
-                scan.models.append(model)
-        turn = blocks_of(data)
-        if turn is None:
-            continue
-        role, blocks = turn
-        scan.records += 1
-        # one assistant turn is one message however many records it takes; so are the outputs that follow it
-        if role in {"user", "system"} or role != previous:
-            scan.messages += 1
-        previous = role
-        if role == "user" and scan.first_prompt is None:
-            text = "\n".join(b.text for b in blocks if isinstance(b, TextBlock))
-            scan.first_prompt = text if text.strip() else None
-    return scan
+    """What a listing needs from one rollout. Shared between callers: do not change it."""
+    return _scans.scan(path)
 
 
 def read_rollout(
