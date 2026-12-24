@@ -46,6 +46,24 @@ export default function Faq() {
           <Link to={h("agents")}>صفحات الوكلاء</Link>. وأضف أي مجلد غير معتاد من الإعدادات.
         </p>
       </Section>
+      <Section id="terminal-count" title="لماذا يسرد Claude Code في الطرفية محادثات أكثر؟">
+        <p>
+          لا توجد محادثة مفقودة. قائمة Claude Code في الطرفية تعرض كل ملف محادثة محفوظ لمجلد ما. أما Tether.ai فيعرض
+          محادثاتك النشطة، كما يفعل Claude Desktop، ولذلك يترك نوعين من الملفات:
+        </p>
+        <ul>
+          <li>
+            <strong>المحادثات المؤرشفة.</strong> أرشفة محادثة في Claude Desktop تخفيها هناك، لكن ملفها يبقى على القرص
+            وتظل الطرفية تسرده.
+          </li>
+          <li>
+            <strong>الأجزاء الأقدم من محادثة.</strong> يتابع Claude Desktop المحادثة أحيانًا في ملف جديد. يعرض Tether.ai
+            محادثة واحدة بأحدث أجزائها، أما الطرفية فتسرد كل ملف، فقد يظهر العنوان نفسه أكثر من مرة.
+          </li>
+        </ul>
+        <p>ما زال البحث يجد المحادثات المؤرشفة. ولسردها أيضًا:</p>
+        <CodeBlock code="tether list --archived --all" lang="shell" />
+      </Section>
       <Section id="account" title="محادثة تظهر بحساب خاطئ">
         <p>
           انظر <Link to={h("accounts", "wrong")}>الملفات الشخصية والحسابات</Link>.
