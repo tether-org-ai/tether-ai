@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 
 import { agentName } from "../../lib/agents";
 import { cn } from "../../lib/cn";
-import { formatMoment, formatTokens, relativeShort, shortPath } from "../../lib/format";
+import { formatMoment, formatTokens, projectName, relativeShort } from "../../lib/format";
 import { DEFAULT_SORT, type Order, type SessionSummary, type Sort } from "../../lib/sessions";
 import { AgentMark } from "../agent-mark";
 import { Badge } from "../ui/badge";
@@ -149,7 +149,7 @@ export function SessionsTable({ rows, inUse, total, sort, order, onSort, onNearE
                 title={row.cwd ?? undefined}
                 className="truncate px-4 font-mono text-code whitespace-nowrap text-body-2"
               >
-                {shortPath(row.cwd)}
+                {projectName(row.cwd)}
               </div>
               <div role="cell" className="px-4 text-right whitespace-nowrap tabular-nums">
                 {formatTokens(row.est_tokens)}
