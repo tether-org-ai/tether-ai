@@ -41,6 +41,8 @@ class FileAction(Model):
     """What a symlink points at, or the folder a copytree copies."""
     sql: list[tuple[str, tuple[Any, ...]]] | None = None
     """Statements for one SQLite database, run in one transaction."""
+    log: bool = False
+    """The agent adds lines to the end of this file. Undo keeps what was added since the change."""
 
     @model_validator(mode="before")
     @classmethod
