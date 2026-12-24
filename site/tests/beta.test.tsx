@@ -35,9 +35,10 @@ describe.each([
     expect(within(labelled[0]!).getByText(readOnly)).toBeTruthy();
   });
 
-  it("labels the words MCPs and Skills of the title, not sessions, and says it in the text below", () => {
+  it("puts no label in the title, and says it in the text below", () => {
     const words = [...show().querySelectorAll<HTMLElement>("[data-word]")];
-    expect(words.filter((w) => within(w).queryByText(label)).map((w) => w.dataset.word)).toEqual(["MCPs", "Skills"]);
+    expect(words.map((w) => w.dataset.word)).toEqual(["sessions", "MCPs", "Skills"]);
+    expect(words.filter((w) => within(w).queryByText(label))).toEqual([]);
     expect(document.querySelector("[data-hero-text]")!.textContent).toContain(inText);
   });
 });

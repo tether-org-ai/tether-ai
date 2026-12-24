@@ -21,7 +21,7 @@ export default function Adapters() {
             An adapter never writes. It reads files read-only, opens databases read-only, and returns a plan that the
             write engine applies.
           </li>
-          <li>Never a credential: every file opened goes through the SDK's deny list.</li>
+          <li>Open files through the SDK, so its deny list applies.</li>
           <li>Listing is fast: read the first and last records, never a whole transcript.</li>
           <li>Keep what you do not understand, so nothing is lost.</li>
           <li>Write the format report in the agent formats folder first, checked on a real install.</li>

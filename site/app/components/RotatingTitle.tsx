@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { useMessages } from "../i18n";
-import { BetaBadge } from "./BetaBadge";
 
 const SIZE = { height: "0.78em", "aria-hidden": true, className: "shrink-0" };
 
@@ -8,7 +7,6 @@ const SIZE = { height: "0.78em", "aria-hidden": true, className: "shrink-0" };
 const WORDS = [
   {
     text: "sessions",
-    beta: false,
     color: "text-word-a",
     // Two sparks. Noun Project, by emiliolonardo_design (credited in the footer).
     icon: (
@@ -20,7 +18,6 @@ const WORDS = [
   },
   {
     text: "MCPs",
-    beta: true,
     color: "text-word-b",
     icon: (
       <svg {...SIZE} width="0.78em" viewBox="0 0 180 180" fill="none" stroke="currentColor" strokeWidth="12" strokeLinecap="round">
@@ -32,7 +29,6 @@ const WORDS = [
   },
   {
     text: "Skills",
-    beta: true,
     color: "text-word-c",
     // A scroll with a line of writing, redrawn as outlines from the picture the maintainer chose.
     icon: (
@@ -90,14 +86,12 @@ export function RotatingTitle({ paused = false }: { paused?: boolean }) {
               key={word.text}
               data-word={word.text}
               data-active={i === index ? "" : undefined}
-              className={`${word.color} relative col-start-1 row-start-1 inline-flex justify-self-start items-center gap-[0.16em] transition-[opacity,translate] duration-300 motion-reduce:transition-none ${
+              className={`${word.color} col-start-1 row-start-1 inline-flex items-center gap-[0.16em] transition-[opacity,translate] duration-300 motion-reduce:transition-none ${
                 i === index ? "translate-y-0 opacity-100" : "translate-y-[0.25em] opacity-0"
               }`}
             >
               {word.icon}
               {m.words[i]}
-              {/* On a phone the label sits above the word's end: beside it, the line would be wider than the screen. */}
-              {word.beta && <BetaBadge className="self-start text-[clamp(11px,0.26em,14px)] max-sm:absolute max-sm:end-0 max-sm:bottom-full" />}
             </span>
           ))}
           </span>
