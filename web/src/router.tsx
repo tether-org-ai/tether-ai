@@ -20,6 +20,7 @@ import { McpPage } from "./pages/mcp";
 import { PackagePage } from "./pages/package";
 import { HistoryPage } from "./pages/history";
 import { SettingsPage } from "./pages/settings";
+import { SkillPage } from "./pages/skill";
 import { SkillsPage } from "./pages/skills";
 import { SearchPage } from "./pages/search";
 import { SessionViewer } from "./pages/session-viewer";
@@ -161,7 +162,7 @@ const skillRoute = createRoute({
   component: function SkillScreen() {
     const { name } = skillRoute.useParams();
     const { place } = skillRoute.useSearch();
-    return <SkillsPage name={name} place={place} />;
+    return <SkillPage name={name} place={place} />;
   },
 });
 

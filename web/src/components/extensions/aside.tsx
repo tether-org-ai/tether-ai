@@ -16,7 +16,7 @@ export function Aside({
 }: {
   label: string;
   /** Where closing goes: the matrix with nothing picked. */
-  closeTo: "/skills" | "/mcp";
+  closeTo: "/mcp";
   className?: string;
   children: ReactNode;
 }) {

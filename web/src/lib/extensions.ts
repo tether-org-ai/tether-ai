@@ -52,6 +52,16 @@ export function placesOf(matrix: Matrix, name: string): { column: Column; cell: 
   });
 }
 
+/** What a skill is for, from the first of its copies that says so. */
+export function descriptionOf(matrix: Matrix, name: string): string | null {
+  const row = matrix.rows.find((candidate) => candidate.name === name);
+  for (const cell of Object.values(row?.cells ?? {})) {
+    const description = cell.detail?.description;
+    if (typeof description === "string" && description !== "") return description;
+  }
+  return null;
+}
+
 /** `---` front matter at the top of a SKILL.md, split from the text that follows. No front matter: all is text. */
 export function splitFrontMatter(source: string): { frontMatter: string | null; text: string } {
   const match = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(source);

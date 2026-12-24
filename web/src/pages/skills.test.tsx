@@ -202,22 +202,37 @@ describe("the skills matrix", () => {
   });
 });
 
-describe("a skill picked in the matrix", () => {
-  it("selects its row and shows its name, description and files beside the matrix", async () => {
+describe("the page of a skill", () => {
+  it("opens from the matrix as a page of its own, without the matrix", async () => {
+    server();
+    const { router } = renderApp("/skills");
+    const table = await screen.findByRole("table");
+    await userEvent.click(within(table).getByRole("link", { name: "review" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "review" })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe("/skills/review");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Skills" })).not.toBeInTheDocument();
+    router.history.back();
+    expect(await screen.findByRole("table")).toBeInTheDocument();
+  });
+
+  it("shows its description, folder and files, is flagged as a beta, and links back to the matrix", async () => {
     server();
     renderApp("/skills/review?place=c1");
-    const aside = await screen.findByRole("complementary", { name: "Selected skill" });
-    expect(within(aside).getByRole("heading", { level: 2, name: "review" })).toBeInTheDocument();
-    expect(await within(aside).findByText("Reviews a change before it merges.")).toBeInTheDocument();
-    const table = screen.getByRole("table");
-    expect(within(table).getByRole("row", { name: /^review/ })).toHaveAttribute("aria-selected", "true");
-    expect(within(table).getByRole("row", { name: /^deploy/ })).not.toHaveAttribute("aria-selected");
-    const files = await within(aside).findByRole("list", { name: "Files" });
+    const heading = await screen.findByRole("heading", { level: 1, name: "review" });
+    expect(heading.parentElement).toHaveTextContent("reviewBetaRead-only for now");
+    expect(await screen.findByText("Reviews a change before it merges.")).toBeInTheDocument();
+    expect(await screen.findByText("~/.claude/skills/review")).toHaveAttribute(
+      "title",
+      "/home/me/.claude/skills/review",
+    );
+    const files = await screen.findByRole("list", { name: "Files" });
     expect(
       within(files)
         .getAllByRole("listitem")
         .map((li) => li.textContent),
     ).toEqual(["SKILL.md", "scripts/check.sh", "ref (link)"]);
+    expect(within(screen.getByRole("main")).getByRole("link", { name: "Skills" })).toHaveAttribute("href", "/skills");
   });
 
   it("warns, in the caution colours, which copy differs from the others", async () => {
@@ -229,10 +244,9 @@ describe("a skill picked in the matrix", () => {
   it("is read-only in the beta: no action works, also when changes are switched on", async () => {
     server({ "/api/system/status": () => json({ ...STATUS, writes_enabled: true }) });
     renderApp("/skills/review?place=c1");
-    const aside = await screen.findByRole("complementary", { name: "Selected skill" });
-    await within(aside).findByRole("list", { name: "Files" });
+    await screen.findByRole("list", { name: "Files" });
     for (const name of ["Make all copies match Claude · global", "Compare copies", "Copy to…", "Remove"]) {
-      const button = within(aside).getByRole("button", { name });
+      const button = screen.getByRole("button", { name });
       expect(button).toBeDisabled();
       expect(button).toHaveAttribute("title", READ_ONLY);
     }
@@ -252,21 +266,29 @@ describe("a skill picked in the matrix", () => {
     expect(await screen.findByText("It comes from the design plugin.")).toBeInTheDocument();
   });
 
-  it("still shows the SKILL.md rendered, with its front matter apart, under the actions", async () => {
+  it("shows the SKILL.md rendered and open, with its front matter apart", async () => {
     server();
     renderApp("/skills/review?place=c1");
-    expect(await screen.findByText("SKILL.md", { selector: "summary" })).toBeInTheDocument();
-    expect(await screen.findByRole("heading", { name: "Review", level: 1 })).toBeInTheDocument();
-    expect(screen.getByText("diff").tagName).toBe("STRONG");
-    expect(screen.getByText(/description: Reviews a change\./)).toBeInTheDocument();
+    const file = await screen.findByRole("region", { name: "SKILL.md" });
+    expect(within(file).getByRole("heading", { name: "Review", level: 1 })).toBeVisible();
+    expect(within(file).getByText("diff").tagName).toBe("STRONG");
+    expect(within(file).getByText(/description: Reviews a change\./)).toBeVisible();
   });
 
-  it("switches to the copy in another place when its cell is chosen", async () => {
+  it("lists the places it is in, and switches to the copy in another one", async () => {
     const asked = server();
     const { router } = renderApp("/skills/review?place=c1");
-    await screen.findByRole("complementary", { name: "Selected skill" });
-    await userEvent.click(screen.getByRole("link", { name: "review, Codex · global: Installed" }));
+    const places = await screen.findByRole("navigation", { name: "Places" });
+    expect(
+      within(places)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Claude · globalDiffers", "Codex · globalInstalled", "Cursor · globalInstalled"]);
+    expect(within(places).getByRole("link", { name: /^Claude/ })).toHaveAttribute("aria-current", "page");
+    await userEvent.click(within(places).getByRole("link", { name: /^Codex/ }));
     expect(await screen.findByRole("heading", { name: "Codex copy", level: 1 })).toBeInTheDocument();
+    expect(within(places).getByRole("link", { name: /^Codex/ })).toHaveAttribute("aria-current", "page");
+    expect(within(places).getByRole("link", { name: /^Claude/ })).not.toHaveAttribute("aria-current");
     expect(router.state.location.search).toMatchObject({ place: "c2" });
     expect(asked).toEqual(["k-review-1", "k-review-2"]);
   });
@@ -274,7 +296,7 @@ describe("a skill picked in the matrix", () => {
   it("opens the first place when none is given, or the one given is not one of them", async () => {
     server();
     const { router } = renderApp("/skills/review?place=nowhere");
-    await screen.findByRole("complementary", { name: "Selected skill" });
+    await screen.findByRole("heading", { level: 1, name: "review" });
     await waitFor(() => {
       expect(router.state.location.search).toMatchObject({ place: "c1" });
     });
@@ -284,21 +306,19 @@ describe("a skill picked in the matrix", () => {
     });
   });
 
-  it("goes back to the matrix with the close button, and with Escape", async () => {
-    server();
-    const { router } = renderApp("/skills/review?place=c1");
-    const aside = await screen.findByRole("complementary", { name: "Selected skill" });
-    await userEvent.click(within(aside).getByRole("button", { name: "Close" }));
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/skills");
+  it("says when the skills or this one cannot be read, and tries again", async () => {
+    let broken = true;
+    server({
+      "/api/skills": () =>
+        broken ? json({ code: "INTERNAL_ERROR", detail: "The index is busy." }, 500) : json(MATRIX),
+      "/api/skills/k-review-1": () => json({ code: "INTERNAL_ERROR", detail: "The folder is locked." }, 500),
     });
-    expect(screen.queryByRole("complementary", { name: "Selected skill" })).not.toBeInTheDocument();
-    await router.navigate({ to: "/skills/$name", params: { name: "review" }, search: { place: "c1" } });
-    await screen.findByRole("complementary", { name: "Selected skill" });
-    await userEvent.keyboard("{Escape}");
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/skills");
-    });
+    renderApp("/skills/review?place=c1");
+    expect(await screen.findByRole("alert")).toHaveTextContent("The index is busy.");
+    broken = false;
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("heading", { level: 1, name: "review" })).toBeInTheDocument();
+    expect(await screen.findByText("The folder is locked.")).toBeInTheDocument();
   });
 
   it("says when there is no skill of that name, and links back", async () => {
@@ -322,7 +342,8 @@ describe("a skill picked in the matrix", () => {
     renderApp("/skills/review?place=c1");
     expect(await screen.findByText(/not on disk any more/)).toBeInTheDocument();
     expect(screen.getByText("Only the first 1 entries are shown.")).toBeInTheDocument();
-    expect(screen.queryByText("SKILL.md", { selector: "summary" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "SKILL.md" })).not.toBeInTheDocument();
+    expect(screen.getByText("This skill has no SKILL.md.")).toBeInTheDocument();
   });
 
   it("says when the folder is empty", async () => {
