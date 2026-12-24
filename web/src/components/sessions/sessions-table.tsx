@@ -9,6 +9,7 @@ import { AgentMark } from "../agent-mark";
 import { Badge } from "../ui/badge";
 import { Spinner } from "../ui/spinner";
 import { VirtualRows } from "../ui/virtual-rows";
+import { InUseTag } from "./in-use-tag";
 
 /** A row is 62 px: two lines (the title and what the conversation began with), 12 px above and below, one rule. */
 export const ROW_HEIGHT = 62;
@@ -35,6 +36,8 @@ const SURFACE: Readonly<Record<string, string>> = { cli: "CLI", desktop: "Deskto
 
 interface SessionsTableProps {
   rows: readonly SessionSummary[];
+  /** The sessions in use now, by key. Until it is known, each row says what was true when the list was loaded. */
+  inUse?: ReadonlySet<string> | undefined;
   /** How many sessions match in all, loaded or not. */
   total: number;
   sort: Sort;
@@ -48,7 +51,7 @@ function accountOf(row: SessionSummary): string {
   return row.account_name ?? row.account_email ?? "";
 }
 
-export function SessionsTable({ rows, total, sort, order, onSort, onNearEnd, loadingMore }: SessionsTableProps) {
+export function SessionsTable({ rows, inUse, total, sort, order, onSort, onNearEnd, loadingMore }: SessionsTableProps) {
   function sortBy(next: Sort) {
     if (next === sort) onSort(sort, order === "asc" ? "desc" : "asc");
     else onSort(next, next === "title" ? "asc" : DEFAULT_SORT.order);
@@ -125,11 +128,7 @@ export function SessionsTable({ rows, total, sort, order, onSort, onNearEnd, loa
                       Shared by {row.shared_by}
                     </span>
                   )}
-                  {row.live && (
-                    <span className="-my-px shrink-0 rounded-[10px] bg-success-bg px-2 py-0.5 text-[12px] leading-4 text-success-fg">
-                      In use now
-                    </span>
-                  )}
+                  {(inUse?.has(row.key) ?? row.live) && <InUseTag />}
                 </div>
                 {row.preview !== null && (
                   <div className="mt-0.5 max-w-[460px] truncate text-[13px] text-quiet">{row.preview}</div>

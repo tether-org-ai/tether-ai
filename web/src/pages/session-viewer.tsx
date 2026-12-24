@@ -5,6 +5,7 @@ import { useContext, useState, type ReactNode } from "react";
 import { AgentMark } from "../components/agent-mark";
 import { PlanPreviewDialog } from "../components/changes/plan-preview-dialog";
 import { ExportMenu } from "../components/sessions/export-menu";
+import { InUseTag } from "../components/sessions/in-use-tag";
 import { ShareButton } from "../components/sessions/share-dialog";
 import { TransferButton } from "../components/sessions/transfer-dialog";
 import type { PruneChoice } from "../components/sessions/message-view";
@@ -25,6 +26,7 @@ import { buildPlan, undoNow, type Plan } from "../lib/changes";
 import { formatCount, formatStarted, shortPath } from "../lib/format";
 import { sessionQuery, useDeepLink, useMessages, type Message } from "../lib/messages";
 import { ApiError, describeError } from "../lib/problem";
+import { inUseQuery } from "../lib/sessions";
 
 const SURFACE: Readonly<Record<string, string>> = { cli: "CLI", desktop: "Desktop", vscode: "VS Code" };
 
@@ -56,6 +58,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   const alerts = useContext(AlertsSlot);
   const queryClient = useQueryClient();
   const status = useQuery(systemStatusQuery);
+  const inUse = useQuery(inUseQuery);
   const canWrite = status.data?.writes_enabled === true;
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planning, setPlanning] = useState(false);
@@ -212,11 +215,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
                 {formatCount(s.message_count)} {s.message_count === 1 ? "message" : "messages"}
               </span>
               <span>Started {formatStarted(s.created_at)}</span>
-              {s.live && (
-                <span className="-my-0.5 rounded-[10px] bg-success-bg px-2 py-0.5 text-[12px] leading-4 text-success-fg">
-                  In use now
-                </span>
-              )}
+              {(inUse.data?.has(sessionKey) ?? s.live) && <InUseTag />}
               {s.archived && <Badge tone="neutral">Archived</Badge>}
               {s.shared_by != null && (
                 <Badge tone="neutral">

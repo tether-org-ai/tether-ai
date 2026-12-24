@@ -11,7 +11,7 @@ import { Spinner } from "../components/ui/spinner";
 import { systemStatusQuery } from "../lib/auth";
 import { formatCount } from "../lib/format";
 import { describeError } from "../lib/problem";
-import { activeFilterCount, facetsQuery, sessionsQuery, type SessionSearch } from "../lib/sessions";
+import { activeFilterCount, facetsQuery, inUseQuery, sessionsQuery, type SessionSearch } from "../lib/sessions";
 
 interface SessionsProps {
   search: SessionSearch;
@@ -25,6 +25,7 @@ export function Sessions({ search, onSearch }: SessionsProps) {
   const sessions = useInfiniteQuery(sessionsQuery(search));
   const facets = useQuery(facetsQuery);
   const status = useQuery(systemStatusQuery);
+  const inUse = useQuery(inUseQuery);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = sessions;
   const loadMore = useCallback(() => {
     if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
@@ -80,6 +81,7 @@ export function Sessions({ search, onSearch }: SessionsProps) {
             <div className="flex flex-col gap-5 overflow-x-auto">
               <SessionsTable
                 rows={rows}
+                inUse={inUse.data}
                 total={total}
                 sort={search.sort}
                 order={search.order}

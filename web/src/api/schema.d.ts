@@ -511,6 +511,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/in-use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sessions In Use
+         * @description The sessions whose file changed in the last 20 seconds. Quick, so a screen can ask every few seconds.
+         */
+        get: operations["sessions_in_use_api_sessions_in_use_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{key}": {
         parameters: {
             query?: never;
@@ -874,6 +894,11 @@ export interface components {
              * @enum {string}
              */
             type: "image";
+        };
+        /** InUse */
+        InUse: {
+            /** Keys */
+            keys: string[];
         };
         /** IndexStatus */
         IndexStatus: {
@@ -2521,6 +2546,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FacetsBody"];
+                };
+            };
+        };
+    };
+    sessions_in_use_api_sessions_in_use_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InUse"];
                 };
             };
         };

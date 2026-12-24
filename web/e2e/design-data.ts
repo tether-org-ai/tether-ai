@@ -723,6 +723,8 @@ export function respond(method: string, path: string): unknown {
   if (path === "/api/accounts") return ACCOUNTS;
   if (path === "/api/sessions/facets") return FACETS;
   if (path === "/api/sessions") return SESSION_PAGE;
+  if (path === "/api/sessions/in-use")
+    return { keys: SESSION_PAGE.items.filter((item) => item.live).map((item) => item.key) };
   if (path === `/api/sessions/${encodeURIComponent(VIEWED_KEY)}`) return SESSION_DETAIL;
   if (path === `/api/sessions/${encodeURIComponent(VIEWED_KEY)}/messages`)
     return { ...MESSAGES, total: MESSAGES.items.length, next_offset: null };

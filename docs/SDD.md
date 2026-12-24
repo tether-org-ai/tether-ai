@@ -160,7 +160,6 @@ class SessionMeta(Model):
     message_count: int; size_bytes: int; models: list[str]
     sources: list[SessionSource]
     fingerprint: str             # hash of (path, size, mtime_ns) of every source
-    live: bool = False
 
 class Skill(Model):
     agent: AgentId; profile_id: str
@@ -410,7 +409,7 @@ CREATE TABLE sessions (
   preview TEXT,         -- the latest message on one line, at most 160 characters (the list shows it under the title)
   models TEXT,          -- JSON array
   sources TEXT,         -- JSON array of SessionSource
-  fingerprint TEXT, live INTEGER, hidden INTEGER,
+  fingerprint TEXT, hidden INTEGER,
   shared_by TEXT, shared_at TEXT,   -- copied from history.db shared_imports (section 9.5)
   indexed_at TEXT);
 CREATE INDEX sessions_by_updated ON sessions(updated_at DESC);
@@ -431,19 +430,21 @@ If `meta.schema_version` does not match the code, the app deletes `index.db` and
 
 ### 7.2 Scanner
 
-1. For each profile, the adapter's `list_sessions` yields `SessionMeta` with a fingerprint.
-2. The scanner compares fingerprints with the `sessions` table. It deletes rows whose sources are gone, and queues only new or changed sessions.
-3. Queued sessions are parsed by the adapter's `read_session`. The first full scan uses a process pool of `cpu_count - 1` workers; later scans use one worker thread.
+1. For each profile, the adapter's `list_sessions` yields `SessionMeta` with a fingerprint. What each session file and Desktop pointer said is remembered in memory by inode, size and time (`adapters/sdk/file_scans.py`): an unchanged file is not opened, and of a transcript that grew only the new lines are parsed, provided the 4 KB before them are still the same.
+2. The scanner compares fingerprints with the `sessions` table. It deletes rows whose sources are gone, and reads only new or changed sessions, newest first.
+3. A session is read by the adapter's `read_session`, on the thread that scans.
 4. Text extraction for FTS: user and assistant text in full; tool call names and inputs capped at 2,000 characters; tool results capped at 4,000 characters (`[index] tool_output_max_chars`).
-5. Rows are written in batches of 500 inside one transaction.
-6. Skills and MCP entries are rescanned every time: they are small.
-7. The `live` and `archived` flags of sessions left alone are brought up to date on every scan. Claude Desktop records an archive in the session's pointer and in `archived-sessions.idx`, one after the other, so a scan can fall between the two; a flag that flipped counts as a change, so the UI refreshes.
+5. Each session is written in its own short transaction, after it was read. Nothing holds the database while a file is read, so the list fills as the first scan goes (`index.changed` at most every 2 seconds) and the watcher and requests can write.
+6. A session that takes more than half a second to read, and that its agent keeps writing to, is read again only after ten times as long as the last read took. Meanwhile its list entry (title, times, counts) is brought up to date on every scan, and its fingerprint is stored with the prefix `later:`. The watcher reads the text once the time has come, and so does the first scan after a start. Search can lag behind such a session for that long; the session's own page reads the file and does not.
+7. Skills and MCP entries are rescanned every time: they are small.
+8. The `archived` flag of sessions left alone is brought up to date on every scan. Claude Desktop records an archive in the session's pointer and in `archived-sessions.idx`, one after the other, so a scan can fall between the two; a flag that flipped counts as a change, so the UI refreshes.
 
 ### 7.3 Watcher
 
 - `watchfiles` watches each adapter's declared watch roots.
 - Events are debounced for 1 second, mapped to the owning profile, and turned into a targeted rescan of those paths.
-- A session whose transcript changed in the last 10 seconds is marked `live`. A timer clears the flag.
+- After each batch and on each quiet second, the text the scanner put off is read when its time has come (7.2, step 6).
+- The "In use" tag of the list and the session page does not wait for the index: `GET /api/sessions/in-use` looks at when each session's own file was last written (20 seconds, `services/in_use.py`), and the page asks every 5 seconds while it is in view. A scan can take longer than that window, and a container cannot see the agents' processes.
 - Each change emits an `index.changed` event on the server's event stream, so the UI refreshes (section 11).
 - If the watcher cannot run (for example, too many inotify watches, or a database error), the app falls back to a full fingerprint scan every 60 seconds and shows a notice. Every 30 seconds it opens a new connection to the index and tries to watch again; when that works the notice goes away (`watcher.recovered`), so one failed batch does not leave file watching off until a restart.
 - Only a damaged `index.db` is deleted and rebuilt. A file that is locked or on a failing disk (`OperationalError`) is left alone and the command that met it fails: the server and the command-line tool share the file, and deleting it would pull it out from under the other one.
@@ -825,6 +826,7 @@ These apply to every request, signed in or not:
 | GET         | `/api/system/status`                                | Version, adapters, agent versions, writable flags, warnings, index state                                                                                                    |
 | GET         | `/api/sessions`                                     | Filter, sort and page sessions (cursor paging, 100 per page); without those archived in their agent unless `archived=true`                                                                                                                |
 | GET         | `/api/sessions/facets`                              | The values each filter can take, with counts over the sessions that are not archived (the 50 commonest per filter)                                                                                                  |
+| GET         | `/api/sessions/in-use`                              | The keys of the sessions whose file changed in the last 20 seconds                                                                                                                                                  |
 | GET         | `/api/sessions/{key}`                               | Session metadata and summary                                                                                                                                                |
 | GET         | `/api/sessions/{key}/messages`                      | Active-path messages in pages of 200, with `around=<message_id>`                                                                                                            |
 | GET         | `/api/sessions/{key}/export`                        | Markdown or UIR JSON download                                                                                                                                               |

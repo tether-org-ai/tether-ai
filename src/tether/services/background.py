@@ -4,6 +4,7 @@ Each thread opens its own SQLite connection. `state` tells the status route and 
 """
 
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -11,10 +12,13 @@ from datetime import UTC, datetime
 from tether.infra.logs import get_logger
 from tether.services.container import Services
 from tether.services.events import INDEX_CHANGED, Event
+from tether.services.scanner import ScanReport
 from tether.services.watcher import Watcher
 
 log = get_logger(__name__)
 STOP_TIMEOUT_S = 5.0
+PROGRESS_S = 2.0
+"""While the first scan runs, the screens are told this often that there is more to show."""
 
 
 @dataclass
@@ -46,6 +50,7 @@ class Background:
         self._scan_thread: threading.Thread | None = None
         self.watcher: Watcher | None = None
         self._stop = threading.Event()
+        self._told = 0.0
 
     def start(self) -> None:
         if self._watch:
@@ -70,10 +75,20 @@ class Background:
             except Exception as exc:
                 log.error("chore_failed", job=getattr(job, "__name__", "job"), error=f"{type(exc).__name__}: {exc}")
 
+    def _progress(self, report: ScanReport) -> None:
+        self.state.sessions_read = report.read
+        now = time.monotonic()
+        if now - self._told >= PROGRESS_S:
+            self._told = now
+            self.services.bus.publish(
+                Event(INDEX_CHANGED, {"scan": "running", "new": report.new, "changed": report.changed})
+            )
+
     def _scan(self) -> None:
         self.state.running = True
         self.state.started_at = datetime.now(UTC)
         scanner = self.services.new_scanner()
+        scanner.on_progress = self._progress
         try:
             report = scanner.scan_all()
             self.state.sessions_read = report.read

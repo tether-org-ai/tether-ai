@@ -141,6 +141,13 @@ def list_sessions(
     return ListPage(items=items, next_cursor=next_cursor, total=total)
 
 
+def active_sessions(conn: sqlite3.Connection) -> list[SessionMeta]:
+    """Every session the list shows without filters: not the hidden ones, nor those archived in their agent."""
+    where, params = session_filters(Query())
+    rows = conn.execute(f"SELECT s.* FROM sessions s WHERE {where} AND s.archived = 0 ORDER BY s.key", params)  # noqa: S608 - fixed fragments
+    return [Repo._meta(row) for row in rows]
+
+
 @dataclass(frozen=True)
 class Facet:
     """One value a filter can take, and how many sessions have it."""

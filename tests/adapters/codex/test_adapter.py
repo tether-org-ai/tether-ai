@@ -131,7 +131,6 @@ def test_sessions_are_listed_from_rollouts(tmp_path: Path) -> None:
     assert by_id[SESSION].surfaces == ["cli"]
     assert by_id[SESSION].cwd == Path("/work/app")
     assert not by_id[SESSION].archived
-    assert not by_id[SESSION].live
     assert by_id[OTHER].title == "Renamed"
     assert by_id[OTHER].archived
     assert by_id[OTHER].surfaces == ["desktop"]

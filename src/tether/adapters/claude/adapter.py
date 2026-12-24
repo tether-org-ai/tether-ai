@@ -18,7 +18,6 @@ from tether.adapters.claude.reader import read_transcript
 from tether.adapters.claude.sessions import (
     claimed_pids,
     claimed_sessions,
-    live_session_ids,
     meta_for,
     recently_written,
     transcripts,
@@ -159,7 +158,6 @@ class Adapter:
             by_transcript: dict[str, list[Pointer]] = {}
             for pointer in pointers:
                 by_transcript.setdefault(pointer.current(files) or "", []).append(pointer)
-            live = live_session_ids(profile.root)
             shown: set[str] = set()
             for path in sorted(paths, key=lambda p: p.stem in left):  # the active ones first
                 if left.get(path.stem, set()) & shown:
@@ -168,7 +166,6 @@ class Adapter:
                     path,
                     profile.id,
                     self.id,
-                    live=path.stem in live,
                     pointers=by_transcript.get(path.stem, ()),
                     earlier=parts.get(path.stem, ()),
                 )

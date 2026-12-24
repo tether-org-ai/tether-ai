@@ -25,8 +25,6 @@ Changes = set[tuple[Any, str]]
 WatchFn = Callable[..., Iterator[Changes]]
 
 DEBOUNCE_MS = 1000
-LIVE_WINDOW_S = 10.0
-"""A session counts as live for this long after its file was last written (SDD 7.3)."""
 FALLBACK_INTERVAL_S = 60.0
 """When watching is impossible, a full fingerprint scan runs this often instead."""
 RETRY_INTERVAL_S = 30.0
@@ -106,7 +104,6 @@ class Watcher:
         self.retry_interval = retry_interval
         self.watch_fn = watch_fn
         self.clock = clock
-        self._last_scan: dict[str, float] = {}
         self.degraded = False
         """True while watching has failed and the watcher scans on a timer instead, until a retry works."""
         self._thread: threading.Thread | None = None
@@ -127,11 +124,10 @@ class Watcher:
         affected = route(changes, targets)
         if not affected:
             return None
-        scanner = self._scanner(scanner)
+        return self._rescan(affected, self._scanner(scanner))
+
+    def _rescan(self, affected: set[str], scanner: Scanner) -> ScanReport:
         report = scanner.rescan(affected)
-        now = self.clock()
-        for profile_id in affected:
-            self._last_scan[profile_id] = now
         if report.new or report.changed or report.removed:
             self.bus.publish(
                 Event(
@@ -146,23 +142,10 @@ class Watcher:
             )
         return report
 
-    def clear_stale_live_flags(self, scanner: Scanner | None = None) -> ScanReport | None:
-        """A session stops being live without any file changing, so nothing wakes the watcher for it. On each quiet
-        tick, rescan the profiles that still have live sessions, once the live window has passed since their last
-        scan."""
-        scanner = self._scanner(scanner)
-        now = self.clock()
-        due = {
-            profile_id
-            for profile_id in scanner.repo.profile_ids()
-            if scanner.repo.live_keys(profile_id) and now - self._last_scan.get(profile_id, 0.0) >= LIVE_WINDOW_S
-        }
-        if not due:
-            return None
-        report = scanner.rescan(due)
-        for profile_id in due:
-            self._last_scan[profile_id] = now
-        return report
+    def catch_up(self, scanner: Scanner) -> None:
+        """Read the text of the sessions the scanner put off, once their time has come: no file change says so."""
+        if due := scanner.due():
+            self._rescan(due, scanner)
 
     def fallback(
         self,
@@ -246,8 +229,7 @@ class Watcher:
                 self._recover()  # the watch yields: it works
                 if changes:
                     self.handle(changes, targets, scanner)
-                else:
-                    self.clear_stale_live_flags(scanner)
+                self.catch_up(scanner)
         except Exception as exc:
             self._degrade(exc)
             return False

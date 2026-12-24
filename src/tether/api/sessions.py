@@ -18,6 +18,7 @@ from tether.index.listing import PAGE_SIZE, BadCursor, Listed, SortKey
 from tether.index.query import Query as SearchQuery
 from tether.services import export
 from tether.services.container import Services
+from tether.services.in_use import is_in_use, keys_in_use
 from tether.services.reader import SessionUnreadable
 
 router = APIRouter(tags=["sessions"])
@@ -47,6 +48,7 @@ class SessionSummary(BaseModel):
     archived: bool
     listed_in: list[str]
     live: bool
+    """In use: its file changed in the last 20 seconds, looked at when this is asked for."""
     shared_by: str | None = None
     shared_at: datetime | None = None
     """Who shared the session with this person and when, when it was added from a package (FR-SHR-06)."""
@@ -92,7 +94,7 @@ def summary_of(item: Listed) -> SessionSummary:
         started_in=meta.started_in,
         archived=meta.archived,
         listed_in=meta.listed_in,
-        live=meta.live,
+        live=is_in_use(meta),
         shared_by=item.shared_by,
         shared_at=datetime.fromisoformat(item.shared_at) if item.shared_at else None,
     )
@@ -169,6 +171,16 @@ def session_facets(conn: IndexDep) -> FacetsBody:
         projects=values(found.projects),
         models=values(found.models),
     )
+
+
+class InUse(BaseModel):
+    keys: list[str]
+
+
+@router.get("/sessions/in-use")
+def sessions_in_use(conn: IndexDep) -> InUse:
+    """The sessions whose file changed in the last 20 seconds. Quick, so a screen can ask every few seconds."""
+    return InUse(keys=keys_in_use(conn))
 
 
 def detail_of(item: Listed, services: Services) -> SessionDetail:

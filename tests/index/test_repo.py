@@ -38,7 +38,6 @@ def meta(native_id: str = "s1", **more: object) -> SessionMeta:
         "listed_in": ["claude:desktop/a1/o1"],
         "sources": [SessionSource(role="transcript", path=Path("/home/u/.claude/projects/-p/s1.jsonl"))],
         "fingerprint": "fp1",
-        "live": False,
         **more,
     }
     return SessionMeta.model_validate(fields)
@@ -163,11 +162,3 @@ def test_meta_values_round_trip(repo: Repo) -> None:
     assert repo.get_meta("last_full_scan") == "2026-12-01"
     assert repo.get_meta("missing") is None
     assert repo.profile_ids() == {PROFILE.id}
-
-
-def test_the_live_flag_can_be_set_and_cleared(repo: Repo) -> None:
-    repo.upsert_session(meta())
-    repo.set_live([meta().key], True)
-    assert repo.get_session(meta().key).live is True  # type: ignore[union-attr]
-    repo.set_live([meta().key], False)
-    assert repo.get_session(meta().key).live is False  # type: ignore[union-attr]

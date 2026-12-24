@@ -1,7 +1,8 @@
 """Fill the index from the adapters (SDD 7.2).
 
-For each profile: list its sessions, compare fingerprints with the index, read only the new and changed ones, and
-write them in batches of 500 inside one transaction. Skills and MCP servers are small, so they are re-read every time.
+For each profile: list its sessions, compare fingerprints with the index, read only the new and changed ones, newest
+first, and write each as soon as it is read. Nothing holds the database while a file is read, so the screens fill as the
+scan goes and other connections can write. Skills and MCP servers are small, so they are re-read every time.
 A failure in one adapter, profile or session is reported and skipped; it never stops the scan.
 
 A profile of kind `desktop-account` is a view over another profile's transcript store (Claude Desktop pointers,
@@ -11,7 +12,8 @@ skills and MCP servers are scanned.
 
 import sqlite3
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
@@ -23,9 +25,14 @@ from tether.index.diff import plan
 from tether.index.repo import Repo, iso
 from tether.index.text import DEFAULT_TOOL_OUTPUT_MAX_CHARS, extract
 
-BATCH_SIZE = 500
 UNREAD = "unread:"
 """Fingerprint prefix for a session that was listed but could not be read: it stays listed and is retried."""
+LATER = "later:"
+"""Fingerprint prefix for a session whose list entry is up to date and whose text is still to be read again."""
+SLOW_READ_S = 0.5
+REST = 10
+"""An agent writes to its session every few seconds. When reading it takes longer than `SLOW_READ_S`, it is read again
+only after `REST` times as long as the last read took, so a long session costs a tenth of the time and not all of it."""
 
 
 @dataclass
@@ -56,35 +63,6 @@ def _describe(exc: Exception) -> str:
     return f"{type(exc).__name__}: {exc}"
 
 
-class _Batch:
-    """Group writes into transactions of at most `size` sessions."""
-
-    def __init__(self, conn: sqlite3.Connection, size: int) -> None:
-        self.conn, self.size, self.pending = conn, max(1, size), 0
-
-    def __enter__(self) -> "_Batch":
-        return self
-
-    def tick(self) -> None:
-        if self.pending == 0:
-            self.conn.execute("BEGIN")
-        self.pending += 1
-        if self.pending >= self.size:
-            self.flush()
-
-    def flush(self) -> None:
-        if self.pending:
-            self.conn.execute("COMMIT")
-            self.pending = 0
-
-    def __exit__(self, *exc: object) -> None:
-        if exc[0] is not None and self.pending:
-            self.conn.execute("ROLLBACK")
-            self.pending = 0
-        else:
-            self.flush()
-
-
 class Scanner:
     def __init__(
         self,
@@ -92,18 +70,42 @@ class Scanner:
         registry: Registry,
         *,
         tool_output_max_chars: int = DEFAULT_TOOL_OUTPUT_MAX_CHARS,
-        batch_size: int = BATCH_SIZE,
         shared: Mapping[str, tuple[str, str]] | None = None,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
+        on_progress: Callable[[ScanReport], None] | None = None,
     ) -> None:
         self.conn = conn
         self.repo = Repo(conn)
         self.registry = registry
         self.tool_output_max_chars = tool_output_max_chars
-        self.batch_size = batch_size
         self.clock = clock
         self.shared: Mapping[str, tuple[str, str]] = shared if shared is not None else {}
         """Session key -> (who shared it, when) for sessions that were imported from a package."""
+        self.on_progress = on_progress
+        """Called after each session that was read, with the report so far."""
+        self.timer: Callable[[], float] = time.monotonic
+        self._reads: dict[str, tuple[float, float]] = {}
+        """Session key -> when this scanner last read it, and how long that took."""
+        self._put_off: dict[str, str] = {}
+        """Session key -> profile, for the sessions whose text is still to be read again."""
+
+    @contextmanager
+    def _transaction(self) -> Iterator[None]:
+        self.conn.execute("BEGIN IMMEDIATE")  # waits for another writer here, where waiting works
+        try:
+            yield
+        except BaseException:
+            self.conn.execute("ROLLBACK")
+            raise
+        self.conn.execute("COMMIT")
+
+    def _resting(self, key: str) -> bool:
+        ended, took = self._reads.get(key, (0.0, 0.0))
+        return took >= SLOW_READ_S and self.timer() - ended < REST * took
+
+    def due(self) -> set[str]:
+        """The profiles with a session whose text was put off and can be read now."""
+        return {profile_id for key, profile_id in self._put_off.items() if not self._resting(key)}
 
     def scan_all(self) -> ScanReport:
         started = time.perf_counter()
@@ -169,6 +171,9 @@ class Scanner:
                 version = None
             for profile in profiles:
                 self.scan_profile(loaded, profile, report, version=version)
+        # What could be read has been. One whose profile or listing failed is read by the next scan that finds it.
+        for key in [k for k, owner in self._put_off.items() if owner in profile_ids and not self._resting(k)]:
+            del self._put_off[key]
         return report
 
     def _scan_sessions(self, loaded: LoadedAdapter, profile: Profile, report: ScanReport) -> None:
@@ -178,51 +183,73 @@ class Scanner:
         except Exception as exc:
             report.failures.append(Failure(profile.id, f"listing sessions failed: {_describe(exc)}"))
             return
-        work = plan(listed, self.repo.session_fingerprints(profile.id))
-        report.unchanged += len(work.unchanged)
-        with _Batch(self.conn, self.batch_size) as batch:
+        stored = self.repo.session_fingerprints(profile.id)
+        waiting = {key for key, value in stored.items() if value.startswith(LATER)}
+        work = plan(listed, {key: value.removeprefix(LATER) for key, value in stored.items()})
+        if work.gone:
+            with self._transaction():
+                self.repo.delete_sessions(work.gone)
             for key in work.gone:
-                batch.tick()
-                self.repo.delete_sessions([key])
-                report.removed += 1
-            for meta, is_new in [(m, True) for m in work.new] + [(m, False) for m in work.changed]:
-                batch.tick()
+                self._put_off.pop(key, None)
+            report.removed += len(work.gone)
+        self._update_archived(profile, work.unchanged, report)
+        report.unchanged += len(work.unchanged)
+        now_due = [m for m in work.unchanged if m.key in waiting and not self._resting(m.key)]
+        report.unchanged -= len(now_due)
+        new = {m.key for m in work.new}
+        for meta in sorted([*work.to_read, *now_due], key=lambda m: m.updated_at, reverse=True):
+            if meta.key not in new and self._resting(meta.key):
+                with self._transaction():
+                    self.repo.update_listing(
+                        meta.model_copy(update={"fingerprint": LATER + meta.fingerprint}), now=self.clock()
+                    )
+                self._put_off[meta.key] = profile.id
+            elif self.repo.stored_fingerprint(meta.key) == meta.fingerprint:
+                report.unchanged += 1  # another scan has read it since this one began
+                continue
+            else:
                 self._index_session(loaded, meta, report)
-                if is_new:
-                    report.new += 1
-                else:
-                    report.changed += 1
-            # Live flags change without a file changing: keep them current for sessions left alone.
-            was_live = self.repo.live_keys(profile.id)
-            for meta in work.unchanged:
-                if meta.live != (meta.key in was_live):
-                    batch.tick()
-                    self.repo.set_live([meta.key], meta.live)
-            # So can the archived flag: Claude Desktop keeps it in an index file too, written apart from the session's
-            # own pointer. It decides whether the list shows the session, so it counts as a change.
-            was_archived = self.repo.archived_keys(profile.id)
-            for meta in work.unchanged:
-                if meta.archived != (meta.key in was_archived):
-                    batch.tick()
+            if meta.key in new:
+                report.new += 1
+            else:
+                report.changed += 1
+            if self.on_progress is not None:
+                self.on_progress(report)
+
+    def _update_archived(self, profile: Profile, unchanged: list[SessionMeta], report: ScanReport) -> None:
+        """The archived flag can change without a session's own files: Claude Desktop keeps it in an index file too,
+        written apart from the session's pointer. It decides whether the list shows the session, so it counts as a
+        change."""
+        was = self.repo.archived_keys(profile.id)
+        flipped = [meta for meta in unchanged if meta.archived != (meta.key in was)]
+        if flipped:
+            with self._transaction():
+                for meta in flipped:
                     self.repo.set_archived(meta.key, meta.archived)
-                    report.unchanged -= 1
-                    report.changed += 1
+        report.unchanged -= len(flipped)
+        report.changed += len(flipped)
 
     def _index_session(self, loaded: LoadedAdapter, meta: SessionMeta, report: ScanReport) -> None:
+        began = self.timer()
+        self._put_off.pop(meta.key, None)
         try:
             session = loaded.adapter.read_session(meta.ref)
             extracted = extract(session, self.tool_output_max_chars)
         except Exception as exc:
             report.failures.append(Failure(meta.key, f"reading the session failed: {_describe(exc)}"))
-            self.repo.upsert_session(
-                meta.model_copy(update={"fingerprint": UNREAD + meta.fingerprint}), now=self.clock()
-            )
-            self.repo.replace_messages(meta.key, [])
+            with self._transaction():
+                self.repo.upsert_session(
+                    meta.model_copy(update={"fingerprint": UNREAD + meta.fingerprint}), now=self.clock()
+                )
+                self.repo.replace_messages(meta.key, [])
             return
-        self.repo.upsert_session(meta, est_tokens=extracted.est_tokens, preview=extracted.preview, now=self.clock())
-        if meta.key in self.shared:
-            self.repo.set_shared(meta.key, *self.shared[meta.key])
-        self.repo.replace_messages(meta.key, extracted.rows)
+        with self._transaction():
+            self.repo.upsert_session(meta, est_tokens=extracted.est_tokens, preview=extracted.preview, now=self.clock())
+            if meta.key in self.shared:
+                self.repo.set_shared(meta.key, *self.shared[meta.key])
+            self.repo.replace_messages(meta.key, extracted.rows)
+        ended = self.timer()
+        self._reads[meta.key] = (ended, ended - began)
 
     def _scan_extensions(self, loaded: LoadedAdapter, profile: Profile, report: ScanReport) -> None:
         adapter = loaded.adapter

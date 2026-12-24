@@ -13,7 +13,7 @@ from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession
 from tether.index.db import open_index
 from tether.index.repo import Repo
-from tether.services.scanner import UNREAD, Scanner, ScanReport
+from tether.services.scanner import UNREAD, Scanner
 
 FIXTURE = "claude/2.1.339"
 SID = "11111111-2222-3333-4444-555555555555"
@@ -186,32 +186,6 @@ def test_failing_skills_or_mcp_reading_is_reported_and_the_scan_goes_on(setup: t
     assert count(scanner, "sessions") == 6
 
 
-def test_the_live_flag_follows_the_agent_without_a_rescan(isolated_home: Path, tmp_path: Path) -> None:
-    import os
-
-    path = isolated_home / ".claude" / "projects" / "-p" / f"{SID}.jsonl"
-    path.parent.mkdir(parents=True)
-    path.write_text(
-        json.dumps({"type": "user", "message": {"role": "user", "content": "hi"}, "timestamp": "2026-12-01T10:00:00Z"})
-        + "\n"
-    )
-    old = path.stat().st_mtime - 3600
-    os.utime(path, (old, old))
-    conn = open_index(tmp_path / "index.db")
-    try:
-        scanner = Scanner(conn, registry_of(ClaudeAdapter(home=isolated_home, env={}, platform="linux")))
-        scanner.scan_all()
-        assert Repo(conn).live_keys("claude:~/.claude") == set()
-        sessions = isolated_home / ".claude" / "sessions"
-        sessions.mkdir()
-        (sessions / f"{os.getpid()}.json").write_text(json.dumps({"pid": os.getpid(), "sessionId": SID}))
-        report = scanner.scan_all()
-        assert report.unchanged == 1
-        assert len(Repo(conn).live_keys("claude:~/.claude")) == 1
-    finally:
-        conn.close()
-
-
 def test_the_archived_flag_follows_the_archive_index_when_no_session_file_changed(
     setup: tuple[Scanner, Spy, Path],
 ) -> None:
@@ -242,23 +216,162 @@ def test_the_archived_flag_follows_the_archive_index_when_no_session_file_change
     assert spy.reads == [], "no conversation is read again for it"
 
 
-def test_sessions_are_written_in_batches(isolated_home: Path, tmp_path: Path) -> None:
+def seven_sessions(home: Path) -> Registry:
     for i in range(7):
-        path = isolated_home / ".claude" / "projects" / "-p" / f"{i:08d}-2222-3333-4444-555555555555.jsonl"
+        path = home / ".claude" / "projects" / "-p" / f"{i:08d}-2222-3333-4444-555555555555.jsonl"
         path.parent.mkdir(parents=True, exist_ok=True)
-        record = {
-            "type": "user",
-            "message": {"role": "user", "content": f"hello {i}"},
-            "timestamp": "2026-12-01T10:00:00Z",
-        }
-        path.write_text(json.dumps(record) + "\n")
-    conn = open_index(tmp_path / "index.db")
+        path.write_text(prompt(f"hello {i}", timestamp=f"2026-12-0{i + 1}T10:00:00Z"))
+    return registry_of(Spy(ClaudeAdapter(home=home, env={}, platform="linux")))
+
+
+def test_a_first_scan_shows_each_session_as_it_is_read_newest_first(isolated_home: Path, tmp_path: Path) -> None:
+    """Nothing holds the database while a session is read, so other connections can read and write meanwhile."""
+    registry = seven_sessions(isolated_home)
+    spy: Any = registry.adapters["claude"].adapter
+    conn, other = open_index(tmp_path / "index.db"), open_index(tmp_path / "index.db")
+    other.execute("PRAGMA busy_timeout = 0")
+    listed: list[int] = []
+    read = spy.read_session
+
+    def watched(ref: SessionRef) -> UIRSession:
+        listed.append(other.execute("SELECT count(*) FROM sessions").fetchone()[0])
+        Repo(other).set_meta("probe", str(len(listed)))  # fails at once when a transaction is open
+        return read(ref)  # type: ignore[no-any-return]
+
+    spy.read_session = watched
     try:
-        scanner = Scanner(conn, registry_of(ClaudeAdapter(home=isolated_home, env={}, platform="linux")), batch_size=3)
-        report: ScanReport = scanner.scan_all()
-        assert report.new == 7
-        assert count(scanner, "sessions") == 7
-        assert count(scanner, "messages_fts") == 7
+        report = Scanner(conn, registry).scan_all()
+        assert (report.new, report.failures) == (7, [])
+        assert listed == [0, 1, 2, 3, 4, 5, 6]
+        assert [ref[:8] for ref in spy.reads] == [f"{i:08d}" for i in reversed(range(7))]
         assert conn.in_transaction is False
     finally:
         conn.close()
+        other.close()
+
+
+def test_a_scan_tells_how_far_it_is(isolated_home: Path, tmp_path: Path) -> None:
+    conn = open_index(tmp_path / "index.db")
+    seen: list[int] = []
+    try:
+        Scanner(conn, seven_sessions(isolated_home), on_progress=lambda report: seen.append(report.new)).scan_all()
+    finally:
+        conn.close()
+    assert seen == [1, 2, 3, 4, 5, 6, 7]
+
+
+def test_a_session_another_scan_has_just_read_is_not_read_twice(isolated_home: Path, tmp_path: Path) -> None:
+    registry = seven_sessions(isolated_home)
+    spy: Any = registry.adapters["claude"].adapter
+    first, second = open_index(tmp_path / "index.db"), open_index(tmp_path / "index.db")
+    listing = spy.list_sessions
+
+    def listed_then_scanned(profile: Profile) -> list[SessionMeta]:
+        found = list(listing(profile))
+        spy.list_sessions = listing
+        Scanner(second, registry).scan_all()  # the other thread is done between this scan's list and its reads
+        return found
+
+    try:
+        spy.list_sessions = listed_then_scanned
+        Scanner(first, registry).scan_all()
+        assert len(spy.reads) == 7
+    finally:
+        first.close()
+        second.close()
+
+
+class Slow:
+    """A scanner whose clock says that reading a session takes `seconds`."""
+
+    def __init__(self, scanner: Scanner, spy: Spy, home: Path, seconds: float) -> None:
+        self.now = 1000.0
+        self.scanner, self.spy = scanner, spy
+        self.file = next((home / ".claude" / "projects").glob("*/*.jsonl"))
+        scanner.timer = lambda: self.now
+        inner = spy.inner.read_session
+
+        def read_session(ref: SessionRef) -> UIRSession:
+            self.now += seconds
+            return inner(ref)
+
+        spy.inner = Spy(spy.inner)
+        spy.inner.read_session = read_session  # type: ignore[method-assign]
+        scanner.scan_all()
+        spy.reads.clear()
+
+    def say(self, text: str) -> None:
+        with self.file.open("a") as handle:
+            handle.write(prompt(text, uuid=text, timestamp="2026-12-20T10:00:00Z"))
+
+    def row(self) -> Any:
+        return self.scanner.conn.execute("SELECT * FROM sessions WHERE native_id = ?", (self.file.stem,)).fetchone()
+
+    def found(self, text: str) -> bool:
+        return bool(
+            self.scanner.conn.execute("SELECT count(*) FROM messages_fts WHERE text = ?", (text,)).fetchone()[0]
+        )
+
+
+def test_a_busy_session_that_is_slow_to_read_is_listed_at_once_and_its_text_read_later(
+    setup: tuple[Scanner, Spy, Path],
+) -> None:
+    scanner, spy, home = setup
+    slow = Slow(scanner, spy, home, seconds=3)
+    before = slow.row()
+    slow.now += 60
+    slow.say("one")
+    scanner.scan_all()
+    assert slow.found("one"), "it was read long enough ago"
+
+    slow.say("two")
+    slow.now += 5
+    report = scanner.scan_all()
+    assert (report.changed, spy.reads) == (1, [slow.file.stem])
+    row = slow.row()
+    assert row["message_count"] == before["message_count"] + 2, "the list is up to date"
+    assert row["updated_at"].startswith("2026-12-20")
+    assert (row["preview"], row["est_tokens"] is not None) == ("one", True), "the latest message that was read"
+    assert not slow.found("two")
+    assert slow.found("one"), "what was read before can still be searched"
+    assert not row["fingerprint"].startswith(UNREAD), "it is not a session that could not be read"
+    assert scanner.due() == set()
+    assert scanner.scan_all().changed == 0, "nothing new to tell the screens"
+
+    slow.now += 30
+    assert scanner.due() == {"claude:~/.claude"}
+    report = scanner.rescan(scanner.due())
+    assert (report.changed, spy.reads) == (1, [slow.file.stem] * 2)
+    assert slow.found("two")
+    assert slow.row()["preview"] == "two"
+    assert scanner.due() == set()
+
+
+def test_a_session_that_is_quick_to_read_is_never_put_off(setup: tuple[Scanner, Spy, Path]) -> None:
+    scanner, spy, home = setup
+    slow = Slow(scanner, spy, home, seconds=0.1)
+    for text in ("one", "two"):
+        slow.say(text)
+        scanner.scan_all()
+        assert slow.found(text)
+
+
+def test_text_that_was_put_off_is_read_by_the_next_start(setup: tuple[Scanner, Spy, Path]) -> None:
+    scanner, spy, home = setup
+    slow = Slow(scanner, spy, home, seconds=3)
+    slow.say("one")
+    scanner.scan_all()
+    assert not slow.found("one")
+    Scanner(scanner.conn, scanner.registry).scan_all()
+    assert slow.found("one")
+
+
+def test_a_session_that_went_away_is_no_longer_waited_for(setup: tuple[Scanner, Spy, Path]) -> None:
+    scanner, spy, home = setup
+    slow = Slow(scanner, spy, home, seconds=3)
+    slow.say("one")
+    scanner.scan_all()
+    slow.file.unlink()
+    scanner.scan_all()
+    slow.now += 100
+    assert scanner.due() == set()

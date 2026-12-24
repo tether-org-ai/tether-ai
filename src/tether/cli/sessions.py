@@ -254,7 +254,7 @@ def print_detail(detail: SessionDetail) -> None:
         ),
         ("Models", ", ".join(detail.models)),
         ("Resume with", detail.resume_command or "(this agent cannot say)"),
-        ("Live now", "yes: the agent is using it" if detail.live else ""),
+        ("In use", "yes: changed in the last 20 seconds" if detail.live else ""),
         ("Archived", "yes" if detail.archived else ""),
     ]
     rows += [("File" if i == 0 else "", f"{s.path}  ({s.role})") for i, s in enumerate(detail.sources)]
