@@ -120,14 +120,14 @@ describe("the session viewer", () => {
     expect(screen.getByRole("button", { name: "Send to another agent" })).toBeDisabled();
   });
 
-  it("has Delete switched off, with the reason, while changes are not switched on", async () => {
+  it("has Delete switched off, with the reason, while changes are switched off", async () => {
     server();
     renderApp("/sessions/abc123");
     await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
     expect(screen.getByRole("button", { name: "Delete" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Delete" })).toHaveAttribute(
       "title",
-      "Changing sessions is not switched on yet",
+      "Changing sessions is switched off on this server",
     );
   });
 
@@ -361,7 +361,7 @@ describe("the session viewer", () => {
     expect(await screen.findByText("Message changed")).toBeInTheDocument();
   });
 
-  it("has no Edit on messages while changes are not switched on", async () => {
+  it("has no Edit on messages while changes are switched off", async () => {
     server();
     renderApp("/sessions/abc123");
     await screen.findByText("Message number 0");
@@ -771,7 +771,7 @@ describe("deep links", () => {
     await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
     const button = await screen.findByRole("button", { name: "Other account…" });
     expect(button).toBeDisabled();
-    expect(button).toHaveAttribute("title", "Changing sessions is not switched on yet");
+    expect(button).toHaveAttribute("title", "Changing sessions is switched off on this server");
   });
 
   it("moves a Desktop session to another account after a preview", async () => {

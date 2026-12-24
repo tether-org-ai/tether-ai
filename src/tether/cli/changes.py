@@ -2,7 +2,7 @@
 
 A command that changes agent files builds a plan and passes it to `run_plan`. That prints the plan, stops at
 `--dry-run`, asks unless `--yes`, writes through the engine and tells how to undo. Exit codes: 3 when a guard stopped
-it (the agent is running, read-only mode, writes not switched on), 4 when a file changed since the plan was made.
+it (the agent is running, read-only mode, writes switched off), 4 when a file changed since the plan was made.
 """
 
 from typing import Annotated
@@ -56,11 +56,11 @@ def refused(error: PlanRefused, services: Services) -> None:
 
 
 def require_writes(services: Services) -> None:
-    """Stop a command that changes files while writes are off (until 0.2.0) or the server is read-only."""
+    """Stop a command that changes files while writes are off or the server is read-only."""
     if services.settings.read_only:
         fail("Tether.ai is in read-only mode (TETHER_READ_ONLY), so it makes no changes.", EXIT_BLOCKED)
     if not services.settings.enable_writes:
-        fail("Changing agent files is not switched on yet. Set TETHER_ENABLE_WRITES=1 to try it.", EXIT_BLOCKED)
+        fail("Changing agent files is switched off here. Remove TETHER_ENABLE_WRITES=0 to allow it.", EXIT_BLOCKED)
 
 
 def show_plan(plan: WritePlan, services: Services) -> None:

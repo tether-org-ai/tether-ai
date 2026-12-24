@@ -235,7 +235,7 @@ export function PackagePage({ id }: { id: string }) {
               variant="primary"
               busy={busy}
               disabled={!canWrite || chosenTarget === "" || chosenFolder === ""}
-              title={canWrite ? undefined : "Changing agent files is not switched on yet"}
+              title={canWrite ? undefined : "Changing agent files is switched off on this server"}
               onClick={() => {
                 void preview();
               }}

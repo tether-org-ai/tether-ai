@@ -42,7 +42,7 @@ def _latest(pointer: Pointer) -> float:
 
 class Adapter:
     id = AGENT
-    tested_versions = ["2.1.339"]  # noqa: RUF012 - the protocol declares a plain list attribute
+    tested_versions = ["2.1.339", "2.1.354"]  # noqa: RUF012 - the protocol declares a plain list attribute
     capabilities = {  # noqa: RUF012
         "sessions.read", "skills.read", "mcp.read", "accounts", "sessions.write", "skills.write", "mcp.write",
     }  # fmt: skip

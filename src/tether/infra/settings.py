@@ -139,8 +139,9 @@ class Settings(BaseSettings):
     TETHER_ADMIN_PASSWORD_FILE). The password itself is never taken from a variable or a flag."""
     read_only: bool = False
     """Refuse every plan and apply route (`tether serve --read-only`, TETHER_READ_ONLY)."""
-    enable_writes: bool = False
-    """Writes stay off until release 0.2.0 (TETHER_ENABLE_WRITES=1 switches them on); then this defaults to True."""
+    enable_writes: bool = True
+    """Changing agent files is on since release 0.2.0; TETHER_ENABLE_WRITES=0 switches it off. --read-only is stricter:
+    it refuses to share a session too."""
     server: ServerSettings = Field(default_factory=ServerSettings)
     auth: AuthSettings = Field(default_factory=AuthSettings)
     profiles: list[ProfileSetting] = Field(default_factory=list)

@@ -137,7 +137,7 @@ def _has_row(database: Path, row: str, native: str) -> bool:
 
 class Adapter:
     id = AGENT
-    tested_versions = ["0.177.4", "0.178.0"]  # noqa: RUF012 - the protocol declares a plain list attribute
+    tested_versions = ["0.177.4", "0.178.0", "0.179.0", "0.180.0"]  # noqa: RUF012 - the protocol declares a plain list attribute
     capabilities = {  # noqa: RUF012
         "sessions.read", "skills.read", "mcp.read", "accounts", "sessions.write", "skills.write", "mcp.write",
     }  # fmt: skip

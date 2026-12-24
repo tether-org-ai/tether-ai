@@ -1,6 +1,6 @@
 # Quick start
 
-Tether.ai puts the sessions, skills and MCP servers of your AI coding agents in one place, on your own machine. Version 0.1 reads **Claude Code and Claude Desktop**, and from 0.1.2 **Codex** (the CLI and the ChatGPT desktop app). The other agents (Cursor, OpenCode, Antigravity, GitHub Copilot) follow in 0.1.x releases. Version 0.1 only reads: it never changes an agent's files.
+Tether.ai puts the sessions, skills and MCP servers of your AI coding agents in one place, on your own machine. Version 0.2 reads and changes the sessions of **Claude Code, Claude Desktop** and **Codex** (the CLI and the ChatGPT desktop app). Every change is shown first and can be undone. The Skills and MCP servers screens are a read-only beta. The other agents (Cursor, OpenCode, Antigravity, GitHub Copilot) follow in later releases.
 
 You need Linux or macOS. For the first three ways you also need [uv](https://docs.astral.sh/uv/) (or pipx); for the last one, Docker.
 
@@ -58,7 +58,7 @@ A session key can be shortened to its first 6 characters. Every listing takes `-
 
 ## 5. Run it with Docker
 
-The image is `ghcr.io/tether-org-ai/tether-ai`. The sample Compose file runs it as your user, mounts your home folder read-only, and publishes the port on `127.0.0.1` only:
+The image is `ghcr.io/tether-org-ai/tether-ai`. The sample Compose file runs it as your user, mounts your home folder read-only and the agent folders writable, and publishes the port on `127.0.0.1` only:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docker/compose.yaml -o compose.yaml
@@ -66,7 +66,7 @@ TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d
 docker compose logs tether
 ```
 
-The container can see your whole home folder (`~/.ssh` too), read-only, so that a switch to another Claude account is noticed without a restart. Tether.ai opens only the agents' own folders and files in it, never the rest; a test checks that. If you would rather not share the home folder, the comments in `compose.yaml` say what to remove and what you lose. The last command shows the setup link and code. On macOS, edit `compose.yaml` to mount `~/Library/Application Support/Claude` instead of `~/.config/Claude` (the line is there, commented). To create the admin without the setup link, use the `TETHER_ADMIN_USERNAME` and `TETHER_ADMIN_PASSWORD_FILE` lines of the file, with the password in a Docker secret.
+The container can see your whole home folder (`~/.ssh` too), read-only, so that a switch to another Claude account is noticed without a restart. Tether.ai opens only the agents' own folders and files in it, never the rest; a test checks that. If you would rather not share the home folder, the comments in `compose.yaml` say what to remove and what you lose. To allow no changes, set `TETHER_READ_ONLY` in the file. The last command shows the setup link and code. On macOS, edit `compose.yaml` to mount `~/Library/Application Support/Claude` instead of `~/.config/Claude` (the line is there, commented). To create the admin without the setup link, use the `TETHER_ADMIN_USERNAME` and `TETHER_ADMIN_PASSWORD_FILE` lines of the file, with the password in a Docker secret.
 
 ## 6. If something is wrong
 

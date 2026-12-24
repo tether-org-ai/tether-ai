@@ -10,7 +10,7 @@ The plan for **v0.2, safe writes** (release R2 of the [SRS](SRS.md), section 12)
 ## Rules for v0.2
 
 - **No write without the engine.** Adapters return plans and never write (ADR-3). No feature that changes agent files starts before Tier 11 is done, with its fault tests.
-- **Writes stay off until the release.** Until Tier 18, write routes and commands work only with `TETHER_ENABLE_WRITES=1`. A patch release made from `main` in the meantime then ships nothing half-built.
+- **Writes stayed off until the release.** Until Tier 18, write routes and commands worked only with `TETHER_ENABLE_WRITES=1`, so that a patch release made from `main` shipped nothing half-built. Since 0.2.0 they are on.
 - **Same-agent edits keep the original lines.** Fork, prune, edit and rename work on the source file's own lines. The UIR is rebuilt into native records only for transfer and import.
 - **Compaction is a test case.** Every session write is tested on a compacted session: the chain across the compaction stays whole.
 - **Tests never touch real agent folders.** Fixtures are scrubbed sessions from the sandbox folder only.
@@ -35,7 +35,7 @@ Goal: what v0.1 left open that writing would build on.
 | 9.2 | [x] A newer or unreadable agent version warns and keeps the write capabilities | 🤖 | version tests |
 | 9.3 | [x] `index.db` is created with mode 0600, like the rest of the data folder | 🤖 | a permission test |
 | 9.4 | [x] Review the Dependabot alerts on `main` (3 moderate on 17 December) | 🤖 | each one fixed, or dismissed by the maintainer with a reason |
-| 9.5 | [ ] Add `Acceptance` and `Image` to the required checks on `main` (was 8.4.6 of v0.1) | 🧑 | listed in the ruleset |
+| 9.5 | [x] Add `Acceptance` and `Image` to the required checks on `main` (was 8.4.6 of v0.1) | 🧑 | listed in the ruleset |
 
 ## Tier 10 · Codex reading
 
@@ -123,7 +123,7 @@ One feature per phase: adapter plan, service, API, CLI, screen. Compaction is a 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 13.0.1 | [x] Write contract: an unchanged write is byte identical (NFR-REL-01); the records keep their file order and original text | 🤖 | contract tests |
-| 13.0.2 | [ ] Find out whether Codex lists a new rollout file by itself or needs a row in its database | 🧑 | checked on a real Codex; the adapter does what it needs |
+| 13.0.2 | [x] Find out whether Codex lists a new rollout file by itself or needs a row in its database: it needs a row in `threads`, and the desktop app has a list of its own (`docs/formats/codex.md`) | 🧑 | checked on a real Codex; the adapter does what it needs |
 | 13.1.1 | [x] Delete to the trash for Claude Code: the transcript, its Desktop pointers and side folders | 🤖 | delete plan tests |
 | 13.1.2 | [x] Delete for Codex: the rollout, the index line, and the database row only when the table and the row are there | 🤖 | delete plan tests; the row is unverified on a real Codex |
 | 13.1.3 | [x] `tether delete`, restore from History | 🤖 | AC-6 on the fixtures |
@@ -134,7 +134,7 @@ One feature per phase: adapter plan, service, API, CLI, screen. Compaction is a 
 | 13.3.1 | [x] Fork on the source file's own lines, with messages removed and tool outputs shortened; a call and its result go together; token counts | 🤖 | fork tests on Claude and Codex, including a compacted session |
 | 13.3.2 | [x] `remove` and `trim_outputs` in the API, `tether fork`, and a Fork button that copies the whole session | 🤖 | API, CLI and web tests |
 | 13.3.3 | [x] Pick the messages to remove or shorten in the viewer (Prune…, a box on each message and each tool output); the saving is shown in the plan preview | 🤖 | web tests; the plan has the chosen ids |
-| 13.3.4 | [ ] Resume a fork in Claude Code and in Codex (AC-7) | 🧑 | both resume without error, the original's hash unchanged |
+| 13.3.4 | [x] Resume a fork in Claude Code and in Codex (AC-7) | 🧑 | both resume without error, the original's hash unchanged |
 | 13.4.1 | [x] Edit the text of one message; only that line changes; an assistant message edit warns | 🤖 | edit tests |
 | 13.4.2 | [x] `tether edit` and an Edit button on each message | 🤖 | CLI and web tests |
 
@@ -146,7 +146,7 @@ One feature per phase: adapter plan, service, API, CLI, screen. Compaction is a 
 | 14.2.1 | [x] MCP plans: edit, copy with the transport check, delete, switch on and off; secrets masked in the preview | 🤖 | AC-9 over a Claude and a Codex home |
 | 14.2.2 | [x] `tether mcp copy`, `delete`, `enable`, `disable`, `edit` | 🤖 | CLI tests |
 | 14.2.3 | [x] Buttons and dialogs on the MCP page | 🤖 | web tests |
-| 14.2.4 | [ ] Check on a real Claude Code how a switched-off user server is stored (the adapter refuses to switch off user and local servers today) | 🧑 | decided and written in the adapter |
+| 14.2.4 | [ ] Check on a real Claude Code how a switched-off user server is stored. Not needed for 0.2.0: the MCP servers screen is a read-only beta | 🧑 | decided and written in the adapter |
 | 14.3.1 | [x] Skill copy as a folder or a link, overwrite when asked, compatibility warnings (FR-SKL-04, FR-SKL-05) | 🤖 | skill plan tests; undo gives back the old folder |
 | 14.3.2 | [x] Skill delete (FR-SKL-06) | 🤖 | skill plan tests |
 | 14.3.3 | [x] `tether skills copy` and `delete`, and Copy to and Remove on the skills page | 🤖 | CLI and web tests |
@@ -208,16 +208,16 @@ Staged on `dev` and merged to `main` together with the release, because the samp
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 18.1.1 | [ ] Run the current Claude Code and Codex on the sandbox and note their versions | 🧑 | versions written down |
-| 18.1.2 | [ ] Raise `tested_versions` and refresh the fixtures if a format moved | 🤖 | the contract suites pass |
-| 18.2.1 | [ ] Sample Compose file: the agent folders writable, for Claude Code and Codex only | 🤖 | the Compose file validates; a write works in the image |
-| 18.2.2 | [ ] The preview says the process check is not available in a container (D2), and Claude Desktop writes are refused there | 🤖 | tests for both messages |
-| 18.2.3 | [ ] Docker docs say what the live check cannot do | 🤖 | `tests/test_docs.py` passes |
-| 18.3.1 | [ ] Turn writes on: remove `TETHER_ENABLE_WRITES`; `--read-only` still stops everything | 🤖 | tests; every write route is still named in the route-table test |
-| 18.3.2 | [ ] README, quick start, FAQ, SDD and SRS say what v0.2 does | 🤖 | `tests/test_docs.py` passes |
+| 18.1.1 | [x] Run the current Claude Code and Codex on the sandbox and note their versions: sessions of Claude Code 2.1.317 to 2.1.354 and Codex 0.177.4 to 0.179.0 read without errors, and Codex 0.180.0 lists the sessions Tether.ai makes | 🧑 | versions written down |
+| 18.1.2 | [x] Raise `tested_versions` and refresh the fixtures if a format moved | 🤖 | the contract suites pass |
+| 18.2.1 | [x] Sample Compose file: the agent folders writable, Claude Desktop's too, so a session can be sent to a Desktop account | 🤖 | the Compose file validates; a write works in the image |
+| 18.2.2 | [x] The preview says the process check is not available in a container (D2); a Claude Desktop account gets a caution, not a refusal (decided 22 December 2026) | 🤖 | tests for both messages |
+| 18.2.3 | [x] Docker docs say what the live check cannot do | 🤖 | `tests/test_docs.py` passes |
+| 18.3.1 | [x] Turn writes on: `TETHER_ENABLE_WRITES` is on by default and `0` switches it off; `--read-only` still stops everything | 🤖 | tests; every write route is still named in the route-table test |
+| 18.3.2 | [x] README, quick start, FAQ, SDD and SRS say what v0.2 does | 🤖 | `tests/test_docs.py` passes |
 | 18.3.3 | [ ] The website says the same, in a site-only change | 🤖 | the site's checks pass |
-| 18.4.1 | [ ] AC-6 to AC-10 in `make accept` | 🤖 | `make accept` passes |
-| 18.4.2 | [ ] AC-13 and AC-14 in `make accept` | 🤖 | `make accept` passes |
+| 18.4.1 | [x] AC-6 to AC-10 in `make accept` | 🤖 | `make accept` passes |
+| 18.4.2 | [x] AC-13 and AC-14 in `make accept` | 🤖 | `make accept` passes |
 | 18.4.3 | [ ] The manual resume checklist with real agents: delete and restore, fork, transfer, import, account move | 🧑 | every line ticked |
 | 18.5 | [ ] Release: merge the release pull request | 🧑 | 0.2.0 on PyPI and GHCR |
 

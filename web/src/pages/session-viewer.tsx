@@ -230,7 +230,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             <Button
               size="viewer"
               disabled={!canWrite}
-              title={canWrite ? undefined : "Changing sessions is not switched on yet"}
+              title={canWrite ? undefined : "Changing sessions is switched off on this server"}
               onClick={() => {
                 setRenaming(s.title ?? "");
               }}
@@ -241,7 +241,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             <Button
               size="viewer"
               disabled={!canWrite}
-              title={canWrite ? undefined : "Changing sessions is not switched on yet"}
+              title={canWrite ? undefined : "Changing sessions is switched off on this server"}
               onClick={() => void planChange("fork")}
             >
               Fork
@@ -249,7 +249,11 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             <Button
               size="viewer"
               disabled={!canWrite}
-              title={canWrite ? "Choose messages to leave out, then fork" : "Changing sessions is not switched on yet"}
+              title={
+                canWrite
+                  ? "Choose messages to leave out, then fork"
+                  : "Changing sessions is switched off on this server"
+              }
               onClick={() => {
                 setPruning(pruning === null ? { removed: new Set(), shortened: new Set() } : null);
               }}
@@ -261,7 +265,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
               variant="danger"
               disabled={!canWrite}
               busy={planning}
-              title={canWrite ? undefined : "Changing sessions is not switched on yet"}
+              title={canWrite ? undefined : "Changing sessions is switched off on this server"}
               onClick={() => void planChange("delete")}
             >
               Delete
@@ -269,7 +273,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             <AccountActions
               sessionKey={sessionKey}
               listedIn={s.listed_in}
-              disabledReason={canWrite ? undefined : "Changing sessions is not switched on yet"}
+              disabledReason={canWrite ? undefined : "Changing sessions is switched off on this server"}
             />
             <TransferButton
               sessionKey={sessionKey}

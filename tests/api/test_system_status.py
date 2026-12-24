@@ -132,10 +132,12 @@ def test_the_index_says_when_it_last_changed(api_over_fixtures: Api) -> None:
 def test_status_says_whether_changes_can_be_made(api_over_fixtures: Api) -> None:
     api = api_over_fixtures
 
+    assert api.client.get("/api/system/status").json()["writes_enabled"] is True, "on by default since 0.2.0"
+
+    api.services.settings.enable_writes = False
     assert api.client.get("/api/system/status").json()["writes_enabled"] is False
 
     api.services.settings.enable_writes = True
-    assert api.client.get("/api/system/status").json()["writes_enabled"] is True
 
     api.services.settings.read_only = True
     assert api.client.get("/api/system/status").json()["writes_enabled"] is False

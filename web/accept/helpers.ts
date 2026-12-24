@@ -164,3 +164,80 @@ export async function expectFixtureSessionsListed(page: Page): Promise<void> {
     expect(labels, `account "${row.account}" of "${row.title}" is on /accounts`).toContain(row.account);
   }
 }
+
+/** An unsafe request to the API of the server the page is on, with its origin, as the browser's own would have. */
+export async function post(page: Page, path: string, body: unknown): Promise<{ status: number; json: unknown }> {
+  const origin = new URL(page.url()).origin;
+  const response = await page.request.post(path, { data: body, headers: { origin } });
+  const text = await response.text();
+  return { status: response.status(), json: text === "" ? null : (JSON.parse(text) as unknown) };
+}
+
+/** Wait for a job of the API (apply or undo) and give the operation it made. */
+export async function finish(page: Page, jobId: string): Promise<string> {
+  let operation = "";
+  await expect
+    .poll(
+      async () => {
+        const job = (await (await page.request.get(`/api/jobs/${jobId}`)).json()) as {
+          status: string;
+          error?: string | null;
+          result?: { operation_id?: string } | null;
+        };
+        if (job.status === "failed") throw new Error(`the job failed: ${job.error ?? "no reason given"}`);
+        operation = job.result?.operation_id ?? "";
+        return job.status;
+      },
+      { timeout: 60_000, message: "the job did not finish" },
+    )
+    .toBe("done");
+  return operation;
+}
+
+/** Plan a change, apply it, and give the id of the operation that did it (for `undo`). */
+export async function change(page: Page, kind: string, params: unknown): Promise<string> {
+  const plan = await post(page, `/api/plans/${kind}`, params);
+  expect(plan.status, JSON.stringify(plan.json)).toBe(200);
+  const applied = await post(page, `/api/plans/${(plan.json as { id: string }).id}/apply`, {});
+  expect(applied.status, JSON.stringify(applied.json)).toBe(202);
+  return finish(page, (applied.json as { job_id: string }).job_id);
+}
+
+/** Undo an operation, and wait until it is undone. */
+export async function undo(page: Page, operationId: string): Promise<void> {
+  const answered = await post(page, `/api/operations/${operationId}/undo`, {});
+  expect(answered.status, JSON.stringify(answered.json)).toBe(202);
+  await finish(page, (answered.json as { job_id: string }).job_id);
+}
+
+export interface Listed {
+  key: string;
+  agent: string;
+  title: string;
+}
+
+/** Every session the server lists, for one agent or for all. */
+export async function sessions(page: Page, params: Record<string, string> = {}): Promise<Listed[]> {
+  return ((await (await page.request.get("/api/sessions", { params })).json()) as { items: Listed[] }).items;
+}
+
+/** The profile that stands for an agent's own command-line sessions. */
+export async function profileOf(page: Page, agent: string): Promise<string> {
+  const { accounts } = (await (await page.request.get("/api/accounts")).json()) as {
+    accounts: { id: string; agent: string; kind: string }[];
+  };
+  const found = accounts.find((account) => account.agent === agent && account.kind === "config-dir");
+  if (found === undefined) throw new Error(`no ${agent} profile`);
+  return found.id;
+}
+
+export interface Message {
+  id: string;
+  role: string;
+  blocks: { type: string; text?: string; call_id?: string; output?: unknown }[];
+}
+
+export async function messages(page: Page, key: string): Promise<Message[]> {
+  const answer = await page.request.get(`/api/sessions/${key}/messages`, { params: { limit: "200" } });
+  return ((await answer.json()) as { items: Message[] }).items;
+}

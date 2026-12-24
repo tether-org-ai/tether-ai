@@ -43,11 +43,11 @@ def test_the_readme_says_which_release_reads_each_agent() -> None:
     table = (ROOT / "README.md").read_text().split("## Supported agents")[1].split("\n## ")[0]
     rows = [[cell.strip() for cell in line.split("|")[1:-1]] for line in table.splitlines() if line.startswith("|")]
     header, agents = rows[0], rows[2:]
-    name, read = header.index("Agent"), next(i for i, title in enumerate(header) if title.startswith("v0.1"))
+    name, read, change = header.index("Agent"), header.index("Read"), header.index("Change sessions")
     assert len(agents) == 9
     for row in agents:
-        expected = {"**Claude**": "v0.1", "**Codex**": "0.1.2"}.get(row[name], "0.1.x")
-        assert row[read] == expected, f"{row[name]}: {row[read]}"
+        expected = {"**Claude**": ("v0.1", "v0.2"), "**Codex**": ("0.1.2", "v0.2")}.get(row[name], ("Planned", "Later"))
+        assert (row[read], row[change]) == expected, row[name]
 
 
 def test_the_readme_links_work_on_pypi() -> None:

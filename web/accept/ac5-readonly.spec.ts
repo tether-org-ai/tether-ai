@@ -8,8 +8,8 @@ import { env, sessionKeyOf, signIn } from "./helpers";
 
 /**
  * AC-5 (SRS section 13): hash all agent folders, use every screen in the UI, hash again: no hash changed. The whole
- * fixture home is hashed, which is stricter than the agent folders alone. In image and compose mode the home is mounted
- * read-only, so it is wheel mode (CI's) that proves Tether.ai itself writes nothing there.
+ * fixture home is hashed, which is stricter than the agent folders alone. The write specs (`writes-*.spec.ts`) sort
+ * after this one, so the home is still as the harness made it.
  */
 
 /** A screen is open once its main heading shows and nothing on it says it failed. */

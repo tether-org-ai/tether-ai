@@ -1,6 +1,6 @@
 # Security policy
 
-Tether.ai reads private coding sessions and MCP configuration, and from v0.2 it can rewrite agent files. Security reports are taken seriously.
+Tether.ai reads private coding sessions and MCP configuration, and since v0.2 it can rewrite agent files. Security reports are taken seriously.
 
 ## Supported versions
 

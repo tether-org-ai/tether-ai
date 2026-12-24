@@ -67,7 +67,7 @@ def test_a_key_that_matches_nothing_exits_1_and_changes_nothing(home: Path) -> N
 
 
 def test_writes_that_are_off_exit_3(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.delenv("TETHER_ENABLE_WRITES")
+    monkeypatch.setenv("TETHER_ENABLE_WRITES", "0")
 
     assert runner.invoke(cli, ["delete", "abcdef", "--yes"]).exit_code == 3
 
