@@ -187,6 +187,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Folders
+         * @description The folders in `path`, or in the home folder. Names only; no file is listed or read.
+         */
+        get: operations["list_folders_api_folders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -340,27 +360,6 @@ export interface paths {
         };
         /** Get Package */
         get: operations["get_package_api_packages__package_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/packages/{package_id}/clones": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Find Clones
-         * @description Where the package's repository lives on this computer (FR-SHR-05). Looks in the folders sessions ran in, the
-         *     `[sharing] project_roots` and what is next to them; reads `.git/config` and asks git read-only questions.
-         */
-        get: operations["find_clones_api_packages__package_id__clones_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -791,33 +790,6 @@ export interface components {
             /** Username Changed */
             username_changed: boolean;
         };
-        /** CloneProposal */
-        CloneProposal: {
-            /** Clones */
-            clones: components["schemas"]["CloneState"][];
-            /** Cwd */
-            cwd: string | null;
-            repo: components["schemas"]["RepoInfo"] | null;
-        };
-        /** CloneState */
-        CloneState: {
-            /** Branch */
-            branch?: string | null;
-            /** Command */
-            command?: string | null;
-            /** Head */
-            head?: string | null;
-            /**
-             * Path
-             * Format: path
-             */
-            path: string;
-            /**
-             * State
-             * @enum {string}
-             */
-            state: "same" | "behind" | "ahead" | "diverged" | "missing" | "unknown";
-        };
         /** ColumnOut */
         ColumnOut: {
             /** Agent Names */
@@ -865,6 +837,22 @@ export interface components {
             models: components["schemas"]["FacetValue"][];
             /** Projects */
             projects: components["schemas"]["FacetValue"][];
+        };
+        /** Folder */
+        Folder: {
+            /** Name */
+            name: string;
+            /** Path */
+            path: string;
+        };
+        /** FolderListing */
+        FolderListing: {
+            /** Folders */
+            folders: components["schemas"]["Folder"][];
+            /** Parent */
+            parent: string | null;
+            /** Path */
+            path: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1970,6 +1958,37 @@ export interface operations {
             };
         };
     };
+    list_folders_api_folders_get: {
+        parameters: {
+            query?: {
+                path?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FolderListing"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -2235,37 +2254,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PackageOut"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    find_clones_api_packages__package_id__clones_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                package_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["CloneProposal"];
                 };
             };
             /** @description Validation Error */

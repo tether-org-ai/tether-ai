@@ -650,15 +650,14 @@ class PackageManifest(Model):
 
 1. The client uploads the file to `POST /api/packages`. The server checks the archive (size cap of 500 MB by default, entry paths inside the archive, no symlinks, manifest hashes match), then unpacks it into `~/.tether/inbox/<package_id>/`.
 2. The UIR is validated and, if needed, migrated with `uir.migrate()`.
-3. The repo matcher looks for a local clone (below).
+3. The person browses to the folder the session belongs to (below).
 4. The web app shows the package screen. "Read first" opens the session in the normal viewer, marked "Not added to any agent yet". The viewer reads it from the inbox through a read-only `package` source, so search, export and prune preview work unchanged.
 
-#### Find the local clone
+#### Choose the folder
 
-- **Candidates:** the working directories of indexed sessions, folders listed under `[sharing] project_roots`, and their parents one level up. Each candidate's `.git/config` is read for its remotes.
-- **Match:** remote URLs are normalised to `host/owner/repo` (scheme, user, `.git` suffix and `:` vs `/` removed, lower-cased host). A candidate matches when any of its remotes has the same key. The most recently active match wins; others are listed as alternatives.
-- **Commit state:** `git cat-file -e <commit>` says whether the commit exists locally; `merge-base --is-ancestor` gives "same commit", "you are behind", "you are ahead" or "diverged". Tether.ai only reports this; it never runs `fetch`, `checkout` or any other command that changes the repository. The screen shows the exact `git` command to run.
-- **No match:** the user picks a folder, or keeps the sharer's path.
+- **Browse:** `GET /api/folders?path=` lists the folders in one folder, by name, starting in the home folder. Hidden folders and files are left out, and no file is read. The web app shows them in a dialog, because a browser's own picker never tells a page the path of a folder. Nothing is suggested or filled in.
+- **In a container:** only the mounted home can be listed, links out of it are left out, and the paths shown are the host's.
+- **On the command line:** `tether open` still names local clones. Candidates are the working directories of indexed sessions, the folders under `[sharing] project_roots`, and what is next to them; one matches when a remote in its `.git/config` normalises to the same `host/owner/repo`. `git cat-file` and `merge-base` say how it stands against the shared commit. Tether.ai never runs `fetch` or `checkout`.
 
 #### Add to an agent
 
@@ -836,8 +835,9 @@ These apply to every request, signed in or not:
 | POST        | `/api/plans/{kind}`                                 | Build a plan: `delete`, `fork`, `prune`, `transfer`, `import`, `rename`, `account-copy`, `skill-copy`, `skill-delete`, `mcp-copy`, `mcp-edit`, `mcp-delete`, `account-move` |
 | POST        | `/api/sessions/{key}/share/check`                   | Run the secret check; returns the hits to show in the share dialog                                                                                                          |
 | POST        | `/api/sessions/{key}/share`                         | Build and stream a `.tether` package (options: name, note, hidden hits)                                                                                                     |
-| POST        | `/api/packages`                                     | Upload and open a package; returns the manifest and the repo match                                                                                                          |
+| POST        | `/api/packages`                                     | Upload and open a package; returns the manifest                                                                                                                             |
 | GET         | `/api/packages/{id}`, `/api/packages/{id}/messages` | One opened package; its messages for the viewer                                                                                                                             |
+| GET         | `/api/folders`                                      | The folders in one folder, to pick where a shared session goes; names only                                                                                                  |
 | GET         | `/api/plans/{id}`                                   | The plan's actions, previews, diffs, `warnings` (points to consider) and `cautions`                                                                                         |
 | POST        | `/api/plans/{id}/apply`                             | Run the plan; returns `202` with a job id                                                                                                                                   |
 | GET         | `/api/operations`                                   | History, including trash (deletes still restorable)                                                                                                                         |

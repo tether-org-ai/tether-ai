@@ -158,7 +158,7 @@ def test_another_agents_session_is_written_as_a_conversation_with_what_was_left_
     assert any("messages carried over" in w for w in plan.json()["warnings"])
 
 
-def test_ac13_a_session_shared_from_home_a_is_added_in_home_b_from_the_clone_there(
+def test_ac13_a_session_shared_from_home_a_is_added_in_home_b_in_the_folder_picked_there(
     api_over_fixtures: Api, tmp_path: Path
 ) -> None:
     """AC-13: share from home A, open and add in home B where the repository is cloned at another path."""
@@ -201,7 +201,6 @@ def test_ac13_a_session_shared_from_home_a_is_added_in_home_b_from_the_clone_the
     registry = Registry(adapters={"claude": LoadedAdapter("claude", adapter, set(adapter.capabilities))})
     with signed_in_api(registry, tmp_path / "b", home_b) as b:
         b.services.settings.enable_writes = True
-        b.services.settings.sharing.project_roots = [tmp_path / "home-b-projects"]
         _, profile_b = session_in(b, CLI)
 
         opened = b.client.post("/api/packages", content=package)
@@ -215,8 +214,8 @@ def test_ac13_a_session_shared_from_home_a_is_added_in_home_b_from_the_clone_the
         )
         package_id = manifest["package_id"]
         assert b.client.get(f"/api/packages/{package_id}/messages").json()["total"] > 0
-        proposed = b.client.get(f"/api/packages/{package_id}/clones").json()["clones"]
-        assert [(c["path"], c["state"]) for c in proposed] == [(str(mine), "same")]
+        browsed = b.client.get("/api/folders", params={"path": str(mine.parent)}).json()["folders"]
+        assert browsed == [{"name": mine.name, "path": str(mine)}]
 
         plan = b.client.post("/api/plans/import", json={"package": package_id, "target": profile_b, "cwd": str(mine)})
         assert plan.status_code == 200, plan.text

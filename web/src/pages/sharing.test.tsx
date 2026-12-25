@@ -151,6 +151,33 @@ describe("sharing a session", () => {
   });
 });
 
+const FOLDERS: Record<string, unknown> = {
+  "/home/me": {
+    path: "/home/me",
+    parent: null,
+    folders: [
+      { name: "locked", path: "/home/me/locked" },
+      { name: "work", path: "/home/me/work" },
+    ],
+  },
+  "/home/me/work": {
+    path: "/home/me/work",
+    parent: "/home/me",
+    folders: [{ name: "billing", path: "/home/me/work/billing" }],
+  },
+  "/home/me/work/billing": { path: "/home/me/work/billing", parent: "/home/me/work", folders: [] },
+};
+
+/** Browse to the billing folder and choose it. */
+async function chooseBilling() {
+  await userEvent.click(await screen.findByRole("button", { name: "Choose a folder" }));
+  const browser = await screen.findByRole("dialog", { name: "Choose a folder" });
+  await userEvent.click(await within(browser).findByRole("button", { name: "work" }));
+  await userEvent.click(await within(browser).findByRole("button", { name: "billing" }));
+  expect(await within(browser).findByText("There are no folders in here.")).toBeInTheDocument();
+  await userEvent.click(within(browser).getByRole("button", { name: "Choose this folder" }));
+}
+
 describe("a package someone sent", () => {
   function server(extra: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
     return stubApi({
@@ -161,34 +188,48 @@ describe("a package someone sent", () => {
       "/api/packages/01J0000000000000000000000X": () =>
         json({ manifest: MANIFEST, title: "Fix the login bug", opened_at: null }),
       "/api/packages/01J0000000000000000000000X/messages": () => json(EMPTY_PAGE),
-      "/api/packages/01J0000000000000000000000X/clones": () =>
-        json({
-          repo: MANIFEST.repo,
-          cwd: MANIFEST.cwd,
-          clones: [
-            {
-              path: "/work/billing",
-              state: "behind",
-              branch: "main",
-              head: "c".repeat(40),
-              command: "git -C /work/billing checkout bbbbbbbbbb",
-            },
-          ],
-        }),
+      "/api/folders": (request) => {
+        const path = new URL(request.url).searchParams.get("path") ?? "/home/me";
+        return FOLDERS[path] === undefined
+          ? json({ code: "NOT_FOUND", detail: "This folder cannot be opened.", status: 404 }, 404)
+          : json(FOLDERS[path]);
+      },
       ...extra,
     });
   }
 
-  it("says who shared it, that it is not added anywhere, and where the repository is on this computer", async () => {
+  it("says who shared it and that it is not added anywhere, and suggests no folder", async () => {
     server();
     renderApp("/packages/01J0000000000000000000000X");
     expect(await screen.findByRole("heading", { level: 1, name: "Fix the login bug" })).toBeInTheDocument();
     expect(screen.getByText(/Not added to any agent yet/)).toBeInTheDocument();
     expect(screen.getByText("Dana")).toBeInTheDocument();
     expect(screen.getByText("Look at the retry loop")).toBeInTheDocument();
-    expect(await screen.findByText("Behind the shared commit")).toBeInTheDocument();
-    expect(screen.getByText("git -C /work/billing checkout bbbbbbbbbb")).toBeInTheDocument();
-    expect(screen.getByLabelText("Your folder for this project")).toHaveValue("/work/billing");
+    expect(screen.getByText("No folder chosen yet")).toBeInTheDocument();
+    expect(screen.getByText("github.com/acme/billing")).toBeInTheDocument();
+    expect(screen.queryByText("/home/dana/billing")).not.toBeInTheDocument();
+    expect(screen.queryByText(/git -C/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled();
+  });
+
+  it("browses the folders, goes back up, says when one cannot be opened, and keeps the choice on cancel", async () => {
+    server();
+    renderApp("/packages/01J0000000000000000000000X");
+    await chooseBilling();
+    expect(await screen.findByText("/home/me/work/billing")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    const browser = await screen.findByRole("dialog", { name: "Choose a folder" });
+    // It opens where the last choice was.
+    expect(await within(browser).findByText("/home/me/work/billing")).toBeInTheDocument();
+    await userEvent.click(within(browser).getByRole("button", { name: "Up one folder" }));
+    expect(await within(browser).findByRole("button", { name: "billing" })).toBeInTheDocument();
+    await userEvent.click(within(browser).getByRole("button", { name: "Up one folder" }));
+    await userEvent.click(await within(browser).findByRole("button", { name: "locked" }));
+    expect(await within(browser).findByRole("alert")).toHaveTextContent("This folder cannot be opened.");
+    expect(within(browser).getByRole("button", { name: "Choose this folder" })).toBeDisabled();
+    await userEvent.click(within(browser).getByRole("button", { name: "Cancel" }));
+    expect(screen.getByText("/home/me/work/billing")).toBeInTheDocument();
   });
 
   it("adds it to the agent after a preview, with the folder the person chose", async () => {
@@ -218,16 +259,13 @@ describe("a package someone sent", () => {
         json({ id: "j1", status: "done", result: { operation_id: "op-1" }, error: null, error_code: null }),
     });
     renderApp("/packages/01J0000000000000000000000X");
-    const folder = await screen.findByLabelText("Your folder for this project");
-    await waitFor(() => {
-      expect(folder).toHaveValue("/work/billing");
-    });
+    await chooseBilling();
     await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
     const dialog = await screen.findByRole("dialog", { name: "Add “Fix the login bug” to Claude" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
     expect(await screen.findByText("Session added")).toBeInTheDocument();
     expect(asked).toEqual([
-      { package: "01J0000000000000000000000X", target: "claude:~/.claude", cwd: "/work/billing" },
+      { package: "01J0000000000000000000000X", target: "claude:~/.claude", cwd: "/home/me/work/billing" },
     ]);
   });
 
@@ -268,13 +306,11 @@ describe("a package someone sent", () => {
     await userEvent.selectOptions(choice, "claude:desktop/a2/o2");
     expect(screen.queryByText(/It will not show in Claude Desktop/)).not.toBeInTheDocument();
     expect(screen.getByText(/Restart Claude Desktop to see it/)).toBeInTheDocument();
-    await waitFor(() => {
-      expect(screen.getByLabelText("Your folder for this project")).toHaveValue("/work/billing");
-    });
+    await chooseBilling();
     await userEvent.click(screen.getByRole("button", { name: "Preview" }));
     await waitFor(() => {
       expect(asked).toEqual([
-        { package: "01J0000000000000000000000X", target: "claude:desktop/a2/o2", cwd: "/work/billing" },
+        { package: "01J0000000000000000000000X", target: "claude:desktop/a2/o2", cwd: "/home/me/work/billing" },
       ]);
     });
   });
@@ -314,7 +350,6 @@ describe("opening by drop", () => {
       "/api/packages/01J0000000000000000000000X": () =>
         json({ manifest: MANIFEST, title: "Fix the login bug", opened_at: null }),
       "/api/packages/01J0000000000000000000000X/messages": () => json(EMPTY_PAGE),
-      "/api/packages/01J0000000000000000000000X/clones": () => json({ repo: null, cwd: null, clones: [] }),
     });
     renderApp("/");
     const heading = await screen.findByRole("heading", { level: 1, name: "Sessions" });

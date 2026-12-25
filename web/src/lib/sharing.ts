@@ -8,8 +8,6 @@ import { unwrap } from "./problem";
 export type ShareCheck = components["schemas"]["ShareCheck"];
 export type SecretHit = components["schemas"]["SecretHit"];
 export type PackageInfo = components["schemas"]["PackageOut"];
-export type CloneProposal = components["schemas"]["CloneProposal"];
-export type CloneState = components["schemas"]["CloneState"];
 
 /** What sharing a session would put in the package: who it is shared as, the repository, and the secret check. */
 export const shareCheckQuery = (key: string) =>
@@ -56,28 +54,13 @@ export const packageQuery = (id: string) =>
       unwrap(await api.GET("/api/packages/{package_id}", { params: { path: { package_id: id } }, signal })),
   });
 
-/** Where the package's repository is on this computer, and how each checkout stands against the shared commit. */
-export const clonesQuery = (id: string) =>
+/** The folders in `path`, or in the home folder: what the folder browser shows. */
+export const foldersQuery = (path: string | null) =>
   queryOptions({
-    queryKey: ["packages", "clones", id],
+    queryKey: ["folders", path],
     queryFn: async ({ signal }) =>
-      unwrap(await api.GET("/api/packages/{package_id}/clones", { params: { path: { package_id: id } }, signal })),
+      unwrap(await api.GET("/api/folders", { params: { query: path === null ? {} : { path } }, signal })),
+    // A folder that cannot be opened says so at once, and one that was opened before is looked at again.
+    retry: false,
+    gcTime: 0,
   });
-
-/** What the state of a clone means to the person, in a few words. */
-export function cloneStateText(state: CloneState["state"]): string {
-  switch (state) {
-    case "same":
-      return "On the shared commit";
-    case "ahead":
-      return "Ahead of the shared commit";
-    case "behind":
-      return "Behind the shared commit";
-    case "diverged":
-      return "On a different line from the shared commit";
-    case "missing":
-      return "Does not have the shared commit yet";
-    default:
-      return "Could not be checked";
-  }
-}
