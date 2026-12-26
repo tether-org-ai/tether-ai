@@ -211,7 +211,7 @@ def import_package(
     package: Annotated[str, typer.Argument(help="A package id, as `tether open` printed it.")],
     to: Annotated[str, typer.Option("--to", help="The agent or profile to add the session to.")],
     cwd: Annotated[
-        str | None, typer.Option("--cwd", help="Your folder for the repository; the sharer's by default.")
+        str | None, typer.Option("--cwd", help="Your folder for the session; it has to exist. The sharer's by default.")
     ] = None,
     title: Annotated[str | None, typer.Option("--title", help="A title for the session.")] = None,
     yes: Yes = False,

@@ -18,7 +18,7 @@ import pytest
 
 from tests.adapters.codex.rollouts import Rollout
 from tests.adapters.codex.test_thread_row import COLUMNS as THREADS_COLUMNS
-from tests.api.conftest import Api, signed_in_api
+from tests.api.conftest import Api, local_folder, signed_in_api
 from tests.engine.test_snapshot import tree
 from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
 from tether.adapters.codex.adapter import Adapter as CodexAdapter
@@ -250,7 +250,7 @@ def test_a_shared_codex_session_can_be_added_to_claude_code(both: Api) -> None:
     ).json()["manifest"]["package_id"]
 
     plan = api.client.post(
-        "/api/plans/import", json={"package": package, "target": profile_of(api, "claude"), "cwd": "/work/here"}
+        "/api/plans/import", json={"package": package, "target": profile_of(api, "claude"), "cwd": local_folder(api)}
     )
 
     assert plan.status_code == 200, plan.text
@@ -316,7 +316,7 @@ def test_a_codex_session_with_tool_calls_keeps_every_message_when_it_is_shared(b
         assert PLANTED.encode() not in b"".join(archive.read(n) for n in archive.namelist())
     opened = api.client.post("/api/packages", content=package.content).json()["manifest"]
     before = all_keys(api)
-    target = {"package": opened["package_id"], "target": profile_of(api, "claude"), "cwd": "/work/here"}
+    target = {"package": opened["package_id"], "target": profile_of(api, "claude"), "cwd": local_folder(api)}
 
     plan = api.client.post("/api/plans/import", json=target)
 
@@ -378,7 +378,7 @@ def test_a_session_that_was_interrupted_in_a_tool_call_is_shared_and_added(both:
     package_id = api.client.post("/api/packages", content=package.content).json()["manifest"]["package_id"]
 
     plan = api.client.post(
-        "/api/plans/import", json={"package": package_id, "target": profile_of(api, agent), "cwd": "/work/here"}
+        "/api/plans/import", json={"package": package_id, "target": profile_of(api, agent), "cwd": local_folder(api)}
     )
 
     assert plan.status_code == 200, plan.text

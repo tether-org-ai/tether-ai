@@ -231,8 +231,12 @@ def test_open_then_import_adds_the_session_and_shows_who_shared_it(
     assert opened.exit_code == 0, opened.output
     assert "Shared by Dana" in opened.output
     package = next(line for line in opened.output.splitlines() if line.startswith("Package ")).split()[1]
-    dry = runner.invoke(cli, ["import", package, "--to", "claude", "--cwd", "/work/mine", "--dry-run"])
+    (home / "mine").mkdir()
+    dry = runner.invoke(cli, ["import", package, "--to", "claude", "--cwd", str(home / "mine"), "--dry-run"])
     assert dry.exit_code == 0, dry.output
+    lost = runner.invoke(cli, ["import", package, "--to", "claude", "--cwd", str(home / "not-there"), "--dry-run"])
+    assert lost.exit_code == 1
+    assert "is not a folder on this computer" in " ".join(lost.output.split())
     assert "Dry run: nothing was changed." in dry.output
     assert runner.invoke(cli, ["open", str(home / "missing.tether")]).exit_code == 1
 

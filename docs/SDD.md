@@ -655,18 +655,18 @@ class PackageManifest(Model):
 
 1. The client uploads the file to `POST /api/packages`. The server checks the archive (size cap of 500 MB by default, entry paths inside the archive, no symlinks, manifest hashes match), then unpacks it into `~/.tether/inbox/<package_id>/`.
 2. The UIR is validated and, if needed, migrated with `uir.migrate()`.
-3. The person browses to the folder the session belongs to (below).
+3. The person types the folder the session belongs to (below).
 4. The web app shows the package screen. "Read first" opens the session in the normal viewer, marked "Not added to any agent yet". The viewer reads it from the inbox through a read-only `package` source, so search, export and prune preview work unchanged.
 
 #### Choose the folder
 
-- **Browse:** `GET /api/folders?path=` lists the folders in one folder, by name, starting in the home folder. Hidden folders and files are left out, and no file is read. The web app shows them in a dialog, because a browser's own picker never tells a page the path of a folder. Nothing is suggested or filled in.
-- **In a container:** only the mounted home can be listed, links out of it are left out, and the paths shown are the host's.
+- **Type it:** the person types the whole path, from `/` or `~`. When the preview is asked for, the plan checks that the folder is on this computer. When it is not, the plan is refused (`FOLDER_NOT_FOUND`, exit code 1 on the command line) and the web app says so under the field. Nothing is suggested, filled in or listed.
+- **In a container:** the path is the host's. It is looked for in the mounted home; one outside it cannot be seen, and is refused.
 - **On the command line:** `tether open` still names local clones. Candidates are the working directories of indexed sessions, the folders under `[sharing] project_roots`, and what is next to them; one matches when a remote in its `.git/config` normalises to the same `host/owner/repo`. `git cat-file` and `merge-base` say how it stands against the shared commit. Tether.ai never runs `fetch` or `checkout`.
 
 #### Add to an agent
 
-`POST /api/plans/import` with `package_id`, `target_agent`, `target_profile_id` and `cwd` runs the raw transfer pipeline (section 9.2) with the package as the source. Path remap (section 9.4) rewrites the sharer's working directory to the chosen one. For the same agent as the source, the normaliser is skipped and the native records are rebuilt; for another agent, the tool map applies and the report lists dropped items. The result is a write plan like any other, with preview, snapshot and undo.
+`POST /api/plans/import` with `package_id`, `target_agent`, `target_profile_id` and `cwd` runs the raw transfer pipeline (section 9.2) with the package as the source. Path remap (section 9.4) rewrites the sharer's working directory to the typed one. For the same agent as the source, the normaliser is skipped and the native records are rebuilt; for another agent, the tool map applies and the report lists dropped items. The result is a write plan like any other, with preview, snapshot and undo.
 
 A package whose links are broken is refused here (`PACKAGE_INVALID`, exit code 1 on the command line): versions up to 0.2 hid the ids of Codex's tool calls, and adding such a package would keep only the last few messages. It can still be opened and read; the person is asked to have it shared again.
 
@@ -845,7 +845,6 @@ These apply to every request, signed in or not:
 | POST        | `/api/sessions/{key}/share`                         | Build and stream a `.tether` package (options: name, note, hidden hits)                                                                                                     |
 | POST        | `/api/packages`                                     | Upload and open a package; returns the manifest                                                                                                                             |
 | GET         | `/api/packages/{id}`, `/api/packages/{id}/messages` | One opened package; its messages for the viewer                                                                                                                             |
-| GET         | `/api/folders`                                      | The folders in one folder, to pick where a shared session goes; names only                                                                                                  |
 | GET         | `/api/plans/{id}`                                   | The plan's actions, previews, diffs, `warnings` (points to consider) and `cautions`                                                                                         |
 | POST        | `/api/plans/{id}/apply`                             | Run the plan; returns `202` with a job id                                                                                                                                   |
 | GET         | `/api/operations`                                   | History, including trash (deletes still restorable)                                                                                                                         |

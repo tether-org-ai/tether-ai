@@ -9,6 +9,7 @@ import pytest
 from tests.api.conftest import Api
 from tests.engine.test_snapshot import tree
 from tether.adapters.claude.importer import is_conversation
+from tether.infra.settings import HomeMap
 
 pytestmark = pytest.mark.usefixtures("gate_open")
 
@@ -103,18 +104,73 @@ def test_the_label_comes_back_after_the_index_is_rebuilt(api_over_fixtures: Api)
     assert [i["shared_by"] for i in listed["items"]] == ["Dana"]
 
 
-def test_the_sharers_folder_is_swapped_for_the_local_one(api_over_fixtures: Api) -> None:
-    api = api_over_fixtures
+def plan_in(api: Api, folder: str) -> Any:
+    """The answer to adding a shared session to Claude Code in the folder a person typed."""
     api.services.settings.enable_writes = True
     key, profile = session_in(api, CLI)
-    package = opened_package(api, key)
-    shown = api.client.get(f"/api/packages/{package}").json()["manifest"]["cwd"]
+    body = {"package": opened_package(api, key), "target": profile, "cwd": folder}
+    return api.client.post("/api/plans/import", json=body)
 
-    plan = api.client.post("/api/plans/import", json={"package": package, "target": profile, "cwd": "/work/local-copy"})
+
+def test_the_sharers_folder_is_swapped_for_the_local_one(api_over_fixtures: Api) -> None:
+    mine = api_over_fixtures.home / "local-copy"
+    mine.mkdir()
+
+    plan = plan_in(api_over_fixtures, str(mine))
 
     assert plan.status_code == 200, plan.text
-    assert plan.json()["preview"][0]["path"].split("/")[-2] == "-work-local-copy"
-    assert any(shown in w and "/work/local-copy" in w for w in plan.json()["warnings"])
+    assert plan.json()["preview"][0]["path"].split("/")[-2].endswith("-local-copy")
+    assert any(w.startswith("Paths under ") and w.endswith(f" now point into {mine}.") for w in plan.json()["warnings"])
+
+
+@pytest.mark.parametrize("typed", ["~/local-copy", "  {home}/local-copy/ ", "{home}/other/../local-copy"])
+def test_a_typed_folder_is_understood_as_people_write_it(api_over_fixtures: Api, typed: str) -> None:
+    api = api_over_fixtures
+    api.services.settings.dev_home = api.home
+    (api.home / "local-copy").mkdir()
+
+    plan = plan_in(api, typed.format(home=api.home))
+
+    assert plan.status_code == 200, plan.text
+    assert any(w.endswith(f" now point into {api.home / 'local-copy'}.") for w in plan.json()["warnings"])
+
+
+@pytest.mark.parametrize(
+    ("typed", "why"),
+    [
+        ("{home}/not-there", "{home}/not-there is not a folder on this computer."),
+        ("{home}/notes.txt", "{home}/notes.txt is not a folder on this computer."),
+        ("work/billing", "Type the whole path of the folder, starting with / or ~."),
+    ],
+)
+def test_a_typed_folder_that_is_not_on_this_computer_is_refused(api_over_fixtures: Api, typed: str, why: str) -> None:
+    home = api_over_fixtures.home
+    (home / "notes.txt").write_text("not a folder")
+    before = tree(home)
+
+    refused = plan_in(api_over_fixtures, typed.format(home=home))
+
+    assert (refused.status_code, refused.json()["code"]) == (422, "FOLDER_NOT_FOUND")
+    assert refused.json()["detail"] == why.format(home=home)
+    assert tree(home) == before
+
+
+def test_in_a_container_a_typed_folder_is_looked_for_in_the_mounted_home(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    (api.home / "billing").mkdir()
+    api.services.settings.home_map = HomeMap(Path("/home/me"), api.home)
+
+    for typed in ("/home/me/billing", "~/billing"):
+        plan = plan_in(api, typed)
+        assert plan.status_code == 200, plan.text
+        assert any(w.endswith(" now point into /home/me/billing.") for w in plan.json()["warnings"])
+    for typed, why in {
+        "/home/me/not-there": "/home/me/not-there is not a folder on this computer.",
+        "/srv/billing": "Tether.ai runs in a container and sees only /home/me. Type a folder in it.",
+        "/home/me/../../srv": "Tether.ai runs in a container and sees only /home/me. Type a folder in it.",
+    }.items():
+        refused = plan_in(api, typed)
+        assert (refused.json()["code"], refused.json()["detail"]) == ("FOLDER_NOT_FOUND", why)
 
 
 @pytest.mark.parametrize(
@@ -158,7 +214,7 @@ def test_another_agents_session_is_written_as_a_conversation_with_what_was_left_
     assert any("messages carried over" in w for w in plan.json()["warnings"])
 
 
-def test_ac13_a_session_shared_from_home_a_is_added_in_home_b_in_the_folder_picked_there(
+def test_ac13_a_session_shared_from_home_a_is_added_in_home_b_in_the_folder_typed_there(
     api_over_fixtures: Api, tmp_path: Path
 ) -> None:
     """AC-13: share from home A, open and add in home B where the repository is cloned at another path."""
@@ -214,9 +270,6 @@ def test_ac13_a_session_shared_from_home_a_is_added_in_home_b_in_the_folder_pick
         )
         package_id = manifest["package_id"]
         assert b.client.get(f"/api/packages/{package_id}/messages").json()["total"] > 0
-        browsed = b.client.get("/api/folders", params={"path": str(mine.parent)}).json()["folders"]
-        assert browsed == [{"name": mine.name, "path": str(mine)}]
-
         plan = b.client.post("/api/plans/import", json={"package": package_id, "target": profile_b, "cwd": str(mine)})
         assert plan.status_code == 200, plan.text
         assert wait(b, b.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"

@@ -80,7 +80,7 @@ def test_the_name_of_the_file_does_not_say_what_is_hidden_in_it(api_over_fixture
     name = hidden.headers["content-disposition"]
     assert word.lower() not in name
     assert "hidden-by-sharer" in name
-    assert name.endswith(f"-{key[:6]}.tether\"")
+    assert name.endswith(f'-{key[:6]}.tether"')
 
 
 def test_nothing_is_guessed_and_nothing_is_hidden_unless_it_is_asked_for(api_over_fixtures: Api) -> None:

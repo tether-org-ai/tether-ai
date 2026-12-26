@@ -211,32 +211,7 @@ describe("sharing a session", () => {
   });
 });
 
-const FOLDERS: Record<string, unknown> = {
-  "/home/me": {
-    path: "/home/me",
-    parent: null,
-    folders: [
-      { name: "locked", path: "/home/me/locked" },
-      { name: "work", path: "/home/me/work" },
-    ],
-  },
-  "/home/me/work": {
-    path: "/home/me/work",
-    parent: "/home/me",
-    folders: [{ name: "billing", path: "/home/me/work/billing" }],
-  },
-  "/home/me/work/billing": { path: "/home/me/work/billing", parent: "/home/me/work", folders: [] },
-};
-
-/** Browse to the billing folder and choose it. */
-async function chooseBilling() {
-  await userEvent.click(await screen.findByRole("button", { name: "Choose a folder" }));
-  const browser = await screen.findByRole("dialog", { name: "Choose a folder" });
-  await userEvent.click(await within(browser).findByRole("button", { name: "work" }));
-  await userEvent.click(await within(browser).findByRole("button", { name: "billing" }));
-  expect(await within(browser).findByText("There are no folders in here.")).toBeInTheDocument();
-  await userEvent.click(within(browser).getByRole("button", { name: "Choose this folder" }));
-}
+const FOLDER = "Folder on this computer";
 
 describe("a package someone sent", () => {
   function server(extra: Record<string, (request: Request) => Response | Promise<Response>> = {}) {
@@ -248,12 +223,6 @@ describe("a package someone sent", () => {
       "/api/packages/01J0000000000000000000000X": () =>
         json({ manifest: MANIFEST, title: "Fix the login bug", opened_at: null }),
       "/api/packages/01J0000000000000000000000X/messages": () => json(EMPTY_PAGE),
-      "/api/folders": (request) => {
-        const path = new URL(request.url).searchParams.get("path") ?? "/home/me";
-        return FOLDERS[path] === undefined
-          ? json({ code: "NOT_FOUND", detail: "This folder cannot be opened.", status: 404 }, 404)
-          : json(FOLDERS[path]);
-      },
       ...extra,
     });
   }
@@ -265,34 +234,37 @@ describe("a package someone sent", () => {
     expect(screen.getByText(/Not added to any agent yet/)).toBeInTheDocument();
     expect(screen.getByText("Dana")).toBeInTheDocument();
     expect(screen.getByText("Look at the retry loop")).toBeInTheDocument();
-    expect(screen.getByText("No folder chosen yet")).toBeInTheDocument();
+    expect(screen.getByLabelText(FOLDER)).toHaveValue("");
     expect(screen.getByText("github.com/acme/billing")).toBeInTheDocument();
     expect(screen.queryByText("/home/dana/billing")).not.toBeInTheDocument();
     expect(screen.queryByText(/git -C/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled();
   });
 
-  it("browses the folders, goes back up, says when one cannot be opened, and keeps the choice on cancel", async () => {
-    server();
+  it("says under the field that a typed folder is not on this computer, until it is changed", async () => {
+    server({
+      "POST /api/plans/import": () =>
+        json({ code: "FOLDER_NOT_FOUND", detail: "/home/me/nope is not a folder on this computer.", status: 422 }, 422),
+    });
     renderApp("/packages/01J0000000000000000000000X");
-    await chooseBilling();
-    expect(await screen.findByText("/home/me/work/billing")).toBeInTheDocument();
+    const field = await screen.findByLabelText(FOLDER);
+    await userEvent.type(field, "   ");
+    expect(screen.getByRole("button", { name: "Preview" })).toBeDisabled();
+    await userEvent.type(field, "/home/me/nope");
+    // Enter in the field asks for the preview too.
+    await userEvent.type(field, "{Enter}");
 
-    await userEvent.click(screen.getByRole("button", { name: "Change" }));
-    const browser = await screen.findByRole("dialog", { name: "Choose a folder" });
-    // It opens where the last choice was.
-    expect(await within(browser).findByText("/home/me/work/billing")).toBeInTheDocument();
-    await userEvent.click(within(browser).getByRole("button", { name: "Up one folder" }));
-    expect(await within(browser).findByRole("button", { name: "billing" })).toBeInTheDocument();
-    await userEvent.click(within(browser).getByRole("button", { name: "Up one folder" }));
-    await userEvent.click(await within(browser).findByRole("button", { name: "locked" }));
-    expect(await within(browser).findByRole("alert")).toHaveTextContent("This folder cannot be opened.");
-    expect(within(browser).getByRole("button", { name: "Choose this folder" })).toBeDisabled();
-    await userEvent.click(within(browser).getByRole("button", { name: "Cancel" }));
-    expect(screen.getByText("/home/me/work/billing")).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent("/home/me/nope is not a folder on this computer.");
+    expect(field).toBeInvalid();
+    expect(field).toHaveAccessibleDescription(/is not a folder on this computer/);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+    await userEvent.type(field, "s");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(field).toBeValid();
   });
 
-  it("adds it to the agent after a preview, with the folder the person chose", async () => {
+  it("adds it to the agent after a preview, in the folder the person typed", async () => {
     const asked: unknown[] = [];
     server({
       "POST /api/plans/import": async (request) => {
@@ -319,7 +291,7 @@ describe("a package someone sent", () => {
         json({ id: "j1", status: "done", result: { operation_id: "op-1" }, error: null, error_code: null }),
     });
     renderApp("/packages/01J0000000000000000000000X");
-    await chooseBilling();
+    await userEvent.type(await screen.findByLabelText(FOLDER), "/home/me/work/billing");
     await userEvent.click(await screen.findByRole("button", { name: "Preview" }));
     const dialog = await screen.findByRole("dialog", { name: "Add “Fix the login bug” to Claude" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
@@ -366,7 +338,7 @@ describe("a package someone sent", () => {
     await userEvent.selectOptions(choice, "claude:desktop/a2/o2");
     expect(screen.queryByText(/It will not show in Claude Desktop/)).not.toBeInTheDocument();
     expect(screen.getByText(/Restart Claude Desktop to see it/)).toBeInTheDocument();
-    await chooseBilling();
+    await userEvent.type(await screen.findByLabelText(FOLDER), "/home/me/work/billing");
     await userEvent.click(screen.getByRole("button", { name: "Preview" }));
     await waitFor(() => {
       expect(asked).toEqual([

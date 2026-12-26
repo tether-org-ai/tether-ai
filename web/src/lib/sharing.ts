@@ -59,14 +59,3 @@ export const packageQuery = (id: string) =>
     queryFn: async ({ signal }) =>
       unwrap(await api.GET("/api/packages/{package_id}", { params: { path: { package_id: id } }, signal })),
   });
-
-/** The folders in `path`, or in the home folder: what the folder browser shows. */
-export const foldersQuery = (path: string | null) =>
-  queryOptions({
-    queryKey: ["folders", path],
-    queryFn: async ({ signal }) =>
-      unwrap(await api.GET("/api/folders", { params: { query: path === null ? {} : { path } }, signal })),
-    // A folder that cannot be opened says so at once, and one that was opened before is looked at again.
-    retry: false,
-    gcTime: 0,
-  });
