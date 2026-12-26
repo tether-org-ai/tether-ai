@@ -9,7 +9,7 @@ import { env, sessionKeyOf, sessions, signIn } from "./helpers";
 
 /**
  * AC-13 (SRS section 13): share a Claude Code session from one person's server and add it on another's, in the folder
- * they browse to on the package's page. It is listed there as shared, and nothing changes at the sharer's. Resuming
+ * they type on the package's page. It is listed there as shared, and nothing changes at the sharer's. Resuming
  * needs Claude Code and is on the manual list.
  */
 test("AC-13: a session shared by one person is added by another", async ({ page, browser }) => {
@@ -40,16 +40,14 @@ test("AC-13: a session shared by one person is added by another", async ({ page,
     expect(await hashTree(home), "reading a package adds nothing").toEqual(untouched);
 
     await theirs.goto(`/packages/${manifest.package_id}`);
-    await expect(theirs.getByText("No folder chosen yet")).toBeVisible();
-    await expect(theirs.getByRole("button", { name: "Preview" })).toBeDisabled();
-    await theirs.getByRole("button", { name: "Choose a folder" }).click();
-    const browse = theirs.getByRole("dialog", { name: "Choose a folder" });
-    await browse.getByRole("button", { name: "projects", exact: true }).click();
-    await browse.getByRole("button", { name: "billing", exact: true }).click();
-    await expect(browse.getByText("There are no folders in here.")).toBeVisible();
-    await browse.getByRole("button", { name: "Choose this folder" }).click();
-    await expect(theirs.getByText(/\/projects\/billing$/)).toBeVisible();
-    await theirs.getByRole("button", { name: "Preview" }).click();
+    const preview = theirs.getByRole("button", { name: "Preview" });
+    await expect(preview).toBeDisabled();
+    const folder = theirs.getByLabel("Folder on this computer");
+    await folder.fill("~/projects/not-there");
+    await preview.click();
+    await expect(theirs.getByRole("alert")).toHaveText(/\/projects\/not-there is not a folder on this computer\.$/);
+    await folder.fill("~/projects/billing");
+    await preview.click();
     await theirs.getByRole("dialog").getByRole("button", { name: "Apply" }).click();
     await expect(theirs.getByText("Session added")).toBeVisible();
 
