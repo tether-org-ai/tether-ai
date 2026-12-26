@@ -1,9 +1,11 @@
 """Send a session from Claude Code to Codex and back (FR-SES-11, AC-8 on the fixtures)."""
 
+import io
 import json
 import os
 import sqlite3
 import time
+import zipfile
 from collections.abc import Callable, Iterator
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -12,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from tests.adapters.codex.rollouts import Rollout
 from tests.adapters.codex.test_thread_row import COLUMNS as THREADS_COLUMNS
 from tests.api.conftest import Api, signed_in_api
 from tests.engine.test_snapshot import tree
@@ -252,6 +255,84 @@ def test_a_shared_codex_session_can_be_added_to_claude_code(both: Api) -> None:
     assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
     shared = api.client.get("/api/sessions", params={"shared": True}).json()["items"]
     assert [(i["agent"], i["shared_by"]) for i in shared] == [("claude", "Dana")]
+
+
+PLANTED = "sk-ant-api03-PLANTEDKEY0123456789abcdefABCDEF"  # gitleaks:allow
+
+
+def a_codex_session_with_commands(api: Api) -> str:
+    """A session where Codex ran three commands, with the ids it really gives them: `ctc_` and 50 hex characters for a
+    call, `ctco_` and a UUID for its output, `exec-` and a UUID for the command. The last output holds a secret."""
+    native = "01a2f0c4-7b1e-7d32-9c55-000000000001"
+    rollout = Rollout(api.home / ".codex", native)
+    asked = [{"type": "input_text", "text": "Add a goodbye function"}]
+    rollout.item("message", id="msg_01a2f0c4-7b1e-7d32-9c55-1e2f3a4b5c6d", role="user", content=asked)
+    for n, printed in enumerate(("hello.py", "def hello(): ...", f"KEY is {PLANTED}")):
+        script = f'const r = await tools.exec_command({{cmd: "step {n}", workdir: "/work/app"}}); text(r.output);'
+        output = [{"type": "input_text", "text": printed}]
+        call_id = f"call_{n}aB3dE5fG7hJ9kL1mN3pQ5r"
+        ident = f"ctc_{n}" + "9f3c17ab60d4e285" * 3 + "0"
+        rollout.item("custom_tool_call", id=ident, call_id=call_id, name="exec", input=script)
+        command = {"type": "CommandExecution", "id": f"exec-5b0e7c1a-94d2-4f6b-8a37-c2d1e0f9b8a{n}"}
+        rollout.event("item_completed", item=command)
+        ident = f"ctco_01a2f0c4-7b1e-7d32-9c55-2e2f3a4b5c6{n}"
+        rollout.item("custom_tool_call_output", id=ident, call_id=call_id, output=output)
+    rollout.reply("Done: goodbye() is there.", id="msg_01a2f0c4-7b1e-7d32-9c55-3e2f3a4b5c6d")
+    scanner = api.services.new_scanner()
+    try:
+        scanner.scan_all()
+    finally:
+        scanner.conn.close()
+    return key_of(api, native)
+
+
+def test_a_codex_session_with_tool_calls_keeps_every_message_when_it_is_shared(both: Api) -> None:
+    """Codex's ids looked like secrets, so hiding the secrets gave many messages one id: the package still held the
+    whole session, and adding it to an agent kept its last two messages and lost the prompt."""
+    api = both
+    key = a_codex_session_with_commands(api)
+
+    def told(session_key: str) -> list[tuple[str, list[str]]]:
+        """Each message: its role, and what it says, calls (by id) and got back."""
+        from tether.index.repo import Repo
+
+        with api.services.index() as conn:
+            meta = Repo(conn).get_session(session_key)
+        assert meta is not None
+        return [
+            (m.role, [_told(b) for b in m.blocks if not isinstance(b, ThinkingBlock)])
+            for m in active_path(api.services.reader.read(meta))
+        ]
+
+    package = api.client.post(f"/api/sessions/{key}/share", json={"shared_by": "Dana"})
+    assert package.status_code == 200, package.text
+    with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
+        assert PLANTED.encode() not in b"".join(archive.read(n) for n in archive.namelist())
+    opened = api.client.post("/api/packages", content=package.content).json()["manifest"]
+    before = all_keys(api)
+    target = {"package": opened["package_id"], "target": profile_of(api, "claude"), "cwd": "/work/here"}
+
+    plan = api.client.post("/api/plans/import", json=target)
+
+    assert plan.status_code == 200, plan.text
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+    (new,) = new_sessions(api, before)
+    original = told(key)
+    assert [role for role, _ in original] == ["user", *["assistant", "tool"] * 3, "assistant"]
+    assert original[0] == ("user", ["Add a goodbye function"])
+    want = [(role, [text.replace(PLANTED, "[hidden by sharer]") for text in texts]) for role, texts in original]
+    assert told(new) == want
+    assert opened["redactions"] == 1, "the planted key and nothing else"
+
+
+def _told(block: object) -> str:
+    if isinstance(block, TextBlock):
+        return block.text
+    if isinstance(block, ToolCallBlock):
+        return f"calls {block.call_id}"
+    assert isinstance(block, ToolResultBlock)
+    texts = [block.output] if isinstance(block.output, str) else [getattr(b, "text", "") for b in block.output]
+    return f"{block.call_id} gave {' '.join(texts)}"
 
 
 def test_a_codex_shell_call_becomes_a_bash_call_and_other_calls_become_assistant_text_never_a_user_message() -> None:

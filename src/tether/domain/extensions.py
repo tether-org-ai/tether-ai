@@ -87,9 +87,13 @@ def find_secret_values(text: str) -> list[str]:
 _UUID = r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"
 _STRUCTURAL = re.compile(rf"{_UUID}|[0-9a-f]{{2}}-[0-9a-f]{{32}}-[0-9a-f]{{16}}-[0-9a-f]{{2}}")
 """A UUID, or a W3C trace parent: the ids the agents' records link their messages with."""
-_ID_PREFIXES = ("msg", "resp", "retained", "at", "call", "toolu", "req", "rs", "fc", "item", "thread", "run")
-_PREFIXED_ID = re.compile(rf"(?:{'|'.join(_ID_PREFIXES)})_(?:{_UUID}|[0-9a-f]{{32,}})")
-"""`msg_` or `retained_` and then a UUID or a hash, as Codex and the API write their ids."""
+_ID_PREFIXES = (
+    *("msg", "resp", "retained", "at", "call", "toolu", "req", "rs", "fc", "item", "thread", "run"),
+    *("ctc", "ctco"),
+)
+_PREFIXED_ID = re.compile(rf"(?:{'|'.join(_ID_PREFIXES)})_(?:{_UUID}|[0-9a-f]{{32,}})|exec-{_UUID}")
+"""`msg_` or `retained_` and then a UUID or a hash, as Codex and the API write their ids. A Codex tool call is `ctc_`,
+its output `ctco_`, and the command it ran `exec-` and a UUID."""
 _PLAIN_SEGMENT = re.compile(r"[a-z]+[0-9]{0,2}|[0-9]{1,13}")
 _CAMEL_NAME = re.compile(r"[a-z]+(?:[A-Z][a-z]+|[0-9]{1,2}[a-z](?=[A-Z]))+")
 _CAMEL_WORD = re.compile(r"[A-Z][a-z]{2,}")
