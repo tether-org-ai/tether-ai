@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.0](https://github.com/tether-org-ai/tether-ai/compare/v0.2.0...v0.3.0) (2026-12-26)
+
+
+### Features
+
+* **share:** let the receiver browse to the folder a shared session belongs to ([8962cfe](https://github.com/tether-org-ai/tether-ai/commit/8962cfec95ea047c24a00b7af1d7d311183f9080))
+* **share:** let the receiver browse to the folder a shared session belongs to ([c673dd3](https://github.com/tether-org-ai/tether-ai/commit/c673dd39bc97838257d4a38ee3dbc6bdcacdcb67))
+
 ## [0.2.0](https://github.com/tether-org-ai/tether-ai/compare/v0.1.2...v0.2.0) (2026-12-24)
 
 
