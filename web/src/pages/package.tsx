@@ -5,10 +5,10 @@ import { useState } from "react";
 import { AgentMark } from "../components/agent-mark";
 import { PlanPreviewDialog } from "../components/changes/plan-preview-dialog";
 import { ExportMenu } from "../components/sessions/export-menu";
-import { FolderDialog } from "../components/sessions/folder-dialog";
 import { Timeline } from "../components/sessions/timeline";
 import { Banner } from "../components/ui/banner";
 import { Button } from "../components/ui/button";
+import { Field } from "../components/ui/field";
 import { Panel } from "../components/ui/panel";
 import { Spinner } from "../components/ui/spinner";
 import { useToast } from "../components/ui/use-toast";
@@ -18,13 +18,13 @@ import { systemStatusQuery } from "../lib/auth";
 import { buildPlan, undoNow, type Plan } from "../lib/changes";
 import { formatCount, formatStarted } from "../lib/format";
 import { useMessages } from "../lib/messages";
-import { describeError } from "../lib/problem";
+import { ApiError, describeError } from "../lib/problem";
 import { packageQuery } from "../lib/sharing";
 
 /**
  * `/packages/$id`: a `.tether` file someone sent, opened but not added to any agent (FR-SHR-03 to FR-SHR-05). It says who
- * shared it, lets the person read the whole session, and adds it to an agent, in a folder the person browses to, through
- * the usual preview and undo.
+ * shared it, lets the person read the whole session, and adds it to an agent, in the folder the person types, through the
+ * usual preview and undo.
  */
 export function PackagePage({ id }: { id: string }) {
   const info = useQuery(packageQuery(id));
@@ -33,8 +33,8 @@ export function PackagePage({ id }: { id: string }) {
   const messages = useMessages(id, "package");
   const toast = useToast();
   const queryClient = useQueryClient();
-  const [folder, setFolder] = useState<string | null>(null);
-  const [browsing, setBrowsing] = useState(false);
+  const [folder, setFolder] = useState("");
+  const [folderError, setFolderError] = useState<string>();
   const [target, setTarget] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
   const [last, setLast] = useState<Record<string, unknown> | null>(null);
@@ -72,11 +72,13 @@ export function PackagePage({ id }: { id: string }) {
     const params = { package: id, target: chosenTarget, cwd: folder };
     setBusy(true);
     setError(null);
+    setFolderError(undefined);
     try {
       setLast(params);
       setPlan(await buildPlan("import", params));
     } catch (problem) {
-      setError(describeError(problem));
+      if (problem instanceof ApiError && problem.code === "FOLDER_NOT_FOUND") setFolderError(problem.message);
+      else setError(describeError(problem));
     } finally {
       setBusy(false);
     }
@@ -147,90 +149,78 @@ export function PackagePage({ id }: { id: string }) {
               <p className="whitespace-pre-wrap">{message}</p>
             </Panel>
           )}
-          <Panel className="flex flex-col gap-3 p-4">
-            <h2 className="text-[15px] font-semibold">Add it to an agent</h2>
-            <div role="group" aria-labelledby="session-folder" className="flex flex-col gap-1">
-              <span id="session-folder" className="text-meta font-medium">
-                Folder on this computer
-              </span>
-              <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1">
-                  {folder === null ? (
-                    <span className="text-quiet">No folder chosen yet</span>
-                  ) : (
-                    <span className="font-mono text-code break-all">{folder}</span>
-                  )}
-                </span>
-                <Button
-                  onClick={() => {
-                    setBrowsing(true);
-                  }}
-                >
-                  {folder === null ? "Choose a folder" : "Change"}
-                </Button>
-              </div>
-              <p className="text-[13px] text-quiet">
-                The session will belong to this folder.
-                {manifest.repo != null && (
-                  <>
-                    {" "}
-                    It was shared from a copy of <span className="font-mono text-code">{manifest.repo.remote_key}</span>
-                    .
-                  </>
-                )}
-              </p>
-            </div>
-            <label className="flex flex-col gap-1 text-meta font-medium">
-              Add to
-              <select
-                value={chosenTarget}
-                onChange={(event) => {
-                  setTarget(event.target.value);
-                }}
-                className="rounded-button border border-control-edge bg-surface p-2 font-normal"
-              >
-                {profiles.map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {destinationText(account)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {hint !== null && <p className="text-[13px] text-quiet">{hint}</p>}
-            {profiles.length === 0 && (
-              <p className="text-quiet">No Claude Code or Codex folder was found on this computer to add it to.</p>
-            )}
-            <Button
-              variant="primary"
-              busy={busy}
-              disabled={!canWrite || chosenTarget === "" || folder === null}
-              title={canWrite ? undefined : "Changing agent files is switched off on this server"}
-              onClick={() => {
+          <Panel className="p-4">
+            <form
+              className="flex flex-col gap-3"
+              onSubmit={(event) => {
+                event.preventDefault();
                 void preview();
               }}
             >
-              Preview
-            </Button>
-            {error !== null && (
-              <p role="alert" className="text-danger">
-                {error}
-              </p>
-            )}
+              <h2 className="text-[15px] font-semibold">Add it to an agent</h2>
+              <Field
+                label="Folder on this computer"
+                placeholder="/home/you/projects/app"
+                className="font-mono text-code"
+                spellCheck={false}
+                autoComplete="off"
+                value={folder}
+                error={folderError}
+                hint={
+                  <>
+                    Type the whole path. The session will belong to this folder.
+                    {manifest.repo != null && (
+                      <>
+                        {" "}
+                        It was shared from a copy of{" "}
+                        <span className="font-mono text-code">{manifest.repo.remote_key}</span>.
+                      </>
+                    )}
+                  </>
+                }
+                onChange={(event) => {
+                  setFolder(event.target.value);
+                  setFolderError(undefined);
+                }}
+              />
+              <label className="flex flex-col gap-1 text-meta font-medium">
+                Add to
+                <select
+                  value={chosenTarget}
+                  onChange={(event) => {
+                    setTarget(event.target.value);
+                  }}
+                  className="rounded-button border border-control-edge bg-surface p-2 font-normal"
+                >
+                  {profiles.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {destinationText(account)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {hint !== null && <p className="text-[13px] text-quiet">{hint}</p>}
+              {profiles.length === 0 && (
+                <p className="text-quiet">No Claude Code or Codex folder was found on this computer to add it to.</p>
+              )}
+              <Button
+                variant="primary"
+                busy={busy}
+                disabled={!canWrite || chosenTarget === "" || folder.trim() === ""}
+                title={canWrite ? undefined : "Changing agent files is switched off on this server"}
+                type="submit"
+              >
+                Preview
+              </Button>
+              {error !== null && (
+                <p role="alert" className="text-danger">
+                  {error}
+                </p>
+              )}
+            </form>
           </Panel>
         </aside>
       </div>
-      {browsing && (
-        <FolderDialog
-          start={folder}
-          onChoose={(path) => {
-            setFolder(path);
-            setBrowsing(false);
-          }}
-          onClose={() => {
-            setBrowsing(false);
-          }}
-        />
-      )}
       <PlanPreviewDialog
         plan={plan}
         onClose={() => {

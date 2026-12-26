@@ -1,8 +1,9 @@
 """The plan that adds a package's session to an agent (SDD 9.5, FR-SHR-04, FR-SHR-05).
 
 `{"package": <id>, "target": <profile id>, "cwd": <local folder>, "title": <optional>}`. The sharer's working folder is
-swapped for `cwd` wherever it appears. From the same agent the native records are written back; from another agent the
-conversation is carried over (FR-SES-11). The target can be a Claude Desktop account, which then lists the session."""
+swapped for `cwd` wherever it appears, and `cwd` has to be on this computer. From the same agent the native records are
+written back; from another agent the conversation is carried over (FR-SES-11). The target can be a Claude Desktop
+account, which then lists the session."""
 
 import uuid
 from dataclasses import replace
@@ -15,7 +16,7 @@ from tether.domain.identity import SessionRef, session_key
 from tether.domain.operations import GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
 from tether.domain.uir_rules import broken_links
 from tether.engine.guards import PlanRefused
-from tether.services import clones, destinations, host_paths, packages
+from tether.services import clones, destinations, folders, host_paths, packages
 from tether.services.packages import PackageError
 
 if TYPE_CHECKING:
@@ -49,7 +50,12 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         raise PlanRefused("UNSUPPORTED", f"{target_name} cannot take a shared session yet.")
     manifest, session = opened.manifest, opened.session
     notes: list[str] = []
-    wanted = _text(params, "cwd") or session.cwd
+    typed, wanted = _text(params, "cwd"), session.cwd
+    if typed is not None:
+        try:
+            wanted = folders.typed_folder(context.services.settings, typed)
+        except folders.FolderRefused as error:
+            raise PlanRefused("FOLDER_NOT_FOUND", str(error)) from error
     if wanted is None:
         raise PlanRefused("INVALID_REQUEST", 'The session has no working folder. Say which one: {"cwd": <folder>}.')
     if session.cwd and wanted != session.cwd:

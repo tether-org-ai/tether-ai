@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from tether.domain.identity import AGENT_NAMES, Profile
 from tether.domain.operations import FileAction
 from tether.infra.settings import Settings
+from tether.services import folders
 
 if TYPE_CHECKING:
     from tether.services.writes import WriteContext
@@ -26,8 +27,8 @@ def store_of(context: "WriteContext", target: Profile, transcript: FileAction | 
     transcripts."""
     if target.kind != "desktop-account" or transcript is None:
         return target
-    folders = (p for p in context.profiles() if p.agent == target.agent and p.kind == "config-dir")
-    return next((p for p in folders if transcript.path.is_relative_to(p.root)), target)
+    config_dirs = (p for p in context.profiles() if p.agent == target.agent and p.kind == "config-dir")
+    return next((p for p in config_dirs if transcript.path.is_relative_to(p.root)), target)
 
 
 def shows_in(context: "WriteContext", target: Profile) -> list[str]:
@@ -40,14 +41,9 @@ def shows_in(context: "WriteContext", target: Profile) -> list[str]:
 
 
 def missing_folder(settings: Settings, folder: str, target: Profile) -> list[str]:
-    """A note when the working folder is not on this computer. In a container only the home folder is mounted: a folder
-    in it is looked for there, and nothing is said about one outside it, which cannot be seen."""
-    path = Path(folder)
-    if settings.home_map is not None:
-        if not path.is_relative_to(settings.home_map.host):
-            return []
-        path = settings.home_map.to_container(path)
-    if path.is_dir():
+    """A note when the working folder is not on this computer. Nothing is said about one that cannot be seen."""
+    path = folders.seen_at(settings, Path(folder))
+    if path is None or path.is_dir():
         return []
     return [f"{folder} is not a folder on this computer. {name_of(target)} lists the session for that path."]
 

@@ -44,6 +44,7 @@ CODES: dict[str, tuple[int, str]] = {
     "SESSION_UNREADABLE": (422, "The session could not be read"),
     "PACKAGE_INVALID": (422, "The package is damaged, or is not one Tether.ai can use"),
     "PACKAGE_TOO_LARGE": (413, "The package is larger than the limit"),
+    "FOLDER_NOT_FOUND": (422, "The folder is not on this computer"),
     "INVALID_REQUEST": (422, "The request is not valid"),
     "HTTP_ERROR": (400, "The request failed"),
     "INTERNAL_ERROR": (500, "Something went wrong on the server"),

@@ -52,3 +52,10 @@ def api_over_fixtures(fixture_home: Callable[..., Path], tmp_path: Path) -> Iter
     registry = Registry(adapters={"claude": LoadedAdapter("claude", adapter, set(adapter.capabilities))})
     with signed_in_api(registry, tmp_path, home) as api:
         yield api
+
+
+def local_folder(api: Api) -> str:
+    """A folder that is on this computer, outside the agents' folders: a shared session is added in one."""
+    folder = api.services.settings.home.parent / "here"
+    folder.mkdir(exist_ok=True)
+    return str(folder)
