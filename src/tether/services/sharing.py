@@ -26,6 +26,7 @@ from tether.domain.uir import (
 )
 from tether.domain.uir_rules import active_path, broken_links
 from tether.engine.journal import new_id
+from tether.services import export
 from tether.services.hiding import TextHider
 from tether.services.packages import PackageError
 
@@ -332,6 +333,8 @@ def count_texts(session: UIRSession, texts: list[str], repo: RepoInfo | None = N
 class Package:
     content: bytes
     manifest: PackageManifest
+    file_name: str
+    """Made from the title as the package has it, so a text that is hidden in the file is not in its name either."""
 
 
 def build_package(
@@ -384,4 +387,5 @@ def build_package(
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             archive.writestr(info, data)
-    return Package(content=out.getvalue(), manifest=manifest)
+    named = session.model_copy(update={"title": manifest.title})
+    return Package(content=out.getvalue(), manifest=manifest, file_name=export.file_name(named, session.id, "tether"))

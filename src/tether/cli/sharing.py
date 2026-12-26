@@ -17,7 +17,7 @@ from tether.cli.world import world
 from tether.domain.extensions import mask_secret
 from tether.domain.sharing import MAX_HIDDEN_TEXTS, HiddenText, TextCount
 from tether.index import listing
-from tether.services import export, sharing
+from tether.services import sharing
 from tether.services.packages import PackageError
 from tether.services.reader import SessionUnreadable
 
@@ -101,7 +101,7 @@ def share(
             package = sharing.build_package(session, shared_by=name, note=note, hide=texts, repo=repo)
         except PackageError as error:
             fail(str(error), EXIT_ERROR)
-    target = output / export.file_name(session, full, "tether") if output.is_dir() else output
+    target = output / package.file_name if output.is_dir() else output
     flags = os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if force else os.O_EXCL)
     try:
         fd = os.open(target, flags, 0o600)

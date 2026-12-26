@@ -205,6 +205,12 @@ def test_share_counts_the_text_to_hide_and_asks_before_it_writes(fixture_home: C
         assert json.loads(archive.read("manifest.json"))["redactions"] == 2
     assert "it is [hidden by sharer] and [hidden by sharer]" in packed
     assert "hunter22" not in packed
+    title = max(json.loads(zipfile.ZipFile(out).read("manifest.json"))["title"].split(), key=len)
+    folder = home / "packages"
+    folder.mkdir()
+    named = runner.invoke(cli, ["share", key, "-o", str(folder), "--hide", title, "--yes"])
+    assert named.exit_code == 0, named.output
+    assert [title.lower() in p.name for p in folder.iterdir()] == [False]
     for wrong in (["--hide", "ab"], ["--hide-from", str(home / "nope.txt")], ["--hide", "abc", "--json"]):
         assert runner.invoke(cli, ["share", key, "-o", str(home / "x.tether"), *wrong]).exit_code == 2
 
