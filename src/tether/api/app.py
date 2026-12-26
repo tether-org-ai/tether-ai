@@ -27,6 +27,7 @@ from tether.api.request_id import RequestIdMiddleware
 from tether.api.web import PACKAGED_WEB_DIST, mount_web_app
 from tether.infra import history_db
 from tether.infra.logs import configure_logging, get_logger
+from tether.infra.presence import BEAT_S, Presence
 from tether.infra.settings import load_settings
 from tether.services.auth.service import AuthService
 from tether.services.background import Background
@@ -93,14 +94,17 @@ def create_app(
             announce_setup(setup_url)
         launch.open_browser(f"{home_url}/setup" if setup_url else f"{home_url}/")
         auth.purge_expired()
-        background = Background(given, chores=[(SESSION_CLEANUP_S, auth.purge_expired)])
+        presence = Presence(given.data.run)
+        background = Background(given, chores=[(SESSION_CLEANUP_S, auth.purge_expired), (BEAT_S, presence.beat)])
         app.state.background = background
         if start_background:
+            presence.beat()  # from here on, a copy on another kernel does not start (SDD 14.1)
             background.start()
         try:
             yield
         finally:
             background.stop()
+            presence.leave()
             given.jobs.shutdown()
 
     app = FastAPI(

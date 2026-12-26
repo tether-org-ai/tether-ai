@@ -91,6 +91,7 @@ class Watcher:
         retry_interval: float = RETRY_INTERVAL_S,
         watch_fn: WatchFn = watchfiles.watch,
         clock: Callable[[], float] = time.monotonic,
+        repair: Callable[[Exception], bool] | None = None,
     ) -> None:
         if scanner is None and scanner_factory is None:
             raise ValueError("a watcher needs a scanner or a way to make one")
@@ -104,6 +105,9 @@ class Watcher:
         self.retry_interval = retry_interval
         self.watch_fn = watch_fn
         self.clock = clock
+        self.repair = repair
+        """Asked about every error: True when it was a damaged index that is sound again, and watching can go on."""
+        self._repaired = False
         self.degraded = False
         """True while watching has failed and the watcher scans on a timer instead, until a retry works."""
         self._thread: threading.Thread | None = None
@@ -205,6 +209,9 @@ class Watcher:
             try:
                 if self._loop(scanner, stop):
                     return
+                if self._repaired:
+                    self._repaired = False
+                    continue  # with a new connection
                 self.fallback(scanner, stop, self.fallback_interval, self.retry_interval)
             finally:
                 if self.scanner_factory:
@@ -231,7 +238,9 @@ class Watcher:
                     self.handle(changes, targets, scanner)
                 self.catch_up(scanner)
         except Exception as exc:
-            self._degrade(exc)
+            self._repaired = self.repair is not None and self.repair(exc)
+            if not self._repaired:
+                self._degrade(exc)
             return False
         return True
 

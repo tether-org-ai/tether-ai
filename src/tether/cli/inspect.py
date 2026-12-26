@@ -20,7 +20,7 @@ from tether.adapters import registry as adapter_registry
 from tether.adapters.registry import Registry
 from tether.adapters.versions import installed
 from tether.cli.output import EXIT_BLOCKED, JsonOption, fail, print_json, print_table, warn
-from tether.cli.world import open_services, refresh_index
+from tether.cli.world import open_services, refresh_index, refuse_shared_folder
 from tether.domain.identity import AGENT_NAMES, Profile, profile_titles
 from tether.index import db as index_db
 from tether.infra.datadir import DataDir
@@ -244,6 +244,7 @@ def rebuild(as_json: JsonOption = False) -> None:
             f"Tether.ai is running at {server_url(settings)}/ and holds the index open. Stop it, then rebuild.",
             EXIT_BLOCKED,
         )
+    refuse_shared_folder(settings)
     data = DataDir(settings.home).ensure()
     for candidate in (data.index_db, Path(f"{data.index_db}-wal"), Path(f"{data.index_db}-shm")):
         candidate.unlink(missing_ok=True)

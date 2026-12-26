@@ -93,3 +93,11 @@ def test_background_work_can_be_left_off(tmp_path: Path) -> None:
     with TestClient(app, base_url="http://localhost"):
         assert worker_threads() == []
         assert not app.state.background.first_scan_done.is_set()
+
+
+def test_a_running_server_says_it_uses_the_data_folder_and_stops_saying_so(tmp_path: Path) -> None:
+    services = claude_services(tmp_path, tmp_path)
+    run = services.data.run
+    with TestClient(create_app(web_dist=None, services=services), base_url="http://localhost"):
+        assert len(list(run.glob("server-*.json"))) == 1
+    assert list(run.glob("server-*")) == []

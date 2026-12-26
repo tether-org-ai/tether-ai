@@ -6,7 +6,9 @@ from typing import Any
 import pytest
 from typer.testing import CliRunner
 
+from tests.damage import damage_table
 from tether.cli import app, inspect
+from tether.infra import presence
 
 runner = CliRunner()
 
@@ -167,3 +169,28 @@ def test_doctor_reads_the_container_side_of_the_home_map_and_names_the_host_side
     assert "TETHER_HOME_MAP" in result.output
     assert "/home/me" in result.output
     assert "user4@example.com" in result.output  # the profiles were read through the map
+
+
+def test_a_command_builds_a_damaged_index_again(fixtures: Path, isolated_home: Path) -> None:
+    assert json.loads(run("index", "rebuild", "--json").output)["sessions"] == 6
+    damage_table(isolated_home / ".tether" / "index.db", "sessions")
+
+    result = run("list")
+
+    assert result.exit_code == 0, result.output
+    assert "The search index was damaged" in result.output
+    assert json.loads(run("doctor", "--json").output)["index"]["sessions"] == 6
+
+
+@pytest.mark.parametrize("command", [("serve", "--no-browser"), ("list",), ("index", "rebuild")])
+def test_nothing_starts_on_a_data_folder_a_copy_on_another_kernel_uses(
+    fixtures: Path, monkeypatch: pytest.MonkeyPatch, command: tuple[str, ...]
+) -> None:
+    def in_use(run: Path, *, kernel: str | None = None) -> None:
+        raise presence.DataFolderInUse("Another copy of Tether.ai (in Docker) is running")
+
+    monkeypatch.setattr(presence, "check", in_use)
+    monkeypatch.setattr("uvicorn.run", lambda *_, **__: pytest.fail("the server started"))
+    result = run(*command)
+    assert result.exit_code == 3
+    assert "Another copy of Tether.ai (in Docker) is running" in result.output

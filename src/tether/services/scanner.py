@@ -21,6 +21,7 @@ from tether.adapters.base import WRITE_CAPABILITIES
 from tether.adapters.registry import LoadedAdapter, Registry
 from tether.domain.identity import Profile
 from tether.domain.session import SessionMeta
+from tether.index.db import says_damaged
 from tether.index.diff import plan
 from tether.index.repo import Repo, iso
 from tether.index.text import DEFAULT_TOOL_OUTPUT_MAX_CHARS, extract
@@ -95,7 +96,8 @@ class Scanner:
         try:
             yield
         except BaseException:
-            self.conn.execute("ROLLBACK")
+            if self.conn.in_transaction:  # SQLite ends it by itself after some errors, such as a damaged file
+                self.conn.execute("ROLLBACK")
             raise
         self.conn.execute("COMMIT")
 
@@ -258,10 +260,14 @@ class Scanner:
             self.repo.replace_skills(profile.id, skills, now=self.clock())
             report.skills += len(skills)
         except Exception as exc:
+            if says_damaged(exc):
+                raise  # the index, not a skill: nothing more can be stored
             report.failures.append(Failure(profile.id, f"reading skills failed: {_describe(exc)}"))
         try:
             entries = adapter.read_mcp(profile) if "mcp.read" in loaded.capabilities else []
             self.repo.replace_mcp(profile.id, entries, now=self.clock())
             report.mcp_entries += len(entries)
         except Exception as exc:
+            if says_damaged(exc):
+                raise
             report.failures.append(Failure(profile.id, f"reading MCP servers failed: {_describe(exc)}"))

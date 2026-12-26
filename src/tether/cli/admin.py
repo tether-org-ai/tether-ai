@@ -9,6 +9,7 @@ from typing import Annotated
 import typer
 
 from tether import __version__
+from tether.cli.world import refuse_shared_folder
 from tether.infra import history_db
 from tether.infra.datadir import DataDir
 from tether.infra.logs import configure_logging
@@ -32,6 +33,7 @@ def _auth() -> AuthService:
     if not data.history_db.is_file():
         typer.secho(NO_ADMIN, fg=typer.colors.YELLOW, err=True)
         raise typer.Exit(1)
+    refuse_shared_folder(settings)
     services = build_services(settings)
     configure_logging(settings.log_level, services.data.logs)
     history_db.migrate(services.data.history_db, __version__)

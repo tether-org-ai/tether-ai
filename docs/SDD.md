@@ -447,7 +447,8 @@ If `meta.schema_version` does not match the code, the app deletes `index.db` and
 - The "In use" tag of the list and the session page does not wait for the index: `GET /api/sessions/in-use` looks at when each session's own file was last written (20 seconds, `services/in_use.py`), and the page asks every 5 seconds while it is in view. A scan can take longer than that window, and a container cannot see the agents' processes.
 - Each change emits an `index.changed` event on the server's event stream, so the UI refreshes (section 11).
 - If the watcher cannot run (for example, too many inotify watches, or a database error), the app falls back to a full fingerprint scan every 60 seconds and shows a notice. Every 30 seconds it opens a new connection to the index and tries to watch again; when that works the notice goes away (`watcher.recovered`), so one failed batch does not leave file watching off until a restart.
-- Only a damaged `index.db` is deleted and rebuilt. A file that is locked or on a failing disk (`OperationalError`) is left alone and the command that met it fails: the server and the command-line tool share the file, and deleting it would pull it out from under the other one.
+- A damaged `index.db` is repaired while the app runs. When the scan, the watcher or a request gets `SQLITE_CORRUPT`, the app checks the whole index (the error can be about `history.db`), copies an empty index over it in one transaction, so the connections that have it open go on, and scans everything again. The request answers `503 INDEX_REBUILDING`. An index damaged again within 10 minutes is left as it is, and the notice says to look for another copy of the app. Commands repair it too.
+- Only an `index.db` that cannot be opened is deleted. A file that is locked or on a failing disk (`OperationalError`) is left alone and the command that met it fails: the server and the command-line tool share the file, and deleting it would pull it out from under the other one.
 
 ### 7.4 Search
 
@@ -1000,6 +1001,8 @@ All of Tether.ai's own state lives in one folder, `~/.tether/`, or `$TETHER_HOME
 ├── run/                        # server.pid, write.lock
 └── logs/tether.log        # rotating, 5 files × 10 MB
 ```
+
+**One kernel at a time.** SQLite's locks and shared memory belong to the system kernel. Docker Desktop on macOS and Windows runs containers in a virtual machine, so a copy started with `uvx` and one in Docker do not see each other's locks on a shared `~/.tether`, and damage the databases. Each server therefore keeps `run/server-<kernel>.json` and writes it again every 2 seconds (`infra/presence.py`). A server or command on another kernel that sees the file change refuses to start and names the other copy; a file that does not change for 7 seconds was left by a crash and is deleted. Clocks are not compared. Two copies on one kernel (a command next to the server, a container on Linux) are allowed: there the locks work.
 
 ### 14.2 `config.toml`
 

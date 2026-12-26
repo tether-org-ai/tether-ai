@@ -29,6 +29,14 @@ tether index rebuild
 
 The first shows where the data folder is; the second rebuilds the index from scratch.
 
+## Can I run two copies at the same time?
+
+Give each its own data folder with `TETHER_HOME`, or run one at a time. On a Mac, a copy started with `uvx` and one in Docker cannot see each other's database locks. If they share `~/.tether`, they damage it: the notice "database disk image is malformed" appears, and sessions go missing from the list. Tether.ai refuses to start next to such a copy. Versions up to 0.2.0 do not check for this.
+
+## The notice says "database disk image is malformed"
+
+The search index is damaged. Your agents' sessions are not. Versions after 0.2.0 build the index again by themselves. In 0.2.0 and before, stop every copy of Tether.ai, delete `index.db`, `index.db-wal` and `index.db-shm` in the data folder, and start one copy again. Keep `history.db`: it holds the admin account and the undo history.
+
 ## I forgot the admin password
 
 Reset it on the machine Tether.ai runs on. Every browser is signed out.
