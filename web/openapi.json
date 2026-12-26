@@ -511,57 +511,6 @@
         "title": "FacetsBody",
         "type": "object"
       },
-      "Folder": {
-        "properties": {
-          "name": {
-            "title": "Name",
-            "type": "string"
-          },
-          "path": {
-            "title": "Path",
-            "type": "string"
-          }
-        },
-        "required": [
-          "name",
-          "path"
-        ],
-        "title": "Folder",
-        "type": "object"
-      },
-      "FolderListing": {
-        "properties": {
-          "folders": {
-            "items": {
-              "$ref": "#/components/schemas/Folder"
-            },
-            "title": "Folders",
-            "type": "array"
-          },
-          "parent": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Parent"
-          },
-          "path": {
-            "title": "Path",
-            "type": "string"
-          }
-        },
-        "required": [
-          "path",
-          "parent",
-          "folders"
-        ],
-        "title": "FolderListing",
-        "type": "object"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -3420,56 +3369,6 @@
         "summary": "Events",
         "tags": [
           "events"
-        ]
-      }
-    },
-    "/api/folders": {
-      "get": {
-        "description": "The folders in `path`, or in the home folder. Names only; no file is listed or read.",
-        "operationId": "list_folders_api_folders_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "path",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Path"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FolderListing"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "summary": "List Folders",
-        "tags": [
-          "folders"
         ]
       }
     },

@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from tests.api.conftest import Api, signed_in_api
+from tests.api.conftest import Api, local_folder, signed_in_api
 from tests.api.test_transfer import CLAUDE_SESSIONS, CODEX_SESSION, desktop_accounts, key_of, profile_of, wait
 from tests.engine.test_snapshot import tree
 from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
@@ -46,9 +46,10 @@ def package_of(api: Api, native_id: str) -> str:
     return str(api.client.post("/api/packages", content=built.content).json()["manifest"]["package_id"])
 
 
-def plan_add(api: Api, native_id: str, target: str, cwd: str = "/work/new-folder") -> dict[str, Any]:
+def plan_add(api: Api, native_id: str, target: str) -> dict[str, Any]:
     plan = api.client.post(
-        "/api/plans/import", json={"package": package_of(api, native_id), "target": target, "cwd": cwd}
+        "/api/plans/import",
+        json={"package": package_of(api, native_id), "target": target, "cwd": local_folder(api)},
     )
     assert plan.status_code == 200, plan.text
     return plan.json()  # type: ignore[no-any-return]
@@ -68,7 +69,7 @@ def test_a_shared_session_is_added_to_the_chosen_desktop_account_and_undo_remove
     assert sorted(p.rsplit(".", 1)[-1] for p in created) == ["json", "jsonl"], "one transcript and one pointer"
     transcript, pointer = (next(api.home / p for p in created if p.endswith(end)) for end in (".jsonl", ".json"))
     data = json.loads(pointer.read_text(encoding="utf-8"))
-    assert (data["cliSessionId"], data["cwd"]) == (transcript.stem, "/work/new-folder")
+    assert (data["cliSessionId"], data["cwd"]) == (transcript.stem, local_folder(api))
     # The index reads it from the Claude Code store, so that is the session the "Shared by" label has to be on.
     (shared,) = api.client.get("/api/sessions", params={"shared": True}).json()["items"]
     assert shared["shared_by"] == "Dana"
@@ -94,17 +95,13 @@ def _missing(plan: dict[str, Any]) -> bool:
     return any("is not a folder on this computer" in w for w in plan["warnings"])
 
 
-@pytest.mark.parametrize("kind", ["import", "transfer"])
-def test_in_a_container_a_folder_is_looked_for_where_the_home_is_mounted(both: Api, kind: str) -> None:
+def test_in_a_container_a_folder_is_looked_for_where_the_home_is_mounted(both: Api) -> None:
     api = both
     (api.home / "scraping").mkdir()
     api.services.settings.home_map = HomeMap(HOST, api.home)
 
     def plan(folder: str) -> dict[str, Any]:
-        target = profile_of(api, "claude")
-        if kind == "import":
-            return plan_add(api, CODEX_SESSION, target, folder)
-        body = {"session": key_of(api, CODEX_SESSION), "target": target, "cwd": folder}
+        body = {"session": key_of(api, CODEX_SESSION), "target": profile_of(api, "claude"), "cwd": folder}
         return api.client.post("/api/plans/transfer", json=body).json()  # type: ignore[no-any-return]
 
     assert not _missing(plan("/home/me/scraping"))

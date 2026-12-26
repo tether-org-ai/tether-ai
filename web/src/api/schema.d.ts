@@ -187,26 +187,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/folders": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List Folders
-         * @description The folders in `path`, or in the home folder. Names only; no file is listed or read.
-         */
-        get: operations["list_folders_api_folders_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -837,22 +817,6 @@ export interface components {
             models: components["schemas"]["FacetValue"][];
             /** Projects */
             projects: components["schemas"]["FacetValue"][];
-        };
-        /** Folder */
-        Folder: {
-            /** Name */
-            name: string;
-            /** Path */
-            path: string;
-        };
-        /** FolderListing */
-        FolderListing: {
-            /** Folders */
-            folders: components["schemas"]["Folder"][];
-            /** Parent */
-            parent: string | null;
-            /** Path */
-            path: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1955,37 +1919,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    list_folders_api_folders_get: {
-        parameters: {
-            query?: {
-                path?: string | null;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FolderListing"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
             };
         };
     };
