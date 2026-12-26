@@ -11,22 +11,27 @@ export default function Install() {
   return (
     <DocPage id="install">
       <p>
-        Tether.ai runs on Linux, macOS and Windows. Start it with <a href="https://docs.astral.sh/uv/">uv</a> or pipx,
+        Tether.ai runs on Linux, macOS and Windows. Install it with <a href="https://docs.astral.sh/uv/">uv</a> or pipx,
         or run it in Docker.
       </p>
-      <Section id="try" title="Try it with one command">
-        <CodeBlock code="uvx tether-hub" lang="shell" />
-        <p>
-          <Code>uvx</Code> downloads Tether.ai into a cached environment and starts it. The server listens on{" "}
-          <Code>http://127.0.0.1:8765</Code> and your browser opens on it. Stop it with <Code>Ctrl+C</Code>.
-        </p>
-      </Section>
       <Section id="install" title="Install it">
         <CodeBlock code={"uv tool install tether-hub\ntether"} lang="shell" />
         <p>
-          <Code>pipx install tether-hub</Code> works too. Either one puts the <Code>tether</Code> command on your path.
-          With no arguments it starts the server and opens the browser, like <Code>tether serve</Code>. Upgrade with{" "}
-          <Code>uv tool upgrade tether-hub</Code>.
+          The first command puts <Code>tether</Code> on your path; <Code>pipx install tether-hub</Code> works too. With no
+          arguments, <Code>tether</Code> starts the server on <Code>http://127.0.0.1:8765</Code> and opens the browser,
+          like <Code>tether serve</Code>. Stop it with <Code>Ctrl+C</Code>.
+        </p>
+        <p>
+          If the terminal says that <Code>tether</Code> is not found, run <Code>uv tool update-shell</Code> and open a new
+          terminal. Upgrade with <Code>uv tool upgrade tether-hub</Code>.
+        </p>
+      </Section>
+      <Section id="try" title="Just want to try it?">
+        <CodeBlock code="uvx tether-hub" lang="shell" />
+        <p>
+          <Code>uvx</Code> downloads Tether.ai into a cached environment and starts it, without adding a{" "}
+          <Code>tether</Code> command to your machine. Your admin account and your history are kept in{" "}
+          <Path>~/.tether</Path>, so they are still there if you install it later.
         </p>
       </Section>
       <Section id="docker" title="Run it with Docker">

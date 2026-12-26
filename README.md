@@ -56,13 +56,16 @@ How each agent stores its sessions and accounts is documented in [`docs/formats/
 ## Quick start
 
 ```bash
-uvx tether-hub
+uv tool install tether-hub
+tether
 ```
 
-That starts Tether.ai on `http://127.0.0.1:8765`, finds your agents and opens the browser. On first run you create the admin account with the setup code printed in the terminal. To keep it installed:
+That installs Tether.ai with [uv](https://docs.astral.sh/uv/), starts it on `http://127.0.0.1:8765`, finds your agents and opens the browser. On first run you create the admin account with the setup code printed in the terminal.
+
+Just want to try it?
 
 ```bash
-uv tool install tether-hub
+uvx tether-hub
 ```
 
 Or run it with Docker, on a dev server or a homelab:

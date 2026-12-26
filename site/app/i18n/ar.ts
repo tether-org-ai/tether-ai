@@ -116,7 +116,7 @@ export const ar: Messages = {
   },
   install: {
     title: "ثبّت Tether.ai",
-    description: "أمر واحد يشغّله على جهازك ويفتحه في متصفحك.",
+    description: "ثبّته مرة واحدة، ثم يشغّله أمر واحد على جهازك ويفتحه في متصفحك.",
     method: "طريقة التثبيت",
     system: "نظامك",
     license: {
@@ -128,6 +128,7 @@ export const ar: Messages = {
     },
     titles: {
       "Install uv, once": "ثبّت uv، مرة واحدة",
+      "Install Tether.ai": "ثبّت Tether.ai",
       "Start Tether.ai": "شغّل Tether.ai",
       "Download the Compose file": "نزّل ملف Compose",
       "Start it as your own user": "شغّله بحسابك أنت",
@@ -137,6 +138,8 @@ export const ar: Messages = {
     notes: {
       "Skip this if you already have uv.": "تجاوز هذه الخطوة إن كان uv مثبتًا لديك.",
       "Run it in PowerShell. Skip it if you already have uv.": "نفّذه في PowerShell. وتجاوزه إن كان uv مثبتًا لديك.",
+      "If the terminal does not find the tether command afterwards, the install guide below says what to run.":
+        "إن لم تجد الطرفية الأمر tether بعد ذلك، ففي دليل التثبيت أدناه ما عليك تنفيذه.",
       "Your browser opens on http://127.0.0.1:8765. Create the admin account there.":
         "يفتح متصفحك على http://127.0.0.1:8765. أنشئ حساب المسؤول هناك.",
       "Remove from the file the mounts of agents you do not use.": "احذف من الملف مسارات الوكلاء الذين لا تستخدمهم.",

@@ -377,7 +377,7 @@ Tether.ai must be fast on a large history, safe on localhost and on a network be
 
 ## 11. Distribution and deployment
 
-The main way to install is one command, `uvx tether-hub`. Docker is a second option for servers and homelabs. Both run the same Python package, with the web UI built in as static files.
+The main way to install is `uv tool install tether-hub`, then `tether` to start it. `uvx tether-hub` starts it without installing, for a quick try. Docker is a second option for servers and homelabs. Both run the same Python package, with the web UI built in as static files.
 
 ### 11.1 Package and CLI
 

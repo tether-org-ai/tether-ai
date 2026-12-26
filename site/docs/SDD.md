@@ -111,7 +111,7 @@ All routes live under `/tether-ai/`. The table lists them without that prefix.
 | `/` | Home | Landing (section 6) |
 | `/privacy/` | Privacy: what the app reads, what it sends and who can open it | Standalone |
 | `/docs/` | Docs home: what Tether.ai is, where to start, the agents table | Docs |
-| `/docs/install/`, `/docs/first-run/`, `/docs/tour/` | Getting started: install with `uvx tether-hub` or Docker, create the admin and name the profiles, a tour of the screens | Docs: getting started |
+| `/docs/install/`, `/docs/first-run/`, `/docs/tour/` | Getting started: install with `uv tool install tether-hub` or Docker, create the admin and name the profiles, a tour of the screens | Docs: getting started |
 | `/docs/guides/find-sessions/` | Search and filters | Docs: guide |
 | `/docs/guides/read-sessions/` | The session viewer: tool calls, thinking, images, branches | Docs: guide |
 | `/docs/guides/move-sessions/` | Send a session to another agent or account (raw and handoff) and resume it | Docs: guide |
@@ -144,7 +144,7 @@ The canvas "Tether.ai landing page" (boards Landing page, Feature illustration a
 5. **It doesn't run your agents.** A brief message after the stations, so nobody takes Tether.ai for a front end that launches agents: a smaller heading, two short sentences and three points of a few words. It names no other product; the FAQ answers "Is Tether.ai like T3 Code?" instead.
 6. **Privacy band** (dark). "Nothing leaves your machine", with three points: no cloud and no tracking, secrets stay hidden, a snapshot before every change. The cord crosses it in white, in the centre gutter.
 7. **Landing.** The mint ring where the cord ends, "It lands where you need it", and two buttons.
-8. **Install** (`#install`). "Install Tether.ai": tabs for uvx and Docker and for Linux, macOS and Windows (the system is guessed from the browser), numbered steps with a copy button on each command, the MIT line and a link to the install guide.
+8. **Install** (`#install`). "Install Tether.ai": tabs for uv and Docker and for Linux, macOS and Windows (the system is guessed from the browser), numbered steps with a copy button on each command, the MIT line and a link to the install guide.
 9. **Questions people ask** (`#faq`). The last section before the footer: four small boxes in two columns, in this order: does it do the same thing as T3 Code, which agents it works with, does anything leave my machine, does it cost anything. A link "More answers in the docs" sits beside the heading. Where there is a pointer, a box is small and shows its question and a plus; while the pointer or keyboard focus is on it, the box grows downwards over what is below it, glows like a station card, and unveils the answer. Its slot never changes size, so the page does not move, and the section leaves room below for the bottom boxes to grow into. Where there is no hover, as on a phone, every box is open. The answer is always real text in the page. The T3 Code answer says only what each product is (a front end for running agents; manages what agents leave on the computer) and claims nothing about what the other lacks.
 10. **Footer.** Lockup, link columns (Product, Docs, Project, with the MIT license) and the non-affiliation notice.
 
@@ -336,4 +336,4 @@ Website work never uses `feat:` or `fix:`, which would make release-please cut a
 ## 13. Decisions after review
 
 1. **Changelog.** There is no changelog page. The "Changelog" links in the header and footer go to the repository's GitHub Releases (`https://github.com/tether-org-ai/tether-ai/releases`), until the app is offered publicly.
-2. **Install page.** `/docs/install/` shows the real install paths: `uvx tether-hub` and the Docker command, with the Compose file as an option. There are no download buttons anywhere on the site.
+2. **Install page.** `/docs/install/` shows the real install paths: `uv tool install tether-hub`, `uvx tether-hub` for a quick try, and the Docker command, with the Compose file as an option. There are no download buttons anywhere on the site.

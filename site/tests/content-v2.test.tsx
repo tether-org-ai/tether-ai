@@ -41,10 +41,11 @@ describe("agent names in text", () => {
 });
 
 describe("install", () => {
-  it("has commands for each of the six combinations, and uvx is the same command everywhere", () => {
+  it("has commands for each of the six combinations, and uv installs Tether.ai the same way everywhere", () => {
     for (const m of METHODS) for (const s of SYSTEMS) expect(INSTALL[m.id][s.id].length).toBeGreaterThan(1);
-    for (const s of SYSTEMS) expect(INSTALL.uvx[s.id].at(-1)!.code).toBe("uvx tether-hub");
-    expect(INSTALL.uvx.windows[0]!.code).toMatch(/install\.ps1/);
+    for (const s of SYSTEMS)
+      expect(INSTALL.uv[s.id].slice(1).map((step) => step.code)).toEqual(["uv tool install tether-hub", "tether"]);
+    expect(INSTALL.uv.windows[0]!.code).toMatch(/install\.ps1/);
     expect(INSTALL.docker.windows[0]!.code).toMatch(/curl\.exe/);
     expect(INSTALL.docker.macos[1]!.note).toMatch(/Claude Desktop/);
   });

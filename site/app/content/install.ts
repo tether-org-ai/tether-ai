@@ -1,5 +1,5 @@
 export type System = "linux" | "macos" | "windows";
-export type Method = "uvx" | "docker";
+export type Method = "uv" | "docker";
 export type Step = { title: string; code: string; lang: "shell" | "powershell"; note?: string };
 
 export const SYSTEMS: readonly { id: System; label: string }[] = [
@@ -8,7 +8,7 @@ export const SYSTEMS: readonly { id: System; label: string }[] = [
   { id: "windows", label: "Windows" },
 ];
 export const METHODS: readonly { id: Method; label: string }[] = [
-  { id: "uvx", label: "uvx" },
+  { id: "uv", label: "uv" },
   { id: "docker", label: "Docker" },
 ];
 
@@ -17,7 +17,8 @@ const OPENS = "Your browser opens on http://127.0.0.1:8765. Create the admin acc
 
 const unixUv: Step = { title: "Install uv, once", code: "curl -LsSf https://astral.sh/uv/install.sh | sh", lang: "shell", note: "Skip this if you already have uv." };
 const windowsUv: Step = { title: "Install uv, once", code: 'powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"', lang: "powershell", note: "Run it in PowerShell. Skip it if you already have uv." };
-const run: Step = { title: "Start Tether.ai", code: "uvx tether-hub", lang: "shell", note: OPENS };
+const install: Step = { title: "Install Tether.ai", code: "uv tool install tether-hub", lang: "shell", note: "If the terminal does not find the tether command afterwards, the install guide below says what to run." };
+const run: Step = { title: "Start Tether.ai", code: "tether", lang: "shell", note: OPENS };
 
 const unixDocker: Step[] = [
   { title: "Download the Compose file", code: `curl -fsSL ${COMPOSE} -o compose.yaml`, lang: "shell", note: "Remove from the file the mounts of agents you do not use." },
@@ -26,7 +27,11 @@ const unixDocker: Step[] = [
 ];
 
 export const INSTALL: Record<Method, Record<System, Step[]>> = {
-  uvx: { linux: [unixUv, run], macos: [unixUv, run], windows: [windowsUv, { ...run, lang: "powershell" }] },
+  uv: {
+    linux: [unixUv, install, run],
+    macos: [unixUv, install, run],
+    windows: [windowsUv, { ...install, lang: "powershell" }, { ...run, lang: "powershell" }],
+  },
   docker: {
     linux: unixDocker,
     macos: [

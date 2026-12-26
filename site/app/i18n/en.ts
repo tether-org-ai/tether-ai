@@ -92,7 +92,7 @@ export const en: Messages = {
   },
   install: {
     title: "Install Tether.ai",
-    description: "One command starts it on your own machine and opens it in your browser.",
+    description: "Install it once. Then one command starts it on your own machine and opens it in your browser.",
     method: "Install with",
     system: "Your system",
     license: {

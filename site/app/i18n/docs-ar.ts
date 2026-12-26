@@ -15,7 +15,7 @@ export const DOCS_AR: Record<string, PageText> = {
   },
   install: {
     title: "التثبيت",
-    description: "شغّل Tether.ai بأمر uvx واحد، أو ثبّته بـ uv أو pipx، أو شغّله بـ Docker Compose.",
+    description: "ثبّت Tether.ai بـ uv أو pipx، أو جرّبه بأمر uvx واحد، أو شغّله بـ Docker Compose.",
   },
   "first-run": {
     title: "التشغيل الأول",
