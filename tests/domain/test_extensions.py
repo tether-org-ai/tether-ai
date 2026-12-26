@@ -131,6 +131,15 @@ def test_ids_the_agents_write_are_not_secrets_but_a_random_token_still_is() -> N
     assert find_secret_values(f"the key is {token}") == [token]
 
 
+def test_the_ids_codex_gives_a_tool_call_its_output_and_its_command_are_not_secrets() -> None:
+    """Hiding them gave many messages of a shared Codex session one id, and all but the last few were lost."""
+    call = "ctc_" + "9f3c17ab60d4e285" * 3 + "0b"
+    output = "ctco_01a2f0c4-7b1e-7d32-9c55-1e2f3a4b5c6d"
+    command = "exec-5b0e7c1a-94d2-4f6b-8a37-c2d1e0f9b8a7"
+    text = f'{{"id": "{call}"}} {{"id": "{output}"}} {{"item": {{"id": "{command}"}}}}'
+    assert find_secret_values(text) == []
+
+
 def test_names_and_counts_in_records_are_not_secrets_either() -> None:
     names = (
         "msg_01a28e98-fce8-7d12-aef5-7f4e28d06c03 mcp__plugin_context7_context7__resolve-library-id "
@@ -147,6 +156,9 @@ def test_a_secret_dressed_as_an_id_or_a_name_is_still_found() -> None:
         "api_token_" + "0123456789abcdef" * 4,  # a name that says it is a secret, with a hex value
         "3f7e2c2c-169d-4b1a-9c0e-8d5f2a1b6c47-Zk3pQ9vX2mR7tLw",  # gitleaks:allow
         "my-super-Secret-Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1e",  # gitleaks:allow
+        "ctc_Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1e",  # gitleaks:allow
+        "ctco_01a2f0c4-7b1e-7d32-9c55-1e2f3a4b5c6d-Zk3pQ9vX2mR7tLw",  # gitleaks:allow
+        "exec-Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1e",  # gitleaks:allow
     ]
     for value in dressed:
         assert find_secret_values(f"here: {value} ."), value
@@ -157,7 +169,12 @@ def test_the_shapes_that_are_skipped_are_narrow() -> None:
         "zkpQvXm4RtLwYbNcHsJdFgAeUiOoPlKjHgFdSaQwErTy",  # gitleaks:allow  camel-like, with a digit inside
         "toolbox_Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1eQ",  # gitleaks:allow  a prefix that is not an id's
         "abc-k3x9q2m7z8w4v6n5b1c0d9f8g7h6j5k4l3",  # gitleaks:allow  words around random pieces
+        "exec-" + "9f3c17ab60d4e285" * 2,  # only a UUID follows `exec-`
+        "exec_5b0e7c1a-94d2-4f6b-8a37-c2d1e0f9b8a7",  # and only after a hyphen
+        "xctc_" + "9f3c17ab60d4e285" * 3,  # a longer prefix that ends like an id's
     ]
     for value in risky:
         assert find_secret_values(f"x {value} y"), value
     assert find_secret_values("password=12345678") == ["12345678"]
+    named = "ctc_" + "9f3c17ab60d4e285" * 3 + "0b"
+    assert find_secret_values(f"API_KEY={named}") == [named], "a value is found by its name, whatever it looks like"

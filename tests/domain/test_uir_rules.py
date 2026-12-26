@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from tether.domain.uir import Block, TextBlock, ToolCallBlock, ToolResultBlock, UIRMessage, UIRSession, UIRSource
-from tether.domain.uir_rules import UIRValidationError, active_path, problems, validate
+from tether.domain.uir_rules import UIRValidationError, active_path, broken_links, problems, validate
 
 T0 = datetime(2026, 12, 14, 9, 0, tzinfo=UTC)
 
@@ -71,6 +71,32 @@ def test_unpaired_calls_and_orphan_results_are_reported() -> None:
 def test_duplicate_ids_are_reported() -> None:
     s = session(msg("u1", None, 0), msg("u1", None, 1))
     assert "duplicate message id" in [p.detail for p in problems(s)]
+
+
+def test_links_that_do_not_hold_are_found() -> None:
+    hidden = "[hidden by sharer]"
+    call = ToolCallBlock(call_id=hidden, name="Bash")
+    broken = {
+        "duplicate message id": session(msg("u1", None, 0), msg("u1", "u1", 1)),
+        "its parents lead back to it": session(msg("a", "c", 0), msg("b", "a", 1), msg("c", "b", 2), msg("d", "c", 3)),
+        "an id was hidden": session(msg("u1", None, 0), msg(f"x-{hidden}", "u1", 1)),
+    }
+    for detail, damaged in broken.items():
+        assert detail in [p.detail for p in broken_links(damaged)], detail
+    assert broken_links(session(msg("a", hidden, 0)))
+    assert broken_links(session(msg("a", None, 0, call, role="assistant")))
+
+
+def test_an_interrupted_call_a_branch_and_a_missing_parent_are_not_broken_links() -> None:
+    call = ToolCallBlock(call_id="c1", name="Bash")
+    s = session(
+        msg("u1", "ghost", 0),
+        msg("old", "u1", 1),
+        msg("u2", "u1", 2),
+        msg("a1", "u2", 3, TextBlock(text="[hidden by sharer]"), call, role="assistant"),
+    )
+    assert broken_links(s) == []
+    assert problems(s), "a call without a result is only a problem for a session that is written as calls"
 
 
 def test_a_second_result_for_one_call_is_reported() -> None:

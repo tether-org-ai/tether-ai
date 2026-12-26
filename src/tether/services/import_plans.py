@@ -13,6 +13,7 @@ from tether.adapters.sdk.forking import ImportRefused
 from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import SessionRef, session_key
 from tether.domain.operations import GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
+from tether.domain.uir_rules import broken_links
 from tether.engine.guards import PlanRefused
 from tether.services import clones, destinations, host_paths, packages
 from tether.services.packages import PackageError
@@ -34,6 +35,13 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         opened = packages.load(context.services.data.inbox, package_id)
     except PackageError as error:
         raise PlanRefused("NOT_FOUND", str(error)) from error
+    if broken_links(opened.session):
+        raise PlanRefused(
+            "PACKAGE_INVALID",
+            "This package is damaged: the version of Tether.ai that made it broke the links between its messages, so "
+            "most of the conversation would be lost. Ask the person who shared it to update Tether.ai and share the "
+            "session again.",
+        )
     target = context.profile(target_id)
     target_name = destinations.name_of(target)
     adapter = context.adapter(target.agent)

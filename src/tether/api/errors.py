@@ -42,7 +42,7 @@ CODES: dict[str, tuple[int, str]] = {
     "NOT_FOUND": (404, "Not found"),
     "METHOD_NOT_ALLOWED": (405, "Method not allowed"),
     "SESSION_UNREADABLE": (422, "The session could not be read"),
-    "PACKAGE_INVALID": (422, "This is not a package Tether.ai will open"),
+    "PACKAGE_INVALID": (422, "The package is damaged, or is not one Tether.ai can use"),
     "PACKAGE_TOO_LARGE": (413, "The package is larger than the limit"),
     "INVALID_REQUEST": (422, "The request is not valid"),
     "HTTP_ERROR": (400, "The request failed"),

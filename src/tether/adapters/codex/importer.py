@@ -51,10 +51,11 @@ def _prompt(record: dict[str, Any]) -> str:
     return "\n".join(str(b["text"]) for b in item.get("content") or [] if isinstance(b, dict) and b.get("text"))
 
 
-def thread_row(content: bytes, path: Path) -> dict[str, Any]:
+def thread_row(content: bytes, path: Path, title: str | None = None) -> dict[str, Any]:
     """The `threads` row of Codex's `state_5.sqlite` for a rollout written here: what Codex itself stores when it finds
     such a rollout (read from a real Codex). The terminal and the desktop app list from that table without reading the
-    rollout folder, so a session without its row is only listed after `codex resume <id>` has made one."""
+    rollout folder, so a session without its row is only listed after `codex resume <id>` has made one. They also leave
+    out a row with an empty `preview`, so a session in which nobody typed anything has its `title` there."""
     records = [json.loads(line) for line in content.decode().splitlines() if line.strip()]
     meta = next(r["payload"] for r in records if r.get("type") == "session_meta")
     first = next((said for r in records if (said := _prompt(r)).strip()), "")
@@ -74,7 +75,7 @@ def thread_row(content: bytes, path: Path) -> dict[str, Any]:
         "cwd": str(meta.get("cwd", "")),
         "title": first,
         "first_user_message": first,
-        "preview": first,
+        "preview": first or title or "",
         "sandbox_policy": THREAD_SANDBOX,
         "approval_mode": "on-request",
         "cli_version": str(meta.get("cli_version", "")),
