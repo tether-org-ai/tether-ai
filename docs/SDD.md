@@ -644,7 +644,8 @@ class PackageManifest(Model):
 1. `SharingService.build(session_key, options)` reads the session with the source adapter, keeping the whole message tree.
 2. If the working directory is a git repository, it fills `RepoInfo` with read-only `git` commands: `remote get-url origin`, `rev-parse HEAD`, `branch --show-current`, `status --porcelain`. Credentials in the remote URL (`https://user:token@…`) are stripped.
 3. The secret check (FR-SHR-07) runs the MCP masking detector (section 10.2) over text, tool inputs and tool outputs. The dialog lists each hit with its message, and the ones the user keeps ticked are replaced with `[hidden by sharer]`. The default is to hide all hits. The check never blocks. Hiding leaves alone the fields that hold the session together, whatever is hidden: in the UIR a message's `id`, `parent_id`, `role` and time and a block's `type` and `call_id`, and in the native records the same facts under the agent's own names (`uuid`, `parentUuid`, `payload.id`, `payload.call_id`, ...). They are named by their exact place, so a field called `id` inside a tool input is hidden like any other text.
-4. The package is streamed to the client as a download. No agent files change, so this is not a write plan and does not go through the engine. The CLI writes it to the path given with `-o`.
+4. The session in the package is read back before the package is handed over. When its links are broken (`uir_rules.broken_links`: two messages with one id, an id that was hidden, parents that lead back to where they started) or its active path is not as long as the original's, no package is made and the person is told (`PACKAGE_INVALID`). A tool call without a result is not a broken link: an interrupted session has one.
+5. The package is streamed to the client as a download. No agent files change, so this is not a write plan and does not go through the engine. The CLI writes it to the path given with `-o`.
 
 #### Open (receiver)
 
@@ -662,6 +663,8 @@ class PackageManifest(Model):
 #### Add to an agent
 
 `POST /api/plans/import` with `package_id`, `target_agent`, `target_profile_id` and `cwd` runs the raw transfer pipeline (section 9.2) with the package as the source. Path remap (section 9.4) rewrites the sharer's working directory to the chosen one. For the same agent as the source, the normaliser is skipped and the native records are rebuilt; for another agent, the tool map applies and the report lists dropped items. The result is a write plan like any other, with preview, snapshot and undo.
+
+A package whose links are broken is refused here (`PACKAGE_INVALID`, exit code 1 on the command line): versions up to 0.2 hid the ids of Codex's tool calls, and adding such a package would keep only the last few messages. It can still be opened and read; the person is asked to have it shared again.
 
 After apply, the sharing service records provenance in `history.db`, so it survives an index rebuild:
 

@@ -15,6 +15,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
+from pydantic import ValidationError
+
 from tether.domain.credentials import is_denied
 from tether.domain.extensions import find_secret_values, mask_secret
 from tether.domain.sharing import HIDDEN, MANIFEST, SESSION_FILE, PackageManifest, RepoInfo, SecretHit
@@ -26,7 +28,9 @@ from tether.domain.uir import (
     ToolResultBlock,
     UIRSession,
 )
+from tether.domain.uir_rules import active_path, broken_links
 from tether.engine.journal import new_id
+from tether.services.packages import PackageError
 
 GIT_TIMEOUT = 5
 MAX_MEDIA_BYTES = 20 * 1024 * 1024
@@ -348,6 +352,22 @@ def _counts(session: UIRSession) -> dict[str, int]:
     }
 
 
+def _check_links(session: UIRSession, body: bytes) -> None:
+    """Refuse a package that would lose part of the conversation: `body` is read back the way the person who opens it
+    will, and has to lead to as many messages as the session does here. The import refuses the same ones."""
+    try:
+        written = UIRSession.model_validate_json(body)
+    except ValidationError as error:
+        raise PackageError(
+            "This session cannot be shared: with the values hidden, nobody could open the package. No package was made."
+        ) from error
+    if broken_links(written) or len(active_path(written)) != len(active_path(session)):
+        raise PackageError(
+            "This session cannot be shared: the links between its messages are broken, so whoever adds it to an agent "
+            "would lose part of the conversation. No package was made."
+        )
+
+
 @dataclass(frozen=True)
 class Package:
     content: bytes
@@ -367,7 +387,8 @@ def build_package(
     """The package as a zip: the manifest first, then the session with every hidden value replaced, then any media.
 
     `hide` are the secret values to replace (not their ids). A value in the session that is not listed stays, and so do
-    the fields that hold the session together (`_KEPT_IN_SESSION`)."""
+    the fields that hold the session together (`_KEPT_IN_SESSION`). Raises `PackageError` instead of making a package
+    that would lose messages."""
     now = now or datetime.now(UTC)
     hidden = sorted({h for h in hide or [] if h}, key=len, reverse=True)
     media: dict[str, bytes] = {}
@@ -386,6 +407,7 @@ def build_package(
                     block["path"] = None
     document = _redact(_without_account(document), hidden, _KEPT_IN_SESSION)
     body = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode()
+    _check_links(session, body)
     files = {SESSION_FILE: body, **media}
     manifest = PackageManifest(
         uir_version=session.uir_version,

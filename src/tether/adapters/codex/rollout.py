@@ -21,6 +21,7 @@ from tether.adapters.sdk.file_scans import FileScans
 from tether.adapters.sdk.jsonl import JsonlRecord, read_jsonl
 from tether.adapters.sdk.text import parse_time
 from tether.domain.identity import AccountInfo, Surface
+from tether.domain.sharing import HIDDEN
 from tether.domain.uir import (
     Block,
     ImageBlock,
@@ -344,7 +345,9 @@ def read_rollout(
                 lines[current.id].append(record.line_no)
             continue
         native = payload.get("id")
-        message_id = native if isinstance(native, str) and native and native not in used else f"line-{record.line_no}"
+        # a session added from a package that an older Tether.ai damaged has the text for a hidden value for an id
+        known = isinstance(native, str) and native and native not in used and HIDDEN not in native
+        message_id = str(native) if known else f"line-{record.line_no}"
         used.add(message_id)
         if lines is not None:
             lines[message_id] = [record.line_no]

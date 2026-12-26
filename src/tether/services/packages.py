@@ -26,7 +26,7 @@ _RATIO = 200
 
 
 class PackageError(Exception):
-    """The file is not a package Tether.ai will open. The message says why, in words for a person."""
+    """A package Tether.ai will not open, or will not write. The message says why, in words for a person."""
 
 
 @dataclass(frozen=True)

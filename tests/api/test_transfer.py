@@ -1,8 +1,10 @@
 """Send a session from Claude Code to Codex and back (FR-SES-11, AC-8 on the fixtures)."""
 
+import hashlib
 import io
 import json
 import os
+import re
 import sqlite3
 import time
 import zipfile
@@ -260,6 +262,14 @@ def test_a_shared_codex_session_can_be_added_to_claude_code(both: Api) -> None:
 PLANTED = "sk-ant-api03-PLANTEDKEY0123456789abcdefABCDEF"  # gitleaks:allow
 
 
+def scan(api: Api) -> None:
+    scanner = api.services.new_scanner()
+    try:
+        scanner.scan_all()
+    finally:
+        scanner.conn.close()
+
+
 def a_codex_session_with_commands(api: Api) -> str:
     """A session where Codex ran three commands, with the ids it really gives them: `ctc_` and 50 hex characters for a
     call, `ctco_` and a UUID for its output, `exec-` and a UUID for the command. The last output holds a secret."""
@@ -278,11 +288,7 @@ def a_codex_session_with_commands(api: Api) -> str:
         ident = f"ctco_01a2f0c4-7b1e-7d32-9c55-2e2f3a4b5c6{n}"
         rollout.item("custom_tool_call_output", id=ident, call_id=call_id, output=output)
     rollout.reply("Done: goodbye() is there.", id="msg_01a2f0c4-7b1e-7d32-9c55-3e2f3a4b5c6d")
-    scanner = api.services.new_scanner()
-    try:
-        scanner.scan_all()
-    finally:
-        scanner.conn.close()
+    scan(api)
     return key_of(api, native)
 
 
@@ -323,6 +329,60 @@ def test_a_codex_session_with_tool_calls_keeps_every_message_when_it_is_shared(b
     want = [(role, [text.replace(PLANTED, "[hidden by sharer]") for text in texts]) for role, texts in original]
     assert told(new) == want
     assert opened["redactions"] == 1, "the planted key and nothing else"
+
+
+def as_an_older_version_made_it(package: bytes) -> bytes:
+    """The package with the ids of its tool calls and their outputs hidden, as versions up to 0.2 wrote it."""
+    ids = r"\b(ctc|ctco|exec)[_-][0-9a-f-]{36,}"
+    out = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(package)) as source, zipfile.ZipFile(out, "w") as target:
+        body = re.sub(ids, "[hidden by sharer]", source.read("session.uir.json").decode()).encode()
+        manifest = json.loads(source.read("manifest.json"))
+        manifest["files"]["session.uir.json"] = hashlib.sha256(body).hexdigest()
+        target.writestr("manifest.json", json.dumps(manifest))
+        target.writestr("session.uir.json", body)
+    return out.getvalue()
+
+
+@pytest.mark.parametrize("agent", ["claude", "codex"])
+def test_a_package_an_older_version_damaged_opens_and_is_not_added_to_an_agent(both: Api, agent: str) -> None:
+    """Such packages are in people's inboxes. Adding one gave a session of its last two messages."""
+    api = both
+    key = a_codex_session_with_commands(api)
+    package = api.client.post(f"/api/sessions/{key}/share", json={"shared_by": "Dana"}).content
+    opened = api.client.post("/api/packages", content=as_an_older_version_made_it(package))
+    assert opened.status_code == 201, opened.text
+    package_id = opened.json()["manifest"]["package_id"]
+    before = tree(api.home)
+
+    refused = api.client.post(
+        "/api/plans/import", json={"package": package_id, "target": profile_of(api, agent), "cwd": "/work/here"}
+    )
+
+    assert (refused.status_code, refused.json()["code"]) == (422, "PACKAGE_INVALID")
+    assert "This package is damaged" in refused.json()["detail"]
+    assert "share the session again" in refused.json()["detail"]
+    assert tree(api.home) == before
+    assert api.client.get(f"/api/packages/{package_id}/messages").status_code == 200, "it can still be read"
+
+
+@pytest.mark.parametrize("agent", ["claude", "codex"])
+def test_a_session_that_was_interrupted_in_a_tool_call_is_shared_and_added(both: Api, agent: str) -> None:
+    api = both
+    native = "01a2f0c4-7b1e-7d32-9c55-000000000002"
+    rollout = Rollout(api.home / ".codex", native).user("Run the tests")
+    rollout.item("custom_tool_call", id="ctc_" + "9f3c17ab60d4e285" * 3 + "0b", call_id="c1", name="exec", input="x")
+    scan(api)
+    package = api.client.post(f"/api/sessions/{key_of(api, native)}/share", json={"shared_by": "Dana"})
+    assert package.status_code == 200, package.text
+    package_id = api.client.post("/api/packages", content=package.content).json()["manifest"]["package_id"]
+
+    plan = api.client.post(
+        "/api/plans/import", json={"package": package_id, "target": profile_of(api, agent), "cwd": "/work/here"}
+    )
+
+    assert plan.status_code == 200, plan.text
+    assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
 
 
 def _told(block: object) -> str:

@@ -14,6 +14,7 @@ from tether.cli.sessions import NoScan
 from tether.cli.world import world
 from tether.index import listing
 from tether.services import export, sharing
+from tether.services.packages import PackageError
 from tether.services.reader import SessionUnreadable
 
 
@@ -53,7 +54,11 @@ def share(
             or sharing.git_user_name(cwd)
             or os.environ.get("USER", "someone")
         )
-        package = sharing.build_package(session, shared_by=name, note=note, hide=hidden, repo=sharing.repo_info(cwd))
+        repo = sharing.repo_info(cwd)
+        try:
+            package = sharing.build_package(session, shared_by=name, note=note, hide=hidden, repo=repo)
+        except PackageError as error:
+            fail(str(error), EXIT_ERROR)
     for hit in hits:
         state = "kept" if hit.id in (keep or []) else "hidden"
         warn(f"{state}: {hit.shown} ({hit.where}, {hit.occurrences} times)  id {hit.id}")

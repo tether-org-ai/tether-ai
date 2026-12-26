@@ -309,6 +309,45 @@ def test_hiding_a_plain_word_leaves_the_fields_a_claude_session_is_rebuilt_from(
     ]
 
 
+def test_a_package_that_would_lose_messages_is_not_made(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Should hiding ever change the links again, the person who shares is told, not the one who receives it."""
+    from tether.domain.uir import TextBlock, UIRMessage, UIRSession, UIRSource
+    from tether.services import sharing
+    from tether.services.packages import PackageError
+
+    now = datetime(2026, 12, 26, tzinfo=UTC)
+    ids = ["first-message", "second-message", "third-message"]
+    messages = [
+        UIRMessage(id=ident, parent_id=parent, role="user", blocks=[TextBlock(text="x")])
+        for ident, parent in zip(ids, [None, *ids], strict=False)
+    ]
+    session = UIRSession(
+        id="k", source=UIRSource(agent="codex", native_id="n"), created_at=now, updated_at=now, messages=messages
+    )
+    assert len(_packed(session, ids)["messages"]) == 3
+
+    monkeypatch.setattr(sharing, "_KEPT_IN_SESSION", {})
+    with pytest.raises(PackageError, match="links between its messages"):
+        _packed(session, ids)
+    with pytest.raises(PackageError, match="links between its messages"):
+        _packed(session, ["first-message"])  # one id, the same in both places: no message lost, and still not an id
+    with pytest.raises(PackageError, match="nobody could open"):
+        _packed(session, ["user"])
+
+
+def test_a_session_whose_messages_share_an_id_is_refused_with_the_reason(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    key = a_session(api)
+    plant(api, key)
+    plant(api, key)  # the same record twice, under the same id
+
+    refused = api.client.post(f"/api/sessions/{key}/share", json={"shared_by": "Dana"})
+
+    assert (refused.status_code, refused.json()["code"]) == (422, "PACKAGE_INVALID")
+    assert "cannot be shared" in refused.json()["detail"]
+    assert PLANTED not in refused.text
+
+
 def test_a_package_does_not_say_whose_account_the_session_ran_in() -> None:
     from tether.domain.identity import AccountInfo
     from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource

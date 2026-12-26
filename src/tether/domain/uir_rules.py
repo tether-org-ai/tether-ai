@@ -1,7 +1,8 @@
-"""Rules over a UIR session (SDD 6.2): the active path and tool-call pairing."""
+"""Rules over a UIR session (SDD 6.2): the active path, the links between messages and tool-call pairing."""
 
 from dataclasses import dataclass
 
+from tether.domain.sharing import HIDDEN
 from tether.domain.uir import ToolCallBlock, ToolResultBlock, UIRMessage, UIRSession
 
 
@@ -72,6 +73,34 @@ def problems(session: UIRSession) -> list[Problem]:
                     del open_calls[block.call_id]
                     answered.add(block.call_id)
     found.extend(Problem(mid, f"tool call {cid} has no result") for cid, mid in open_calls.items())
+    return found
+
+
+def broken_links(session: UIRSession) -> list[Problem]:
+    """The links that no longer hold the session together: an id two messages share, an id that was replaced by the
+    text for a hidden value, parents that lead back to where they started. The active path of such a session leaves
+    messages out. A tool call without a result is not one of them, unlike in `problems`: a session that was
+    interrupted ends with one, and it is complete."""
+    found: list[Problem] = []
+    parent_of: dict[str, str | None] = {}
+    for message in session.messages:
+        if message.id in parent_of:
+            found.append(Problem(message.id, "duplicate message id"))
+        parent_of[message.id] = message.parent_id
+        calls = [b.call_id for b in message.blocks if isinstance(b, (ToolCallBlock, ToolResultBlock))]
+        if any(HIDDEN in link for link in (message.id, message.parent_id or "", *calls)):
+            found.append(Problem(message.id, "an id was hidden"))
+    checked: set[str] = set()
+    for start in parent_of:
+        chain: set[str] = set()
+        current: str | None = start
+        while current is not None and current in parent_of and current not in checked:
+            if current in chain:
+                found.append(Problem(current, "its parents lead back to it"))
+                break
+            chain.add(current)
+            current = parent_of[current]
+        checked |= chain
     return found
 
 

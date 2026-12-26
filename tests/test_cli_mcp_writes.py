@@ -195,6 +195,32 @@ def test_open_then_import_adds_the_session_and_shows_who_shared_it(
     assert runner.invoke(cli, ["open", str(home / "missing.tether")]).exit_code == 1
 
 
+def test_a_session_that_would_lose_messages_is_not_shared_and_a_damaged_package_is_not_imported(
+    fixture_home: Callable[..., Path], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tether.domain.identity import session_key
+    from tether.domain.uir_rules import Problem
+
+    monkeypatch.setenv("TETHER_ENABLE_WRITES", "1")
+    home = fixture_home("claude/2.1.339")
+    key = session_key("claude", "claude:~/.claude", "2cd4a07e-aabd-4749-a76c-ff895fd69b29")
+    out, other = home / "shared.tether", home / "other.tether"
+    assert runner.invoke(cli, ["share", key, "-o", str(out), "--by", "Dana"]).exit_code == 0
+    package = runner.invoke(cli, ["open", str(out)]).output.split()[1]
+    damage = [Problem("m", "duplicate message id")]
+    monkeypatch.setattr("tether.services.sharing.broken_links", lambda session: damage)
+    monkeypatch.setattr("tether.services.import_plans.broken_links", lambda session: damage)
+
+    shared = runner.invoke(cli, ["share", key, "-o", str(other)])
+    added = runner.invoke(cli, ["import", package, "--to", "claude", "--cwd", "/work/mine", "--dry-run"])
+
+    assert shared.exit_code == 1
+    assert "cannot be shared" in shared.output
+    assert not other.exists()
+    assert added.exit_code == 1
+    assert "This package is damaged" in added.output
+
+
 def test_open_shows_a_package_note_with_escape_codes_as_visible_text(fixture_home: Callable[..., Path]) -> None:
     from tether.domain.identity import session_key
 

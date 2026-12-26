@@ -3,7 +3,7 @@ from pathlib import Path
 from tests.adapters.codex.rollouts import SESSION, Rollout
 from tether.adapters.codex.rollout import read_rollout, scan_rollout
 from tether.domain.uir import ImageBlock, TextBlock, ThinkingBlock, ToolCallBlock, ToolResultBlock, UIRSession
-from tether.domain.uir_rules import active_path, problems
+from tether.domain.uir_rules import active_path, broken_links, problems
 
 
 def read(rollout: Rollout) -> UIRSession:
@@ -111,6 +111,20 @@ def test_images_and_message_ids(tmp_path: Path) -> None:
     assert first.blocks == [ImageBlock(media_type="image/png", data_b64="iVBORw0KGgo=")]
     assert second.id == "line-3"
     assert second.parent_id == "msg_1"
+
+
+def test_an_id_that_was_hidden_when_the_session_was_shared_is_not_an_id(tmp_path: Path) -> None:
+    """A session added to Codex from a package that an older version damaged has every record, so it can be shared."""
+    hidden = "[hidden by sharer]"
+    rollout = Rollout(tmp_path).user("go")
+    rollout.item("custom_tool_call", id=hidden, call_id="c1", name="exec", input="x")
+    rollout.item("custom_tool_call_output", id=hidden, call_id="c1", output="ok")
+    rollout.reply("done", id="msg_1")
+
+    session = read(rollout)
+
+    assert [m.id for m in active_path(session)] == ["line-2", "line-3", "line-4", "msg_1"]
+    assert broken_links(session) == []
 
 
 def test_usage_goes_to_the_reply_it_counts(tmp_path: Path) -> None:

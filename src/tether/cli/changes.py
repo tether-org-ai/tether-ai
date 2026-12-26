@@ -31,7 +31,7 @@ from tether.infra import history_db
 from tether.services.container import Services
 
 CONFLICT_CODES = {"HASH_CONFLICT"}
-FAILED_CODES = {"NOT_FOUND", "UNSUPPORTED", "INTERNAL_ERROR", "VERIFY_FAILED"}
+FAILED_CODES = {"NOT_FOUND", "UNSUPPORTED", "PACKAGE_INVALID", "INTERNAL_ERROR", "VERIFY_FAILED"}
 
 Yes = Annotated[bool, typer.Option("--yes", "-y", help="Don't ask; apply it.")]
 DryRun = Annotated[bool, typer.Option("--dry-run", help="Show what would change and stop.")]

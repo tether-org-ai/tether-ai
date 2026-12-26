@@ -16,6 +16,7 @@ from tether.api.readonly import file_router
 from tether.domain.sharing import RepoInfo, SecretHit
 from tether.index import listing
 from tether.services import export, sharing
+from tether.services.packages import PackageError
 from tether.services.reader import SessionUnreadable
 
 router = APIRouter(tags=["sharing"])
@@ -88,13 +89,16 @@ def share(key: str, body: ShareRequest, conn: IndexDep, services: ServicesDep) -
     cwd = Path(session.cwd) if session.cwd else None
     _, values = sharing.find_secrets(session)
     wanted = list(values) if body.hide is None else body.hide
-    package = sharing.build_package(
-        session,
-        shared_by=(body.shared_by or "").strip() or _name(services, cwd),
-        note=(body.note or "").strip() or None,
-        hide=[values[i] for i in wanted if i in values],
-        repo=sharing.repo_info(cwd),
-    )
+    try:
+        package = sharing.build_package(
+            session,
+            shared_by=(body.shared_by or "").strip() or _name(services, cwd),
+            note=(body.note or "").strip() or None,
+            hide=[values[i] for i in wanted if i in values],
+            repo=sharing.repo_info(cwd),
+        )
+    except PackageError as error:
+        raise ApiError("PACKAGE_INVALID", str(error)) from None
     name = export.file_name(session, key, "tether")
     return Response(
         package.content, media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{name}"'}
