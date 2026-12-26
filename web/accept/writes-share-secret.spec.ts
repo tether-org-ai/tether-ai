@@ -30,10 +30,10 @@ function unzip(bytes: Buffer): Map<string, Buffer> {
 }
 
 /**
- * AC-14 (SRS section 13): share a session that contains a planted API key, accepting the secret check's suggestion.
- * The key is listed before export, and it does not appear anywhere in the package file.
+ * AC-14 (SRS section 13): share a session that contains a planted API key, typing that key as text to hide.
+ * How often it was found is shown before export, and it does not appear anywhere in the package file.
  */
-test("AC-14: a planted key is listed and is in no file of the package", async ({ page }) => {
+test("AC-14: a planted key is counted and is in no file of the package", async ({ page }) => {
   await signIn(page);
   const planted = `sk-ant-api03-ACCEPT${String(Date.now())}abcdefABCDEF0123456789`;
   const path = transcriptPath(env("TETHER_E2E_HOME"), UNIQUE_SESSION);
@@ -50,29 +50,35 @@ test("AC-14: a planted key is listed and is in no file of the package", async ({
       })}\n`,
     );
     const key = await sessionKeyOf(page, UNIQUE_SESSION);
-    // The watcher re-reads the file; the check is made on the session as the server has it now.
+    const origin = new URL(env("TETHER_E2E_URL")).origin;
+    // The watcher re-reads the file; the count is made on the session as the server has it now.
     await expect
       .poll(
         async () => {
-          const answer = await page.request.get(`/api/sessions/${key}/share/check`);
-          const check = (await answer.json()) as { hits?: { shown: string }[] };
-          if (check.hits === undefined)
-            throw new Error(`the check answered ${String(answer.status())}: ${JSON.stringify(check)}`);
-          return check.hits.some((hit) => hit.shown.endsWith(planted.slice(-4)));
+          const answer = await page.request.post(`/api/sessions/${key}/share/find`, {
+            data: { texts: [planted] },
+            headers: { origin },
+          });
+          const { found } = (await answer.json()) as { found?: { conversation: number; left: number }[] };
+          if (found === undefined) throw new Error(`the count answered ${String(answer.status())}`);
+          return [found[0]?.conversation, found[0]?.left];
         },
-        { timeout: 30_000, message: "the planted key was not listed" },
+        { timeout: 30_000, message: "the planted key was not found" },
       )
-      .toBe(true);
-    const listed = await (await page.request.get(`/api/sessions/${key}/share/check`)).text();
-    expect(listed, "the check shows it masked").not.toContain(planted);
+      .toEqual([1, 0]);
 
-    const origin = new URL(env("TETHER_E2E_URL")).origin;
-    const response = await page.request.post(`/api/sessions/${key}/share`, {
-      data: { shared_by: "Acceptance" },
-      headers: { origin },
-    });
-    expect(response.status()).toBe(200);
-    const files = unzip(await response.body());
+    await page.goto(`/sessions/${key}`);
+    await page.getByRole("button", { name: "Share", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Share this session" });
+    await dialog.getByLabel("Shared as").fill("Acceptance");
+    await dialog.getByLabel("Text to hide (optional)").fill(planted);
+    await dialog.getByRole("button", { name: "Find this text" }).click();
+    await expect(dialog.getByRole("listitem")).toContainText("1 in the conversation");
+    const sent = page.waitForResponse((answer) => answer.url().endsWith(`/api/sessions/${key}/share`));
+    const download = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "Proceed" }).click();
+    expect((await sent).status()).toBe(200);
+    const files = unzip(readFileSync(await (await download).path()));
     expect([...files.keys()][0]).toBe("manifest.json");
     for (const [name, content] of files) expect(content.includes(planted), `${name} holds the key`).toBe(false);
     expect(files.get("session.uir.json")?.includes("[hidden by sharer]")).toBe(true);

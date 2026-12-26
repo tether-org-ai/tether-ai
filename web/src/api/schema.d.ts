@@ -601,6 +601,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{key}/share/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find
+         * @description How often each text is in what the package would carry. It is a POST so that no text is ever in an address.
+         */
+        post: operations["find_api_sessions__key__share_find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/skills": {
         parameters: {
             query?: never;
@@ -817,6 +837,16 @@ export interface components {
             models: components["schemas"]["FacetValue"][];
             /** Projects */
             projects: components["schemas"]["FacetValue"][];
+        };
+        /** FindOut */
+        FindOut: {
+            /** Found */
+            found: components["schemas"]["TextCount"][];
+        };
+        /** FindRequest */
+        FindRequest: {
+            /** Texts */
+            texts: string[];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1247,25 +1277,6 @@ export interface components {
             /** Title Match */
             title_match: boolean;
         };
-        /**
-         * SecretHit
-         * @description A value in the session that looks like a secret (FR-SHR-07). `value` stays on the server.
-         */
-        SecretHit: {
-            /** Id */
-            id: string;
-            /** Message Id */
-            message_id: string;
-            /** Occurrences */
-            occurrences: number;
-            /** Shown */
-            shown: string;
-            /**
-             * Where
-             * @enum {string}
-             */
-            where: "text" | "tool input" | "tool output" | "thinking" | "record";
-        };
         /** Segment */
         Segment: {
             /** Match */
@@ -1439,8 +1450,6 @@ export interface components {
         ShareCheck: {
             /** Cwd */
             cwd: string | null;
-            /** Hits */
-            hits: components["schemas"]["SecretHit"][];
             /** Media */
             media: string[];
             repo: components["schemas"]["RepoInfo"] | null;
@@ -1449,8 +1458,8 @@ export interface components {
         };
         /** ShareRequest */
         ShareRequest: {
-            /** Hide */
-            hide?: string[] | null;
+            /** Hide Texts */
+            hide_texts?: string[];
             /** Note */
             note?: string | null;
             /** Shared By */
@@ -1540,6 +1549,27 @@ export interface components {
              * @enum {string}
              */
             type: "text";
+        };
+        /**
+         * TextCount
+         * @description How often a text the sharer typed is in what the package would carry (FR-SHR-07).
+         */
+        TextCount: {
+            /**
+             * Conversation
+             * @default 0
+             */
+            conversation: number;
+            /**
+             * Left
+             * @default 0
+             */
+            left: number;
+            /**
+             * Records
+             * @default 0
+             */
+            records: number;
         };
         /** ThinkingBlock */
         ThinkingBlock: {
@@ -2645,6 +2675,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ShareCheck"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_api_sessions__key__share_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FindRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindOut"];
                 };
             };
             /** @description Validation Error */

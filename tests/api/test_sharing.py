@@ -38,51 +38,83 @@ def plant(api: Api, key: str) -> None:
         handle.write(json.dumps(record) + "\n")
 
 
-def test_the_check_lists_a_planted_key_masked_and_the_package_holds_nothing_of_it(api_over_fixtures: Api) -> None:
+def test_typed_text_is_counted_and_then_is_nowhere_in_the_package(api_over_fixtures: Api) -> None:
     api = api_over_fixtures
     key = a_session(api)
     plant(api, key)
     before = tree(api.home)
 
-    check = api.client.get(f"/api/sessions/{key}/share/check")
-    assert check.status_code == 200, check.text
-    hits = [h for h in check.json()["hits"] if h["message_id"] == "planted-1"]
-    assert [h["where"] for h in hits] == ["text"]
-    assert PLANTED not in check.text
-    assert hits[0]["shown"].endswith(PLANTED[-4:])
+    found = api.client.post(f"/api/sessions/{key}/share/find", json={"texts": [PLANTED, "not in there"]})
 
-    package = api.client.post(f"/api/sessions/{key}/share", json={"hide": [hits[0]["id"]], "shared_by": "Dana"})
+    assert found.status_code == 200, found.text
+    assert found.json() == {
+        "found": [{"conversation": 1, "records": 1, "left": 0}, {"conversation": 0, "records": 0, "left": 0}]
+    }
+
+    package = api.client.post(
+        f"/api/sessions/{key}/share", json={"hide_texts": [PLANTED, "not in there"], "shared_by": "Dana"}
+    )
     assert package.status_code == 200, package.text
-    assert PLANTED.encode() not in package.content
     with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
         assert archive.namelist()[0] == "manifest.json"
         for name in archive.namelist():
             assert PLANTED.encode() not in archive.read(name)
         manifest = json.loads(archive.read("manifest.json"))
         assert manifest["shared_by"] == "Dana"
-        assert manifest["redactions"] == 1
+        assert manifest["redactions"] == 1, "a text that was not found hides nothing"
         for name, digest in manifest["files"].items():
             assert hashlib.sha256(archive.read(name)).hexdigest() == digest
-        assert "[hidden by sharer]" in archive.read("session.uir.json").decode()
+        assert "my key is [hidden by sharer] please use it" in archive.read("session.uir.json").decode()
     assert tree(api.home) == before
 
 
-def test_without_a_choice_every_hit_is_hidden_and_a_kept_one_stays(api_over_fixtures: Api) -> None:
+def test_the_name_of_the_file_does_not_say_what_is_hidden_in_it(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    key = a_session(api)
+    title = str(api.client.get(f"/api/sessions/{key}").json()["title"])
+    word = max(title.split(), key=len)
+    assert word.lower() in api.client.post(f"/api/sessions/{key}/share", json={}).headers["content-disposition"]
+
+    hidden = api.client.post(f"/api/sessions/{key}/share", json={"hide_texts": [word]})
+
+    name = hidden.headers["content-disposition"]
+    assert word.lower() not in name
+    assert "hidden-by-sharer" in name
+    assert name.endswith(f'-{key[:6]}.tether"')
+
+
+def test_nothing_is_guessed_and_nothing_is_hidden_unless_it_is_asked_for(api_over_fixtures: Api) -> None:
     api = api_over_fixtures
     key = a_session(api)
     plant(api, key)
 
-    everything = api.client.post(f"/api/sessions/{key}/share", json={})
-    kept = api.client.post(f"/api/sessions/{key}/share", json={"hide": []})
+    assert "hits" not in api.client.get(f"/api/sessions/{key}/share/check").json()
+    package = api.client.post(f"/api/sessions/{key}/share", json={})
 
-    assert PLANTED.encode() not in everything.content
-    with zipfile.ZipFile(io.BytesIO(kept.content)) as archive:
+    with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
         assert PLANTED in archive.read("session.uir.json").decode()
+
+
+def test_a_page_of_an_older_version_cannot_share_with_what_it_meant_to_hide_left_in(api_over_fixtures: Api) -> None:
+    """It sends the ids of the values it listed as `hide`. Read as nothing to hide, they would all be in the file."""
+    key = a_session(api_over_fixtures)
+    answer = api_over_fixtures.client.post(f"/api/sessions/{key}/share", json={"hide": ["0123456789ab"]})
+    assert answer.status_code == 422
+
+
+@pytest.mark.parametrize("texts", [[], ["ab"], ["  ab  "], ["x" * 10_001], ["abc"] * 201])
+def test_text_to_find_has_a_sensible_size_and_is_not_repeated_in_the_answer(api_over_fixtures: Api, texts: Any) -> None:
+    key = a_session(api_over_fixtures)
+    answer = api_over_fixtures.client.post(f"/api/sessions/{key}/share/find", json={"texts": texts})
+    assert answer.status_code == 422
+    assert not any(t and t in answer.text for t in texts if len(t) > 4)
 
 
 def test_an_unknown_session_is_not_found(api_over_fixtures: Api) -> None:
     assert api_over_fixtures.client.get("/api/sessions/nope/share/check").status_code == 404
     assert api_over_fixtures.client.post("/api/sessions/nope/share", json={}).status_code == 404
+    found = api_over_fixtures.client.post("/api/sessions/nope/share/find", json={"texts": ["abc"]})
+    assert found.status_code == 404
 
 
 @pytest.mark.parametrize(
@@ -170,9 +202,9 @@ def test_a_path_in_a_session_cannot_pull_in_a_file_that_is_not_a_picture(tmp_pat
         assert b"hunter2" not in b"".join(archive.read(n) for n in archive.namelist())
 
 
-def test_a_secret_that_only_the_agents_own_record_holds_is_found_and_hidden() -> None:
+def test_text_that_only_the_agents_own_record_holds_is_found_and_hidden() -> None:
     from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource
-    from tether.services.sharing import build_package, find_secrets
+    from tether.services.sharing import build_package, count_texts
 
     now = datetime(2026, 12, 18, tzinfo=UTC)
     record = RawRecord(format="claude-jsonl", data={"toolUseResult": {"stdout": f"TOKEN={PLANTED}"}})
@@ -186,11 +218,10 @@ def test_a_secret_that_only_the_agents_own_record_holds_is_found_and_hidden() ->
         passthrough=[RawRecord(format="claude-jsonl", data={"env": {"X": PLANTED}})],
     )
 
-    hits, values = find_secrets(session)
-    package = build_package(session, shared_by="Dana", hide=list(values.values()), now=now)
+    (count,) = count_texts(session, [PLANTED])
+    package = build_package(session, shared_by="Dana", hide=[PLANTED], now=now)
 
-    assert len(hits) == 1
-    assert hits[0].where == "record"
+    assert (count.conversation, count.records) == (1, 2), "the title, and the two records"
     with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
         assert PLANTED.encode() not in b"".join(archive.read(n) for n in archive.namelist())
 
@@ -206,7 +237,7 @@ def _packed(session: Any, hide: list[str]) -> dict[str, Any]:
 
 
 def test_hiding_never_changes_what_holds_a_codex_session_together() -> None:
-    """An id of a kind Tether.ai does not know yet looks like a secret. Whatever is hidden, the links stay."""
+    """Whatever is hidden, the links stay, and the person is told how often the text is one of them."""
     from tether.domain.uir import (
         RawRecord,
         TextBlock,
@@ -216,7 +247,7 @@ def test_hiding_never_changes_what_holds_a_codex_session_together() -> None:
         UIRSession,
         UIRSource,
     )
-    from tether.services.sharing import find_secrets
+    from tether.services.sharing import count_texts
 
     now = datetime(2026, 12, 26, tzinfo=UTC)
     asked, called, gave, call_id = (f"new_{n}Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1e" for n in range(4))
@@ -253,12 +284,12 @@ def test_hiding_never_changes_what_holds_a_codex_session_together() -> None:
         ],
         passthrough=[RawRecord(format="codex-rollout", data={"type": "event_msg", "payload": item}, line=4)],
     )
-    hits, values = find_secrets(session)
+    counts = count_texts(session, [asked, PLANTED])
 
-    document = _packed(session, [asked, called, gave, call_id, *values.values()])
+    document = _packed(session, [asked, called, gave, call_id, PLANTED])
 
-    assert sorted(values.values()) == sorted([PLANTED, asked]), "the ids are only listed where someone wrote one"
-    assert {h.where for h in hits} == {"text"}
+    assert (counts[0].conversation, counts[0].left) == (1, 2), "its own id, and the link of the next message to it"
+    assert counts[1].left == 0
     messages = document["messages"]
     assert [(m["id"], m["parent_id"]) for m in messages] == [(asked, None), (called, asked), (gave, called)]
     assert [m["blocks"][0]["call_id"] for m in messages[1:]] == [call_id, call_id]
@@ -271,10 +302,9 @@ def test_hiding_never_changes_what_holds_a_codex_session_together() -> None:
 
 
 def test_hiding_a_plain_word_leaves_the_fields_a_claude_session_is_rebuilt_from() -> None:
-    """`key="assistant"` in a message makes `assistant` a value to hide, and it is also the role of half the session."""
+    """Someone may hide the word `assistant`, and it is also the role of half the session."""
     from tether.adapters.claude.importer import rebuild
     from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource
-    from tether.services.sharing import find_secrets
 
     now = datetime(2026, 12, 26, tzinfo=UTC)
     first, second = "3f7e2c2c-169d-4b1a-9c0e-8d5f2a1b6c47", "4a8f3d3d-27ae-4c2b-8d1f-9e6a3b2c7d58"
@@ -293,10 +323,8 @@ def test_hiding_a_plain_word_leaves_the_fields_a_claude_session_is_rebuilt_from(
         updated_at=now,
         messages=[message(1, "user", first, None, text), message(2, "assistant", second, first, "Rename it.")],
     )
-    _, values = find_secrets(session)
-    assert sorted(values.values()) == [first, "assistant"]
 
-    opened = UIRSession.model_validate(_packed(session, list(values.values())))
+    opened = UIRSession.model_validate(_packed(session, [first, "assistant"]))
 
     assert [(m.id, m.parent_id, m.role) for m in opened.messages] == [
         (first, None, "user"),
@@ -480,3 +508,36 @@ def test_the_check_still_answers_when_the_user_id_has_no_name(
 
     assert check.status_code == 200, check.text
     assert check.json()["shared_by"]
+
+
+def test_the_repository_line_and_the_note_hide_the_text_too_but_the_name_stays_as_typed() -> None:
+    from tether.domain.sharing import RepoInfo
+    from tether.domain.uir import UIRSession, UIRSource
+    from tether.services.sharing import build_package, count_texts
+
+    now = datetime(2026, 12, 26, tzinfo=UTC)
+    session = UIRSession(id="k", source=UIRSource(agent="claude", native_id="n"), created_at=now, updated_at=now)
+    remote = "github.com/acme/api"
+    repo = RepoInfo(remote_url=f"https://{remote}", remote_key=remote, branch="for-acme", commit="a" * 40)
+
+    assert count_texts(session, ["acme"], repo)[0].records == 3
+    manifest = build_package(session, shared_by="Dana of acme", note="ask acme", hide=["acme"], repo=repo).manifest
+
+    assert manifest.repo is not None
+    assert manifest.repo.remote_key == "github.com/[hidden by sharer]/api"
+    assert "acme" not in manifest.model_dump_json(exclude={"shared_by"})
+    assert manifest.shared_by == "Dana of acme"
+
+
+def test_a_package_that_still_has_the_text_is_not_made(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tether.domain.uir import UIRSession, UIRSource
+    from tether.services.packages import PackageError
+
+    now = datetime(2026, 12, 26, tzinfo=UTC)
+    session = UIRSession(
+        id="k", source=UIRSource(agent="claude", native_id="n"), title="hunter22", created_at=now, updated_at=now
+    )
+    monkeypatch.setattr("tether.services.hiding.TextHider.hide", lambda self, value, kept: value)
+    with pytest.raises(PackageError, match="could not be hidden everywhere") as refused:
+        _packed(session, ["hunter22"])
+    assert "hunter22" not in str(refused.value)

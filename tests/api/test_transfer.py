@@ -310,7 +310,7 @@ def test_a_codex_session_with_tool_calls_keeps_every_message_when_it_is_shared(b
             for m in active_path(api.services.reader.read(meta))
         ]
 
-    package = api.client.post(f"/api/sessions/{key}/share", json={"shared_by": "Dana"})
+    package = api.client.post(f"/api/sessions/{key}/share", json={"shared_by": "Dana", "hide_texts": [PLANTED]})
     assert package.status_code == 200, package.text
     with zipfile.ZipFile(io.BytesIO(package.content)) as archive:
         assert PLANTED.encode() not in b"".join(archive.read(n) for n in archive.namelist())

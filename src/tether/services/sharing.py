@@ -18,18 +18,16 @@ from urllib.parse import urlsplit, urlunsplit
 from pydantic import ValidationError
 
 from tether.domain.credentials import is_denied
-from tether.domain.extensions import find_secret_values, mask_secret
-from tether.domain.sharing import HIDDEN, MANIFEST, SESSION_FILE, PackageManifest, RepoInfo, SecretHit
+from tether.domain.sharing import HIDDEN, MANIFEST, SESSION_FILE, PackageManifest, RepoInfo, TextCount
 from tether.domain.uir import (
     ImageBlock,
-    TextBlock,
-    ThinkingBlock,
     ToolCallBlock,
-    ToolResultBlock,
     UIRSession,
 )
 from tether.domain.uir_rules import active_path, broken_links
 from tether.engine.journal import new_id
+from tether.services import export
+from tether.services.hiding import TextHider
 from tether.services.packages import PackageError
 
 GIT_TIMEOUT = 5
@@ -150,7 +148,7 @@ _KEPT_IN_SESSION: dict[str, Any] = {
     "source": _fields("agent", "native_id"),
     "messages": {
         **_fields("id", "parent_id", "role", "timestamp"),
-        "blocks": {**_fields("type", "call_id"), "output": _fields("type")},
+        "blocks": {**_fields("type", "call_id", "path"), "output": _fields("type")},
         "native": {**_fields("format"), "data": _KEPT_IN_RECORDS},
     },
     "passthrough": {**_fields("format"), "data": _KEPT_IN_RECORDS},
@@ -158,22 +156,6 @@ _KEPT_IN_SESSION: dict[str, Any] = {
 """The fields that hold the session together. Hiding a value never changes them, whatever the value is: one text in
 place of many ids gives many messages the same id, and the conversation falls apart (found sharing a real Codex
 session). Each is named by its exact place, so a tool input that has a field called `id` is hidden like any other."""
-
-
-def _is_kept(name: str, value: Any, kept: dict[str, Any]) -> bool:
-    return isinstance(value, str) and name in kept and not kept[name]
-
-
-def _strings(value: Any, kept: dict[str, Any] | None = None) -> list[str]:
-    """Every text in the structure, without the fields that are `kept`."""
-    kept = kept or {}
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [s for k, v in value.items() if not _is_kept(k, v, kept) for s in _strings(v, kept.get(k))]
-    if isinstance(value, list):
-        return [s for v in value for s in _strings(v, kept)]
-    return []
 
 
 def media_file(path_text: str) -> tuple[Path, bytes] | None:
@@ -202,68 +184,16 @@ def media_paths(session: UIRSession) -> list[str]:
     return list(dict.fromkeys(found))
 
 
-def _hit_id(value: str) -> str:
-    return hashlib.sha256(value.encode()).hexdigest()[:12]
-
-
-def find_secrets(session: UIRSession) -> tuple[list[SecretHit], dict[str, str]]:
-    """What looks like a secret anywhere in what the package would carry (FR-SHR-07): the text, thinking, tool inputs
-    and tool outputs first, then the agent's own records, the title and the folder, which carry more than the blocks
-    show. Each value is returned by its hit id so that hiding can find it; the values are not part of the hits. The
-    fields that hold a record together are not looked at: they are never hidden, so listing one would promise that."""
-    hits: dict[str, SecretHit] = {}
-    values: dict[str, str] = {}
-
-    def note(text: str, message_id: str, where: Any, *, only_new: bool = False) -> None:
-        for value in find_secret_values(text):
-            key = _hit_id(value)
-            seen = hits.get(key)
-            if seen and only_new:
-                continue
-            values[key] = value
-            hits[key] = (
-                seen.model_copy(update={"occurrences": seen.occurrences + 1})
-                if seen
-                else SecretHit(id=key, message_id=message_id, where=where, occurrences=1, shown=mask_secret(value))
-            )
-
-    for message in session.messages:
-        for block in message.blocks:
-            if isinstance(block, TextBlock):
-                note(block.text, message.id, "text")
-            elif isinstance(block, ThinkingBlock):
-                note(block.text, message.id, "thinking")
-            elif isinstance(block, ToolCallBlock):
-                for text in _strings(block.input):
-                    note(text, message.id, "tool input")
-            elif isinstance(block, ToolResultBlock):
-                output = block.output
-                texts = [output] if isinstance(output, str) else [b.text for b in output if isinstance(b, TextBlock)]
-                for text in texts:
-                    note(text, message.id, "tool output")
-    for message in session.messages:
-        if message.native is not None:
-            for text in _strings(message.native.data, _KEPT_IN_RECORDS):
-                note(text, message.id, "record", only_new=True)
-    for record in session.passthrough:
-        for text in _strings(record.data, _KEPT_IN_RECORDS):
-            note(text, "", "record", only_new=True)
-    for text in (session.title or "", session.cwd or ""):
-        note(text, "", "record", only_new=True)
-    return list(hits.values()), values
-
-
-def _redact(value: Any, hidden: list[str], kept: dict[str, Any] | None = None) -> Any:
-    """`value` with every hidden secret, wherever it sits in the structure, replaced, except in the `kept` fields."""
-    kept = kept or {}
+def _redact(value: Any, hidden: list[str]) -> Any:
+    """`value` with every one of `hidden`, wherever it sits in the structure, replaced."""
     if isinstance(value, str):
-        for secret in hidden:
-            value = value.replace(secret, HIDDEN)
+        for text in hidden:
+            value = value.replace(text, HIDDEN)
         return value
     if isinstance(value, dict):
-        return {k: v if _is_kept(k, v, kept) else _redact(v, hidden, kept.get(k)) for k, v in value.items()}
+        return {k: _redact(v, hidden) for k, v in value.items()}
     if isinstance(value, list):
-        return [_redact(v, hidden, kept) for v in value]
+        return [_redact(v, hidden) for v in value]
     return value
 
 
@@ -359,7 +289,7 @@ def _check_links(session: UIRSession, body: bytes) -> None:
         written = UIRSession.model_validate_json(body)
     except ValidationError as error:
         raise PackageError(
-            "This session cannot be shared: with the values hidden, nobody could open the package. No package was made."
+            "This session cannot be shared: with the text hidden, nobody could open the package. No package was made."
         ) from error
     if broken_links(written) or len(active_path(written)) != len(active_path(session)):
         raise PackageError(
@@ -368,29 +298,8 @@ def _check_links(session: UIRSession, body: bytes) -> None:
         )
 
 
-@dataclass(frozen=True)
-class Package:
-    content: bytes
-    manifest: PackageManifest
-
-
-def build_package(
-    session: UIRSession,
-    *,
-    shared_by: str,
-    note: str | None = None,
-    hide: list[str] | None = None,
-    repo: RepoInfo | None = None,
-    now: datetime | None = None,
-    agent_version: str | None = None,
-) -> Package:
-    """The package as a zip: the manifest first, then the session with every hidden value replaced, then any media.
-
-    `hide` are the secret values to replace (not their ids). A value in the session that is not listed stays, and so do
-    the fields that hold the session together (`_KEPT_IN_SESSION`). Raises `PackageError` instead of making a package
-    that would lose messages."""
-    now = now or datetime.now(UTC)
-    hidden = sorted({h for h in hide or [] if h}, key=len, reverse=True)
+def _carried(session: UIRSession) -> tuple[dict[str, Any], dict[str, bytes]]:
+    """What the package would carry with nothing hidden: the session, and the pictures it names by their new names."""
     media: dict[str, bytes] = {}
     document = session.model_dump(mode="json")
     for message in document["messages"]:
@@ -405,7 +314,52 @@ def build_package(
                     block["path"] = name
                 else:
                     block["path"] = None
-    document = _redact(_without_account(document), hidden, _KEPT_IN_SESSION)
+    return _without_account(document), media
+
+
+def _hide_repo(hider: TextHider, repo: RepoInfo | None) -> RepoInfo | None:
+    return repo and RepoInfo.model_validate(hider.hide(repo.model_dump(), _fields("commit")))
+
+
+def count_texts(session: UIRSession, texts: list[str], repo: RepoInfo | None = None) -> list[TextCount]:
+    """How often each text is in the package this session would make, in the same order (FR-SHR-07)."""
+    hider = TextHider(texts)
+    hider.hide(_carried(session)[0], _KEPT_IN_SESSION)
+    _hide_repo(hider, repo)
+    return hider.counts
+
+
+@dataclass(frozen=True)
+class Package:
+    content: bytes
+    manifest: PackageManifest
+    file_name: str
+    """Made from the title as the package has it, so a text that is hidden in the file is not in its name either."""
+
+
+def build_package(
+    session: UIRSession,
+    *,
+    shared_by: str,
+    note: str | None = None,
+    hide: list[str] | None = None,
+    repo: RepoInfo | None = None,
+    now: datetime | None = None,
+    agent_version: str | None = None,
+) -> Package:
+    """The package as a zip: the manifest first, then the session with every text of `hide` replaced, then any media.
+
+    The fields that hold the session together stay (`_KEPT_IN_SESSION`), and so does the name it is shared as, which
+    the person typed for the other one to see. Raises `PackageError` instead of making a package that would lose
+    messages, or that still has a text that was to be hidden."""
+    now = now or datetime.now(UTC)
+    hider = TextHider(dict.fromkeys(hide or []))
+    carried, media = _carried(session)
+    document = hider.hide(carried, _KEPT_IN_SESSION)
+    repo = _hide_repo(hider, repo)
+    note = hider.hide({"note": note or None}, {})["note"]
+    if hider.missed([document, note, repo and repo.model_dump()]):
+        raise PackageError("The text you gave could not be hidden everywhere in this session. No package was made.")
     body = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode()
     _check_links(session, body)
     files = {SESSION_FILE: body, **media}
@@ -414,15 +368,15 @@ def build_package(
         package_id=new_id(now),
         shared_by=shared_by,
         shared_at=now,
-        note=note or None,
+        note=note,
         source=session.source.model_copy(
             update={"paths": [], "agent_version": agent_version or session.source.agent_version}
         ),
-        title=_redact(session.title, hidden),
-        cwd=_redact(session.cwd, hidden),
+        title=document["title"],
+        cwd=document["cwd"],
         repo=repo,
         counts=_counts(session),
-        redactions=len(hidden),
+        redactions=sum(bool(count.conversation or count.records) for count in hider.counts),
         files={name: hashlib.sha256(data).hexdigest() for name, data in files.items()},
     )
     out = io.BytesIO()
@@ -433,4 +387,5 @@ def build_package(
             info.compress_type = zipfile.ZIP_DEFLATED
             info.external_attr = 0o644 << 16
             archive.writestr(info, data)
-    return Package(content=out.getvalue(), manifest=manifest)
+    named = session.model_copy(update={"title": manifest.title})
+    return Package(content=out.getvalue(), manifest=manifest, file_name=export.file_name(named, session.id, "tether"))

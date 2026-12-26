@@ -6,10 +6,10 @@ import { exportFileName } from "./export";
 import { unwrap } from "./problem";
 
 export type ShareCheck = components["schemas"]["ShareCheck"];
-export type SecretHit = components["schemas"]["SecretHit"];
+export type TextCount = components["schemas"]["TextCount"];
 export type PackageInfo = components["schemas"]["PackageOut"];
 
-/** What sharing a session would put in the package: who it is shared as, the repository, and the secret check. */
+/** What sharing a session would put in the package: who it is shared as, the repository, and the pictures. */
 export const shareCheckQuery = (key: string) =>
   queryOptions({
     queryKey: ["sessions", "share-check", key],
@@ -19,14 +19,20 @@ export const shareCheckQuery = (key: string) =>
     gcTime: 0,
   });
 
-/** Write the package. `hide` is the ids of the values to replace; every other value stays as it is. */
+/** How often each text is in the session, in the same order. The texts go in the body, never in an address. */
+export async function findTexts(key: string, texts: string[]): Promise<TextCount[]> {
+  const answer = await api.POST("/api/sessions/{key}/share/find", { params: { path: { key } }, body: { texts } });
+  return unwrap(answer).found;
+}
+
+/** Write the package. Every one of `hide` is replaced wherever it is; everything else stays as it is. */
 export async function buildPackage(
   key: string,
   body: { shared_by: string; note: string; hide: string[] },
 ): Promise<{ blob: Blob; name: string }> {
   const answer = await api.POST("/api/sessions/{key}/share", {
     params: { path: { key } },
-    body: { shared_by: body.shared_by, note: body.note === "" ? null : body.note, hide: body.hide },
+    body: { shared_by: body.shared_by, note: body.note === "" ? null : body.note, hide_texts: body.hide },
     parseAs: "blob",
   });
   return {

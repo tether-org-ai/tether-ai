@@ -511,6 +511,42 @@
         "title": "FacetsBody",
         "type": "object"
       },
+      "FindOut": {
+        "properties": {
+          "found": {
+            "items": {
+              "$ref": "#/components/schemas/TextCount"
+            },
+            "title": "Found",
+            "type": "array"
+          }
+        },
+        "required": [
+          "found"
+        ],
+        "title": "FindOut",
+        "type": "object"
+      },
+      "FindRequest": {
+        "properties": {
+          "texts": {
+            "items": {
+              "maxLength": 10000,
+              "minLength": 3,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "texts"
+        ],
+        "title": "FindRequest",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1840,48 +1876,6 @@
         "title": "SearchResult",
         "type": "object"
       },
-      "SecretHit": {
-        "additionalProperties": false,
-        "description": "A value in the session that looks like a secret (FR-SHR-07). `value` stays on the server.",
-        "properties": {
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "message_id": {
-            "title": "Message Id",
-            "type": "string"
-          },
-          "occurrences": {
-            "title": "Occurrences",
-            "type": "integer"
-          },
-          "shown": {
-            "title": "Shown",
-            "type": "string"
-          },
-          "where": {
-            "enum": [
-              "text",
-              "tool input",
-              "tool output",
-              "thinking",
-              "record"
-            ],
-            "title": "Where",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "message_id",
-          "where",
-          "occurrences",
-          "shown"
-        ],
-        "title": "SecretHit",
-        "type": "object"
-      },
       "Segment": {
         "properties": {
           "match": {
@@ -2434,13 +2428,6 @@
             ],
             "title": "Cwd"
           },
-          "hits": {
-            "items": {
-              "$ref": "#/components/schemas/SecretHit"
-            },
-            "title": "Hits",
-            "type": "array"
-          },
           "media": {
             "items": {
               "type": "string"
@@ -2467,27 +2454,23 @@
           "shared_by",
           "cwd",
           "repo",
-          "media",
-          "hits"
+          "media"
         ],
         "title": "ShareCheck",
         "type": "object"
       },
       "ShareRequest": {
+        "additionalProperties": false,
         "properties": {
-          "hide": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Hide"
+          "hide_texts": {
+            "items": {
+              "maxLength": 10000,
+              "minLength": 3,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Hide Texts",
+            "type": "array"
           },
           "note": {
             "anyOf": [
@@ -2754,6 +2737,29 @@
           "text"
         ],
         "title": "TextBlock",
+        "type": "object"
+      },
+      "TextCount": {
+        "additionalProperties": false,
+        "description": "How often a text the sharer typed is in what the package would carry (FR-SHR-07).",
+        "properties": {
+          "conversation": {
+            "default": 0,
+            "title": "Conversation",
+            "type": "integer"
+          },
+          "left": {
+            "default": 0,
+            "title": "Left",
+            "type": "integer"
+          },
+          "records": {
+            "default": 0,
+            "title": "Records",
+            "type": "integer"
+          }
+        },
+        "title": "TextCount",
         "type": "object"
       },
       "ThinkingBlock": {
@@ -4645,6 +4651,59 @@
           }
         },
         "summary": "Check",
+        "tags": [
+          "sharing"
+        ]
+      }
+    },
+    "/api/sessions/{key}/share/find": {
+      "post": {
+        "description": "How often each text is in what the package would carry. It is a POST so that no text is ever in an address.",
+        "operationId": "find_api_sessions__key__share_find_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FindRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FindOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Find",
         "tags": [
           "sharing"
         ]
