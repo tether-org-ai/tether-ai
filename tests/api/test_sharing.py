@@ -531,14 +531,13 @@ def test_the_repository_line_and_the_note_hide_the_text_too_but_the_name_stays_a
 
 def test_a_package_that_still_has_the_text_is_not_made(monkeypatch: pytest.MonkeyPatch) -> None:
     from tether.domain.uir import UIRSession, UIRSource
-    from tether.services import sharing
     from tether.services.packages import PackageError
 
     now = datetime(2026, 12, 26, tzinfo=UTC)
     session = UIRSession(
         id="k", source=UIRSource(agent="claude", native_id="n"), title="hunter22", created_at=now, updated_at=now
     )
-    monkeypatch.setattr(sharing.TextHider, "hide", lambda self, value, kept: value)
+    monkeypatch.setattr("tether.services.hiding.TextHider.hide", lambda self, value, kept: value)
     with pytest.raises(PackageError, match="could not be hidden everywhere") as refused:
         _packed(session, ["hunter22"])
     assert "hunter22" not in str(refused.value)
