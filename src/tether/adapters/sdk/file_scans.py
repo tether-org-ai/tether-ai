@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Generic, TypeVar
 
-from tether.adapters.sdk.jsonl import JsonlRecord, read_jsonl
+from tether.adapters.sdk.jsonl import JsonlRecord, is_compressed, read_jsonl
 
 T = TypeVar("T")
 
@@ -37,8 +37,8 @@ class FileScans(Generic[T]):
     """Fold the records of a file into a `T`: `new` makes an empty one, `add` puts one record into it.
 
     `scan` gives the same as folding the whole file. A file with the same inode, size and time is not opened; one that
-    only grew is read from where the last scan ended; anything else is read from the start. What `scan` returns is
-    shared: do not change it.
+    only grew is read from where the last scan ended; anything else is read from the start, and so is a compressed file,
+    which agents replace and never append to. What `scan` returns is shared: do not change it.
     """
 
     def __init__(self, new: Callable[[], T], add: Callable[[T, JsonlRecord], None]) -> None:
@@ -74,6 +74,8 @@ class FileScans(Generic[T]):
 
     @staticmethod
     def _grew(path: Path, known: _Known[T], stat: os.stat_result) -> bool:
+        if is_compressed(path):  # `end` counts what it holds, not its own bytes
+            return False
         same_file = stat.st_ino == known.stamp[0] and stat.st_size >= known.stamp[1]
         return same_file and _before(path, known.end) == known.before_end
 

@@ -15,11 +15,11 @@ from typing import TYPE_CHECKING, Any, cast
 
 from tether.adapters.base import SessionImporter, SessionReimporter
 from tether.adapters.sdk.forking import ImportRefused
+from tether.adapters.sdk.jsonl import DamagedFile, content_hash
 from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import AGENT_NAMES, SessionRef, session_key
 from tether.domain.operations import GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
 from tether.engine.guards import PlanRefused
-from tether.infra.fingerprint import state_of
 from tether.services import destinations, host_paths, transfers
 from tether.services.reader import SessionUnreadable
 
@@ -87,7 +87,10 @@ def _earlier(
     transcript = next((s.path for s in meta.sources if s.role == "transcript" and s.path.is_file()), None)
     if transcript is None:
         return None
-    return meta, state_of(transcript) != found.content_hash
+    try:
+        return meta, content_hash(transcript) != found.content_hash
+    except DamagedFile:  # not what Tether.ai wrote any more, and sending again puts it right
+        return meta, True
 
 
 def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
@@ -178,8 +181,10 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "preview": [
                 PreviewItem(
                     path=a.path,
-                    change="create" if a.kind == "create" else "change",
-                    summary=(
+                    change="delete" if a.kind == "delete" else "create" if a.kind == "create" else "change",
+                    summary=destinations.COMPRESSED_COPY
+                    if a.kind == "delete"
+                    else (
                         (
                             f"New {target_name} session “{title}”, from {source_name}"
                             if earlier is None

@@ -5,6 +5,9 @@ A rollout is one JSON object per line: `{ordinal?, timestamp, type, payload, met
 follow them are one tool turn. Everything else, the injected instructions and environment notes included, stays in
 `passthrough`, verbatim and in file order. Codex appends to these files while it runs, so a half-written last line is
 skipped.
+
+Codex can compress a rollout nobody touched for a week: `<name>.jsonl` becomes `<name>.jsonl.zst`. It is the same
+session, archived or not as before. When both files are there the plain one counts, as it does for Codex.
 """
 
 import base64
@@ -18,7 +21,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from tether.adapters.sdk.file_scans import FileScans
-from tether.adapters.sdk.jsonl import JsonlRecord, read_jsonl
+from tether.adapters.sdk.jsonl import COMPRESSED, JsonlRecord, read_jsonl
 from tether.adapters.sdk.text import parse_time
 from tether.domain.identity import AccountInfo, Surface
 from tether.domain.sharing import HIDDEN
@@ -52,16 +55,31 @@ INJECTED = re.compile(
     r"|# AGENTS\.md instructions)"
 )
 """How the text Codex adds to a conversation under the user's role begins."""
-ROLLOUT_NAME = re.compile(r"^rollout-.*?-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$", re.I)
+ROLLOUT_NAME = re.compile(
+    r"^rollout-.*?-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl(\.zst)?$", re.I
+)
+
+
+def plain_form(path: Path) -> Path:
+    """The `.jsonl` path of a rollout, compressed or not: the one Codex keeps in its database."""
+    return path.with_name(path.name.removesuffix(COMPRESSED))
+
+
+def present_forms(path: Path) -> list[Path]:
+    """The files that hold a rollout right now, the one that counts first. Codex can compress it, or unpack it to go on
+    with the session, at any moment after it was listed."""
+    plain = plain_form(path)
+    return [form for form in (plain, plain.with_name(plain.name + COMPRESSED)) if form.is_file()]
 
 
 def rollouts(root: Path) -> Iterator[tuple[Path, bool]]:
-    """Every rollout of a Codex home, as (path, archived)."""
+    """Every rollout of a Codex home, as (path, archived): one path for each, also when it is there in both forms."""
     for folder, archived in (("sessions", False), ("archived_sessions", True)):
         base = root / folder
         if base.is_dir():
-            for path in sorted(base.rglob("rollout-*.jsonl")):
-                if ROLLOUT_NAME.match(path.name):
+            found = {path for path in base.rglob("rollout-*.jsonl*") if ROLLOUT_NAME.match(path.name)}
+            for path in sorted(found):
+                if path == plain_form(path) or plain_form(path) not in found:
                     yield path, archived
 
 
@@ -72,12 +90,15 @@ def native_id(path: Path) -> str:
 
 
 def read_meta(path: Path) -> dict[str, Any] | None:
-    """The payload of the first line when it is a `session_meta` record, or None."""
-    for record in read_jsonl(path):
-        data = record.data
-        if data and data.get("type") == "session_meta" and isinstance(data.get("payload"), dict):
-            return data["payload"]  # type: ignore[no-any-return]
+    """The payload of the first line when it is a `session_meta` record, or None. A file that cannot be read says
+    nothing here; listing the sessions reports it."""
+    try:
+        first = next(read_jsonl(path), None)
+    except OSError:
         return None
+    data = first.data if first else None
+    if data and data.get("type") == "session_meta" and isinstance(data.get("payload"), dict):
+        return data["payload"]  # type: ignore[no-any-return]
     return None
 
 

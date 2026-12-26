@@ -238,7 +238,7 @@ The protocol is the one in SRS section 9.2, with these rules:
 
 `tether.adapters.sdk` gives adapter authors shared, tested helpers:
 
-- `jsonl`: streaming reader with byte offsets, and a writer that keeps line order.
+- `jsonl`: streaming reader with byte offsets, and a writer that keeps line order. A `.zst` file reads as the lines it holds (`backports.zstd`, or the standard library from Python 3.14).
 - `frontmatter`: parse and write `SKILL.md` YAML front matter.
 - `jsonpatch_preserve`: change one key of a JSON file and keep the other keys, order and indentation.
 - `tomlpatch`: the same for TOML, built on `tomlkit`, keeping comments.
@@ -284,6 +284,8 @@ Claude is **one agent** (`claude`) read from two sources: Claude Code transcript
 | MCP           | `config.toml` tables `[mcp_servers.<name>]`, edited with `tomlpatch`. Transports: stdio only                                                                                            |
 | Login         | `auth.json` is opened for the account only (e-mail, name and id from its ID token); no token is kept. The copy paths keep their denylist (section 15)                                                                                                                           |
 | Resume        | `codex resume <id>`                                                                                                                                                                     |
+
+**Compressed rollouts.** Codex can turn a rollout nobody touched for 7 days into `<name>.jsonl.zst`. It is the same session, with the same id: it is listed, searched, archived or not, forked and sent like any other. The rules are Codex's own: the plain file counts when both are there, a change writes the plain file and removes the compressed one, and a delete takes both. One that is damaged is listed by its id and reported, and hides no other session.
 
 ### 5.7 Cursor, OpenCode and Antigravity (R1 read-only), later adapters
 

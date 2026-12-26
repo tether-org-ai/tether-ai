@@ -34,6 +34,7 @@ All paths relative to `~/.codex` unless stated. Purpose is from names, schema an
 | Path | What | Durable or cache | Read while running? |
 |---|---|---|---|
 | `sessions/YYYY/MM/DD/rollout-<ts>-<uuid>.jsonl` | Full session transcript (source of truth) | Durable | Yes (append-only, see Concurrency) |
+| `sessions/…/rollout-<ts>-<uuid>.jsonl.zst` | The same transcript, compressed (see "Compressed rollouts") | Durable | Yes (replaced, never appended to) |
 | `archived_sessions/` | Absent here; created by `codex archive` (TBV layout) | Durable | Yes |
 | `history.jsonl` (mode 600) | Prompt history: `{session_id, ts, text}` | Durable | Yes |
 | `session_index.jsonl` (+`.lock`) | `{id, thread_name, updated_at}` per named thread | Durable | Yes |
@@ -291,3 +292,14 @@ process the terminal and the desktop app both talk to; it needs no login to read
 Tether.ai looks for a process called `codex`, a pid in `app-server-daemon/daemon.pid`, and a change in the last 10
 seconds to a rollout, `history.jsonl` or a `*.sqlite-wal` file. The pid file's shape (a bare number or JSON with a
 `pid` field) and the process name are assumptions: no running Codex was inspected for them.
+
+## Compressed rollouts (checked on 26 December 2026)
+
+From Codex's source (`codex-rs/rollout/src/compression.rs`) and a run of Codex 0.180.0 on sample sessions:
+
+- **What:** a rollout not modified for 7 days becomes `<name>.jsonl.zst` (zstd, level 3), in `sessions/` and in `archived_sessions/`. The modified time is kept and the plain file is removed.
+- **When:** a background pass at start, at most every 6 hours, behind the feature `local_thread_store_compression`. It is off by default in the CLI; the desktop app can ask for a pass itself.
+- **Reading:** Codex opens either file. When both are there (a pass that stopped halfway), the plain one counts. `threads.rollout_path` keeps the plain name.
+- **Going on with a session:** Codex unpacks it to the plain file and removes the compressed one before it adds a line.
+- **Deleting:** Codex removes both files.
+- **Claude Code (2.1.358)** has no compressed form: its transcripts are always `.jsonl`.

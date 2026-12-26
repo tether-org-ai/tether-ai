@@ -2,6 +2,7 @@
 
 import json
 import os
+import sys
 import threading
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,11 @@ import pytest
 
 from tether.adapters.sdk.file_scans import FileScans
 from tether.adapters.sdk.jsonl import JsonlRecord
+
+if sys.version_info >= (3, 14):
+    from compression import zstd
+else:
+    from backports import zstd
 
 
 class Seen:
@@ -120,3 +126,16 @@ def test_two_threads_that_want_the_same_file_parse_it_once(path: Path) -> None:
 def test_a_missing_file_raises(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
         Seen().scan(tmp_path / "gone")
+
+
+def test_a_compressed_file_is_read_whole_and_never_taken_for_one_that_grew(tmp_path: Path) -> None:
+    seen, path = Seen(), tmp_path / "x.jsonl.zst"
+    path.write_bytes(zstd.compress(lines(*range(500)).encode()))
+    assert seen.scan(path) == list(range(500))
+    assert seen.scan(path) == list(range(500))
+    assert seen.parsed == [], "nothing changed, so it is not unpacked again"
+
+    inode = path.stat().st_ino
+    path.write_bytes(zstd.compress(lines(*range(7000, 9000)).encode()))  # longer, in the same place on disk
+    assert path.stat().st_ino == inode
+    assert seen.scan(path) == list(range(7000, 9000))
