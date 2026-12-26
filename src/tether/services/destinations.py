@@ -48,6 +48,10 @@ def missing_folder(settings: Settings, folder: str, target: Profile) -> list[str
     return [f"{folder} is not a folder on this computer. {name_of(target)} lists the session for that path."]
 
 
+COMPRESSED_COPY = "Remove the compressed copy it replaces"
+"""What the preview says when a session Codex had compressed is written again as a plain file."""
+
+
 def sidebar_summary(action: FileAction) -> str | None:
     """What the preview says for a pointer, the file that lists the session in a Desktop account."""
     if action.kind == "create" and action.path.suffix == ".json" and action.path.name.startswith("local_"):

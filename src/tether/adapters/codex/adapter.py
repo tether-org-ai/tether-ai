@@ -11,9 +11,18 @@ from pathlib import Path
 from tether.adapters.codex import extensions, importer
 from tether.adapters.codex.fork import edit_text, fork_rollout
 from tether.adapters.codex.profiles import AGENT, find_profiles
-from tether.adapters.codex.rollout import is_subagent, native_id, read_rollout, rollouts, scan_rollout, surface_of
+from tether.adapters.codex.rollout import (
+    is_subagent,
+    native_id,
+    plain_form,
+    present_forms,
+    read_rollout,
+    rollouts,
+    scan_rollout,
+    surface_of,
+)
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
-from tether.adapters.sdk.jsonl import read_jsonl
+from tether.adapters.sdk.jsonl import DamagedFile, read_jsonl
 from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
 from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.sdk.text import any_written_recently, clean_title
@@ -37,6 +46,23 @@ def thread_names(root: Path) -> dict[str, str]:
             if isinstance(thread, str) and isinstance(name, str) and name.strip():
                 names[thread] = name
     return names
+
+
+def _rollout_of(meta: SessionMeta) -> Path:
+    """The file that holds a session now: Codex may have compressed it, or unpacked it, since it was listed."""
+    listed = next(s.path for s in meta.sources if s.role == "transcript")
+    return next(iter(present_forms(listed)), listed)
+
+
+def _write_rollout(rollout: Path, content: bytes) -> list[FileAction]:
+    """New content for a rollout. A compressed one becomes the plain file again, which is what Codex does before it adds
+    to such a session. The plain file comes first: when both are there it is the one that counts."""
+    if rollout == plain_form(rollout):
+        return [FileAction(kind="replace", path=rollout, content=content, expected_hash=state_of(rollout))]
+    return [
+        FileAction(kind="create", path=plain_form(rollout), content=content),
+        FileAction(kind="delete", path=rollout, expected_hash=state_of(rollout)),
+    ]
 
 
 def _names_thread(line: bytes, native: str) -> bool:
@@ -113,6 +139,22 @@ def _thread_row_actions(database: Path, native: str, row: dict[str, object], *, 
             )
         )
     return [FileAction(kind="sqlite", path=database, sql=statements)]
+
+
+def _unreadable(profile: Profile, path: Path, stat: os.stat_result, name: str | None, *, archived: bool) -> SessionMeta:
+    """What is known of a session whose file cannot be read: its name, and what the file system says."""
+    stamp = datetime.fromtimestamp(stat.st_mtime, tz=UTC)
+    return SessionMeta(
+        ref=SessionRef(agent=AGENT, profile_id=profile.id, native_id=native_id(path)),
+        title=clean_title(name) if name else None,
+        created_at=stamp,
+        updated_at=stamp,
+        message_count=0,
+        size_bytes=stat.st_size,
+        archived=archived,
+        sources=[SessionSource(role="transcript", path=path)],
+        fingerprint=fingerprint([FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns)], name),
+    )
 
 
 THREAD_ROW = "FROM threads WHERE id = ?"
@@ -223,11 +265,18 @@ class Adapter:
 
     def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
         names = thread_names(profile.root)
-        for path, archived in rollouts(profile.root):
-            scan = scan_rollout(path)
-            if scan.meta is None or scan.records == 0 or is_subagent(scan.meta):
+        for found, archived in rollouts(profile.root):
+            path = next(iter(present_forms(found)), None)
+            if path is None:  # deleted since the folder was read
                 continue
             stat = path.stat()
+            try:
+                scan = scan_rollout(path)
+            except DamagedFile:  # listed by its name, so that reading it says what is wrong with it
+                yield _unreadable(profile, path, stat, names.get(native_id(path)), archived=archived)
+                continue
+            if scan.meta is None or scan.records == 0 or is_subagent(scan.meta):
+                continue
             stamp = datetime.fromtimestamp(stat.st_mtime, tz=UTC)
             created = scan.created or stamp
             name = names.get(native_id(path))
@@ -258,10 +307,10 @@ class Adapter:
         the row are there; Codex rebuilds that index from the rollouts, which is why it is safe to touch.
         """
         native = meta.ref.native_id
-        actions = [
-            FileAction(kind="delete", path=s.path, expected_hash=state_of(s.path))
-            for s in meta.sources
-            if s.role == "transcript"
+        rollout = _rollout_of(meta)
+        actions = [  # both files when Codex left both: the session would come back from the other one
+            FileAction(kind="delete", path=path, expected_hash=state_of(path))
+            for path in present_forms(rollout) or [rollout]
         ]
         root = next((p.root for p in self.detect() if p.id == meta.ref.profile_id), None)
         if root is None:
@@ -316,9 +365,9 @@ class Adapter:
         return actions
 
     def plan_edit(self, meta: SessionMeta, message: str, text: str, block: int) -> tuple[list[FileAction], str]:
-        rollout = next(s.path for s in meta.sources if s.role == "transcript")
+        rollout = _rollout_of(meta)
         content, role = edit_text(rollout, message, text, block)
-        return [FileAction(kind="replace", path=rollout, content=content, expected_hash=state_of(rollout))], role
+        return _write_rollout(rollout, content), role
 
     def plan_import(
         self,
@@ -378,8 +427,8 @@ class Adapter:
         """The rollout of a session made earlier from `session`, written again under the same id: Codex lists one
         session and not two, and the name in `session_index.jsonl` stays as it is (FR-SES-11)."""
         native = existing.ref.native_id
-        path = next((s.path for s in existing.sources if s.role == "transcript" and s.path.is_file()), None)
-        if path is None:
+        path = _rollout_of(existing)
+        if not path.is_file():
             raise ImportRefused("The Codex session made earlier has no rollout file left to update.")
         try:
             built = importer.rebuild(
@@ -390,11 +439,11 @@ class Adapter:
         return ImportDraft(
             native_id=native,
             actions=[
-                FileAction(kind="replace", path=path, content=built.content, expected_hash=state_of(path)),
+                *_write_rollout(path, built.content),
                 *_thread_row_actions(
                     profile.root / "state_5.sqlite",
                     native,
-                    importer.thread_row(built.content, path, existing.title or session.title),
+                    importer.thread_row(built.content, plain_form(path), existing.title or session.title),
                     update=True,
                 ),
             ],
@@ -411,11 +460,11 @@ class Adapter:
         """A new rollout next to the original, named for `new_id`, a row for it in Codex's database, which is what
         Codex lists sessions from, and a line in session_index.jsonl (FR-SES-09, FR-SES-10)."""
         root = next((p.root for p in self.detect() if p.id == meta.ref.profile_id), None)
-        rollout = next(s.path for s in meta.sources if s.role == "transcript")
+        rollout = _rollout_of(meta)
         if root is None:
             raise KeyError(f"unknown profile {meta.ref.profile_id}")
         forked = fork_rollout(rollout, new_id, remove, trim)
-        name = rollout.name.replace(meta.ref.native_id, new_id)
+        name = plain_form(rollout).name.replace(meta.ref.native_id, new_id)
         path = rollout.with_name(name)
         actions = [FileAction(kind="create", path=path, content=forked.content)]
         now = int(datetime.now(UTC).timestamp() * 1000)

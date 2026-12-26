@@ -19,7 +19,7 @@ from tether.domain.session import SessionMeta
 from tether.domain.transfer import user_words
 from tether.domain.uir import TextBlock
 from tether.engine.guards import PlanRefused
-from tether.services import host_paths
+from tether.services import destinations, host_paths
 from tether.services.reader import SessionUnreadable
 
 if TYPE_CHECKING:
@@ -222,7 +222,9 @@ def plan_edit(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "guards": _guards(meta),
             "verify": VerifySpec(sessions=[SessionCheck(ref=meta.ref)]),
             "preview": [
-                PreviewItem(path=a.path, change="change", summary=f"Change the text of a {role} message")
+                PreviewItem(path=a.path, change="delete", summary=destinations.COMPRESSED_COPY)
+                if a.kind == "delete"
+                else PreviewItem(path=a.path, change="change", summary=f"Change the text of a {role} message")
                 for a in actions
             ],
             "warnings": warnings,

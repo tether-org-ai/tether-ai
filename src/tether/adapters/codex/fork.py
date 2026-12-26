@@ -22,7 +22,7 @@ from tether.adapters.sdk.forking import (
     longest_first,
     words_of,
 )
-from tether.adapters.sdk.jsonl import read_jsonl
+from tether.adapters.sdk.jsonl import read_jsonl, read_lines
 
 
 @dataclass(frozen=True)
@@ -269,7 +269,7 @@ def edit_text(path: Path, message: str, text: str, block: int) -> tuple[bytes, s
     if message not in lines:
         raise UnknownSelection([message])
     role = next(m.role for m in session.messages if m.id == message)
-    raws = path.read_bytes().splitlines(keepends=True)
+    raws = list(read_lines(path))
     seen = 0
     for number in lines[message]:
         data = json.loads(raws[number - 1])

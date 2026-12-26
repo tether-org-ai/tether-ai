@@ -2,10 +2,29 @@
 `ResponseItem` types (function_call, custom_tool_call, local_shell_call and their outputs)."""
 
 import json
+import os
+import sys
 from pathlib import Path
 from typing import Any
 
+if sys.version_info >= (3, 14):
+    from compression import zstd
+else:
+    from backports import zstd
+
 SESSION = "01a26ff6-f651-7cc3-86a1-ca0d67380158"
+
+
+def compress(path: Path, *, keep: bool = False) -> Path:
+    """What Codex does to a rollout nobody touched for a week: the same bytes in `<name>.zst`, with the same time, and
+    the plain file gone. `keep` leaves both, as when Codex stopped halfway."""
+    compressed = path.with_name(f"{path.name}.zst")
+    compressed.write_bytes(zstd.compress(path.read_bytes(), level=3))
+    stat = path.stat()
+    os.utime(compressed, ns=(stat.st_atime_ns, stat.st_mtime_ns))
+    if not keep:
+        path.unlink()
+    return compressed
 
 
 class Rollout:
