@@ -122,13 +122,53 @@ def git_user_name(cwd: Path | None) -> str | None:
     return _git(cwd or Path.cwd(), "config", "user.name") or None
 
 
-def _strings(value: Any) -> list[str]:
+def _fields(*names: str) -> dict[str, Any]:
+    return {name: {} for name in names}
+
+
+_KEPT_IN_RECORDS: dict[str, Any] = {
+    # Claude Code
+    **_fields("uuid", "parentUuid", "logicalParentUuid", "leafUuid", "sourceToolAssistantUUID", "sourceToolUseID"),
+    **_fields("sessionId", "type", "subtype", "timestamp"),
+    "message": {**_fields("id", "type", "role"), "content": _fields("type", "id", "tool_use_id")},
+    # Codex
+    "payload": {
+        **_fields("id", "type", "role", "call_id", "thread_id", "turn_id", "root_turn_id"),
+        **{part: _fields("type") for part in ("content", "output", "summary")},
+        "item": _fields("id", "type"),
+        "replacement_history": {**_fields("id", "type", "role", "call_id"), "content": _fields("type")},
+    },
+}
+"""The fields of an agent's own record that make it a record of that session: its ids, its kind, its time. The agent
+writes them, nobody types in them, and a session is rebuilt from them in the same agent."""
+_KEPT_IN_SESSION: dict[str, Any] = {
+    **_fields("uir_version", "id", "created_at", "updated_at"),
+    "source": _fields("agent", "native_id"),
+    "messages": {
+        **_fields("id", "parent_id", "role", "timestamp"),
+        "blocks": {**_fields("type", "call_id"), "output": _fields("type")},
+        "native": {**_fields("format"), "data": _KEPT_IN_RECORDS},
+    },
+    "passthrough": {**_fields("format"), "data": _KEPT_IN_RECORDS},
+}
+"""The fields that hold the session together. Hiding a value never changes them, whatever the value is: one text in
+place of many ids gives many messages the same id, and the conversation falls apart (found sharing a real Codex
+session). Each is named by its exact place, so a tool input that has a field called `id` is hidden like any other."""
+
+
+def _is_kept(name: str, value: Any, kept: dict[str, Any]) -> bool:
+    return isinstance(value, str) and name in kept and not kept[name]
+
+
+def _strings(value: Any, kept: dict[str, Any] | None = None) -> list[str]:
+    """Every text in the structure, without the fields that are `kept`."""
+    kept = kept or {}
     if isinstance(value, str):
         return [value]
     if isinstance(value, dict):
-        return [s for v in value.values() for s in _strings(v)]
+        return [s for k, v in value.items() if not _is_kept(k, v, kept) for s in _strings(v, kept.get(k))]
     if isinstance(value, list):
-        return [s for v in value for s in _strings(v)]
+        return [s for v in value for s in _strings(v, kept)]
     return []
 
 
@@ -165,7 +205,8 @@ def _hit_id(value: str) -> str:
 def find_secrets(session: UIRSession) -> tuple[list[SecretHit], dict[str, str]]:
     """What looks like a secret anywhere in what the package would carry (FR-SHR-07): the text, thinking, tool inputs
     and tool outputs first, then the agent's own records, the title and the folder, which carry more than the blocks
-    show. Each value is returned by its hit id so that hiding can find it; the values are not part of the hits."""
+    show. Each value is returned by its hit id so that hiding can find it; the values are not part of the hits. The
+    fields that hold a record together are not looked at: they are never hidden, so listing one would promise that."""
     hits: dict[str, SecretHit] = {}
     values: dict[str, str] = {}
 
@@ -198,26 +239,27 @@ def find_secrets(session: UIRSession) -> tuple[list[SecretHit], dict[str, str]]:
                     note(text, message.id, "tool output")
     for message in session.messages:
         if message.native is not None:
-            for text in _strings(message.native.data):
+            for text in _strings(message.native.data, _KEPT_IN_RECORDS):
                 note(text, message.id, "record", only_new=True)
     for record in session.passthrough:
-        for text in _strings(record.data):
+        for text in _strings(record.data, _KEPT_IN_RECORDS):
             note(text, "", "record", only_new=True)
     for text in (session.title or "", session.cwd or ""):
         note(text, "", "record", only_new=True)
     return list(hits.values()), values
 
 
-def _redact(value: Any, hidden: list[str]) -> Any:
-    """`value` with every hidden secret, wherever it sits in the structure, replaced."""
+def _redact(value: Any, hidden: list[str], kept: dict[str, Any] | None = None) -> Any:
+    """`value` with every hidden secret, wherever it sits in the structure, replaced, except in the `kept` fields."""
+    kept = kept or {}
     if isinstance(value, str):
         for secret in hidden:
             value = value.replace(secret, HIDDEN)
         return value
     if isinstance(value, dict):
-        return {k: _redact(v, hidden) for k, v in value.items()}
+        return {k: v if _is_kept(k, v, kept) else _redact(v, hidden, kept.get(k)) for k, v in value.items()}
     if isinstance(value, list):
-        return [_redact(v, hidden) for v in value]
+        return [_redact(v, hidden, kept) for v in value]
     return value
 
 
@@ -324,7 +366,8 @@ def build_package(
 ) -> Package:
     """The package as a zip: the manifest first, then the session with every hidden value replaced, then any media.
 
-    `hide` are the secret values to replace (not their ids). A value in the session that is not listed stays."""
+    `hide` are the secret values to replace (not their ids). A value in the session that is not listed stays, and so do
+    the fields that hold the session together (`_KEPT_IN_SESSION`)."""
     now = now or datetime.now(UTC)
     hidden = sorted({h for h in hide or [] if h}, key=len, reverse=True)
     media: dict[str, bytes] = {}
@@ -341,7 +384,7 @@ def build_package(
                     block["path"] = name
                 else:
                     block["path"] = None
-    document = _redact(_without_account(document), hidden)
+    document = _redact(_without_account(document), hidden, _KEPT_IN_SESSION)
     body = json.dumps(document, ensure_ascii=False, separators=(",", ":")).encode()
     files = {SESSION_FILE: body, **media}
     manifest = PackageManifest(

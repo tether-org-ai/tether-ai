@@ -195,6 +195,120 @@ def test_a_secret_that_only_the_agents_own_record_holds_is_found_and_hidden() ->
         assert PLANTED.encode() not in b"".join(archive.read(n) for n in archive.namelist())
 
 
+def _packed(session: Any, hide: list[str]) -> dict[str, Any]:
+    from tether.services.sharing import build_package
+
+    content = build_package(session, shared_by="Dana", hide=hide).content
+    with zipfile.ZipFile(io.BytesIO(content)) as archive:
+        document = json.loads(archive.read("session.uir.json"))
+    assert isinstance(document, dict)
+    return document
+
+
+def test_hiding_never_changes_what_holds_a_codex_session_together() -> None:
+    """An id of a kind Tether.ai does not know yet looks like a secret. Whatever is hidden, the links stay."""
+    from tether.domain.uir import (
+        RawRecord,
+        TextBlock,
+        ToolCallBlock,
+        ToolResultBlock,
+        UIRMessage,
+        UIRSession,
+        UIRSource,
+    )
+    from tether.services.sharing import find_secrets
+
+    now = datetime(2026, 12, 26, tzinfo=UTC)
+    asked, called, gave, call_id = (f"new_{n}Zk3pQ9vX2mR7tLw4Yb8NcH5sJd6FgA1e" for n in range(4))
+
+    def record(ident: str, line: int, **payload: Any) -> RawRecord:
+        data = {"type": "response_item", "payload": {"id": ident, **payload}}
+        return RawRecord(format="codex-rollout", data=data, line=line)
+
+    call = {"type": "custom_tool_call", "call_id": call_id, "input": f"use {PLANTED}"}
+    item = {"type": "item_completed", "item": {"type": "CommandExecution", "id": called, "command": [PLANTED]}}
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="codex", native_id="n"),
+        title=f"about {PLANTED}",
+        cwd=f"/work/{PLANTED}",
+        created_at=now,
+        updated_at=now,
+        messages=[
+            UIRMessage(id=asked, role="user", blocks=[TextBlock(text=f"{asked} and {PLANTED}")]),
+            UIRMessage(
+                id=called,
+                parent_id=asked,
+                role="assistant",
+                blocks=[ToolCallBlock(call_id=call_id, name="x", input={"id": PLANTED, "call_id": PLANTED})],
+                native=record(called, 2, **call),
+            ),
+            UIRMessage(
+                id=gave,
+                parent_id=called,
+                role="tool",
+                blocks=[ToolResultBlock(call_id=call_id, output=PLANTED)],
+                native=record(gave, 3, type="custom_tool_call_output", call_id=call_id, output=PLANTED),
+            ),
+        ],
+        passthrough=[RawRecord(format="codex-rollout", data={"type": "event_msg", "payload": item}, line=4)],
+    )
+    hits, values = find_secrets(session)
+
+    document = _packed(session, [asked, called, gave, call_id, *values.values()])
+
+    assert sorted(values.values()) == sorted([PLANTED, asked]), "the ids are only listed where someone wrote one"
+    assert {h.where for h in hits} == {"text"}
+    messages = document["messages"]
+    assert [(m["id"], m["parent_id"]) for m in messages] == [(asked, None), (called, asked), (gave, called)]
+    assert [m["blocks"][0]["call_id"] for m in messages[1:]] == [call_id, call_id]
+    natives = [m["native"]["data"]["payload"] for m in messages[1:]]
+    assert [(p["id"], p["call_id"]) for p in natives] == [(called, call_id), (gave, call_id)]
+    assert document["passthrough"][0]["data"]["payload"]["item"]["id"] == called
+    assert messages[0]["blocks"][0]["text"] == "[hidden by sharer] and [hidden by sharer]"
+    assert messages[1]["blocks"][0]["input"] == {"id": "[hidden by sharer]", "call_id": "[hidden by sharer]"}
+    assert PLANTED not in json.dumps(document)
+
+
+def test_hiding_a_plain_word_leaves_the_fields_a_claude_session_is_rebuilt_from() -> None:
+    """`key="assistant"` in a message makes `assistant` a value to hide, and it is also the role of half the session."""
+    from tether.adapters.claude.importer import rebuild
+    from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource
+    from tether.services.sharing import find_secrets
+
+    now = datetime(2026, 12, 26, tzinfo=UTC)
+    first, second = "3f7e2c2c-169d-4b1a-9c0e-8d5f2a1b6c47", "4a8f3d3d-27ae-4c2b-8d1f-9e6a3b2c7d58"
+    text = f'why does <Tab key="assistant"> fail? The log says session_key={first}'
+
+    def message(line: int, role: Any, ident: str, parent: str | None, said: str) -> UIRMessage:
+        body = {"role": role, "content": [{"type": "text", "text": said}]}
+        data = {"type": role, "uuid": ident, "parentUuid": parent, "message": body}
+        native = RawRecord(format="claude-jsonl", data=data, line=line)
+        return UIRMessage(id=ident, parent_id=parent, role=role, blocks=[TextBlock(text=said)], native=native)
+
+    session = UIRSession(
+        id="k",
+        source=UIRSource(agent="claude", native_id="n"),
+        created_at=now,
+        updated_at=now,
+        messages=[message(1, "user", first, None, text), message(2, "assistant", second, first, "Rename it.")],
+    )
+    _, values = find_secrets(session)
+    assert sorted(values.values()) == [first, "assistant"]
+
+    opened = UIRSession.model_validate(_packed(session, list(values.values())))
+
+    assert [(m.id, m.parent_id, m.role) for m in opened.messages] == [
+        (first, None, "user"),
+        (second, first, "assistant"),
+    ]
+    written = [json.loads(line) for line in rebuild(opened, "new", None).content.splitlines()][:2]
+    assert [(d["type"], d["uuid"], d["parentUuid"]) for d in written] == [
+        ("user", first, None),
+        ("assistant", second, first),
+    ]
+
+
 def test_a_package_does_not_say_whose_account_the_session_ran_in() -> None:
     from tether.domain.identity import AccountInfo
     from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource

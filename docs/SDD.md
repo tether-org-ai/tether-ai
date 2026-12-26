@@ -643,7 +643,7 @@ class PackageManifest(Model):
 
 1. `SharingService.build(session_key, options)` reads the session with the source adapter, keeping the whole message tree.
 2. If the working directory is a git repository, it fills `RepoInfo` with read-only `git` commands: `remote get-url origin`, `rev-parse HEAD`, `branch --show-current`, `status --porcelain`. Credentials in the remote URL (`https://user:token@…`) are stripped.
-3. The secret check (FR-SHR-07) runs the MCP masking detector (section 10.2) over text, tool inputs and tool outputs. The dialog lists each hit with its message, and the ones the user keeps ticked are replaced with `[hidden by sharer]`. The default is to hide all hits. The check never blocks.
+3. The secret check (FR-SHR-07) runs the MCP masking detector (section 10.2) over text, tool inputs and tool outputs. The dialog lists each hit with its message, and the ones the user keeps ticked are replaced with `[hidden by sharer]`. The default is to hide all hits. The check never blocks. Hiding leaves alone the fields that hold the session together, whatever is hidden: in the UIR a message's `id`, `parent_id`, `role` and time and a block's `type` and `call_id`, and in the native records the same facts under the agent's own names (`uuid`, `parentUuid`, `payload.id`, `payload.call_id`, ...). They are named by their exact place, so a field called `id` inside a tool input is hidden like any other text.
 4. The package is streamed to the client as a download. No agent files change, so this is not a write plan and does not go through the engine. The CLI writes it to the path given with `-o`.
 
 #### Open (receiver)
