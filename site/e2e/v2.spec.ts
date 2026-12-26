@@ -89,7 +89,7 @@ test("a station's card glows while the pointer is on it, and its dot does not", 
 test("the install panel follows the tabs", async ({ page }) => {
   await page.goto("");
   const panel = page.locator("#install [role=tabpanel]:not([hidden])");
-  await expect(panel).toContainText("uvx tether-hub");
+  await expect(panel).toContainText("uv tool install tether-hub");
   await page.getByRole("tab", { name: "Windows" }).click();
   await expect(panel).toContainText("install.ps1");
   await page.getByRole("tab", { name: "Docker" }).click();

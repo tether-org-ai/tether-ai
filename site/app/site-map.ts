@@ -61,7 +61,7 @@ export const pages: readonly PageEntry[] = [
     path: "/docs/install/",
     file: "routes/docs/install.tsx",
     title: "Install",
-    description: "Start Tether.ai with one uvx command, install it with uv or pipx, or run it with Docker Compose.",
+    description: "Install Tether.ai with uv or pipx, try it with one uvx command, or run it with Docker Compose.",
     section: "start",
     order: 1,
   },

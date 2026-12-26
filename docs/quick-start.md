@@ -2,24 +2,26 @@
 
 Tether.ai puts the sessions, skills and MCP servers of your AI coding agents in one place, on your own machine. Version 0.2 reads and changes the sessions of **Claude Code, Claude Desktop** and **Codex** (the CLI and the ChatGPT desktop app). Every change is shown first and can be undone. The Skills and MCP servers screens are a read-only beta. The other agents (Cursor, OpenCode, Antigravity, GitHub Copilot) follow in later releases.
 
-You need Linux or macOS. For the first three ways you also need [uv](https://docs.astral.sh/uv/) (or pipx); for the last one, Docker.
+You need Linux or macOS, and [uv](https://docs.astral.sh/uv/) (or pipx). To run it with Docker instead, go to [step 5](#5-run-it-with-docker).
 
-## 1. Try it with one command
-
-```bash
-uvx tether-hub
-```
-
-`uvx` downloads Tether.ai into a cached environment and starts it. The server listens on `http://127.0.0.1:8765` and your browser opens on it. Stop it with `Ctrl+C`.
-
-## 2. Install it
+## 1. Install it
 
 ```bash
 uv tool install tether-hub
 tether
 ```
 
-`pipx install tether-hub` works too. Either one puts the `tether` command on your `PATH`; `tether` with no arguments starts the server and opens the browser, like `tether serve`. Upgrade with `uv tool upgrade tether-hub`.
+The first command puts `tether` on your `PATH`; `pipx install tether-hub` works too. With no arguments, `tether` starts the server on `http://127.0.0.1:8765` and opens the browser, like `tether serve`. Stop it with `Ctrl+C`.
+
+If the terminal says that `tether` is not found, run `uv tool update-shell` and open a new terminal. Upgrade with `uv tool upgrade tether-hub`.
+
+## 2. Just want to try it?
+
+```bash
+uvx tether-hub
+```
+
+`uvx` downloads Tether.ai into a cached environment and starts it, without adding a `tether` command to your machine. Your admin account and your history are kept in `~/.tether`, so they are still there if you install it later.
 
 ## 3. Create the admin account
 

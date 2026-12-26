@@ -17,7 +17,7 @@ import { Tabs } from "./Tabs";
 export function InstallSection() {
   const tx = useMessages().install;
   const href = useHref();
-  const [method, setMethod] = useState<Method>("uvx");
+  const [method, setMethod] = useState<Method>("uv");
   const [system, setSystem] = useState<System>("linux");
   useEffect(() => setSystem(guessSystem(navigator.userAgent)), []);
 

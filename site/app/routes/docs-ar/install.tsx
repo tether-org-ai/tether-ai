@@ -12,22 +12,26 @@ export default function Install() {
   return (
     <DocPage id="install">
       <p>
-        يعمل Tether.ai على Linux وmacOS وWindows. شغّله بـ <a href="https://docs.astral.sh/uv/">uv</a> أو pipx، أو
+        يعمل Tether.ai على Linux وmacOS وWindows. ثبّته بـ <a href="https://docs.astral.sh/uv/">uv</a> أو pipx، أو
         شغّله في Docker.
       </p>
-      <Section id="try" title="جرّبه بأمر واحد">
-        <CodeBlock code="uvx tether-hub" lang="shell" />
-        <p>
-          ينزّل <Code>uvx</Code> برنامج Tether.ai في بيئة مخزّنة مؤقتًا ويشغّله. يستمع الخادم على{" "}
-          <Code>http://127.0.0.1:8765</Code> ويفتح متصفحك عليه. أوقفه بـ <Code>Ctrl+C</Code>.
-        </p>
-      </Section>
       <Section id="install" title="ثبّته">
         <CodeBlock code={"uv tool install tether-hub\ntether"} lang="shell" />
         <p>
-          ويعمل <Code>pipx install tether-hub</Code> أيضًا. كلاهما يضع الأمر <Code>tether</Code> في مسارك. وإذا
-          شغّلته بلا وسائط بدأ الخادم وفتح المتصفح، مثل <Code>tether serve</Code>. وللترقية استخدم{" "}
-          <Code>uv tool upgrade tether-hub</Code>.
+          يضع الأمر الأول <Code>tether</Code> في مسارك، ويعمل <Code>pipx install tether-hub</Code> أيضًا. وإذا شغّلت{" "}
+          <Code>tether</Code> بلا وسائط بدأ الخادم على <Code>http://127.0.0.1:8765</Code> وفتح المتصفح، مثل{" "}
+          <Code>tether serve</Code>. أوقفه بـ <Code>Ctrl+C</Code>.
+        </p>
+        <p>
+          وإن ظهر في الطرفية أن الأمر <Code>tether</Code> غير موجود، فنفّذ <Code>uv tool update-shell</Code> وافتح طرفية
+          جديدة. وللترقية استخدم <Code>uv tool upgrade tether-hub</Code>.
+        </p>
+      </Section>
+      <Section id="try" title="تريد تجربته فقط؟">
+        <CodeBlock code="uvx tether-hub" lang="shell" />
+        <p>
+          ينزّل <Code>uvx</Code> برنامج Tether.ai في بيئة مخزّنة مؤقتًا ويشغّله، دون أن يضيف الأمر <Code>tether</Code> إلى
+          جهازك. ويبقى حساب المدير وسجلّك محفوظين في <Path>~/.tether</Path>، فتجدهما إن ثبّته لاحقًا.
         </p>
       </Section>
       <Section id="docker" title="شغّله بـ Docker">
