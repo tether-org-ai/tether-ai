@@ -341,7 +341,7 @@ class Adapter:
         path = importer.rollout_path(profile.root, native, datetime.now(UTC))
         actions = [FileAction(kind="create", path=path, content=built.content)]
         actions += _thread_row_actions(
-            profile.root / "state_5.sqlite", native, importer.thread_row(built.content, path), update=False
+            profile.root / "state_5.sqlite", native, importer.thread_row(built.content, path, title), update=False
         )
         if title:
             index = profile.root / "session_index.jsonl"
@@ -394,7 +394,7 @@ class Adapter:
                 *_thread_row_actions(
                     profile.root / "state_5.sqlite",
                     native,
-                    importer.thread_row(built.content, path),
+                    importer.thread_row(built.content, path, existing.title or session.title),
                     update=True,
                 ),
             ],
@@ -419,10 +419,9 @@ class Adapter:
         path = rollout.with_name(name)
         actions = [FileAction(kind="create", path=path, content=forked.content)]
         now = int(datetime.now(UTC).timestamp() * 1000)
-        row = importer.thread_row(forked.content, path)
+        row = importer.thread_row(forked.content, path, title)
         row |= {
             "name": title,
-            "preview": row["preview"] or title,  # Codex leaves a thread without one out of its list
             "archived": int(meta.archived),
             "updated_at": now // 1000,
             "updated_at_ms": now,

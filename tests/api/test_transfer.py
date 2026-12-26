@@ -629,6 +629,38 @@ def test_a_session_sent_to_codex_gets_the_row_the_clients_list_it_from_and_updat
     assert {r[0] for r in rows()} == known, "undoing the first send takes its row away"
 
 
+def test_a_session_nobody_typed_in_is_listed_in_codex_by_its_title_also_after_an_update(both: Api) -> None:
+    """Codex leaves a session with an empty `preview` out of its list."""
+    api = both
+    database = api.home / ".codex" / "state_5.sqlite"
+    with closing(sqlite3.connect(database)) as conn:
+        conn.execute(f"CREATE TABLE threads ({THREADS_COLUMNS})")
+        conn.commit()
+    native = "5b0e7c1a-94d2-4f6b-8a37-c2d1e0f9b8a7"
+    said = {"id": "msg_1", "role": "assistant", "model": "m", "content": [{"type": "text", "text": "All is well."}]}
+    record = {"type": "assistant", "uuid": "a1", "parentUuid": None, "sessionId": native, "cwd": "/work/app"}
+    transcript = api.home / ".claude" / "projects" / "-work-app" / f"{native}.jsonl"
+    transcript.parent.mkdir(parents=True, exist_ok=True)
+    lines = [
+        {**record, "timestamp": "2026-12-01T10:00:00Z", "message": said},
+        {"type": "custom-title", "customTitle": "Nightly check", "sessionId": native},
+    ]
+    transcript.write_text("".join(json.dumps(line) + "\n" for line in lines))
+    scan(api)
+
+    def row() -> tuple[str, str]:
+        with closing(sqlite3.connect(database)) as conn:
+            ((preview, first),) = conn.execute("SELECT preview, first_user_message FROM threads").fetchall()
+        return str(preview), str(first)
+
+    for _ in range(2):  # sent, then sent again: the second time the row is updated
+        plan = _send(api, native)
+        assert plan.status_code == 200, plan.text
+        assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
+        assert row() == ("Nightly check (from Claude)", "")
+    assert plan.json()["title"].startswith("Update the Codex session")
+
+
 def test_in_a_container_the_row_names_the_rollout_by_the_host_path(both: Api) -> None:
     """Codex lists a session by the rollout path in its row; `/host-home/...` is a path only the container has."""
     api = both

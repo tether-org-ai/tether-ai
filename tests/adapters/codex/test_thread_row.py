@@ -15,6 +15,7 @@ import pytest
 from tests.adapters.codex.test_importer import claude_session
 from tether.adapters.codex import importer
 from tether.adapters.codex.adapter import _thread_row_actions
+from tether.domain.uir import UIRSession
 from tether.engine.executor import _run_sql
 
 COLUMNS = """
@@ -42,6 +43,12 @@ def row_of(path: Path, cwd: str = "/w") -> dict[str, Any]:
     return importer.thread_row(built.content, tmp_rollout(path))
 
 
+def without_a_prompt() -> UIRSession:
+    """A session in which nobody typed anything: the assistant spoke first, as after a cut or a scheduled run."""
+    session = claude_session(1)
+    return session.model_copy(update={"messages": [m for m in session.messages if m.role != "user"]})
+
+
 def tmp_rollout(path: Path) -> Path:
     return path.parent / "sessions" / "rollout-x.jsonl"
 
@@ -57,6 +64,16 @@ def test_the_row_is_what_codex_stores_for_a_rollout_it_finds(tmp_path: Path) -> 
     assert row["title"] == row["first_user_message"] == row["preview"] == "question 0"
     assert (row["source"], row["originator"], row["cwd"], row["history_mode"]) == ("cli", "codex-tui", "/w", "legacy")
     assert json.loads(str(row["sandbox_policy"]))["network"] == "restricted", "the narrowest sandbox, as Codex sets"
+
+
+def test_a_session_with_no_typed_message_is_previewed_by_its_title() -> None:
+    built = importer.rebuild(without_a_prompt(), "01a29000-0000-7000-8000-000000000001", cwd="/w", version="0.180.0")
+
+    row = importer.thread_row(built.content, Path("/x/rollout-n.jsonl"), "Nightly check")
+
+    assert (row["preview"], row["first_user_message"]) == ("Nightly check", "")
+    assert b'"user_message"' not in built.content, "no message is made up for the person"
+    assert importer.thread_row(built.content, Path("/x/rollout-n.jsonl"))["preview"] == ""
 
 
 def test_a_session_is_added_once_and_a_row_codex_made_is_kept(tmp_path: Path) -> None:
@@ -147,19 +164,22 @@ def test_a_real_codex_lists_a_sent_session_from_its_database_only_with_the_row(t
                 break
             time.sleep(0.5)
         assert done == ("complete",)
-        lone, with_row = "01a29000-0000-7000-8000-0000000000a1", "01a29000-0000-7000-8000-0000000000a2"
-        for native in (lone, with_row):
+        lone, with_row, titled, untitled = (f"01a29000-0000-7000-8000-0000000000a{n}" for n in range(1, 5))
+        for native in (lone, with_row, titled, untitled):
             path = importer.rollout_path(home, native, datetime.now(UTC))
-            built = importer.rebuild(claude_session(1), native, cwd="/w", version="0.179.0")
+            session = claude_session(1) if native in (lone, with_row) else without_a_prompt()
+            built = importer.rebuild(session, native, cwd="/w", version="0.179.0")
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(built.content)
-            if native == with_row:
-                row = importer.thread_row(built.content, path)
+            if native != lone:
+                row = importer.thread_row(built.content, path, "Nightly check" if native == titled else None)
                 run(_thread_row_actions(home / "state_5.sqlite", native, row, update=False))
 
         listed = {t["id"] for t in ask("thread/list", {"limit": 50, "useStateDbOnly": True})["data"]}
         assert with_row in listed
         assert lone not in listed, "the control: without its row the session is not in the list the clients ask for"
+        assert titled in listed, "nobody typed in it, and its title is the preview"
+        assert untitled not in listed, "the control: a row with an empty preview is left out"
     finally:
         process.terminate()
         process.wait(timeout=10)
