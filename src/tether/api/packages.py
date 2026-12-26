@@ -10,13 +10,13 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Query, Request, Response
 from pydantic import BaseModel
 
-from tether.api.deps import IndexDep, ServicesDep
+from tether.api.deps import ServicesDep
 from tether.api.errors import ApiError
 from tether.api.readonly import file_router
 from tether.api.sessions import MESSAGE_PAGE, MessagePage, message_out, sibling_counts
-from tether.domain.sharing import PackageManifest, RepoInfo
+from tether.domain.sharing import PackageManifest
 from tether.domain.uir_rules import active_path
-from tether.services import clones, export, packages
+from tether.services import export, packages
 from tether.services.packages import PackageError
 
 router = APIRouter(tags=["packages"])
@@ -129,36 +129,3 @@ def export_package(package_id: str, services: ServicesDep, format: Literal["md",
         body, media, extension = export.to_uir_json(session), "application/json", "uir.json"
     name = export.file_name(session, package_id, extension)
     return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
-
-
-class CloneProposal(BaseModel):
-    repo: RepoInfo | None
-    """The repository the sharer worked in; none when the folder was not a repository."""
-    cwd: str | None
-    """The sharer's working folder, as it appears in the session."""
-    clones: list[clones.CloneState]
-    """The folders on this computer with the same remote, the most recent first, each against the shared commit."""
-
-
-@router.get("/packages/{package_id}/clones")
-def find_clones(package_id: str, conn: IndexDep, services: ServicesDep) -> CloneProposal:
-    """Where the package's repository lives on this computer (FR-SHR-05). Looks in the folders sessions ran in, the
-    `[sharing] project_roots` and what is next to them; reads `.git/config` and asks git read-only questions."""
-    opened = _load(services, package_id)
-    repo = opened.manifest.repo
-    if repo is None:
-        return CloneProposal(repo=None, cwd=opened.manifest.cwd, clones=[])
-    active: dict[Path, datetime | None] = {}
-    for row in conn.execute(
-        "SELECT cwd, max(updated_at) AS last FROM sessions WHERE cwd IS NOT NULL AND cwd != '' GROUP BY cwd"
-    ):
-        try:
-            active[Path(row["cwd"])] = datetime.fromisoformat(row["last"])
-        except ValueError:
-            active[Path(row["cwd"])] = None
-    found = clones.find_clones(repo, clones.candidates(active, services.settings.sharing.project_roots))
-    return CloneProposal(
-        repo=repo,
-        cwd=opened.manifest.cwd,
-        clones=[clones.commit_state(c.path, repo) for c in found],
-    )

@@ -1,13 +1,16 @@
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+
 import { expect, test } from "@playwright/test";
 
 import { EXPORT_SESSIONS } from "./fixture-facts";
 import { hashTree } from "./hash-tree";
-import { change, env, profileOf, sessionKeyOf, sessions, signIn } from "./helpers";
+import { env, sessionKeyOf, sessions, signIn } from "./helpers";
 
 /**
  * AC-13 (SRS section 13): share a Claude Code session from one person's server and add it on another's, in the folder
- * they have the project in. It is listed there as shared, and nothing changes at the sharer's. Finding the clone of the
- * same repository is tested in `tests/api/test_import.py`; resuming needs Claude Code and is on the manual list.
+ * they browse to on the package's page. It is listed there as shared, and nothing changes at the sharer's. Resuming
+ * needs Claude Code and is on the manual list.
  */
 test("AC-13: a session shared by one person is added by another", async ({ page, browser }) => {
   await signIn(page);
@@ -25,6 +28,7 @@ test("AC-13: a session shared by one person is added by another", async ({ page,
     const theirs = await other.newPage();
     await signIn(theirs);
     const home = env("TETHER_E2E_B_HOME");
+    await mkdir(join(home, "projects", "billing"), { recursive: true });
     const untouched = await hashTree(home);
     const opened = await theirs.request.post("/api/packages", {
       data: await shared.body(),
@@ -35,14 +39,25 @@ test("AC-13: a session shared by one person is added by another", async ({ page,
     expect(manifest.shared_by).toBe("Dana");
     expect(await hashTree(home), "reading a package adds nothing").toEqual(untouched);
 
-    const target = await profileOf(theirs, "claude");
-    await change(theirs, "import", { package: manifest.package_id, target, cwd: "/work/billing", title: "From Dana" });
+    await theirs.goto(`/packages/${manifest.package_id}`);
+    await expect(theirs.getByText("No folder chosen yet")).toBeVisible();
+    await expect(theirs.getByRole("button", { name: "Preview" })).toBeDisabled();
+    await theirs.getByRole("button", { name: "Choose a folder" }).click();
+    const browse = theirs.getByRole("dialog", { name: "Choose a folder" });
+    await browse.getByRole("button", { name: "projects", exact: true }).click();
+    await browse.getByRole("button", { name: "billing", exact: true }).click();
+    await expect(browse.getByText("There are no folders in here.")).toBeVisible();
+    await browse.getByRole("button", { name: "Choose this folder" }).click();
+    await expect(theirs.getByText(/\/projects\/billing$/)).toBeVisible();
+    await theirs.getByRole("button", { name: "Preview" }).click();
+    await theirs.getByRole("dialog").getByRole("button", { name: "Apply" }).click();
+    await expect(theirs.getByText("Session added")).toBeVisible();
 
     const added = [...(await hashTree(home)).keys()].filter((path) => !untouched.has(path) && path.endsWith(".jsonl"));
     expect(added).toHaveLength(1);
-    expect(added[0]).toContain(".claude/projects/-work-billing/");
+    expect(added[0]).toMatch(/\.claude\/projects\/[^/]*-projects-billing\//);
     const [listed] = await sessions(theirs, { shared: "true" });
-    expect(listed?.title).toBe("From Dana");
+    expect(listed?.key).toBeDefined();
     await theirs.goto(`/sessions/${listed?.key ?? ""}`);
     await expect(theirs.getByText(/Shared by Dana/).first()).toBeVisible();
   } finally {

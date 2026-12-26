@@ -5,11 +5,10 @@ import { useState } from "react";
 import { AgentMark } from "../components/agent-mark";
 import { PlanPreviewDialog } from "../components/changes/plan-preview-dialog";
 import { ExportMenu } from "../components/sessions/export-menu";
+import { FolderDialog } from "../components/sessions/folder-dialog";
 import { Timeline } from "../components/sessions/timeline";
 import { Banner } from "../components/ui/banner";
 import { Button } from "../components/ui/button";
-import { CopyButton } from "../components/ui/copy-button";
-import { Field } from "../components/ui/field";
 import { Panel } from "../components/ui/panel";
 import { Spinner } from "../components/ui/spinner";
 import { useToast } from "../components/ui/use-toast";
@@ -20,22 +19,22 @@ import { buildPlan, undoNow, type Plan } from "../lib/changes";
 import { formatCount, formatStarted } from "../lib/format";
 import { useMessages } from "../lib/messages";
 import { describeError } from "../lib/problem";
-import { clonesQuery, cloneStateText, packageQuery } from "../lib/sharing";
+import { packageQuery } from "../lib/sharing";
 
 /**
  * `/packages/$id`: a `.tether` file someone sent, opened but not added to any agent (FR-SHR-03 to FR-SHR-05). It says who
- * shared it, shows the repository and where it is on this computer, lets the person read the whole session, and adds it
- * to an agent through the usual preview and undo.
+ * shared it, lets the person read the whole session, and adds it to an agent, in a folder the person browses to, through
+ * the usual preview and undo.
  */
 export function PackagePage({ id }: { id: string }) {
   const info = useQuery(packageQuery(id));
-  const clones = useQuery(clonesQuery(id));
   const accounts = useQuery(accountsQuery);
   const status = useQuery(systemStatusQuery);
   const messages = useMessages(id, "package");
   const toast = useToast();
   const queryClient = useQueryClient();
   const [folder, setFolder] = useState<string | null>(null);
+  const [browsing, setBrowsing] = useState(false);
   const [target, setTarget] = useState("");
   const [plan, setPlan] = useState<Plan | null>(null);
   const [last, setLast] = useState<Record<string, unknown> | null>(null);
@@ -67,13 +66,10 @@ export function PackagePage({ id }: { id: string }) {
     profiles.find((account) => account.id === chosenTarget),
     profiles,
   );
-  const found = clones.data?.clones ?? [];
-  const suggested = found[0]?.path;
-  const chosenFolder = folder ?? suggested ?? manifest.cwd ?? "";
   const message = manifest.note ?? null;
 
   async function preview() {
-    const params = { package: id, target: chosenTarget, cwd: chosenFolder };
+    const params = { package: id, target: chosenTarget, cwd: folder };
     setBusy(true);
     setError(null);
     try {
@@ -152,70 +148,38 @@ export function PackagePage({ id }: { id: string }) {
             </Panel>
           )}
           <Panel className="flex flex-col gap-3 p-4">
-            <h2 className="text-[15px] font-semibold">Repository</h2>
-            {manifest.repo === undefined || manifest.repo === null ? (
-              <p className="text-quiet">
-                The sharer&apos;s folder was not a git repository, so there is none to match.
-              </p>
-            ) : (
-              <>
-                <p>
-                  <span className="font-mono text-code">{manifest.repo.remote_key}</span> at{" "}
-                  <span className="font-mono text-code">{manifest.repo.commit.slice(0, 10)}</span>
-                  {manifest.repo.dirty ? ", with changes that were not committed" : ""}
-                </p>
-                {clones.isPending && <Spinner label="Looking for your copy" />}
-                {clones.isSuccess && found.length === 0 && (
-                  <p className="text-quiet">
-                    No copy of it was found in the folders Tether.ai looks in. Choose a folder below.
-                  </p>
-                )}
-                <ul className="flex flex-col gap-3">
-                  {found.map((clone) => (
-                    <li key={clone.path} className="flex flex-col gap-1">
-                      <label className="flex items-start gap-2">
-                        <input
-                          type="radio"
-                          name="clone"
-                          checked={chosenFolder === clone.path}
-                          onChange={() => {
-                            setFolder(clone.path);
-                          }}
-                        />
-                        <span className="min-w-0">
-                          <span className="block truncate font-mono text-code" title={clone.path}>
-                            {clone.path}
-                          </span>
-                          <span className="text-quiet">{cloneStateText(clone.state)}</span>
-                        </span>
-                      </label>
-                      {clone.command != null && (
-                        <div className="flex items-center gap-2 rounded-button bg-night py-2 pr-2 pl-3 text-rail-bright">
-                          <code className="min-w-0 flex-1 truncate font-mono text-code select-all">
-                            {clone.command}
-                          </code>
-                          <CopyButton compact text={clone.command} label="Copy the git command" />
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <p className="text-quiet">
-                  Tether.ai only looks. It never changes your repository: run the command yourself.
-                </p>
-              </>
-            )}
-          </Panel>
-          <Panel className="flex flex-col gap-3 p-4">
             <h2 className="text-[15px] font-semibold">Add it to an agent</h2>
-            <Field
-              label="Your folder for this project"
-              value={chosenFolder}
-              hint="Paths in the session that point into the sharer's folder will point here."
-              onChange={(event) => {
-                setFolder(event.target.value);
-              }}
-            />
+            <div role="group" aria-labelledby="session-folder" className="flex flex-col gap-1">
+              <span id="session-folder" className="text-meta font-medium">
+                Folder on this computer
+              </span>
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1">
+                  {folder === null ? (
+                    <span className="text-quiet">No folder chosen yet</span>
+                  ) : (
+                    <span className="font-mono text-code break-all">{folder}</span>
+                  )}
+                </span>
+                <Button
+                  onClick={() => {
+                    setBrowsing(true);
+                  }}
+                >
+                  {folder === null ? "Choose a folder" : "Change"}
+                </Button>
+              </div>
+              <p className="text-[13px] text-quiet">
+                The session will belong to this folder.
+                {manifest.repo != null && (
+                  <>
+                    {" "}
+                    It was shared from a copy of <span className="font-mono text-code">{manifest.repo.remote_key}</span>
+                    .
+                  </>
+                )}
+              </p>
+            </div>
             <label className="flex flex-col gap-1 text-meta font-medium">
               Add to
               <select
@@ -239,7 +203,7 @@ export function PackagePage({ id }: { id: string }) {
             <Button
               variant="primary"
               busy={busy}
-              disabled={!canWrite || chosenTarget === "" || chosenFolder === ""}
+              disabled={!canWrite || chosenTarget === "" || folder === null}
               title={canWrite ? undefined : "Changing agent files is switched off on this server"}
               onClick={() => {
                 void preview();
@@ -255,6 +219,18 @@ export function PackagePage({ id }: { id: string }) {
           </Panel>
         </aside>
       </div>
+      {browsing && (
+        <FolderDialog
+          start={folder}
+          onChoose={(path) => {
+            setFolder(path);
+            setBrowsing(false);
+          }}
+          onClose={() => {
+            setBrowsing(false);
+          }}
+        />
+      )}
       <PlanPreviewDialog
         plan={plan}
         onClose={() => {
