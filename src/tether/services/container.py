@@ -15,7 +15,7 @@ from dataclasses import dataclass, field
 from tether.adapters import registry as adapter_registry
 from tether.adapters.registry import Registry
 from tether.index import db as index_db
-from tether.infra import history_db
+from tether.infra import history_db, presence
 from tether.infra.datadir import DataDir
 from tether.infra.settings import Settings
 from tether.services import imports
@@ -73,8 +73,10 @@ class Services:
 
 
 def build_services(settings: Settings, registry: Registry | None = None) -> Services:
-    """Make the data folder, make sure index.db exists with the current schema, and load the adapters."""
+    """Make the data folder, make sure index.db exists with the current schema, and load the adapters. Raises
+    `DataFolderInUse` when a server on another kernel runs on the folder."""
     data = DataDir(settings.home).ensure()
+    presence.check(data.run)
     index_db.open_index(data.index_db).close()
     if registry is None:
         disabled = [name for name, entry in settings.adapters.items() if not entry.enabled]

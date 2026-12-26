@@ -298,3 +298,30 @@ def test_a_scanner_that_cannot_be_opened_is_tried_again(world: tuple[Watcher, Ev
         types = [e.type for e in iter(lambda: events.get(0.05), None)]
     assert types == ["watcher.degraded", "watcher.recovered"]
     assert len(calls) == 2
+
+
+def test_a_watcher_that_meets_a_damaged_index_asks_for_a_repair_and_goes_on_watching(
+    world: tuple[Watcher, EventBus, Path, Scanner],
+) -> None:
+    watcher, _, _, scanner = world
+    stop = threading.Event()
+    asked: list[Exception] = []
+    watched: list[int] = []
+
+    def watch(*_: Any, **__: Any) -> Iterator[set[Any]]:
+        watched.append(1)
+        if len(watched) == 1:
+            raise sqlite3.DatabaseError("database disk image is malformed")
+        stop.set()
+        yield set()
+
+    def repair(error: Exception) -> bool:
+        asked.append(error)
+        return True
+
+    again = Watcher(scanner, watcher.bus, watch_fn=watch, repair=repair, fallback_interval=60, retry_interval=60)
+    again.run(stop)
+
+    assert [str(e) for e in asked] == ["database disk image is malformed"]
+    assert len(watched) == 2
+    assert not again.degraded

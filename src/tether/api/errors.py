@@ -6,9 +6,11 @@ details go to the log under the same id. Validation errors never echo the values
 passwords.
 """
 
+import sqlite3
 from typing import Any, cast
 
 from fastapi import FastAPI, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -46,6 +48,7 @@ CODES: dict[str, tuple[int, str]] = {
     "PACKAGE_TOO_LARGE": (413, "The package is larger than the limit"),
     "INVALID_REQUEST": (422, "The request is not valid"),
     "HTTP_ERROR": (400, "The request failed"),
+    "INDEX_REBUILDING": (503, "The search index was damaged and is being built again; try again in a moment"),
     "INTERNAL_ERROR": (500, "Something went wrong on the server"),
 }
 STATUS_CODES = {404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED", 401: "UNAUTHENTICATED"}
@@ -149,7 +152,15 @@ async def _unexpected(request: Request, exc: Exception) -> JSONResponse:
     return problem_response(request, "INTERNAL_ERROR")
 
 
+async def _database_error(request: Request, exc: Exception) -> JSONResponse:
+    background = getattr(request.app.state, "background", None)
+    if background is not None and await run_in_threadpool(background.repair, exc):
+        return problem_response(request, "INDEX_REBUILDING")
+    return await _unexpected(request, exc)
+
+
 def install(app: FastAPI) -> None:
+    app.add_exception_handler(sqlite3.DatabaseError, _database_error)
     app.add_exception_handler(ApiError, _api_error)
     app.add_exception_handler(RequestValidationError, _validation_error)
     app.add_exception_handler(StarletteHTTPException, _http_error)

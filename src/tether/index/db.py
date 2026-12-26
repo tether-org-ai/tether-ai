@@ -100,3 +100,48 @@ def open_index(path: Path) -> sqlite3.Connection:
     conn = connect(path)
     _create(conn)
     return conn
+
+
+def says_damaged(error: BaseException) -> bool:
+    """Whether SQLite says that the content of a database is damaged: not that it is busy, or that a disk fails. It does
+    not say which database, so ask `is_damaged` before emptying the index."""
+    code = getattr(error, "sqlite_errorcode", None)
+    return (
+        isinstance(error, sqlite3.DatabaseError)
+        and isinstance(code, int)
+        and code & 0xFF in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB)
+    )
+
+
+def is_damaged(path: Path) -> bool:
+    """Read the whole index and say whether it is damaged. Slow on a large one: only for after an error."""
+    try:
+        conn = connect(path)
+        try:
+            if conn.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                return True
+            conn.execute("INSERT INTO messages_fts (messages_fts) VALUES ('integrity-check')")
+        finally:
+            conn.close()
+    except sqlite3.DatabaseError as error:
+        if says_damaged(error):
+            return True
+        raise
+    return False
+
+
+def empty(path: Path) -> None:
+    """Make a damaged index a new, empty one; a scan fills it back.
+
+    The file stays, and a new index is copied over it in one transaction: the server's other connections have it open,
+    and go on with the new content. Only a file that cannot be opened at all is deleted (`open_index`)."""
+    fresh = sqlite3.connect(":memory:", isolation_level=None)
+    try:
+        _create(fresh)
+        conn = open_index(path)
+        try:
+            fresh.backup(conn)
+        finally:
+            conn.close()
+    finally:
+        fresh.close()

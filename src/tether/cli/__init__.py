@@ -30,6 +30,7 @@ from tether.cli import (
     sharing,
 )
 from tether.cli import packages as packages_cli
+from tether.cli.world import refuse_shared_folder
 from tether.infra.settings import load_settings
 
 DEFAULT_HOST = "127.0.0.1"
@@ -105,6 +106,7 @@ def serve(
 ) -> None:
     """Start the Tether.ai server (and open it in the browser)."""
     settings = load_settings()
+    refuse_shared_folder(settings)
     host = host or settings.server.host
     port = port or settings.server.port
     # The server process builds its own settings from the environment, so flags travel that way. The setup link
