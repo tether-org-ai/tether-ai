@@ -34,7 +34,7 @@ def lines(path: Path) -> list[dict[str, Any]]:
 
 
 def opened_package(api: Api, key: str) -> str:
-    package = api.client.post(f"/api/sessions/{key}/share", json={"shared_by": "Dana", "hide": []})
+    package = api.client.post(f"/api/sessions/{key}/share", json={"shared_by": "Dana"})
     assert package.status_code == 200, package.text
     opened = api.client.post("/api/packages", content=package.content)
     assert opened.status_code == 201, opened.text

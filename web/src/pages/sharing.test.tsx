@@ -47,10 +47,6 @@ const CHECK = {
     dirty: true,
   },
   media: [],
-  hits: [
-    { id: "h1", message_id: "m1", where: "text", occurrences: 2, shown: "••••CDEF" },
-    { id: "h2", message_id: "m2", where: "tool output", occurrences: 1, shown: "••••9z9z" },
-  ],
 };
 
 const EMPTY_PAGE = { items: [], total: 0, offset: 0, next_offset: null, prev_offset: null, focus: null };
@@ -98,56 +94,120 @@ afterEach(() => {
 });
 
 describe("sharing a session", () => {
-  it("lists what looks like a secret and sends only the ids that stay hidden", async () => {
-    const bodies: unknown[] = [];
+  type Answer = (request: Request) => Response | Promise<Response>;
+
+  /** Open the share dialog of a session, with what the server answers to a count and to the download. */
+  async function openShare(answers: Record<string, Answer> = {}, check: object = CHECK) {
     URL.createObjectURL = vi.fn(() => "blob:x");
     URL.revokeObjectURL = vi.fn();
+    const saved: unknown[] = [];
     stubApi({
       "/api/auth/status": () => authStatus(false, "yasser"),
       "/api/system/status": () => json(STATUS),
       ...EMPTY_SESSIONS,
       "/api/sessions/abc123": () => json(DETAIL),
       "/api/sessions/abc123/messages": () => json(EMPTY_PAGE),
-      "/api/sessions/abc123/share/check": () => json(CHECK),
+      "/api/sessions/abc123/share/check": () => json(check),
       "POST /api/sessions/abc123/share": async (request) => {
-        bodies.push(await request.json());
+        saved.push(await request.json());
         return new Response("zip", {
           headers: { "content-disposition": 'attachment; filename="fix-the-login-bug.tether"' },
         });
       },
+      ...answers,
     });
     renderApp("/sessions/abc123");
     await userEvent.click(await screen.findByRole("button", { name: "Share" }));
     const dialog = await screen.findByRole("dialog", { name: "Share this session" });
-    expect(await within(dialog).findByText("github.com/acme/billing")).toBeInTheDocument();
-    expect(within(dialog).getByText(/changes that were not committed/)).toBeInTheDocument();
-    const boxes = within(dialog).getAllByRole("checkbox");
-    expect(boxes).toHaveLength(2);
-    expect(boxes.every((box) => (box as HTMLInputElement).checked)).toBe(true);
-    await userEvent.click(nth(boxes, 1));
-    await userEvent.type(within(dialog).getByLabelText("Note (optional)"), "see line 40");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Save the file" }));
-    await waitFor(() => {
-      expect(bodies).toEqual([{ shared_by: "Dana", note: "see line 40", hide: ["h1"] }]);
+    await within(dialog).findByLabelText("Text to hide (optional)");
+    return { dialog, saved };
+  }
+
+  function hideTexts(dialog: HTMLElement, text: string) {
+    fireEvent.change(within(dialog).getByLabelText("Text to hide (optional)"), { target: { value: text } });
+  }
+
+  it("counts the text to hide, and saves the file only after Proceed", async () => {
+    const asked: unknown[] = [];
+    const { dialog, saved } = await openShare({
+      "POST /api/sessions/abc123/share/find": async (request) => {
+        asked.push(await request.json());
+        return json({
+          found: [
+            { conversation: 3, records: 5, left: 0 },
+            { conversation: 0, records: 1, left: 2 },
+            { conversation: 0, records: 0, left: 0 },
+          ],
+        });
+      },
     });
+    expect(within(dialog).getByText("github.com/acme/billing")).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText("Note (optional)"), "see line 40");
+    hideTexts(dialog, "hunter22\n\n  acme corp \nhunter22\nTypo");
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Find this text" }));
+
+    const rows = await within(dialog).findAllByRole("listitem");
+    expect(asked).toEqual([{ texts: ["hunter22", "acme corp", "Typo"] }]);
+    expect(nth(rows, 0)).toHaveTextContent("hunter22Found 8 times: 3 in the conversation, 5 in the data behind it.");
+    expect(nth(rows, 1)).toHaveTextContent("Found 1 time, in the data behind the conversation.");
+    expect(nth(rows, 1)).toHaveTextContent("It stays in 2 ids, names, numbers or pictures");
+    expect(nth(rows, 2)).toHaveTextContent("Not found");
+    expect(saved).toEqual([]);
+
+    await userEvent.click(within(dialog).getByRole("button", { name: "Proceed" }));
+
     expect(await screen.findByText("Saved fix-the-login-bug.tether")).toBeInTheDocument();
+    expect(saved).toEqual([{ shared_by: "Dana", note: "see line 40", hide_texts: ["hunter22", "acme corp", "Typo"] }]);
   });
 
-  it("says so when nothing looks like a secret, and still lets the file be saved", async () => {
-    stubApi({
-      "/api/auth/status": () => authStatus(false, "yasser"),
-      "/api/system/status": () => json(STATUS),
-      ...EMPTY_SESSIONS,
-      "/api/sessions/abc123": () => json(DETAIL),
-      "/api/sessions/abc123/messages": () => json(EMPTY_PAGE),
-      "/api/sessions/abc123/share/check": () => json({ ...CHECK, hits: [], repo: null }),
+  it("goes back with everything that was typed still there", async () => {
+    const { dialog, saved } = await openShare({
+      "POST /api/sessions/abc123/share/find": () => json({ found: [{ conversation: 0, records: 0, left: 0 }] }),
     });
-    renderApp("/sessions/abc123");
-    await userEvent.click(await screen.findByRole("button", { name: "Share" }));
-    const dialog = await screen.findByRole("dialog", { name: "Share this session" });
-    expect(await within(dialog).findByText(/None were found/)).toBeInTheDocument();
+    hideTexts(dialog, "Hunter");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Find this text" }));
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Back" }));
+    expect(within(dialog).getByLabelText("Text to hide (optional)")).toHaveValue("Hunter");
+    expect(within(dialog).getByLabelText("Shared as")).toHaveValue("Dana");
+    expect(saved).toEqual([]);
+  });
+
+  it("saves straight away when there is nothing to hide", async () => {
+    const { dialog, saved } = await openShare({}, { ...CHECK, repo: null, media: ["/w/a.png"] });
     expect(within(dialog).getByText(/not a git repository/)).toBeInTheDocument();
-    expect(within(dialog).getByRole("button", { name: "Save the file" })).toBeEnabled();
+    expect(within(dialog).getByText(/Text inside a picture is not searched/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Save the file" }));
+    await waitFor(() => {
+      expect(saved).toEqual([{ shared_by: "Dana", note: null, hide_texts: [] }]);
+    });
+  });
+
+  it("says which text is too short, and does not look for it", async () => {
+    const { dialog } = await openShare();
+    hideTexts(dialog, "hunter22\nab");
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("“ab” is too short. Use at least 3 characters.");
+    expect(within(dialog).getByRole("button", { name: "Find this text" })).toBeDisabled();
+  });
+
+  it("warns when the name it is shared as holds the text", async () => {
+    const { dialog } = await openShare({
+      "POST /api/sessions/abc123/share/find": () => json({ found: [{ conversation: 1, records: 0, left: 0 }] }),
+    });
+    hideTexts(dialog, "Dana");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Find this text" }));
+    expect(await within(dialog).findByText(/The name you share it as, “Dana”, has this text/)).toBeInTheDocument();
+  });
+
+  it("shows why the count failed and lets the person try again", async () => {
+    const { dialog } = await openShare({
+      "POST /api/sessions/abc123/share/find": () =>
+        json({ title: "Cannot read", detail: "This session cannot be read.", code: "SESSION_UNREADABLE" }, 422),
+    });
+    hideTexts(dialog, "hunter22");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Find this text" }));
+    expect(await within(dialog).findByText("This session cannot be read.")).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Find this text" })).toBeEnabled();
   });
 });
 

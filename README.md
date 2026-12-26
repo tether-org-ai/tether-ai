@@ -32,7 +32,7 @@ If you use more than one coding agent, your work is scattered: Claude Code sessi
 - **Read sessions the same way.** One viewer for every agent, with tool calls, thinking and images.
 - **See every MCP server and skill** *(beta, read-only)*. A matrix shows what each agent has, plugins included, what differs and what is missing.
 - **Know which account owns what.** Claude Desktop accounts, Claude Code profiles, Codex homes and OpenCode credentials, mapped to their sessions.
-- **Move work between agents.** Send a session from Claude Code to Codex, or back, and resume it there; copy or move a session to another Claude Desktop account; share a session with a teammate as a `.tether` file, with the values that look like secrets hidden.
+- **Move work between agents.** Send a session from Claude Code to Codex, or back, and resume it there; copy or move a session to another Claude Desktop account; share a session with a teammate as a `.tether` file, with any text you choose hidden everywhere in it.
 - **Tidy up sessions.** Delete, rename or edit one, or fork it with messages left out and long tool outputs shortened.
 
 Every change is planned, previewed, snapshotted and undoable. Nothing leaves your machine.

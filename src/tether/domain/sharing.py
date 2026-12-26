@@ -1,9 +1,9 @@
 """What a `.tether` package says about the session it holds (SDD 9.5, FR-SHR-01, FR-SHR-02)."""
 
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import Field, StringConstraints
 
 from tether.domain.base import Model
 from tether.domain.uir import UIRSource
@@ -11,7 +11,10 @@ from tether.domain.uir import UIRSource
 MANIFEST = "manifest.json"
 SESSION_FILE = "session.uir.json"
 HIDDEN = "[hidden by sharer]"
-"""What a secret that the sharer chose to hide is replaced with."""
+"""What a text that the sharer chose to hide is replaced with."""
+MAX_HIDDEN_TEXTS = 200
+HiddenText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=10_000)]
+"""A text to hide. One or two letters are in nearly every word, so hiding them would leave nothing to read."""
 
 
 class RepoInfo(Model):
@@ -44,14 +47,12 @@ class PackageManifest(Model):
     """Archive path -> sha256, for every file but the manifest."""
 
 
-class SecretHit(Model):
-    """A value in the session that looks like a secret (FR-SHR-07). `value` stays on the server."""
+class TextCount(Model):
+    """How often a text the sharer typed is in what the package would carry (FR-SHR-07)."""
 
-    id: str
-    """A short hash of the value: hiding it hides every place it appears."""
-    message_id: str
-    """The first message it appears in."""
-    where: Literal["text", "tool input", "tool output", "thinking", "record"]
-    occurrences: int
-    shown: str
-    """The value as the sharer sees it: masked."""
+    conversation: int = 0
+    """In what the viewer shows: messages, thinking, tool input and output, and the title."""
+    records: int = 0
+    """In the data behind it: the agent's own records, which repeat the conversation, the folder and the repository."""
+    left: int = 0
+    """In ids, names of fields, numbers and pictures, where it stays, because the session would break without them."""

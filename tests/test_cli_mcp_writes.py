@@ -152,7 +152,7 @@ def test_accounts_copy_dry_run_shows_the_plan_and_changes_nothing(
     assert agent_files(home) == before
 
 
-def test_share_writes_a_package_and_hides_what_looks_like_a_secret(fixture_home: Callable[..., Path]) -> None:
+def test_share_writes_a_package(fixture_home: Callable[..., Path]) -> None:
     import io
     import zipfile
 
@@ -170,7 +170,43 @@ def test_share_writes_a_package_and_hides_what_looks_like_a_secret(fixture_home:
         assert '"shared_by": "Dana"' in archive.read("manifest.json").decode()
     again = runner.invoke(cli, ["share", key, "-o", str(out)])
     assert again.exit_code == 4
-    assert runner.invoke(cli, ["share", key, "-o", str(out), "--force", "--keep", "nope"]).exit_code == 2
+
+
+def test_share_counts_the_text_to_hide_and_asks_before_it_writes(fixture_home: Callable[..., Path]) -> None:
+    import zipfile
+
+    from tether.domain.identity import session_key
+
+    home = fixture_home("claude/2.1.339")
+    native = "2cd4a07e-aabd-4749-a76c-ff895fd69b29"
+    transcript = next(home.rglob(f"{native}.jsonl"))
+    record = json.loads(next(line for line in transcript.read_text().splitlines() if '"type":"user"' in line))
+    record |= {"uuid": "planted-1", "message": {"role": "user", "content": "it is hunter22-a and hunter22-b"}}
+    with transcript.open("a") as handle:
+        handle.write(json.dumps(record) + "\n")
+    key = session_key("claude", "claude:~/.claude", native)
+    out, texts = home / "out.tether", home / "texts.txt"
+    texts.write_text("hunter22-b\n\n  not in there  \n")
+    command = ["share", key, "-o", str(out), "--hide", "hunter22-a", "--hide-from", str(texts)]
+
+    said_no = runner.invoke(cli, command, input="n\n")
+
+    assert said_no.exit_code == 1, said_no.output
+    assert not out.exists()
+    assert "hunter22-a" not in said_no.output, "a terminal may be recorded"
+    assert "••••22-a: 1 in the conversation" in said_no.output
+    assert "••••here: not found" in said_no.output
+
+    done = runner.invoke(cli, [*command, "--yes"])
+
+    assert done.exit_code == 0, done.output
+    with zipfile.ZipFile(out) as archive:
+        packed = archive.read("session.uir.json").decode()
+        assert json.loads(archive.read("manifest.json"))["redactions"] == 2
+    assert "it is [hidden by sharer] and [hidden by sharer]" in packed
+    assert "hunter22" not in packed
+    for wrong in (["--hide", "ab"], ["--hide-from", str(home / "nope.txt")], ["--hide", "abc", "--json"]):
+        assert runner.invoke(cli, ["share", key, "-o", str(home / "x.tether"), *wrong]).exit_code == 2
 
 
 def test_open_then_import_adds_the_session_and_shows_who_shared_it(

@@ -1,19 +1,19 @@
 """Share a session as a `.tether` package (SDD 9.5, FR-SHR-01, FR-SHR-02, FR-SHR-07).
 
-Two steps: a check, which says what the package would carry (who it is from, the repository, the values that look like
-secrets), and the download. Neither changes anything in an agent's folder."""
+Three steps: a check, which says what the package would carry (who it is from, the repository, the pictures), a count of
+the text the person wants to hide, and the download. None changes anything in an agent's folder."""
 
 import getpass
 from pathlib import Path
 
 from fastapi import APIRouter
 from fastapi.responses import Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from tether.api.deps import IndexDep, ServicesDep
 from tether.api.errors import ApiError
 from tether.api.readonly import file_router
-from tether.domain.sharing import RepoInfo, SecretHit
+from tether.domain.sharing import MAX_HIDDEN_TEXTS, HiddenText, RepoInfo, TextCount
 from tether.index import listing
 from tether.services import export, sharing
 from tether.services.packages import PackageError
@@ -30,15 +30,25 @@ class ShareCheck(BaseModel):
     repo: RepoInfo | None
     media: list[str]
     """The picture files that would be put in the package."""
-    hits: list[SecretHit]
-    """Values that look like secrets. Hiding them is the default; the person can keep any of them."""
+
+
+class FindRequest(BaseModel):
+    texts: list[HiddenText] = Field(min_length=1, max_length=MAX_HIDDEN_TEXTS)
+
+
+class FindOut(BaseModel):
+    found: list[TextCount]
+    """One count for each text, in the order they were sent. The texts are not repeated."""
 
 
 class ShareRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    """A page of an older version sends `hide`, the ids of values it listed. Ignoring that would hide nothing."""
+
     shared_by: str | None = Field(default=None, max_length=120)
     note: str | None = Field(default=None, max_length=2000)
-    hide: list[str] | None = None
-    """The ids of the hits to replace. Leave out to hide every hit, which is the default."""
+    hide_texts: list[HiddenText] = Field(default_factory=list, max_length=MAX_HIDDEN_TEXTS)
+    """The texts to replace everywhere in the package. Nothing else is hidden."""
 
 
 def _session(key: str, conn: IndexDep, services: ServicesDep):  # type: ignore[no-untyped-def]
@@ -68,14 +78,20 @@ def _name(services: ServicesDep, cwd: Path | None) -> str:
 def check(key: str, conn: IndexDep, services: ServicesDep) -> ShareCheck:
     _, session = _session(key, conn, services)
     cwd = Path(session.cwd) if session.cwd else None
-    hits, _ = sharing.find_secrets(session)
     return ShareCheck(
         shared_by=_name(services, cwd),
         cwd=session.cwd,
         repo=sharing.repo_info(cwd),
         media=sharing.media_paths(session),
-        hits=hits,
     )
+
+
+@router.post("/sessions/{key}/share/find")
+def find(key: str, body: FindRequest, conn: IndexDep, services: ServicesDep) -> FindOut:
+    """How often each text is in what the package would carry. It is a POST so that no text is ever in an address."""
+    _, session = _session(key, conn, services)
+    repo = sharing.repo_info(Path(session.cwd)) if session.cwd else None
+    return FindOut(found=sharing.count_texts(session, body.texts, repo))
 
 
 @downloads.post(
@@ -87,14 +103,12 @@ def share(key: str, body: ShareRequest, conn: IndexDep, services: ServicesDep) -
     """The session as a `.tether` package, to download."""
     _, session = _session(key, conn, services)
     cwd = Path(session.cwd) if session.cwd else None
-    _, values = sharing.find_secrets(session)
-    wanted = list(values) if body.hide is None else body.hide
     try:
         package = sharing.build_package(
             session,
             shared_by=(body.shared_by or "").strip() or _name(services, cwd),
             note=(body.note or "").strip() or None,
-            hide=[values[i] for i in wanted if i in values],
+            hide=body.hide_texts,
             repo=sharing.repo_info(cwd),
         )
     except PackageError as error:

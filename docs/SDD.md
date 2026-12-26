@@ -631,7 +631,7 @@ class PackageManifest(Model):
     cwd: str | None                  # the sharer's working directory
     repo: RepoInfo | None
     counts: dict[str, int]           # messages, tool calls, images
-    redactions: int                  # values replaced by the secret check
+    redactions: int                  # texts the sharer hid
     files: dict[str, str]            # archive path -> sha256
 ```
 
@@ -643,7 +643,11 @@ class PackageManifest(Model):
 
 1. `SharingService.build(session_key, options)` reads the session with the source adapter, keeping the whole message tree.
 2. If the working directory is a git repository, it fills `RepoInfo` with read-only `git` commands: `remote get-url origin`, `rev-parse HEAD`, `branch --show-current`, `status --porcelain`. Credentials in the remote URL (`https://user:token@…`) are stripped.
-3. The secret check (FR-SHR-07) runs the MCP masking detector (section 10.2) over text, tool inputs and tool outputs. The dialog lists each hit with its message, and the ones the user keeps ticked are replaced with `[hidden by sharer]`. The default is to hide all hits. The check never blocks. Hiding leaves alone the fields that hold the session together, whatever is hidden: in the UIR a message's `id`, `parent_id`, `role` and time and a block's `type` and `call_id`, and in the native records the same facts under the agent's own names (`uuid`, `parentUuid`, `payload.id`, `payload.call_id`, ...). They are named by their exact place, so a field called `id` inside a tool input is hidden like any other text.
+3. Hiding (FR-SHR-07) works on texts the sharer types, one on each line; nothing is guessed. `POST …/share/find` counts each text, the dialog shows the counts, and "Proceed" makes the package. Counting and hiding are the same walk (`services/hiding.py`), so what was counted is what is hidden:
+   - A text is looked for as it was typed, and as JSON writes it once and twice, because agents keep JSON inside the texts of their JSON (a tool's arguments, a printed transcript). Overlapping finds are hidden as one.
+   - It is hidden in values, in the names of an agent's record or a tool's input (Claude Code keeps file backups by path), in a number that is exactly the text, in the repository line and in the note. The name it is shared as stays as typed.
+   - It stays, and is counted as `left`, in what the session would break without: in the UIR a message's `id`, `parent_id`, `role` and time and a block's `type` and `call_id`, in the native records the same facts under the agent's own names (`uuid`, `parentUuid`, `payload.id`, `payload.call_id`, ...), names of letters only (`message`), and, for a text under 8 characters, a picture written as text. The fields are named by their exact place, so a field called `id` inside a tool input is hidden like any other text.
+   - Before the package is written, everything it would carry is searched once more without any of these rules. A text that nothing had to be left for and that is still there stops the package (`PACKAGE_INVALID`).
 4. The session in the package is read back before the package is handed over. When its links are broken (`uir_rules.broken_links`: two messages with one id, an id that was hidden, parents that lead back to where they started) or its active path is not as long as the original's, no package is made and the person is told (`PACKAGE_INVALID`). A tool call without a result is not a broken link: an interrupted session has one.
 5. The package is streamed to the client as a download. No agent files change, so this is not a write plan and does not go through the engine. The CLI writes it to the path given with `-o`.
 
@@ -836,7 +840,8 @@ These apply to every request, signed in or not:
 | GET         | `/api/sessions/{key}/export`                        | Markdown or UIR JSON download                                                                                                                                               |
 | GET         | `/api/search`                                       | Full-text search with filters (section 7.4)                                                                                                                                 |
 | POST        | `/api/plans/{kind}`                                 | Build a plan: `delete`, `fork`, `prune`, `transfer`, `import`, `rename`, `account-copy`, `skill-copy`, `skill-delete`, `mcp-copy`, `mcp-edit`, `mcp-delete`, `account-move` |
-| POST        | `/api/sessions/{key}/share/check`                   | Run the secret check; returns the hits to show in the share dialog                                                                                                          |
+| GET         | `/api/sessions/{key}/share/check`                   | What the share dialog shows first: the name, the repository, the pictures                                                                                                   |
+| POST        | `/api/sessions/{key}/share/find`                    | Count each text the sharer wants hidden (FR-SHR-07); the answer does not repeat them                                                                                        |
 | POST        | `/api/sessions/{key}/share`                         | Build and stream a `.tether` package (options: name, note, hidden hits)                                                                                                     |
 | POST        | `/api/packages`                                     | Upload and open a package; returns the manifest                                                                                                                             |
 | GET         | `/api/packages/{id}`, `/api/packages/{id}/messages` | One opened package; its messages for the viewer                                                                                                                             |
@@ -895,7 +900,7 @@ The CLI is a Typer app that calls the service layer in-process, so it works with
 | `tether accounts list\|move`                                                       | Accounts module                                                                                   | R1 read, R2 move  |
 | `tether fork\|prune\|delete\|rename <key>`                                        | Session writes                                                                                    | R2                |
 | `tether transfer <key> --to <agent>[:profile] [--mode raw\|handoff] [--cwd PATH]` | Transfer                                                                                          | R2                |
-| `tether share <key> [-o FILE] [--name NAME] [--note TEXT] [--keep-secrets]`       | Write a `.tether` package                                                                         | R2                |
+| `tether share <key> [-o FILE] [--by NAME] [--note TEXT] [--hide TEXT]… [--hide-from FILE] [--yes]` | Write a `.tether` package; with text to hide, show the counts and ask first                       | R2                |
 | `tether import <file> [--to <agent>[:profile]] [--cwd PATH]`                      | Show a package's manifest and repo match, then add it to an agent                                 | R2                |
 | `tether history` / `undo <op-id>`                                                 | Operation history and undo                                                                        | R2                |
 | `tether gc`                                                                       | Apply snapshot retention now                                                                      | R2                |
@@ -954,7 +959,7 @@ The app shell has a dark left navigation rail and an alert area for adapter warn
 - Messages render on the active path. User and assistant text is Markdown. Tool calls show as one collapsed line (tool name and a short input summary) that expands to input and output. Thinking blocks are collapsed and marked read-only. Forked branches show as a "2 other branches" marker.
 - **Prune mode** adds a checkbox to each message and tool output. A sticky bar shows estimated tokens before and after, and pairing errors from `uir.validate()` inline. "Save as fork" builds a `fork` plan.
 - **Transfer** opens a four-step dialog: target agent and profile; mode (raw or handoff); options (working directory, thinking); preview of the plan and the dropped items. The result step shows the resume command with a copy button.
-- **Share** opens a one-step dialog: the name shown to the receiver, an optional note, the repository line, and the secret check's hits with tick boxes. "Save package" downloads the file.
+- **Share** opens a dialog: the name shown to the receiver, an optional note, the text to hide (one on each line) and the repository line. With no text to hide, "Save the file" downloads the package. With some, "Find this text" shows how often each was found, and "Proceed" downloads it.
 - Deep links: `/sessions/$key?m=<message_id>` scrolls to and highlights a message.
 
 ### 13.4 Shared write pattern
@@ -1077,7 +1082,7 @@ Tether.ai reads private code conversations and MCP secrets, and it can rewrite a
 | MCP secrets leak through the UI                                             | Masked by default; reveal is a separate, logged action without the value (FR-MCP-03)                                                                                                         |
 | Secrets in snapshots                                                        | Snapshots of config files necessarily hold MCP env values. They stay in the 0700 data folder, are covered by retention, and are never included in `doctor --bundle`                          |
 | Session content sent to a model provider                                    | Only in handoff with `summariser = "model"`; the user confirms each send and sees the size and destination; the key comes from an environment variable                                       |
-| A shared package carries more than the sender meant (tokens in tool output) | Packages are shared between people who trust each other, so the controls are light: the secret check suggests hiding likely secrets, and remote URLs are stripped of credentials             |
+| A shared package carries more than the sender meant (tokens in tool output) | Packages are shared between people who trust each other, so the controls are light: the sender types what must not be in it and sees how often it was found, the dialog says that nothing else is hidden, and remote URLs are stripped of credentials |
 | A received package is malformed                                             | The archive check in section 9.5 (size cap, entry paths, no symlinks, hashes); the session opens read-only before it is added to any agent, and adding it is an undoable write               |
 | Path traversal in plans (for example a skill named `../../`)                | The engine resolves every path and refuses anything outside the profile roots, the project folders in the plan, and the data folder                                                          |
 | Malicious third-party adapter                                               | Adapters are code the user installs; `doctor` lists them with their package source. Core adapters ship in the main package                                                                   |
@@ -1252,7 +1257,7 @@ R1 is built in eight milestones, each ending in something that runs and is teste
 4. **MCP and skills writes.** JSON and TOML surgical writers, copy, edit, delete; skills copy and delete.
 5. **Accounts.** Move a Desktop session to another account.
 6. **Transfer.** Normaliser and tool maps; Claude Code to Codex (native import first) and Codex to Claude Code.
-7. **Sharing.** Package writer and reader, archive checks, repo matcher, secret check, `shared_imports` table, share dialog and package screen. Done when AC-13 and AC-14 pass.
+7. **Sharing.** Package writer and reader, archive checks, repo matcher, hiding text, `shared_imports` table, share dialog and package screen. Done when AC-13 and AC-14 pass.
 8. **Release.** AC-6 to AC-10, AC-13 and AC-14 pass, plus the manual resume checklist; tag `v0.2.0`.
 
 ### 20.3 R3 and R4
