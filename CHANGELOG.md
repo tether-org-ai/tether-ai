@@ -1,5 +1,43 @@
 # Changelog
 
+## [0.2.1](https://github.com/tether-org-ai/tether-ai/compare/v0.2.0...v0.2.1) (2026-12-27)
+
+
+### Features
+
+* **auth:** create the admin with just a username and a password ([e9b375a](https://github.com/tether-org-ai/tether-ai/commit/e9b375a37a15ad8442e1c090321a88b06294b3dc))
+* **auth:** create the admin with just a username and a password ([6b3469a](https://github.com/tether-org-ai/tether-ai/commit/6b3469ac0b481590678d65595b8c142624947995))
+* **search:** suggest the values of a filter while it is typed ([007f682](https://github.com/tether-org-ai/tether-ai/commit/007f6822d4cdab3cc83d795f48a737cb612c16bd))
+* **search:** suggest the values of a filter while it is typed ([40c7aeb](https://github.com/tether-org-ai/tether-ai/commit/40c7aebe3108481cccbe20ba3b156f87f294796a))
+* **share:** let the receiver browse to the folder a shared session belongs to ([8962cfe](https://github.com/tether-org-ai/tether-ai/commit/8962cfec95ea047c24a00b7af1d7d311183f9080))
+* **share:** let the receiver browse to the folder a shared session belongs to ([c673dd3](https://github.com/tether-org-ai/tether-ai/commit/c673dd39bc97838257d4a38ee3dbc6bdcacdcb67))
+* **share:** type the folder a shared session belongs to instead of browsing for it ([97a5fa5](https://github.com/tether-org-ai/tether-ai/commit/97a5fa50752676feaf8911d994c7594c2bb94944))
+* **share:** type the folder a shared session belongs to instead of browsing for it ([b3030e3](https://github.com/tether-org-ai/tether-ai/commit/b3030e3bfdd33b3432b0ecae173e280172373365))
+* **sharing:** hide the text the sharer types instead of guessing secrets ([ca13eed](https://github.com/tether-org-ai/tether-ai/commit/ca13eed5ea5d44fb2251f516634ed12e0da64719))
+* **sharing:** hide the text the sharer types instead of guessing secrets ([6da62d7](https://github.com/tether-org-ai/tether-ai/commit/6da62d70291620800b7ca910a2a5dfbca4f2b5b9))
+* **web:** offer to rebuild the index only while it is damaged ([a9e0d4c](https://github.com/tether-org-ai/tether-ai/commit/a9e0d4c25fc74b334cd47f347aff55a13cb5b4b4))
+* **web:** rebuild a damaged search index from the app ([b2788af](https://github.com/tether-org-ai/tether-ai/commit/b2788af6b17b6c9e21a2415e79e854051ec0aae2))
+* **web:** rebuild a damaged search index from the app ([08681d8](https://github.com/tether-org-ai/tether-ai/commit/08681d81b50cd405d0cd3be8d338cee4de67d5f5))
+
+
+### Bug fixes
+
+* **codex:** list a session nobody typed in by its title ([aab1531](https://github.com/tether-org-ai/tether-ai/commit/aab1531696d2dbda22dafc49b6ed464da1690d51))
+* **codex:** list and open sessions that Codex has compressed ([3e3ae3a](https://github.com/tether-org-ai/tether-ai/commit/3e3ae3a2ffede0f7d6ba9878c9f310fed90faff5))
+* **codex:** list and open sessions that Codex has compressed ([14f0e62](https://github.com/tether-org-ai/tether-ai/commit/14f0e62d1f76535b58cc9fac29861f3d871a8b22))
+* **index:** repair a damaged index, and stop two copies from damaging it ([699bde0](https://github.com/tether-org-ai/tether-ai/commit/699bde0fc9e1402c798661b05af20433736ca436))
+* **index:** repair a damaged index, and stop two copies from damaging it ([ef94916](https://github.com/tether-org-ai/tether-ai/commit/ef94916ba89ef3c78318604cb8c414bcfe8c079d))
+* **search:** suggest the projects with most sessions of their own first ([cb31abd](https://github.com/tether-org-ai/tether-ai/commit/cb31abd1cafb0dbad174b3bab9cefb7d745fe760))
+* **sharing:** keep hidden text out of the package's file name ([a1b3a96](https://github.com/tether-org-ai/tether-ai/commit/a1b3a96840d3b4fc9db42b738f3af783b3788d80))
+* **sharing:** keep what links a session together when hiding values ([1123d9a](https://github.com/tether-org-ai/tether-ai/commit/1123d9a166f9866070d7c958a5e24f93fd535f2e))
+* **sharing:** recognise the ids Codex gives tool calls ([6fd3a44](https://github.com/tether-org-ai/tether-ai/commit/6fd3a448787ef70c0c2044c31fa866b5b2ada912))
+* **sharing:** refuse a package whose messages no longer link up ([f351a91](https://github.com/tether-org-ai/tether-ai/commit/f351a9179568cfd597ab977aeb6902ca1174bd35))
+
+
+### Documentation
+
+* **handbook:** say how to choose the version of a release ([7f9ded7](https://github.com/tether-org-ai/tether-ai/commit/7f9ded7100b925b296e78ff421703cd6fd637ee5))
+
 ## [0.2.0](https://github.com/tether-org-ai/tether-ai/compare/v0.1.2...v0.2.0) (2026-12-24)
 
 
