@@ -89,13 +89,13 @@ describe("the shell", () => {
     expect(alerts).toHaveTextContent("File watching failed");
   });
 
-  it("offers to rebuild the index beside a failed scan, and asks for the status again", async () => {
+  it("offers to rebuild the index when it is damaged, and asks for the status again", async () => {
     let rebuilt = 0;
-    const crashed = { code: "scan_crashed", message: "The last scan failed: the index is damaged.", agent: null };
+    const damaged = { code: "index_damaged", message: "The last scan failed: the index is damaged.", agent: null };
     const watching = { code: "watcher_degraded", message: "File watching failed.", agent: null };
     stubApi({
       "/api/auth/status": () => authStatus(false, "yasser"),
-      "/api/system/status": () => json({ ...STATUS, warnings: rebuilt > 0 ? [] : [crashed, watching] }),
+      "/api/system/status": () => json({ ...STATUS, warnings: rebuilt > 0 ? [] : [damaged, watching] }),
       ...EMPTY_SESSIONS,
       "POST /api/system/index/rebuild": () => {
         rebuilt += 1;
@@ -113,8 +113,27 @@ describe("the shell", () => {
     expect(rebuilt).toBe(1);
   });
 
-  it("does not offer it when only file watching failed: a rebuild does not help there", async () => {
-    signedIn({ ...STATUS, warnings: [{ code: "watcher_degraded", message: "File watching failed.", agent: null }] });
+  it("says why when the index cannot be rebuilt", async () => {
+    stubApi({
+      "/api/auth/status": () => authStatus(false, "yasser"),
+      "/api/system/status": () =>
+        json({ ...STATUS, warnings: [{ code: "index_damaged", message: "Damaged.", agent: null }] }),
+      ...EMPTY_SESSIONS,
+      "POST /api/system/index/rebuild": () => json({ code: "INDEX_REBUILD_FAILED", detail: "The disk is full." }, 500),
+    });
+    renderApp("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Rebuild the index" }));
+    expect(await screen.findByText("The disk is full.")).toBeInTheDocument();
+  });
+
+  it("does not offer it for anything else: a rebuild does not help when the index is sound", async () => {
+    signedIn({
+      ...STATUS,
+      warnings: [
+        { code: "scan_crashed", message: "The last scan failed: the disk is full.", agent: null },
+        { code: "watcher_degraded", message: "File watching failed.", agent: null },
+      ],
+    });
     renderApp("/");
     const alerts = await screen.findByRole("region", { name: "Alerts" });
     expect(within(alerts).queryByRole("button")).not.toBeInTheDocument();

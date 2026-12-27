@@ -51,7 +51,10 @@ class AdapterStatus(BaseModel):
 
 
 class StatusWarning(BaseModel):
-    code: Literal["adapter_failed", "unreadable_sessions", "scan_failures", "scan_crashed", "watcher_degraded"]
+    code: Literal[
+        "adapter_failed", "unreadable_sessions", "scan_failures", "scan_crashed", "index_damaged", "watcher_degraded"
+    ]
+    """`index_damaged` is a failed scan that building the index again helps; `scan_crashed` is any other."""
     message: str
     agent: str | None = None
 
@@ -180,7 +183,12 @@ def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> Sy
             error=state.error,
         )
         if state.error:
-            warnings.append(StatusWarning(code="scan_crashed", message=f"The last scan failed: {state.error}"))
+            warnings.append(
+                StatusWarning(
+                    code="index_damaged" if state.index_damaged else "scan_crashed",
+                    message=f"The last scan failed: {state.error}",
+                )
+            )
         if state.failures:
             warnings.append(
                 StatusWarning(

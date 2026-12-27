@@ -27,7 +27,7 @@ tether doctor
 tether index rebuild
 ```
 
-The first shows where the data folder is; the second rebuilds the index from scratch, with the server stopped. While it runs, use **Settings → Search index** instead.
+The first shows where the data folder is; the second rebuilds the index from scratch, with the server stopped.
 
 ## Can I run two copies at the same time?
 
@@ -37,7 +37,7 @@ Give each its own data folder with `TETHER_HOME`, or run one at a time. On a Mac
 
 The search index is damaged. Your agents' sessions are not. Installing Tether.ai again does not help: the index is in the data folder, which stays.
 
-Versions after 0.2.0 build the index again by themselves. If the notice stays, click **Rebuild the index** on it, or in **Settings → Search index**.
+Versions after 0.2.0 build the index again by themselves. If the notice stays, click **Rebuild the index** on it.
 
 In 0.2.0 and before, stop every copy of Tether.ai, run one of these, and start one copy again:
 

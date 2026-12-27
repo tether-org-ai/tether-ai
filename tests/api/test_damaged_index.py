@@ -65,14 +65,41 @@ def test_the_status_still_answers_when_the_repair_gave_up_and_a_rebuild_helps(ap
     status = api.client.get("/api/system/status")
 
     assert status.status_code == 200, status.text
-    crashed = [w["message"] for w in status.json()["warnings"] if w["code"] == "scan_crashed"]
-    assert len(crashed) == 1
-    assert "another copy of Tether.ai" in crashed[0]
+    warnings = {w["code"]: w["message"] for w in status.json()["warnings"]}
+    assert set(warnings) == {"index_damaged"}
+    assert "another copy of Tether.ai" in warnings["index_damaged"]
 
     assert api.client.post(REBUILD).status_code == 204
 
     wait_for_total(api, before)
-    assert [w for w in api.client.get("/api/system/status").json()["warnings"] if w["code"] == "scan_crashed"] == []
+    assert api.client.get("/api/system/status").json()["warnings"] == []
+
+
+def test_a_damaged_index_that_cannot_be_repaired_is_said(
+    api_over_fixtures: Api, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api = api_over_fixtures
+    damage_table(api.services.data.index_db, "sessions")
+
+    def full(path: Path) -> None:
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr("tether.index.db.empty", full)
+
+    status = api.client.get("/api/system/status")
+
+    assert status.status_code == 200, status.text
+    warnings = {w["code"]: w["message"] for w in status.json()["warnings"]}
+    assert set(warnings) == {"index_damaged"}
+    assert "database or disk is full" in warnings["index_damaged"]
+
+
+def test_a_scan_that_failed_for_another_reason_is_not_called_damage(api_over_fixtures: Api) -> None:
+    api = api_over_fixtures
+    state = api.client.app.state.background.state  # type: ignore[attr-defined]
+    state.error = "OperationalError: database is locked"
+    codes = [w["code"] for w in api.client.get("/api/system/status").json()["warnings"]]
+    assert codes == ["scan_crashed"]
 
 
 def test_a_rebuild_needs_a_sign_in(api_over_fixtures: Api) -> None:

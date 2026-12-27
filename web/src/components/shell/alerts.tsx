@@ -8,8 +8,8 @@ type Warning = components["schemas"]["StatusWarning"];
 
 /**
  * What needs attention: an adapter that is off, sessions that could not be read, a watcher
- * that fell back to a timer (SDD 13.2). Each line says what and which agent, in words. A scan that failed as a whole
- * comes with a button to rebuild the index, which is what helps when the index is damaged.
+ * that fell back to a timer (SDD 13.2). Each line says what and which agent, in words. Only a damaged index comes with
+ * a button to rebuild it: there is nothing to rebuild while it is sound.
  */
 export function Alerts({
   warnings,
@@ -38,10 +38,7 @@ export function Alerts({
         )}
         {warnings.map((warning) => (
           <li key={`${warning.code}:${warning.agent ?? ""}:${warning.message}`}>
-            <Banner
-              tone="caution"
-              action={warning.code === "scan_crashed" ? <RebuildIndexButton size="sm" /> : undefined}
-            >
+            <Banner tone="caution" action={warning.code === "index_damaged" ? <RebuildIndexButton /> : undefined}>
               {warning.agent ? (
                 <>
                   <AgentMark agent={warning.agent} className="mr-1 -my-0.5 inline-block align-middle" />

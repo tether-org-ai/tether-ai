@@ -1538,7 +1538,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "adapter_failed" | "unreadable_sessions" | "scan_failures" | "scan_crashed" | "watcher_degraded";
+            code: "adapter_failed" | "unreadable_sessions" | "scan_failures" | "scan_crashed" | "index_damaged" | "watcher_degraded";
             /** Message */
             message: string;
         };

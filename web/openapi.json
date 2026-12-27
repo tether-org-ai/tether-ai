@@ -2653,6 +2653,7 @@
               "unreadable_sessions",
               "scan_failures",
               "scan_crashed",
+              "index_damaged",
               "watcher_degraded"
             ],
             "title": "Code",
