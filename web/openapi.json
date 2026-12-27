@@ -2653,6 +2653,7 @@
               "unreadable_sessions",
               "scan_failures",
               "scan_crashed",
+              "index_damaged",
               "watcher_degraded"
             ],
             "title": "Code",
@@ -4763,6 +4764,21 @@
         "summary": "Skill",
         "tags": [
           "extensions"
+        ]
+      }
+    },
+    "/api/system/index/rebuild": {
+      "post": {
+        "description": "Empty the search index and read every session again, in the background. The index is Tether.ai's own copy: no\nagent file, sign-in or change history is touched, so it is allowed in read-only mode too.",
+        "operationId": "rebuild_index_api_system_index_rebuild_post",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Rebuild Index",
+        "tags": [
+          "system"
         ]
       }
     },

@@ -24,7 +24,7 @@ REPAIR_REST_S = 600.0
 """An index damaged again within this time is not emptied again: something keeps damaging it."""
 DAMAGED_AGAIN = (
     "the search index is damaged again, soon after it was made new. Look for another copy of Tether.ai that uses the "
-    "same data folder (one in Docker and one started with uvx, for example), stop it, and restart this one."
+    "same data folder (one in Docker and one started with uvx, for example), stop it, then rebuild the index."
 )
 
 
@@ -37,6 +37,8 @@ class ScanState:
     failures: int = 0
     error: str | None = None
     """Set when the whole scan failed. Failures of single sessions or adapters only raise `failures`."""
+    index_damaged: bool = False
+    """The index was found damaged and is not repaired yet: `error` says why, and building it again is what helps."""
 
 
 class Background:
@@ -70,19 +72,22 @@ class Background:
 
     def start(self) -> None:
         if self._watch:
-            self.watcher = Watcher(
-                None,
-                self.services.bus,
-                scanner_factory=self.services.new_scanner,
-                debounce_ms=1000,
-                repair=self.repair,
-            )
-            self.watcher.start()
+            self._start_watcher()
         for interval, job in self.chores:
             thread = threading.Thread(target=self._repeat, args=(interval, job), name="tether-chore", daemon=True)
             thread.start()
             self._chore_threads.append(thread)
         self.request_scan()
+
+    def _start_watcher(self) -> None:
+        self.watcher = Watcher(
+            None,
+            self.services.bus,
+            scanner_factory=self.services.new_scanner,
+            debounce_ms=1000,
+            repair=self.repair,
+        )
+        self.watcher.start()
 
     def request_scan(self) -> None:
         """Scan everything on the scan thread: now, or once more when the scan that is running ends."""
@@ -111,6 +116,8 @@ class Background:
         try:
             return self._repair(error)
         except Exception as exc:
+            if self.state.index_damaged:
+                self.state.error = f"the search index is damaged and could not be repaired: {exc}"
             log.error("index_repair_failed", error=f"{type(exc).__name__}: {exc}")
             return False
 
@@ -121,6 +128,7 @@ class Background:
             recent = self._repaired_at is not None and time.monotonic() - self._repaired_at < REPAIR_REST_S
             if not index_db.is_damaged(path):
                 return recent  # another thread has just repaired it
+            self.state.index_damaged = True
             if recent:
                 self.state.error = DAMAGED_AGAIN
                 log.error("index_damaged_again")
@@ -128,8 +136,24 @@ class Background:
             log.warning("index_damaged", error=f"{type(error).__name__}: {error}")
             index_db.empty(path)
             self._repaired_at = time.monotonic()
+            self.state.index_damaged = False
         self.request_scan()
         return True
+
+    def rebuild_index(self) -> None:
+        """The person asked for it: empty the index, sound or damaged, and scan everything again. It also works after
+        `repair` gave up. Raises when the index cannot be emptied (a full disk, a folder that cannot be written)."""
+        with self._repair_lock:
+            log.info("index_rebuild_requested")
+            index_db.empty(self.services.data.index_db)
+            self._repaired_at = time.monotonic()
+            self.state.error = None
+            self.state.index_damaged = False
+            if self.watcher is not None and self.watcher.degraded:
+                # It waits on a timer after a failure. A new one watches at once, with a new connection.
+                self.watcher.stop(STOP_TIMEOUT_S)
+                self._start_watcher()
+        self.request_scan()
 
     def _repeat(self, interval: float, job: Callable[[], object]) -> None:
         while not self._stop.wait(interval):
@@ -151,6 +175,7 @@ class Background:
         self.state.running = True
         self.state.started_at = datetime.now(UTC)
         self.state.error = None
+        self.state.index_damaged = False
         scanner = None
         try:
             scanner = self.services.new_scanner()
