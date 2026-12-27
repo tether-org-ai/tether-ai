@@ -1,4 +1,7 @@
+import type { Suggestion } from "./suggestions";
+
 export type PaletteItem =
+  | { kind: "filter"; id: string; label: string; suggestion: Suggestion }
   | { kind: "screen"; id: string; label: string; to: ScreenPath }
   | { kind: "session"; id: string; label: string; detail: string; sessionKey: string }
   | { kind: "search"; id: string; label: string; q: string }
@@ -28,10 +31,15 @@ export interface FoundSession {
 }
 
 /**
- * What the palette lists for what was typed: the screens that match, then the sessions found, then a last line that
- * searches everything for the text. With nothing typed it lists the screens alone.
+ * What the palette lists for what was typed: the values of a filter being typed, the screens that match, then the
+ * sessions found, then a last line that searches everything for the text. With nothing typed it lists the screens
+ * alone. The filters' names are left out: "account" goes to the Accounts screen.
  */
-export function buildItems(text: string, sessions: readonly FoundSession[]): PaletteItem[] {
+export function buildItems(
+  text: string,
+  sessions: readonly FoundSession[],
+  suggestions: readonly Suggestion[] = [],
+): PaletteItem[] {
   const typed = text.trim();
   const needle = typed.toLowerCase();
   const screens = SCREENS.filter((screen) => screen.label.toLowerCase().includes(needle)).map(
@@ -45,6 +53,14 @@ export function buildItems(text: string, sessions: readonly FoundSession[]): Pal
   }));
   if (typed === "") return [...screens, ...actions];
   return [
+    ...suggestions
+      .filter((suggestion) => suggestion.done)
+      .map((suggestion): PaletteItem => ({
+        kind: "filter",
+        id: `filter:${suggestion.id}`,
+        label: suggestion.label,
+        suggestion,
+      })),
     ...screens,
     ...actions,
     ...sessions.map((session): PaletteItem => ({

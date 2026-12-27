@@ -456,6 +456,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search/filters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Filters */
+        get: operations["search_filters_api_search_filters_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions": {
         parameters: {
             query?: never;
@@ -837,6 +854,28 @@ export interface components {
             models: components["schemas"]["FacetValue"][];
             /** Projects */
             projects: components["schemas"]["FacetValue"][];
+        };
+        /** FilterChoice */
+        FilterChoice: {
+            /** Count */
+            count: number;
+            /** Name */
+            name?: string | null;
+            /** Value */
+            value: string;
+        };
+        /**
+         * FilterChoices
+         * @description What the filters of the search box can be, to suggest them while one is typed. The ones with most sessions
+         *     first.
+         */
+        FilterChoices: {
+            /** Accounts */
+            accounts: components["schemas"]["FilterChoice"][];
+            /** Agents */
+            agents: components["schemas"]["FilterChoice"][];
+            /** Projects */
+            projects: components["schemas"]["FilterChoice"][];
         };
         /** FindOut */
         FindOut: {
@@ -2425,6 +2464,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_filters_api_search_filters_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilterChoices"];
                 };
             };
         };

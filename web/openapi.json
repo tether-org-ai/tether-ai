@@ -511,6 +511,68 @@
         "title": "FacetsBody",
         "type": "object"
       },
+      "FilterChoice": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "count"
+        ],
+        "title": "FilterChoice",
+        "type": "object"
+      },
+      "FilterChoices": {
+        "description": "What the filters of the search box can be, to suggest them while one is typed. The ones with most sessions\nfirst.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/FilterChoice"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/FilterChoice"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/FilterChoice"
+            },
+            "title": "Projects",
+            "type": "array"
+          }
+        },
+        "required": [
+          "agents",
+          "accounts",
+          "projects"
+        ],
+        "title": "FilterChoices",
+        "type": "object"
+      },
       "FindOut": {
         "properties": {
           "found": {
@@ -4094,6 +4156,27 @@
           }
         },
         "summary": "Search",
+        "tags": [
+          "search"
+        ]
+      }
+    },
+    "/api/search/filters": {
+      "get": {
+        "operationId": "search_filters_api_search_filters_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilterChoices"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Search Filters",
         "tags": [
           "search"
         ]

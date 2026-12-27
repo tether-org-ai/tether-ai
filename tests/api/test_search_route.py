@@ -127,3 +127,18 @@ def test_the_response_offers_the_agents_and_projects_of_the_matches_with_their_c
     assert agent in [f["value"] for f in agents]
     narrowed = search(api_over_fixtures.client, f"{word} agent:{agent}")
     assert [f["value"] for f in narrowed["facets"]["agents"]] == [f["value"] for f in agents]
+
+
+def test_the_filter_values_need_a_session(api_over_fixtures: Api) -> None:
+    signed_out = TestClient(api_over_fixtures.client.app, base_url="http://localhost")
+    assert signed_out.get("/api/search/filters").status_code == 401
+
+
+def test_the_filter_values_find_as_many_sessions_as_they_say(api_over_fixtures: Api) -> None:
+    client = api_over_fixtures.client
+    body = client.get("/api/search/filters").json()
+    assert {"value": "claude", "name": "Claude"}.items() <= body["agents"][0].items()
+    assert body["projects"]
+    for key, values in (("agent", body["agents"]), ("account", body["accounts"]), ("project", body["projects"])):
+        for value in values:
+            assert search(client, f'{key}:"{value["value"]}"')["total"] == value["count"], (key, value)

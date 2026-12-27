@@ -186,7 +186,8 @@ def session_filters(query: Query) -> tuple[str, list[object]]:
         )
         per = []
         for account in query.accounts:
-            named = f"EXISTS (SELECT 1 FROM profiles ap WHERE ap.id = {RESOLVED_PROFILE} AND ({match}))"  # noqa: S608 - fixed fragments; input reaches only the `?` parameters
+            # The names are read once per search, not once per message: the inner query does not look at `s`.
+            named = f"{RESOLVED_PROFILE} IN (SELECT ap.id FROM profiles ap WHERE {match})"  # noqa: S608 - fixed fragments; input reaches only the `?` parameters
             per.append(f"{named} OR {HELD_BY}")
             like = _like(account)
             params += [like, like, like, account, account, account]
