@@ -827,6 +827,8 @@ Every **commit** on `dev` follows `type(scope): summary`, because every commit r
 
 **release-please** reads those commits and keeps one "Release PR" open. Merging it is the release button.
 
+To choose the version yourself, merge a commit into `main` whose message ends with the footer `Release-As: X.Y.Z`. release-please then changes the open Release PR to that version, whatever the commits since the last tag would give. 0.2.1 was made this way: it has new features, which would have made it 0.3.0.
+
 The "Merge pull request #N from tether-org-ai/dev" commits are **not** Conventional Commits, so release-please skips them and counts only the task commits inside. That's why phase PR titles are plain text ("Tier 1 · Phase 2: Foundations"): a Conventional title on the merge commit would be counted a second time.
 
 ```mermaid
