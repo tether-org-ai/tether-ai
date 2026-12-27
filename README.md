@@ -60,7 +60,7 @@ uv tool install tether-hub
 tether
 ```
 
-That installs Tether.ai with [uv](https://docs.astral.sh/uv/), starts it on `http://127.0.0.1:8765`, finds your agents and opens the browser. On first run you create the admin account with the setup code printed in the terminal.
+That installs Tether.ai with [uv](https://docs.astral.sh/uv/), starts it on `http://127.0.0.1:8765`, finds your agents and opens the browser. On first run you choose the username and password of the admin account.
 
 Just want to try it?
 

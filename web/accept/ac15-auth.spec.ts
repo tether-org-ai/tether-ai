@@ -8,7 +8,7 @@ import { expect, request, test, type APIRequestContext } from "@playwright/test"
 import { env } from "./helpers";
 
 /**
- * AC-15 (SRS section 13): on an empty data folder, setup is refused without the code and works with it; the API answers
+ * AC-15 (SRS section 13): on an empty data folder, a username and a password create the admin, once; the API answers
  * 401 to anyone signed out; the sixth wrong password has to wait; `tether admin reset-password` ends every sign-in and
  * the old password. It runs against the harness's fresh server, which has no admin yet.
  */
@@ -36,7 +36,7 @@ async function signInStatus(api: APIRequestContext, password: string) {
   return api.post("/api/auth/login", { data: { username: USERNAME, password } });
 }
 
-test("AC-15: setup needs the code, the API is closed, wrong passwords wait, a reset ends every sign-in", async ({
+test("AC-15: setup works once, the API is closed, wrong passwords wait, a reset ends every sign-in", async ({
   browser,
 }) => {
   test.setTimeout(180_000);
@@ -44,20 +44,11 @@ test("AC-15: setup needs the code, the API is closed, wrong passwords wait, a re
   const password = `first ${randomBytes(18).toString("base64url")}`;
   const anonymous = await request.newContext({ baseURL: base });
 
-  // Setup without the code is refused, and nothing is created.
-  const refused = await anonymous.post("/api/auth/setup", {
-    data: { code: "guess", username: USERNAME, password },
-  });
-  expect(refused.status()).toBe(403);
-  expect(((await refused.json()) as { code: string }).code).toBe("SETUP_CODE_INVALID");
-  expect(((await (await anonymous.get("/api/auth/status")).json()) as { setup_required: boolean }).setup_required).toBe(
-    true,
-  );
-
-  // With the code (the link the server printed), the admin is created and the app opens.
+  // A first visit lands on the setup page; a username and a password create the admin, and the app opens.
   const context = await browser.newContext({ baseURL: base });
   const page = await context.newPage();
-  await page.goto(env("TETHER_E2E_SETUP_URL"));
+  await page.goto("/");
+  await expect(page).toHaveURL(/\/setup$/);
   await page.getByLabel("Username").fill(USERNAME);
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByLabel("Password again").fill(password);
@@ -66,8 +57,8 @@ test("AC-15: setup needs the code, the API is closed, wrong passwords wait, a re
   await page.getByRole("button", { name: "Open my sessions" }).click();
   await expect(page.getByRole("table", { name: "Sessions" })).toBeVisible();
   expect((await page.request.get("/api/sessions")).status()).toBe(200);
-  const again = await anonymous.post("/api/auth/setup", { data: { code: "guess", username: "x", password } });
-  expect(again.status()).not.toBe(200);
+  const again = await anonymous.post("/api/auth/setup", { data: { username: "second", password } });
+  expect(again.status(), "nobody can set it up a second time").toBe(409);
 
   // Signed out, every documented route but the public ones answers 401.
   const routes = documentedRoutes().filter(([method, path]) => !PUBLIC.has(`${method} ${path}`));

@@ -1,7 +1,5 @@
 """Single-admin authentication (SDD 11.2): setup now; sign-in sessions and the rest are added task by task."""
 
-import hmac
-import secrets
 import sqlite3
 import threading
 from collections.abc import Callable
@@ -13,7 +11,6 @@ from tether.services.auth.errors import (
     AlreadySetUp,
     InvalidCredentials,
     NoAdmin,
-    SetupCodeInvalid,
     TooManyAttempts,
     UnattendedSetupError,
 )
@@ -24,7 +21,6 @@ from tether.services.auth.throttle import LoginThrottle
 from tether.services.container import Services
 
 log = get_logger(__name__)
-SETUP_CODE_BYTES = 32
 MAX_CONCURRENT_HASHES = 4  # Argon2id takes tens of MiB each; a flood of sign-ins must queue, not exhaust memory
 UNKNOWN_ADDRESS = "unknown"
 
@@ -71,8 +67,7 @@ class AuthService:
         self.clock = clock
         self.throttle = LoginThrottle()
         self._hashing = threading.BoundedSemaphore(MAX_CONCURRENT_HASHES)
-        self._setup_code: str | None = None
-        self._lock = threading.Lock()
+        self._setup_lock = threading.Lock()
 
     def has_admin(self) -> bool:
         with self.services.history() as conn:
@@ -80,7 +75,7 @@ class AuthService:
 
     @property
     def setup_required(self) -> bool:
-        return self._setup_code is not None or not self.has_admin()
+        return not self.has_admin()
 
     def _sessions(self, conn: sqlite3.Connection) -> SessionStore:
         settings = self.services.settings.auth
@@ -98,40 +93,30 @@ class AuthService:
 
     # --- first run ---------------------------------------------------------------------------------------------
 
-    def prepare(self, base_url: str) -> str | None:
-        """Called at every start. Without an admin: create one from the password file when the settings ask for it
-        (returns None), or make a one-time setup code and return the URL that carries it. With an admin: None."""
+    def prepare(self) -> bool:
+        """Called at every start. Without an admin, create one from the password file when the settings ask for it.
+        Returns whether a person still has to create the admin on the setup page."""
         if self.has_admin():
-            self._setup_code = None
-            return None
+            return False
         settings = self.services.settings
         if settings.admin_username or settings.admin_password_file:
             self._create_unattended()
-            return None
-        code = secrets.token_urlsafe(SETUP_CODE_BYTES)
-        with self._lock:
-            self._setup_code = code
-        return f"{base_url}/setup#code={code}"
+            return False
+        return True
 
-    def setup(self, code: str, username: str, password: str) -> Admin:
-        """Create the admin. Order matters: an existing admin ends the matter (409) whatever the code is; then the
-        code is checked, in constant time; only then are the username and password looked at."""
-        with self._lock:
-            with self.services.history() as conn:
-                store = AdminStore(conn)
-                if store.exists():
-                    raise AlreadySetUp
-                expected = self._setup_code
-                if expected is None or not hmac.compare_digest(code.encode(), expected.encode()):
-                    raise SetupCodeInvalid
-                name = normalise_username(username)  # raises UsernameError
-                check_policy(password, name)  # raises PasswordPolicyError
-                try:
-                    admin = store.create(name, self.passwords.hash(password))
-                except AdminExists as exc:  # pragma: no cover - the lock and the check above make this a formality
-                    raise AlreadySetUp from exc
-            self._setup_code = None  # the code dies with the admin
-        return admin
+    def setup(self, username: str, password: str) -> Admin:
+        """Create the admin. The first one to ask becomes the admin, and an existing admin ends the matter (409) before
+        the username and password are looked at."""
+        with self._setup_lock, self.services.history() as conn:
+            store = AdminStore(conn)
+            if store.exists():
+                raise AlreadySetUp
+            name = normalise_username(username)  # raises UsernameError
+            check_policy(password, name)  # raises PasswordPolicyError
+            try:
+                return store.create(name, self.passwords.hash(password))
+            except AdminExists as exc:  # pragma: no cover - the lock and the check above make this a formality
+                raise AlreadySetUp from exc
 
     def _create_unattended(self) -> None:
         settings = self.services.settings

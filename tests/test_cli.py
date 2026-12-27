@@ -76,6 +76,7 @@ def test_serve_warns_when_listening_on_the_network(uvicorn_calls: list[dict[str,
     result = runner.invoke(app, ["serve", "--host", "0.0.0.0", "--no-browser"])  # noqa: S104
     assert result.exit_code == 0
     assert "Warning" in result.output
+    assert "until it exists, anyone who can reach this address can create it" in result.output
     assert uvicorn_calls[0]["host"] == "0.0.0.0"  # noqa: S104
 
 
