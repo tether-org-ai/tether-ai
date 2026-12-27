@@ -255,43 +255,37 @@ def test_revealing_a_secret_needs_a_session_an_own_origin_and_leaves_no_value_in
 
 
 @pytest.fixture
-def fresh_server(
-    tmp_path: Path, capfd: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
-) -> Iterator[tuple[TestClient, str, list[float]]]:
-    """A started server on an empty data folder: the client, the setup code it printed, and the throttle's clock."""
+def fresh_server(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[tuple[TestClient, list[float]]]:
+    """A started server on an empty data folder: the client, and the throttle's clock."""
     monkeypatch.setenv("TETHER_HOME", str(tmp_path / "data"))
     app = create_app(web_dist=None, services=build_services(load_settings(), Registry()), start_background=False)
     now = [1000.0]
     with TestClient(app, base_url="http://localhost") as client:
         app.state.auth.passwords = CHEAP
         app.state.auth.throttle = LoginThrottle(lambda: now[0])
-        match = re.search(r"#code=(\S+)", capfd.readouterr().err)
-        assert match, "the server must print the setup link"
-        yield client, match.group(1), now
+        yield client, now
 
 
-def test_ac15_setup_needs_the_code_the_api_is_closed_wrong_passwords_wait_and_a_reset_ends_everything(
-    fresh_server: tuple[TestClient, str, list[float]],
+def test_ac15_setup_works_once_the_api_is_closed_wrong_passwords_wait_and_a_reset_ends_everything(
+    fresh_server: tuple[TestClient, list[float]],
 ) -> None:
-    client, code, now = fresh_server
+    client, now = fresh_server
     anonymous = signed_out(client)
 
-    # 1. Setup without the code is refused, and nothing was created.
-    refused = anonymous.post("/api/auth/setup", json={"code": "guess", "username": "yasser", "password": GOOD})
-    assert refused.status_code == 403
-    assert refused.json()["code"] == "SETUP_CODE_INVALID"
+    # 1. Before an admin exists the API is closed too: only health, status and setup answer.
     assert anonymous.get("/api/auth/status").json()["setup_required"] is True
-
-    # 2. Before an admin exists the API is closed too: only health, status and setup answer.
     assert anonymous.get("/api/sessions").status_code == 401
     assert anonymous.get("/api/health").status_code == 200
 
-    # 3. With the code the admin is created and the app opens.
-    created = client.post("/api/auth/setup", json={"code": code, "username": "yasser", "password": GOOD})
+    # 2. A username and a password create the admin, and the app opens.
+    created = client.post("/api/auth/setup", json={"username": "yasser", "password": GOOD})
     assert created.status_code == 200
     assert client.get("/api/sessions").status_code == 200
     first_browser = dict(client.cookies)
-    assert anonymous.post("/api/auth/setup", json={"code": code, "username": "x", "password": GOOD}).status_code == 409
+
+    # 3. Nobody can set it up a second time.
+    assert anonymous.post("/api/auth/setup", json={"username": "second", "password": GOOD}).status_code == 409
+    assert anonymous.get("/api/auth/status").json()["setup_required"] is False
 
     # 4. Call the API without signing in: every route except health, status, setup, login and logout answers 401.
     for method, path in documented_routes(anonymous):

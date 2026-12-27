@@ -44,15 +44,8 @@ def display_url(host: str, port: int) -> str:
 
 
 def announce_setup(url: str) -> None:
-    """Say, on the console and in the log, where the admin account is created and with which one-time code. The log is
-    private to the user. The browser is opened on the plain setup page (see `launch`): the code is typed from here."""
-    page, _, code = url.partition("#code=")
-    sys.stderr.write(
-        "\nTether.ai has no admin account yet. Create it at:\n"
-        f"  {page}\n"
-        f"and enter this setup code: {code}\n"
-        f"Or open this link, which has the code filled in:\n  {url}\n\n"
-    )
+    """Say, on the console and in the log, where the admin account is created."""
+    sys.stderr.write(f"\nTether.ai has no admin account yet. Create it at:\n  {url}\n\n")
     sys.stderr.flush()
     log.warning("setup_required", setup_url=url)
 
@@ -89,10 +82,10 @@ def create_app(
         auth = AuthService(given)
         app.state.auth = auth
         home_url = display_url(given.settings.server.host, given.settings.server.port)
-        setup_url = auth.prepare(home_url)
-        if setup_url:
-            announce_setup(setup_url)
-        launch.open_browser(f"{home_url}/setup" if setup_url else f"{home_url}/")
+        setup_needed = auth.prepare()
+        if setup_needed:
+            announce_setup(f"{home_url}/setup")
+        launch.open_browser(f"{home_url}/setup" if setup_needed else f"{home_url}/")
         auth.purge_expired()
         presence = Presence(given.data.run)
         background = Background(given, chores=[(SESSION_CLEANUP_S, auth.purge_expired), (BEAT_S, presence.beat)])

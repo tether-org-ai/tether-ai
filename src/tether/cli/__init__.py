@@ -119,7 +119,8 @@ def serve(
     if not _is_loopback(host) and not in_container:
         typer.secho(
             f"Warning: listening on {host} makes Tether.ai reachable from other machines. "
-            "Every page still needs the admin sign-in; put a TLS reverse proxy in front of it (NFR-SEC-02).",
+            "Every page still needs the admin sign-in; put a TLS reverse proxy in front of it (NFR-SEC-02). "
+            "Create the admin account first: until it exists, anyone who can reach this address can create it.",
             fg=typer.colors.YELLOW,
             err=True,
         )

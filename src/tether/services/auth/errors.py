@@ -9,10 +9,6 @@ class AlreadySetUp(AuthError):
     """The admin account exists, so setup is over for good."""
 
 
-class SetupCodeInvalid(AuthError):
-    """The one-time setup code is missing, wrong, or already used."""
-
-
 class UnattendedSetupError(AuthError):
     """TETHER_ADMIN_USERNAME / TETHER_ADMIN_PASSWORD_FILE are set but cannot create the admin."""
 

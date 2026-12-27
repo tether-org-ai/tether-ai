@@ -138,7 +138,7 @@ export interface paths {
         put?: never;
         /**
          * Setup
-         * @description Create the admin. Needs the one-time code the server printed at start-up; `409` once the admin exists.
+         * @description Create the admin from a username and a password, and sign them in. `409` once the admin exists.
          */
         post: operations["setup_api_auth_setup_post"];
         delete?: never;
@@ -1434,8 +1434,6 @@ export interface components {
         };
         /** SetupBody */
         SetupBody: {
-            /** Code */
-            code: string;
             /** Password */
             password: string;
             /** Username */

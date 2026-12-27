@@ -2,8 +2,7 @@
 #
 # From the folder holding this file:
 #   TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d
-#   docker compose logs tether      # the setup link with its one-time code, on the first start
-# and open http://127.0.0.1:8765.
+# and open http://127.0.0.1:8765. On the first visit you choose the admin's username and password.
 #
 # The data folder ~/.tether is made for you. Docker creates a missing mount folder owned by root, so the `init` service
 # below hands it to your user id before Tether.ai starts; there is nothing to create by hand.
@@ -47,7 +46,7 @@ services:
       TETHER_HOME_MAP: "${HOME}=/host-home"
       # Refuse every change (see above):
       # TETHER_READ_ONLY: "1"
-      # Create the admin without the setup link, from a Docker secret (see `secrets` below):
+      # Create the admin without the setup page, from a Docker secret (see `secrets` below):
       # TETHER_ADMIN_USERNAME: admin
       # TETHER_ADMIN_PASSWORD_FILE: /run/secrets/tether_admin_password
     volumes:

@@ -9,7 +9,6 @@
 # It starts three servers: the main one on the fixture home with an admin created unattended, a fresh one on an empty
 # data folder with no admin (AC-15), and another person's, on a copy of that home (AC-13). It exports, for the suite:
 #   TETHER_E2E_URL, TETHER_E2E_FRESH_URL, TETHER_E2E_B_URL   the three servers
-#   TETHER_E2E_SETUP_URL                   the fresh server's setup link, with the code from its log
 #   TETHER_E2E_USERNAME, TETHER_E2E_PASSWORD   the main server's admin (generated per run, never printed)
 #   TETHER_E2E_HOME, TETHER_E2E_DATA       the fixture home copy and the main server's data folder
 #   TETHER_E2E_B_HOME                      the other person's home
@@ -115,14 +114,6 @@ wait_health() {
   fail "$1 did not answer /api/health"
 }
 
-# setup_code LOG: the one-time code the server printed when it found no admin.
-setup_code() {
-  local code
-  code="$(sed -n 's/.*enter this setup code: \([^[:space:]]*\).*/\1/p' "$1" | tail -n 1)"
-  [ -n "$code" ] || fail "no setup code in $(basename "$1")"
-  printf '%s' "$code"
-}
-
 case "$mode" in
   wheel)
     command -v uv >/dev/null || fail "wheel mode needs uv"
@@ -214,12 +205,11 @@ case "$mode" in
     url="http://127.0.0.1:$port"
     main_url="$url"
     wait_health "$url"
-    # The sample creates the admin through the setup link in its log, as a person would.
     "${compose[@]}" logs tether >"$work/main.log" 2>&1
-    printf '{"code":"%s","username":"%s","password":"%s"}' "$(setup_code "$work/main.log")" "$username" "$password" \
-      >"$work/setup.json"
+    # The sample has no admin yet: create it as the setup page does.
+    printf '{"username":"%s","password":"%s"}' "$username" "$password" >"$work/setup.json"
     curl -sf -H 'Content-Type: application/json' --data-binary "@$work/setup.json" "$url/api/auth/setup" >/dev/null ||
-      fail "the setup code from the log was refused"
+      fail "the admin could not be created"
     main_cli="${compose[*]} exec -T tether tether"
     ;;
 esac
@@ -229,7 +219,6 @@ export TETHER_E2E_URL="$main_url"
 # Compose mode (AC-12) has one server only; the suite's other specs run in wheel and image mode.
 if [ "$mode" != compose ]; then
   export TETHER_E2E_FRESH_URL="$fresh_url"
-  export TETHER_E2E_SETUP_URL="$fresh_url/setup#code=$(setup_code "$work/fresh.log")"
   export TETHER_E2E_FRESH_CLI="$fresh_cli"
   export TETHER_E2E_B_URL="$b_url"
   export TETHER_E2E_B_HOME="$home_b"

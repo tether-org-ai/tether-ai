@@ -25,15 +25,9 @@ uvx tether-hub
 
 ## 3. Create the admin account
 
-Tether.ai has one account, the admin, and every page needs it. The first time it starts, it prints a setup link and a one-time setup code in the terminal:
+Tether.ai has one account, the admin, and every page needs it. The first time it starts, the browser opens on the setup page. Choose a username and a password of at least 12 characters, and you are in.
 
-```text
-Tether.ai has no admin account yet. Create it at:
-  http://127.0.0.1:8765/setup
-and enter this setup code: …
-```
-
-The browser opens on the setup page. Type the code, choose a username and a password of at least 12 characters, and you are in. The code works once, and only while this server runs: a restart prints a new one.
+If the browser does not open, go to `http://127.0.0.1:8765` yourself. Version 0.2.0 and before also ask for a setup code, which they print in the terminal.
 
 ## 4. What you see
 
