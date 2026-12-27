@@ -22,7 +22,7 @@ test("AC-2: a phrase found in one message finds its session first, fast, and ope
   expect(elapsed, "search answered in under 500 ms").toBeLessThan(500);
 
   await page.goto("/search");
-  const box = page.getByRole("searchbox", { name: "Search sessions" });
+  const box = page.getByRole("combobox", { name: "Search sessions" });
   await box.fill(UNIQUE_PHRASE);
   await box.press("Enter");
   const results = page.getByRole("region", { name: "Results" });
@@ -36,4 +36,23 @@ test("AC-2: a phrase found in one message finds its session first, fast, and ope
   await expect(message).toHaveAttribute("data-highlighted", "true");
   await expect(message).toContainText(UNIQUE_PHRASE);
   await expect(message).toBeInViewport();
+});
+
+/** FR-SES-03: the box suggests what a filter can be, and a value chosen from the list is searched with at once. */
+test("AC-2: the search box suggests the values of a filter and searches with the one chosen", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/search");
+  const box = page.getByRole("combobox", { name: "Search sessions" });
+  await box.pressSequentially("agent:");
+  const list = page.getByRole("listbox", { name: "Suggestions" });
+  await expect(list.getByRole("option")).toHaveCount(2);
+  await box.pressSequentially("co");
+  await expect(list.getByRole("option")).toHaveCount(1);
+  await box.press("ArrowDown");
+  await box.press("Enter");
+  await expect(page).toHaveURL(/\/search\?q=agent(:|%3A)codex$/);
+  await expect(box).toHaveValue("agent:codex ");
+  await expect(box).toBeFocused();
+  await expect(list).toBeHidden();
+  await expect(page.getByRole("region", { name: "Results" }).getByRole("article").first()).toBeVisible();
 });

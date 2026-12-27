@@ -39,7 +39,7 @@ test("AC-5: using every screen, exporting and rescanning writes nothing in the a
   await (await download).path();
 
   await visit(page, "/search", "Search");
-  await page.getByRole("searchbox", { name: "Search sessions" }).fill(UNIQUE_PHRASE);
+  await page.getByRole("combobox", { name: "Search sessions" }).fill(UNIQUE_PHRASE);
   await page.keyboard.press("Enter");
   await expect(page.getByRole("region", { name: "Results" }).getByRole("article")).toHaveCount(1);
 

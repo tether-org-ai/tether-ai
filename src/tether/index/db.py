@@ -9,6 +9,12 @@ from tether.index.schema import PRAGMAS, SCHEMA_VERSION, TABLES
 from tether.infra.datadir import FILE_MODE
 
 
+def _lower(value: str | bytes | float | None) -> str | bytes | float | None:
+    """SQL's `lower`, for every letter. SQLite's own changes A to Z only, so a search for "élan", or for "Élan" once it
+    is lower-cased, did not find a folder called "Élan"."""
+    return value.lower() if isinstance(value, str) else value
+
+
 def connect(path: Path) -> sqlite3.Connection:
     """A connection with the cache's settings. Statements run in autocommit unless the caller opens a transaction.
 
@@ -18,6 +24,7 @@ def connect(path: Path) -> sqlite3.Connection:
     conn = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
     try:
         conn.row_factory = sqlite3.Row
+        conn.create_function("lower", 1, _lower, deterministic=True)
         for pragma in PRAGMAS:
             conn.execute(pragma)
     except BaseException:

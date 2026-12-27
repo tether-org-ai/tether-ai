@@ -3,8 +3,8 @@ import { Link } from "@tanstack/react-router";
 import { useContext, useState, type SubmitEvent } from "react";
 
 import { AgentMark } from "../components/agent-mark";
+import { SearchBox } from "../components/search-box";
 import { AlertsSlot } from "../components/shell/alerts-slot";
-import { SearchIcon } from "../components/shell/icons";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
@@ -12,7 +12,6 @@ import { agentName } from "../lib/agents";
 import { dayLabel, formatClock, formatCount, formatDay, formatMoment } from "../lib/format";
 import { describeError } from "../lib/problem";
 import {
-  MAX_QUERY,
   searchQuery,
   withChoice,
   withFilter,
@@ -226,10 +225,11 @@ export function SearchPage({ q, onSearch }: SearchPageProps) {
   const alerts = useContext(AlertsSlot);
   const [draft, setDraft] = useState(q);
   const [seen, setSeen] = useState(q);
-  // The box follows the address (a link, the back button, a ticked choice) without fighting what is being typed.
+  // The box follows the address (a link, the back button, a ticked choice) without fighting what is being typed: the
+  // search a suggestion starts keeps the space after it, for the next word.
   if (seen !== q) {
     setSeen(q);
-    setDraft(q);
+    if (draft.trim() !== q) setDraft(q);
   }
   const results = useInfiniteQuery(searchQuery(q));
   const first = results.data?.pages[0];
@@ -249,22 +249,13 @@ export function SearchPage({ q, onSearch }: SearchPageProps) {
         onSubmit={submit}
         className="flex flex-wrap items-center gap-3 border-b border-line bg-surface px-8 py-[14px]"
       >
-        <label className="box-content flex h-[42px] max-w-[640px] flex-[1_1_320px] items-center gap-2 rounded-button border-[1.5px] border-ink bg-surface px-3 text-quiet">
-          <SearchIcon />
-          <input
-            id="search-box"
-            type="search"
-            aria-label="Search sessions"
-            value={draft}
-            maxLength={MAX_QUERY}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => {
-              setDraft(event.target.value);
-            }}
-            className="min-w-0 flex-1 border-0 bg-transparent px-0.5 py-px text-ink outline-none"
-          />
-        </label>
+        <SearchBox
+          value={draft}
+          onChange={setDraft}
+          onSearch={(text) => {
+            onSearch(text.trim());
+          }}
+        />
         <span className="text-[13px] text-quiet">Tip: filter with agent:, account:, project:, after:</span>
       </form>
 

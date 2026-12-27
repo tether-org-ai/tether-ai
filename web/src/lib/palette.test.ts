@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildItems } from "./palette";
+import { suggest } from "./suggestions";
 
 const found = [
   { key: "a", title: "Fix the limiter", detail: "Claude · tether · 2 hours ago" },
@@ -57,5 +58,16 @@ describe("buildItems", () => {
 
   it("searches for the text as typed, trimmed", () => {
     expect(buildItems("  rate limit ", []).at(-1)).toMatchObject({ kind: "search", q: "rate limit" });
+  });
+
+  it("puts the values of a filter being typed first, and not the filters' names, which are screens' names too", () => {
+    const choices = { agents: [{ value: "codex", name: "Codex", count: 5 }], accounts: [], projects: [] };
+    const items = buildItems("agent:co", found, suggest("agent:co", 8, choices).items);
+    expect(items.map((item) => item.kind)).toEqual(["filter", "session", "session", "search"]);
+    expect(items[0]).toMatchObject({ label: "codex" });
+    expect(buildItems("acc", [], suggest("acc", 3, choices).items).map((item) => item.id)).toEqual([
+      "screen:/accounts",
+      "search",
+    ]);
   });
 });

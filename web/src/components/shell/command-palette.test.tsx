@@ -41,6 +41,8 @@ function server() {
     "/api/auth/status": () => authStatus(false, "yasser"),
     "/api/system/status": () => json(STATUS),
     ...EMPTY_SESSIONS,
+    "/api/search/filters": () =>
+      json({ agents: [{ value: "codex", name: "Codex", count: 5 }], accounts: [], projects: [] }),
     "/api/sessions/s1": () => json({ code: "NOT_FOUND", detail: "gone" }, 404),
     "/api/search": (request) => {
       const params = new URL(request.url).searchParams;
@@ -200,11 +202,33 @@ describe("the command palette", () => {
   it("opens while a text box has focus, without typing a k into it", async () => {
     server();
     renderApp("/search");
-    const field = await screen.findByRole("searchbox", { name: "Search sessions" });
+    const field = await screen.findByRole("combobox", { name: "Search sessions" });
     await userEvent.click(field);
     await userEvent.keyboard("{Control>}k{/Control}");
     await palette();
     expect(field).toHaveValue("");
+  });
+});
+
+describe("the filters in the palette", () => {
+  it("offers a filter's values, fills the box with the one chosen, and keeps going from there", async () => {
+    const searches = server();
+    const { router } = renderApp("/");
+    await screen.findByRole("heading", { name: "Sessions" });
+    await userEvent.keyboard("{Control>}k{/Control}");
+    await userEvent.type(await box(), "limit agent:co");
+    const option = await screen.findByRole("option", { name: /^codex/ });
+    expect(option).toHaveAttribute("aria-selected", "true");
+    await userEvent.keyboard("{Enter}");
+    expect(await box()).toHaveValue("limit agent:codex ");
+    expect(await box()).toHaveFocus();
+    await waitFor(() => {
+      expect(searches).toContain("limit agent:codex");
+    });
+    await userEvent.click(screen.getByRole("option", { name: "Search all sessions for “limit agent:codex”" }));
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ q: "limit agent:codex" });
+    });
   });
 });
 
@@ -243,6 +267,6 @@ describe("the search bar of the top bar", () => {
     renderApp("/");
     const landmark = await screen.findByRole("search", { name: "Quick search" });
     expect(within(landmark).getAllByRole("button")).toHaveLength(1);
-    expect(within(landmark).queryByRole("searchbox")).not.toBeInTheDocument();
+    expect(within(landmark).queryByRole("combobox")).not.toBeInTheDocument();
   });
 });

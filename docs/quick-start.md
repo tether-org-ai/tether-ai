@@ -33,7 +33,7 @@ If the browser does not open, go to `http://127.0.0.1:8765` yourself. Version 0.
 
 - **Sessions**: every Claude Code, Claude Desktop and Codex session on this machine, newest first, with its project, account, model and where it ran (CLI, Desktop or VS Code). Filter by agent, account, project, date and model.
 - **A session**: the conversation along its active path, tool calls and thinking folded, the command that resumes it (`claude --resume …`), and Markdown or JSON export.
-- **Search**: full text over every session. Use `"exact phrases"` and the filters `agent:`, `account:`, `project:`, `after:` and `role:`.
+- **Search**: full text over every session. Use `"exact phrases"` and the filters `agent:`, `account:`, `project:`, `after:` and `role:`; the box suggests the values of each one as you type it.
 - **Skills** and **MCP servers** (beta, read-only): one matrix each, with a row per skill or server and a column per folder or config file, and per group of plugins, so you can see what is the same, what differs and what is missing. Secrets are masked; you can reveal one value at a time.
 - **Accounts**: each Claude Code config folder and each Claude Desktop account, with the sessions it holds. Give them names such as "Work" or "Personal".
 

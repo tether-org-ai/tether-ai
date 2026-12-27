@@ -55,6 +55,15 @@ const FACETS = {
   ],
 };
 
+const CHOICES = {
+  agents: [
+    { value: "claude", name: "Claude", count: 39 },
+    { value: "codex", name: "Codex", count: 5 },
+  ],
+  accounts: [{ value: "work@x.com", name: "Work", count: 26 }],
+  projects: [{ value: "my repo", name: null, count: 1 }],
+};
+
 const found = (key: string, title: string, extra: Record<string, unknown> = {}) => ({
   session: session(key, title),
   hits: [hit("m7")],
@@ -81,6 +90,7 @@ function server(search: (params: URLSearchParams) => Response | Promise<Response
     "/api/auth/status": () => authStatus(false, "yasser"),
     "/api/system/status": () => json(STATUS),
     ...EMPTY_SESSIONS,
+    "/api/search/filters": () => json(CHOICES),
     "/api/search": (request) => {
       const params = new URL(request.url).searchParams;
       calls.push(params);
@@ -107,7 +117,7 @@ describe("the search page", () => {
     server(() => response());
     renderApp("/search");
     expect(await screen.findByText("Tip: filter with agent:, account:, project:, after:")).toBeInTheDocument();
-    expect(screen.getAllByRole("searchbox")).toHaveLength(1);
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
   });
 
   it("shows a phrase result grouped by session, with the matched words marked", async () => {
@@ -231,7 +241,7 @@ describe("the search page", () => {
   it("searches from the box with Enter, trimming the query, and puts it in the address", async () => {
     const calls = server(() => response());
     const { router } = renderApp("/search");
-    const box = await screen.findByRole("searchbox", { name: "Search sessions" });
+    const box = await screen.findByRole("combobox", { name: "Search sessions" });
     await userEvent.type(box, "  retry budget  {Enter}");
     await waitFor(() => {
       expect(calls.at(-1)?.get("q")).toBe("retry budget");
@@ -242,7 +252,7 @@ describe("the search page", () => {
   it("limits the query to what the server accepts", async () => {
     server(() => response());
     renderApp("/search");
-    expect(await screen.findByRole("searchbox", { name: "Search sessions" })).toHaveAttribute("maxlength", "500");
+    expect(await screen.findByRole("combobox", { name: "Search sessions" })).toHaveAttribute("maxlength", "500");
   });
 
   it("says so when nothing matches, and offers no narrowing", async () => {
@@ -320,7 +330,7 @@ describe("narrowing the results", () => {
     await waitFor(() => {
       expect(calls.at(-1)?.get("q")).toBe("limit agent:claude");
     });
-    expect(screen.getByRole("searchbox", { name: "Search sessions" })).toHaveValue("limit agent:claude");
+    expect(screen.getByRole("combobox", { name: "Search sessions" })).toHaveValue("limit agent:claude");
   });
 
   it("unticking one agent with no filter keeps the others, and the other agents stay on offer", async () => {
@@ -384,6 +394,110 @@ describe("narrowing the results", () => {
     renderApp(open("limit agent:claude"));
     await screen.findByRole("article");
     expect(screen.queryByRole("list", { name: "Filters in the query" })).not.toBeInTheDocument();
-    expect(screen.getByRole("searchbox", { name: "Search sessions" })).toHaveValue("limit agent:claude");
+    expect(screen.getByRole("combobox", { name: "Search sessions" })).toHaveValue("limit agent:claude");
+  });
+});
+
+describe("the suggestions of the search box", () => {
+  const box = () => screen.findByRole("combobox", { name: "Search sessions" });
+  const names = () => screen.getAllByRole("option").map((option) => option.textContent);
+
+  it("lists a filter's values once its colon is typed, with names and counts, and narrows them", async () => {
+    server(() => response());
+    renderApp("/search");
+    expect(await box()).toHaveAttribute("aria-expanded", "false");
+    await userEvent.type(await box(), "agent:");
+    expect(await screen.findByRole("listbox", { name: "Suggestions" })).toBeInTheDocument();
+    expect(await box()).toHaveAttribute("aria-expanded", "true");
+    expect(names()).toEqual(["claude39 sessions", "codex5 sessions"]);
+    await userEvent.type(await box(), "co");
+    expect(names()).toEqual(["codex5 sessions"]);
+    await userEvent.type(await box(), "zz");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("searches as soon as one is clicked, and goes on from there", async () => {
+    const calls = server(() => response());
+    const { router } = renderApp("/search");
+    await userEvent.type(await box(), "limit project:");
+    await userEvent.click(await screen.findByRole("option", { name: /^my repo/ }));
+    expect(await box()).toHaveFocus();
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ q: 'limit project:"my repo"' });
+    });
+    expect(calls.at(-1)?.get("q")).toBe('limit project:"my repo"');
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await userEvent.keyboard("retry{Enter}");
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ q: 'limit project:"my repo" retry' });
+    });
+  });
+
+  it("is worked with the arrow keys and Enter", async () => {
+    server(() => response());
+    const { router } = renderApp("/search");
+    await userEvent.type(await box(), "agent:");
+    await screen.findByRole("listbox");
+    expect(await box(), "nothing is chosen for the person").not.toHaveAttribute("aria-activedescendant");
+    await userEvent.keyboard("{ArrowDown}{ArrowDown}");
+    const second = screen.getByRole("option", { selected: true });
+    expect(second).toHaveTextContent("codex");
+    expect(await box()).toHaveAttribute("aria-activedescendant", second.id);
+    await userEvent.keyboard("{ArrowDown}");
+    expect(screen.getByRole("option", { selected: true })).toHaveTextContent("claude");
+    await userEvent.keyboard("{ArrowUp}{Enter}");
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ q: "agent:codex" });
+    });
+  });
+
+  it("searches what was typed on Enter when none is chosen", async () => {
+    server(() => response());
+    const { router } = renderApp("/search");
+    await userEvent.type(await box(), "project:my");
+    await screen.findByRole("listbox");
+    await userEvent.keyboard("{Enter}");
+    await waitFor(() => {
+      expect(router.state.location.search).toMatchObject({ q: "project:my" });
+    });
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("closes on Escape without losing the text, and when the box is left", async () => {
+    server(() => response());
+    renderApp("/search");
+    await userEvent.type(await box(), "agent:");
+    await screen.findByRole("listbox");
+    await userEvent.keyboard("{Escape}");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    expect(await box()).toHaveValue("agent:");
+    await userEvent.keyboard("{ArrowDown}");
+    expect(await screen.findByRole("listbox")).toBeInTheDocument();
+    await userEvent.tab();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("offers the filters when the empty box is clicked, then the values of the one chosen", async () => {
+    const calls = server(() => response());
+    renderApp("/search");
+    await userEvent.click(await box());
+    expect(names().map((name) => name.split(":")[0])).toEqual(["agent", "account", "project", "after", "role"]);
+    await userEvent.click(screen.getByRole("option", { name: /^account:/ }));
+    expect(await box()).toHaveValue("account:");
+    expect(await screen.findByRole("option", { name: /^work@x\.com/ })).toHaveTextContent("Work");
+    expect(calls, "a filter with no value is not searched").toEqual([]);
+  });
+
+  it("still searches when the values cannot be read", async () => {
+    stubApi({
+      "/api/auth/status": () => authStatus(false, "yasser"),
+      "/api/system/status": () => json(STATUS),
+      ...EMPTY_SESSIONS,
+      "/api/search/filters": () => json({ code: "INTERNAL", detail: "no" }, 500),
+      "/api/search": () => response(),
+    });
+    renderApp("/search");
+    await userEvent.type(await box(), "agent:codex{Enter}");
+    expect(await screen.findByRole("article")).toBeInTheDocument();
   });
 });

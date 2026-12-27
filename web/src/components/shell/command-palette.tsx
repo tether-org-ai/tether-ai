@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { flushSync } from "react-dom";
 
 import { api } from "../../api/client";
 import { agentName } from "../../lib/agents";
@@ -9,6 +10,8 @@ import { useDebounced } from "../../lib/debounce";
 import { projectName, relativeTime } from "../../lib/format";
 import { buildItems, type FoundSession, type PaletteItem } from "../../lib/palette";
 import { unwrap } from "../../lib/problem";
+import { complete, useSuggestions } from "../../lib/suggestions";
+import { SuggestionRow } from "../suggestion-row";
 import { Dialog } from "../ui/dialog";
 
 const PAUSE_MS = 200;
@@ -51,8 +54,11 @@ export function CommandPalette({
   const id = useId();
   const [text, setText] = useState("");
   const [active, setActive] = useState(0);
+  const input = useRef<HTMLInputElement>(null);
+  const [caret, setCaret] = useState(0);
   const sessions = useFoundSessions(text);
-  const items = buildItems(text, sessions);
+  const { token, items: suggestions } = useSuggestions(text, caret);
+  const items = buildItems(text, sessions, suggestions);
   const current = Math.min(active, items.length - 1);
 
   function close() {
@@ -62,6 +68,17 @@ export function CommandPalette({
   }
 
   function go(item: PaletteItem) {
+    if (item.kind === "filter") {
+      // The palette stays: the filter is in the box, and the sessions it finds take the place of the values.
+      const next = complete(text, token, item.suggestion);
+      flushSync(() => {
+        setText(next.text);
+        setCaret(next.caret);
+        setActive(0);
+      });
+      input.current?.setSelectionRange(next.caret, next.caret);
+      return;
+    }
     close();
     switch (item.kind) {
       case "screen":
@@ -105,6 +122,7 @@ export function CommandPalette({
     >
       <div className="flex flex-col pt-3">
         <input
+          ref={input}
           role="combobox"
           aria-label="Go to a screen or a session"
           aria-expanded
@@ -117,7 +135,11 @@ export function CommandPalette({
           spellCheck={false}
           onChange={(event) => {
             setText(event.target.value);
+            setCaret(event.target.selectionStart ?? event.target.value.length);
             setActive(0);
+          }}
+          onSelect={(event) => {
+            setCaret(event.currentTarget.selectionStart ?? text.length);
           }}
           onKeyDown={onKeyDown}
           className="mx-4 mb-2 h-10 rounded-button border border-control-edge bg-surface px-3 text-body"
@@ -126,6 +148,10 @@ export function CommandPalette({
           id={`${id}-list`}
           role="listbox"
           aria-label="Results"
+          // A press on the list leaves the focus in the box, to go on typing after a filter's value is chosen.
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
           className="max-h-80 overflow-auto border-t border-line p-1"
         >
           {items.map((item, index) => (
@@ -145,7 +171,11 @@ export function CommandPalette({
                 index === current && "bg-selected",
               )}
             >
-              <span className="min-w-0 truncate">{item.label}</span>
+              {item.kind === "filter" ? (
+                <SuggestionRow suggestion={item.suggestion} />
+              ) : (
+                <span className="min-w-0 truncate">{item.label}</span>
+              )}
               {item.kind === "session" && <span className="ml-auto shrink-0 text-label text-quiet">{item.detail}</span>}
               {item.kind === "screen" && <span className="ml-auto shrink-0 text-label text-quiet">Screen</span>}
               {item.kind === "action" && <span className="ml-auto shrink-0 text-label text-quiet">Action</span>}

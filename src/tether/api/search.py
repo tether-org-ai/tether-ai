@@ -9,7 +9,9 @@ from pydantic import BaseModel
 
 from tether.api.deps import IndexDep
 from tether.api.sessions import SessionSummary, summary_of
+from tether.domain.identity import AGENT_NAMES
 from tether.index import listing
+from tether.index.filter_values import FilterValue, filter_values
 from tether.index.query import parse
 from tether.index.search import Search
 
@@ -84,6 +86,24 @@ class SearchResponse(BaseModel):
     """Parts of the query that were ignored, such as a filter with a bad date."""
 
 
+class FilterChoice(BaseModel):
+    value: str
+    """What to type after the filter's colon."""
+    count: int
+    """The sessions that filter finds, the archived ones included."""
+    name: str | None = None
+    """What else the value is known as: an agent's name, or the name of the account with this e-mail."""
+
+
+class FilterChoices(BaseModel):
+    """What the filters of the search box can be, to suggest them while one is typed, the most used
+    first."""
+
+    agents: list[FilterChoice]
+    accounts: list[FilterChoice]
+    projects: list[FilterChoice]
+
+
 def run_search(conn: sqlite3.Connection, q: str, limit: int = 50, offset: int = 0) -> SearchResponse:
     """The search the route answers with, also used by `tether search`, so both give the same results."""
     query = parse(q)
@@ -139,3 +159,17 @@ def search(
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> SearchResponse:
     return run_search(conn, q, limit, offset)
+
+
+@router.get("/search/filters")
+def search_filters(conn: IndexDep) -> FilterChoices:
+    values = filter_values(conn)
+
+    def choices(items: list[FilterValue], names: dict[str, str] | None = None) -> list[FilterChoice]:
+        return [FilterChoice(value=i.value, count=i.count, name=(names or {}).get(i.value) or i.name) for i in items]
+
+    return FilterChoices(
+        agents=choices(values.agents, AGENT_NAMES),
+        accounts=choices(values.accounts),
+        projects=choices(values.projects),
+    )

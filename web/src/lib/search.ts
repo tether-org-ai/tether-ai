@@ -43,12 +43,16 @@ export function filtersOf(query: ParsedQuery): Filter[] {
   ];
 }
 
+/** A filter as the search box writes it: a value with a space in it goes in quotes. */
+export function filterText({ key, value }: Filter): string {
+  return /\s/.test(value) ? `${key}:"${value}"` : `${key}:${value}`;
+}
+
 /** The query text for the words and filters of a parsed query. The inverse of what the server read. */
 export function buildQuery(query: ParsedQuery, without?: Filter): string {
   const words = query.terms.map((term) => (term.phrase ? `"${term.text}"` : term.text));
   const kept = filtersOf(query).filter((f) => f.key !== without?.key || f.value !== without.value);
-  const filters = kept.map((f) => (/\s/.test(f.value) ? `${f.key}:"${f.value}"` : `${f.key}:${f.value}`));
-  return [...words, ...filters].join(" ");
+  return [...words, ...kept.map(filterText)].join(" ");
 }
 
 const FILTER_FIELD = { agent: "agents", project: "projects", role: "roles" } as const;

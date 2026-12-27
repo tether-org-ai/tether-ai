@@ -20,3 +20,8 @@ beforeEach(() => {
   vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(600);
   vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(1000);
 });
+
+// Nor does it scroll: a list that keeps its highlighted line in view calls this on every arrow key.
+beforeEach(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
