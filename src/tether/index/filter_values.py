@@ -79,7 +79,8 @@ def _accounts(conn: sqlite3.Connection) -> list[FilterValue]:
 
 def _projects(conn: sqlite3.Connection) -> list[FilterValue]:
     """One value per folder name. `project:` finds a piece of the path in any case, so names that differ only in case
-    are one value, and the count is of every path that has the name in it."""
+    are one value, and the count is of every path that has the name in it. They are ranked by the sessions in the
+    folder itself: a home folder is in nearly every path, and would come first by its count."""
     paths = conn.execute(
         "SELECT cwd, count(*) FROM sessions WHERE hidden = 0 AND cwd IS NOT NULL AND cwd != '' GROUP BY cwd"
     ).fetchall()
@@ -87,13 +88,13 @@ def _projects(conn: sqlite3.Connection) -> list[FilterValue]:
     for path, n in paths:
         own[PurePosixPath(path).name] += n
     names: dict[str, str] = {}
-    for name, _ in sorted(own.items(), key=lambda entry: (-entry[1], entry[0])):
+    ranks: Counter[str] = Counter()
+    for name, n in sorted(own.items(), key=lambda entry: (-entry[1], entry[0])):
         if _can_be_typed(name):
             names.setdefault(name.lower(), name)
+            ranks[name.lower()] += n
     lowered = [(path.lower(), n) for path, n in paths]
-    return _ranked(
-        [
-            FilterValue(name, sum(n for path, n in lowered if piece in path))
-            for piece, name in list(names.items())[:LIMIT]
-        ]
-    )
+    return [
+        FilterValue(names[piece], sum(n for path, n in lowered if piece in path))
+        for piece in sorted(names, key=lambda piece: (-ranks[piece], piece))[:LIMIT]
+    ]

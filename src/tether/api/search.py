@@ -96,7 +96,7 @@ class FilterChoice(BaseModel):
 
 
 class FilterChoices(BaseModel):
-    """What the filters of the search box can be, to suggest them while one is typed. The ones with most sessions
+    """What the filters of the search box can be, to suggest them while one is typed, the most used
     first."""
 
     agents: list[FilterChoice]

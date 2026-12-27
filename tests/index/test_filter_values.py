@@ -89,6 +89,14 @@ def test_folders_that_differ_only_in_case_or_place_are_one_suggestion(repo: Repo
     assert filter_values(repo.conn).projects == [FilterValue("Billing", 3)]
 
 
+def test_projects_are_ranked_by_the_sessions_in_the_folder_itself(repo: Repo) -> None:
+    """`project:me` finds every session under /home/me, but the person's home is not the project they mean first."""
+    add(repo, session("claude", "claude:a", "s0", "T", "/home/me", 0))
+    for i in range(1, 4):
+        add(repo, session("claude", "claude:a", f"s{i}", "T", "/home/me/billing", i))
+    assert filter_values(repo.conn).projects == [FilterValue("billing", 3), FilterValue("me", 4)]
+
+
 def test_a_value_the_search_box_cannot_write_is_left_out(repo: Repo) -> None:
     add(repo, session("claude", "claude:a", "s1", "T", '/w/the "old" one', 1))
     add(repo, session("claude", "claude:a", "s2", "T", "/", 2))

@@ -887,7 +887,7 @@ export interface components {
         };
         /**
          * FilterChoices
-         * @description What the filters of the search box can be, to suggest them while one is typed. The ones with most sessions
+         * @description What the filters of the search box can be, to suggest them while one is typed, the most used
          *     first.
          */
         FilterChoices: {

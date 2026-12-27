@@ -6,8 +6,8 @@ import { AgentMark } from "./agent-mark";
 export function SuggestionRow({ suggestion }: { suggestion: Suggestion }) {
   const { agent, label, detail, count } = suggestion;
   return (
-    <>
-      {agent !== undefined && <AgentMark agent={agent} className="self-center" />}
+    <span className="flex min-w-0 flex-1 items-center gap-3">
+      {agent !== undefined && <AgentMark agent={agent} />}
       <span className="min-w-0 truncate font-mono text-code text-ink">{label}</span>
       {detail !== undefined && <span className="min-w-0 truncate text-label text-quiet">{detail}</span>}
       {count !== undefined && (
@@ -15,6 +15,6 @@ export function SuggestionRow({ suggestion }: { suggestion: Suggestion }) {
           {formatCount(count)} {count === 1 ? "session" : "sessions"}
         </span>
       )}
-    </>
+    </span>
   );
 }
