@@ -107,3 +107,72 @@ def test_an_index_damaged_again_soon_is_left_and_says_what_to_look_for(services:
     background.stop()
     assert background.state.error is not None
     assert "another copy of Tether.ai" in background.state.error
+
+
+def give_up(services: Services, background: Background) -> None:
+    """The index is damaged twice in a row, so the automatic repair leaves it."""
+    damage_table(services.data.index_db, "sessions")
+    assert background.repair(damage_error(services))
+    wait_for(lambda: background.idle)
+    damage_table(services.data.index_db, "sessions")
+    assert not background.repair(damage_error(services))
+    assert background.state.error is not None
+
+
+def test_a_rebuild_that_is_asked_for_reads_everything_again(services: Services) -> None:
+    scan(services)
+    before = count(services)
+    with services.index() as conn:
+        conn.execute("UPDATE sessions SET title = 'out of date'")
+    background = Background(services, watch=False)
+
+    background.rebuild_index()
+
+    wait_for(lambda: background.idle)
+    background.stop()
+    assert count(services) == before
+    with services.index() as conn:
+        assert conn.execute("SELECT count(*) FROM sessions WHERE title = 'out of date'").fetchone()[0] == 0
+
+
+def test_a_rebuild_that_is_asked_for_works_after_the_automatic_repair_gave_up(services: Services) -> None:
+    scan(services)
+    before = count(services)
+    background = Background(services, watch=False)
+    give_up(services, background)
+
+    background.rebuild_index()
+
+    wait_for(lambda: background.idle)
+    background.stop()
+    assert background.state.error is None
+    assert count(services) == before
+
+
+def test_a_rebuild_starts_file_watching_again_at_once(services: Services) -> None:
+    """Without it the notice "File watching failed" stays for a minute or more after the index is sound again."""
+    background = Background(services)
+    background.start()
+    wait_for(lambda: background.idle and background.state.finished_at is not None)
+    before = count(services)
+    give_up(services, background)
+    failed = background.watcher
+    assert failed is not None
+    transcript = next(iter(sorted(services.registry.adapters["claude"].adapter.detect()[0].root.rglob("*.jsonl"))))
+
+    def noticed() -> bool:
+        with transcript.open("a", encoding="utf-8") as file:
+            file.write("\n")
+        time.sleep(0.3)
+        return failed.degraded
+
+    wait_for(noticed)
+
+    background.rebuild_index()
+
+    wait_for(lambda: background.idle)
+    assert background.watcher is not None
+    assert background.watcher is not failed
+    assert not background.watcher.degraded
+    assert count(services) == before
+    background.stop()

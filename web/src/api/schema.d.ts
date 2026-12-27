@@ -672,6 +672,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/system/index/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebuild Index
+         * @description Empty the search index and read every session again, in the background. The index is Tether.ai's own copy: no
+         *     agent file, sign-in or change history is touched, so it is allowed in read-only mode too.
+         */
+        post: operations["rebuild_index_api_system_index_rebuild_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/status": {
         parameters: {
             query?: never;
@@ -1556,7 +1577,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "adapter_failed" | "unreadable_sessions" | "scan_failures" | "scan_crashed" | "watcher_degraded";
+            code: "adapter_failed" | "unreadable_sessions" | "scan_failures" | "scan_crashed" | "index_damaged" | "watcher_degraded";
             /** Message */
             message: string;
         };
@@ -2828,6 +2849,24 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    rebuild_index_api_system_index_rebuild_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

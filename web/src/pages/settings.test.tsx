@@ -297,3 +297,12 @@ describe("the settings screen, profiles and paths", () => {
     );
   });
 });
+
+describe("the settings screen, its tabs", () => {
+  it("has nothing about the index: it is rebuilt only from the notice that it is damaged", async () => {
+    server();
+    renderApp("/settings");
+    const tabs = await screen.findAllByRole("tab");
+    expect(tabs.map((tab) => tab.textContent)).toEqual(["Account", "Appearance", "Profiles and paths"]);
+  });
+});
