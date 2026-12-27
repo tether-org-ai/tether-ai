@@ -3,7 +3,6 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { authStatus, EMPTY_SESSIONS, json, renderApp, STATUS, stubApi } from "../test-utils";
-import { codeFromHash } from "../lib/setup-link";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -65,32 +64,20 @@ describe("where the app starts", () => {
   });
 });
 
-describe("codeFromHash", () => {
-  it("finds the code in the fragment", () => {
-    expect(codeFromHash("#code=abc123")).toBe("abc123");
-    expect(codeFromHash("code=abc%20123")).toBe("abc 123");
-    expect(codeFromHash("#x=1&code=zz")).toBe("zz");
-    expect(codeFromHash("")).toBe("");
-    expect(codeFromHash("#codex=1")).toBe("");
-    expect(codeFromHash("#code=%E0%A4%A")).toBe("");
-  });
-});
-
 describe("the setup screen", () => {
   beforeEach(() => {
     stubApi({ "/api/auth/status": () => authStatus(true, null) });
   });
 
-  it("fills in the code from the link and removes it from the address", async () => {
-    const { router } = renderApp("/setup#code=Zm9vYmFy");
-    expect(await screen.findByLabelText("Setup code")).toHaveValue("Zm9vYmFy");
-    expect(router.state.location.hash).toBe("");
-    expect(path(router)).toBe("/setup");
-  });
-
-  it("starts with an empty code when the link has none", async () => {
+  it("asks only for a username and a password", async () => {
     renderApp("/setup");
-    expect(await screen.findByLabelText("Setup code")).toHaveValue("");
+    await screen.findByLabelText("Username");
+    expect([...document.querySelectorAll("form input")].map((input) => input.getAttribute("autocomplete"))).toEqual([
+      "username",
+      "new-password",
+      "new-password",
+    ]);
+    expect(screen.queryByText(/code|terminal/i)).not.toBeInTheDocument();
   });
 
   it("shows how strong the password is, in words", async () => {
@@ -129,30 +116,14 @@ describe("the setup screen", () => {
       "/api/accounts": () => json({ accounts: [] }),
       ...EMPTY_SESSIONS,
     });
-    const { router } = renderApp("/setup#code=thecode");
+    const { router } = renderApp("/setup");
     await userEvent.type(await screen.findByLabelText("Username"), " yasser ");
     await userEvent.type(screen.getByLabelText("Password"), "correct horse battery staple");
     await userEvent.type(screen.getByLabelText("Password again"), "correct horse battery staple");
     await userEvent.click(screen.getByRole("button", { name: "Create account" }));
     await screen.findByRole("heading", { level: 1, name: /^Found \d+ agents? and/ });
     expect(path(router)).toBe("/welcome");
-    expect(bodies).toEqual([{ code: "thecode", username: "yasser", password: "correct horse battery staple" }]);
-  });
-
-  it("puts a wrong setup code on the code field", async () => {
-    stubApi({
-      "/api/auth/status": () => authStatus(true, null),
-      "POST /api/auth/setup": () =>
-        problem(403, "SETUP_CODE_INVALID", "Use the setup link printed when the server started."),
-    });
-    renderApp("/setup");
-    await userEvent.type(await screen.findByLabelText("Username"), "yasser");
-    await userEvent.type(screen.getByLabelText("Password"), "correct horse battery staple");
-    await userEvent.type(screen.getByLabelText("Password again"), "correct horse battery staple");
-    await userEvent.click(screen.getByRole("button", { name: "Create account" }));
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Use the setup link printed when the server started.");
-    expect(screen.getByLabelText("Setup code")).toHaveAccessibleDescription(/setup link/);
+    expect(bodies).toEqual([{ username: "yasser", password: "correct horse battery staple" }]);
   });
 
   it("puts the server's password rule on the password field", async () => {
@@ -163,7 +134,7 @@ describe("the setup screen", () => {
           errors: [{ loc: ["body", "password"], message: "This password is too common. Use a few unrelated words." }],
         }),
     });
-    renderApp("/setup#code=abc");
+    renderApp("/setup");
     await userEvent.type(await screen.findByLabelText("Username"), "yasser");
     await userEvent.type(screen.getByLabelText("Password"), "password1234");
     await userEvent.type(screen.getByLabelText("Password again"), "password1234");
@@ -177,7 +148,7 @@ describe("the setup screen", () => {
       "/api/auth/status": () => authStatus(true, null),
       "POST /api/auth/setup": () => problem(409, "ALREADY_SET_UP", "The admin account already exists."),
     });
-    renderApp("/setup#code=abc");
+    renderApp("/setup");
     await userEvent.type(await screen.findByLabelText("Username"), "yasser");
     await userEvent.type(screen.getByLabelText("Password"), "correct horse battery staple");
     await userEvent.type(screen.getByLabelText("Password again"), "correct horse battery staple");
@@ -193,7 +164,7 @@ describe("the setup screen", () => {
         throw new TypeError("Failed to fetch");
       },
     });
-    renderApp("/setup#code=abc");
+    renderApp("/setup");
     await userEvent.type(await screen.findByLabelText("Username"), "yasser");
     await userEvent.type(screen.getByLabelText("Password"), "correct horse battery staple");
     await userEvent.type(screen.getByLabelText("Password again"), "correct horse battery staple");

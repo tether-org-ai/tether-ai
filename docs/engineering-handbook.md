@@ -639,7 +639,7 @@ services:
     ports: ["127.0.0.1:8765:8765"]                    # only reachable from this machine
     environment:
       TETHER_HOME_MAP: "${HOME}=/host-home"           # translate paths both ways
-      # first start: the setup URL (one-time code) is printed in `docker compose logs tether`
+      # first visit: http://127.0.0.1:8765 asks for the admin's username and password
     volumes:
       - ${HOME}/.tether:/data                         # made for you: the `init` service gives it to your user
       - ${HOME}:/host-home:ro                         # the whole home, read-only (a mounted ~/.claude.json would go stale)

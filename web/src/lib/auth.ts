@@ -21,8 +21,8 @@ export async function signIn(username: string, password: string): Promise<string
   return name;
 }
 
-export async function createAdmin(code: string, username: string, password: string): Promise<string> {
-  const { username: name } = unwrap(await api.POST("/api/auth/setup", { body: { code, username, password } }));
+export async function createAdmin(username: string, password: string): Promise<string> {
+  const { username: name } = unwrap(await api.POST("/api/auth/setup", { body: { username, password } }));
   return name;
 }
 

@@ -200,16 +200,13 @@ def test_an_outdated_password_hash_is_replaced_at_login_without_counting_as_a_ch
     assert after.password_changed_at == before.password_changed_at
 
 
-def test_setup_signs_the_new_admin_in(tmp_path: Path, capfd: pytest.CaptureFixture[str]) -> None:
-    import re
-
+def test_setup_signs_the_new_admin_in(tmp_path: Path) -> None:
     services = build_services(Settings(home=tmp_path / "h"), Registry())
     app = create_app(web_dist=None, services=services, start_background=False)
     with TestClient(app, base_url="http://localhost") as client:
         app.state.auth.passwords = CHEAP
-        code = re.search(r"#code=(\S+)", capfd.readouterr().err).group(1)  # type: ignore[union-attr]
         assert client.get("/api/auth/status").json()["setup_required"] is True
-        response = client.post("/api/auth/setup", json={"code": code, "username": "yasser", "password": GOOD})
+        response = client.post("/api/auth/setup", json={"username": "yasser", "password": GOOD})
         assert cookie_attributes(response)["name"] == COOKIE_NAME
         assert client.get("/api/auth/status").json() == {
             "setup_required": False,

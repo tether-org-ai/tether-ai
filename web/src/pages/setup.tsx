@@ -8,17 +8,10 @@ import { Field } from "../components/ui/field";
 import { PasswordMeter } from "../components/ui/password-meter";
 import { createAdmin } from "../lib/auth";
 import { ApiError, describeError } from "../lib/problem";
-import { codeFromHash } from "../lib/setup-link";
 
 export function Setup() {
   const router = useRouter();
   const queryClient = useQueryClient();
-  // Read once. The fragment is then removed from the address, so the code is not left in the history or on screen.
-  const [code, setCode] = useState(() => {
-    const found = codeFromHash(router.state.location.hash);
-    if (found !== "") router.history.replace(router.state.location.pathname);
-    return found;
-  });
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
@@ -37,13 +30,11 @@ export function Setup() {
     setErrors({});
     setBusy(true);
     try {
-      await createAdmin(code.trim(), username.trim(), password);
+      await createAdmin(username.trim(), password);
       queryClient.clear();
       await router.navigate({ to: "/welcome" });
     } catch (error) {
-      if (error instanceof ApiError && error.code === "SETUP_CODE_INVALID") {
-        setErrors({ code: error.message });
-      } else if (error instanceof ApiError && error.code === "ALREADY_SET_UP") {
+      if (error instanceof ApiError && error.code === "ALREADY_SET_UP") {
         setAlreadySetUp(true);
       } else if (error instanceof ApiError && Object.keys(error.fieldErrors).length > 0) {
         setErrors(error.fieldErrors);
@@ -72,20 +63,9 @@ export function Setup() {
   return (
     <AuthCard
       title="Create the admin account"
-      intro="Tether.ai has one admin account. Use the setup code printed in the terminal where you started it."
+      intro="Choose the username and password you will sign in to Tether.ai with."
     >
       <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-4" noValidate>
-        <Field
-          label="Setup code"
-          value={code}
-          onChange={(event) => {
-            setCode(event.target.value);
-          }}
-          error={errors.code}
-          autoComplete="off"
-          spellCheck={false}
-          required
-        />
         <Field
           label="Username"
           value={username}

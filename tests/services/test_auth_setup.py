@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -6,7 +7,7 @@ from argon2 import PasswordHasher
 from tether.adapters.registry import Registry
 from tether.infra import history_db
 from tether.infra.settings import Settings
-from tether.services.auth.errors import AlreadySetUp, SetupCodeInvalid, UnattendedSetupError
+from tether.services.auth.errors import AlreadySetUp, UnattendedSetupError
 from tether.services.auth.passwords import PasswordPolicyError, Passwords
 from tether.services.auth.service import AuthService
 from tether.services.auth.store import AdminStore, UsernameError
@@ -27,89 +28,67 @@ def admin_row(services: Services) -> object:
         return AdminStore(conn).get()
 
 
-def test_a_fresh_start_makes_a_code_and_a_url_that_carries_it(tmp_path: Path) -> None:
-    auth, _ = make(tmp_path)
-    url = auth.prepare("http://127.0.0.1:8765")
-    assert url is not None
-    assert url.startswith("http://127.0.0.1:8765/setup#code=")
-    code = url.split("#code=")[1]
-    assert len(code) >= 43
-    assert auth.setup_required is True
-
-
-def test_every_start_makes_a_new_code_until_the_admin_exists(tmp_path: Path) -> None:
-    auth, _ = make(tmp_path)
-    first, second = auth.prepare("http://x"), auth.prepare("http://x")
-    assert first != second
-    with pytest.raises(SetupCodeInvalid):
-        auth.setup(str(first).split("#code=")[1], "yasser", GOOD)  # the earlier code no longer works
-
-
-def test_setup_with_the_right_code_creates_the_admin_and_kills_the_code(tmp_path: Path) -> None:
+def test_a_fresh_start_needs_setup(tmp_path: Path) -> None:
     auth, services = make(tmp_path)
-    code = str(auth.prepare("http://x")).split("#code=")[1]
-    admin = auth.setup(code, "Yasser", GOOD)
+    assert auth.prepare() is True
+    assert auth.setup_required is True
+    assert admin_row(services) is None
+
+
+def test_setup_creates_the_admin_from_a_username_and_a_password(tmp_path: Path) -> None:
+    auth, services = make(tmp_path)
+    auth.prepare()
+    admin = auth.setup("Yasser", GOOD)
     assert admin.username == "yasser"
     assert admin.password_hash.startswith("$argon2id$")
     assert GOOD not in admin.password_hash
     assert admin_row(services) == admin
     assert auth.setup_required is False
+
+
+def test_an_existing_admin_ends_setup_for_good(tmp_path: Path) -> None:
+    auth, services = make(tmp_path)
+    first = auth.setup("yasser", GOOD)
+    assert auth.prepare() is False, "nothing to set up at the next start"
     with pytest.raises(AlreadySetUp):
-        auth.setup(code, "second", GOOD)
-
-
-def test_no_code_no_admin(tmp_path: Path) -> None:
-    auth, services = make(tmp_path)
-    auth.prepare("http://x")
-    for code in ("", "wrong", "x" * 100):
-        with pytest.raises(SetupCodeInvalid):
-            auth.setup(code, "yasser", GOOD)
-    assert admin_row(services) is None
-
-
-def test_setup_without_having_prepared_has_no_code_to_match(tmp_path: Path) -> None:
-    auth, services = make(tmp_path)
-    with pytest.raises(SetupCodeInvalid):
-        auth.setup("", "yasser", GOOD)
-    assert admin_row(services) is None
-
-
-def test_the_code_is_checked_before_the_password_so_nothing_leaks_to_a_stranger(tmp_path: Path) -> None:
-    auth, _ = make(tmp_path)
-    auth.prepare("http://x")
-    with pytest.raises(SetupCodeInvalid):
-        auth.setup("wrong", "yasser", "short")  # a weak password is not mentioned to someone without the code
-
-
-def test_an_existing_admin_ends_setup_whatever_the_code(tmp_path: Path) -> None:
-    auth, services = make(tmp_path)
-    with services.history() as conn:
-        AdminStore(conn).create("existing", "hash")
-    assert auth.prepare("http://x") is None
+        auth.setup("second", GOOD)
     with pytest.raises(AlreadySetUp):
-        auth.setup("anything", "yasser", GOOD)
+        auth.setup("second", "short")  # the password rules are not even looked at
+    assert admin_row(services) == first
 
 
-def test_a_bad_username_or_password_keeps_the_code_so_the_user_can_try_again(tmp_path: Path) -> None:
+def test_two_setups_at_once_create_one_admin(tmp_path: Path) -> None:
     auth, services = make(tmp_path)
-    code = str(auth.prepare("http://x")).split("#code=")[1]
+
+    def attempt(name: str) -> str | None:
+        try:
+            return auth.setup(name, GOOD).username
+        except AlreadySetUp:
+            return None
+
+    with ThreadPoolExecutor(8) as pool:
+        created = [name for name in pool.map(attempt, [f"admin-{n}" for n in range(8)]) if name]
+    assert len(created) == 1
+    assert admin_row(services).username == created[0]  # type: ignore[attr-defined]
+
+
+def test_after_a_bad_username_or_password_the_user_can_try_again(tmp_path: Path) -> None:
+    auth, services = make(tmp_path)
+    auth.prepare()
     with pytest.raises(UsernameError):
-        auth.setup(code, "no", GOOD)
-    with pytest.raises(PasswordPolicyError):
-        auth.setup(code, "yasser", "short")
-    with pytest.raises(PasswordPolicyError):
-        auth.setup(code, "yasser", "password1234")
-    with pytest.raises(PasswordPolicyError):
-        auth.setup(code, "yasser", "yasser-yasser-2026")
+        auth.setup("no", GOOD)
+    for weak in ("short", "password1234", "yasser-yasser-2026"):
+        with pytest.raises(PasswordPolicyError):
+            auth.setup("yasser", weak)
     assert admin_row(services) is None
-    assert auth.setup(code, "yasser", GOOD).username == "yasser"
+    assert auth.setup("yasser", GOOD).username == "yasser"
 
 
 def test_unattended_setup_reads_the_password_from_a_file(tmp_path: Path) -> None:
     secret = tmp_path / "admin_password"
     secret.write_text(GOOD + "\n")
     auth, services = make(tmp_path, admin_username="Admin", admin_password_file=secret)
-    assert auth.prepare("http://x") is None, "no setup screen and no code"
+    assert auth.prepare() is False, "no setup screen"
     admin = admin_row(services)
     assert admin is not None
     assert admin.username == "admin"  # type: ignore[attr-defined]
@@ -121,9 +100,9 @@ def test_unattended_setup_does_nothing_when_the_admin_exists(tmp_path: Path) -> 
     secret = tmp_path / "pw"
     secret.write_text(GOOD)
     auth, services = make(tmp_path, admin_username="admin", admin_password_file=secret)
-    auth.prepare("http://x")
+    auth.prepare()
     secret.write_text("another long password!")
-    assert auth.prepare("http://x") is None
+    assert auth.prepare() is False
     assert CHEAP.verify(admin_row(services).password_hash, GOOD).ok is True  # type: ignore[attr-defined]
 
 
@@ -140,7 +119,7 @@ def test_unattended_setup_that_cannot_work_stops_the_start_instead_of_falling_ba
 ) -> None:
     auth, services = make(tmp_path, **kwargs)
     with pytest.raises(UnattendedSetupError):
-        auth.prepare("http://x")
+        auth.prepare()
     assert admin_row(services) is None
 
 
@@ -149,6 +128,6 @@ def test_an_unacceptable_unattended_password_is_refused_and_never_echoed(tmp_pat
     secret.write_text("password1234")
     auth, _ = make(tmp_path, admin_username="admin", admin_password_file=secret)
     with pytest.raises(UnattendedSetupError) as caught:
-        auth.prepare("http://x")
+        auth.prepare()
     assert "password1234" not in str(caught.value)
     assert "too common" in str(caught.value)
