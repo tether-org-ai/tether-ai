@@ -27,7 +27,7 @@ tether doctor
 tether index rebuild
 ```
 
-The first shows where the data folder is; the second rebuilds the index from scratch.
+The first shows where the data folder is; the second rebuilds the index from scratch, with the server stopped. While it runs, use **Settings → Search index** instead.
 
 ## Can I run two copies at the same time?
 
@@ -35,7 +35,21 @@ Give each its own data folder with `TETHER_HOME`, or run one at a time. On a Mac
 
 ## The notice says "database disk image is malformed"
 
-The search index is damaged. Your agents' sessions are not. Versions after 0.2.0 build the index again by themselves. In 0.2.0 and before, stop every copy of Tether.ai, delete `index.db`, `index.db-wal` and `index.db-shm` in the data folder, and start one copy again. Keep `history.db`: it holds the admin account and the undo history.
+The search index is damaged. Your agents' sessions are not. Installing Tether.ai again does not help: the index is in the data folder, which stays.
+
+Versions after 0.2.0 build the index again by themselves. If the notice stays, click **Rebuild the index** on it, or in **Settings → Search index**.
+
+In 0.2.0 and before, stop every copy of Tether.ai, run one of these, and start one copy again:
+
+```bash
+uvx tether-hub index rebuild
+```
+
+```bash
+docker compose run --rm --entrypoint tether tether index rebuild
+```
+
+Both keep the admin account and the undo history, which are in `history.db`.
 
 ## I forgot the admin password
 

@@ -486,7 +486,8 @@ The biggest risk is that agents change their internal formats without notice. Ve
 
 ### 14.3 Change control
 
-- This SRS is version **0.26 (draft)**, dated 26 December 2026.
+- This SRS is version **0.27 (draft)**, dated 27 December 2026.
+- 0.27: the web app can rebuild the search index, from the notice of a failed scan and from Settings. No requirement ID changes. Reason: people with a damaged index reinstalled the app, which keeps the data folder and so the damage, and the command that repairs it needs the app stopped. Release impact: the release after 0.2.0.
 - 0.26: the person who shares a session types the text to hide and confirms after seeing how often it was found; Tether.ai no longer guesses which values are secrets (FR-SHR-07, AC-14). No requirement ID changes. Reason: the guesses missed real secrets, listed thousands of harmless values, and made a 5 MB session take minutes to share. Release impact: the release after 0.2.0. Nothing is hidden unless the sharer asks for it, which the share dialog and `tether share` say.
 - 0.25: the person who receives a session types the path of the folder it belongs to, and Tether.ai checks that it is there; the folder browser of 0.22 is gone (FR-SHR-05, AC-13). No requirement ID changes. Reason: typing or pasting a path is simpler than browsing to it. Release impact: the release after 0.2.0.
 - 0.24: a damaged index is built again by itself, and a copy of Tether.ai does not start on a data folder that a copy on another system kernel is using (Docker on a Mac next to `uvx`). No requirement ID changes. Reason: two such copies damaged the index on a user's Mac, which left Codex out of the list. Release impact: the release after 0.2.0.

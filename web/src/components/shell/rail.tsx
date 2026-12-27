@@ -156,7 +156,13 @@ function RailContent() {
         </div>
       )}
       <div className="mt-auto px-[10px] text-label text-rail-quiet">
-        <div>{index?.scan?.running === true ? "Indexing…" : "Index up to date"}</div>
+        <div>
+          {index?.scan?.running === true
+            ? "Indexing…"
+            : (index?.scan?.error ?? null) === null
+              ? "Index up to date"
+              : "Index not up to date"}
+        </div>
         {lastChange !== null && <div>Last change {relativeTime(lastChange)}</div>}
       </div>
     </>

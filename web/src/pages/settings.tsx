@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 
 import { AgentMark } from "../components/agent-mark";
+import { RebuildIndexButton } from "../components/rebuild-index-button";
 import { Page } from "../components/shell/page";
 import { PasswordForm, UsernameForm } from "../components/settings/change-forms";
 import { SignIns } from "../components/settings/sign-ins";
@@ -104,7 +105,22 @@ function ProfilesTab() {
   );
 }
 
-/** `/settings`: the admin account, the theme, and the profiles and paths read-only (SDD 13.2). */
+/** Tether.ai's own copy of the sessions, and the way to make it again when it is damaged or looks wrong. */
+function SearchIndexTab() {
+  return (
+    <div className={PANEL}>
+      <h2 className="text-base font-semibold">Rebuild the index</h2>
+      <p className="mt-1 mb-4 max-w-[70ch] text-meta text-quiet">
+        The index is the list Tether.ai keeps of your sessions, so it can show and search them fast. Rebuild it when
+        sessions are missing or a notice says it is damaged: Tether.ai empties it and reads every session again. Your
+        agents&apos; sessions, your sign-in and your change history stay as they are.
+      </p>
+      <RebuildIndexButton />
+    </div>
+  );
+}
+
+/** `/settings`: the admin account, the theme, the profiles and paths read-only, and the search index (SDD 13.2). */
 export function SettingsPage() {
   return (
     <Page title="Settings" width={1180}>
@@ -122,6 +138,7 @@ export function SettingsPage() {
             ),
           },
           { value: "profiles", label: "Profiles and paths", content: <ProfilesTab /> },
+          { value: "index", label: "Search index", content: <SearchIndexTab /> },
         ]}
       />
     </Page>

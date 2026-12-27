@@ -89,6 +89,37 @@ describe("the shell", () => {
     expect(alerts).toHaveTextContent("File watching failed");
   });
 
+  it("offers to rebuild the index beside a failed scan, and asks for the status again", async () => {
+    let rebuilt = 0;
+    const crashed = { code: "scan_crashed", message: "The last scan failed: the index is damaged.", agent: null };
+    const watching = { code: "watcher_degraded", message: "File watching failed.", agent: null };
+    stubApi({
+      "/api/auth/status": () => authStatus(false, "yasser"),
+      "/api/system/status": () => json({ ...STATUS, warnings: rebuilt > 0 ? [] : [crashed, watching] }),
+      ...EMPTY_SESSIONS,
+      "POST /api/system/index/rebuild": () => {
+        rebuilt += 1;
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderApp("/");
+    const alerts = await screen.findByRole("region", { name: "Alerts" });
+    // One button for both notices: they have the same cause.
+    await userEvent.click(within(alerts).getByRole("button", { name: "Rebuild the index" }));
+    expect(await screen.findByText(/reading your sessions again/i)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryByRole("region", { name: "Alerts" })).not.toBeInTheDocument();
+    });
+    expect(rebuilt).toBe(1);
+  });
+
+  it("does not offer it when only file watching failed: a rebuild does not help there", async () => {
+    signedIn({ ...STATUS, warnings: [{ code: "watcher_degraded", message: "File watching failed.", agent: null }] });
+    renderApp("/");
+    const alerts = await screen.findByRole("region", { name: "Alerts" });
+    expect(within(alerts).queryByRole("button")).not.toBeInTheDocument();
+  });
+
   it("says when the status cannot be read", async () => {
     stubApi({
       "/api/auth/status": () => authStatus(false, "yasser"),
@@ -204,6 +235,15 @@ describe("the rail", () => {
       "href",
       expect.stringContaining("agent=%5B%22claude%22%5D"),
     );
+  });
+
+  it("does not say the index is up to date when the last scan failed", async () => {
+    const scan = { running: false, started_at: null, finished_at: null, sessions_read: 0, failures: 0 };
+    withAgents({ ...STATUS, index: { ...STATUS.index, scan: { ...scan, error: "the index is damaged" } } });
+    renderApp("/");
+    const nav = await screen.findByRole("navigation", { name: "Main" });
+    expect(await within(nav).findByText("Index not up to date")).toBeInTheDocument();
+    expect(within(nav).queryByText("Index up to date")).not.toBeInTheDocument();
   });
 
   it("says the index is up to date, and when it last changed", async () => {

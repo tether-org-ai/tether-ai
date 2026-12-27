@@ -1,5 +1,7 @@
 """System routes. /api/health needs no sign-in and reveals only the status and version (SDD 19.3)."""
 
+import sqlite3
+from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Literal
 
@@ -9,7 +11,9 @@ from pydantic import BaseModel
 from tether import __version__
 from tether.adapters.versions import installed
 from tether.api.deps import IndexDep, ServicesDep
+from tether.api.errors import ApiError
 from tether.domain.identity import AGENT_NAMES
+from tether.index import db as index_db
 from tether.index.account import HELD_BY
 from tether.index.repo import parse_iso
 from tether.services.scanner import UNREAD
@@ -83,13 +87,61 @@ class SystemStatus(BaseModel):
     index: IndexStatus
 
 
+@dataclass
+class _Counts:
+    """What the status says from the index. The defaults stand for an index that cannot be read."""
+
+    by_agent: dict[str, int] = field(default_factory=dict)
+    unreadable: int = 0
+    sessions: int = 0
+    profiles: int = 0
+    last_full_scan: str | None = None
+    last_change: str | None = None
+
+
+def _count(conn: sqlite3.Connection) -> _Counts:
+    last = conn.execute("SELECT value FROM meta WHERE key = 'last_full_scan'").fetchone()
+    return _Counts(
+        by_agent={
+            row["agent"]: row["n"] for row in conn.execute("SELECT agent, count(*) AS n FROM profiles GROUP BY agent")
+        },
+        unreadable=conn.execute("SELECT count(*) FROM sessions WHERE fingerprint LIKE ?", (UNREAD + "%",)).fetchone()[
+            0
+        ],
+        sessions=conn.execute("SELECT count(*) FROM sessions WHERE hidden = 0 AND archived = 0").fetchone()[0],
+        profiles=conn.execute(
+            "SELECT count(*) FROM profiles p WHERE EXISTS (SELECT 1 FROM sessions s "  # noqa: S608 - fixed SQL
+            f"WHERE s.hidden = 0 AND s.archived = 0 AND {HELD_BY.replace('?', 'p.id')})"
+        ).fetchone()[0],
+        last_full_scan=last["value"] if last else None,
+        last_change=conn.execute("SELECT max(indexed_at) FROM sessions").fetchone()[0],
+    )
+
+
+@router.post("/system/index/rebuild", status_code=204)
+def rebuild_index(request: Request) -> None:
+    """Empty the search index and read every session again, in the background. The index is Tether.ai's own copy: no
+    agent file, sign-in or change history is touched, so it is allowed in read-only mode too."""
+    try:
+        request.app.state.background.rebuild_index()
+    except (sqlite3.Error, OSError) as error:
+        raise ApiError(
+            "INDEX_REBUILD_FAILED",
+            f"The search index could not be rebuilt: {error}. Stop Tether.ai and run `tether index rebuild`.",
+        ) from error
+
+
 @router.get("/system/status")
 def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> SystemStatus:
     """What the web app shows in its footer and on the welcome screen: versions, what is writable, what is wrong."""
     registry = services.registry
-    profiles = {
-        row["agent"]: row["n"] for row in conn.execute("SELECT agent, count(*) AS n FROM profiles GROUP BY agent")
-    }
+    background = getattr(request.app.state, "background", None)
+    try:
+        counts = _count(conn)
+    except sqlite3.DatabaseError as error:
+        if background is None or not index_db.says_damaged(error) or background.repair(error):
+            raise  # answered as every other route does (api/errors.py)
+        counts = _Counts()  # the repair gave up: still answer, so the page can say so and offer to rebuild the index
     warnings: list[StatusWarning] = []
     adapters: list[AdapterStatus] = []
     for adapter_id, loaded in registry.adapters.items():
@@ -101,22 +153,20 @@ def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> Sy
                 tested_versions=list(loaded.adapter.tested_versions),
                 capabilities=sorted(loaded.capabilities),
                 writable=bool(loaded.capabilities & {"sessions.write", "skills.write", "mcp.write"}),
-                profiles=profiles.get(adapter_id, 0),
+                profiles=counts.by_agent.get(adapter_id, 0),
                 warnings=list(loaded.warnings),
             )
         )
     for name, why in sorted(registry.failures.items()):
         warnings.append(StatusWarning(code="adapter_failed", message=f"The {name} adapter is off: {why}", agent=name))
-    unreadable = conn.execute("SELECT count(*) FROM sessions WHERE fingerprint LIKE ?", (UNREAD + "%",)).fetchone()[0]
-    if unreadable:
+    if counts.unreadable:
         warnings.append(
             StatusWarning(
                 code="unreadable_sessions",
-                message=f"{unreadable} session(s) are listed but could not be read; they will be retried.",
+                message=f"{counts.unreadable} session(s) are listed but could not be read; they will be retried.",
             )
         )
 
-    background = getattr(request.app.state, "background", None)
     scan: ScanStatus | None = None
     watcher: Literal["running", "degraded", "off"] = "off"
     if background is not None:
@@ -145,8 +195,6 @@ def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> Sy
                     code="watcher_degraded", message="File watching failed; the index is refreshed on a timer instead."
                 )
             )
-    last = conn.execute("SELECT value FROM meta WHERE key = 'last_full_scan'").fetchone()
-    changed = conn.execute("SELECT max(indexed_at) FROM sessions").fetchone()[0]
     return SystemStatus(
         version=__version__,
         read_only=services.settings.read_only,
@@ -154,13 +202,10 @@ def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> Sy
         adapters=adapters,
         warnings=warnings,
         index=IndexStatus(
-            sessions=conn.execute("SELECT count(*) FROM sessions WHERE hidden = 0 AND archived = 0").fetchone()[0],
-            profiles=conn.execute(
-                "SELECT count(*) FROM profiles p WHERE EXISTS (SELECT 1 FROM sessions s "  # noqa: S608 - fixed SQL
-                f"WHERE s.hidden = 0 AND s.archived = 0 AND {HELD_BY.replace('?', 'p.id')})"
-            ).fetchone()[0],
-            last_full_scan=parse_iso(last["value"]) if last else None,
-            last_change=parse_iso(changed) if changed else None,
+            sessions=counts.sessions,
+            profiles=counts.profiles,
+            last_full_scan=parse_iso(counts.last_full_scan) if counts.last_full_scan else None,
+            last_change=parse_iso(counts.last_change) if counts.last_change else None,
             scan=scan,
             watcher=watcher,
         ),

@@ -297,3 +297,31 @@ describe("the settings screen, profiles and paths", () => {
     );
   });
 });
+
+describe("the settings screen, search index tab", () => {
+  it("rebuilds the index, and says what that does not touch", async () => {
+    let rebuilt = 0;
+    server({
+      "POST /api/system/index/rebuild": () => {
+        rebuilt += 1;
+        return new Response(null, { status: 204 });
+      },
+    });
+    renderApp("/settings");
+    await userEvent.click(await screen.findByRole("tab", { name: "Search index" }));
+    expect(await screen.findByText(/sign-in and your change history stay/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Rebuild the index" }));
+    expect(await screen.findByText(/reading your sessions again/i)).toBeInTheDocument();
+    expect(rebuilt).toBe(1);
+  });
+
+  it("says why when the index cannot be rebuilt", async () => {
+    server({
+      "POST /api/system/index/rebuild": () => json({ code: "INDEX_REBUILD_FAILED", detail: "The disk is full." }, 500),
+    });
+    renderApp("/settings");
+    await userEvent.click(await screen.findByRole("tab", { name: "Search index" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Rebuild the index" }));
+    expect(await screen.findByText("The disk is full.")).toBeInTheDocument();
+  });
+});

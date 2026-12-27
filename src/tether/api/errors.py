@@ -50,6 +50,7 @@ CODES: dict[str, tuple[int, str]] = {
     "INVALID_REQUEST": (422, "The request is not valid"),
     "HTTP_ERROR": (400, "The request failed"),
     "INDEX_REBUILDING": (503, "The search index was damaged and is being built again; try again in a moment"),
+    "INDEX_REBUILD_FAILED": (500, "The search index could not be rebuilt"),
     "INTERNAL_ERROR": (500, "Something went wrong on the server"),
 }
 STATUS_CODES = {404: "NOT_FOUND", 405: "METHOD_NOT_ALLOWED", 401: "UNAUTHENTICATED"}
