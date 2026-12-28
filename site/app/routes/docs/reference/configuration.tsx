@@ -9,8 +9,8 @@ export default function Configuration() {
   return (
     <DocPage id="configuration">
       <p>
-        Settings are in <Path>~/.tether/config.toml</Path>, written by <Code>tether init</Code> and the Settings screen.
-        Every one has a default, so the file can be empty.
+        Settings are in <Path>~/.tether/config.toml</Path>. Every one has a default, so the file
+        can be empty or missing.
       </p>
       <Section id="file" title="The settings file">
         <CodeBlock
@@ -26,13 +26,9 @@ trusted_proxies = []      # reverse proxies whose forwarded headers are trusted
 idle_timeout_hours = 12
 session_max_days = 30
 
-[[profiles]]              # extra or renamed profiles
+[[profiles]]              # a folder Tether.ai does not find by itself
 agent = "claude"
-path = "~/.claude-work"
-label = "Work"
-
-[labels]                  # names you gave to profiles
-"claude:~/.claude" = "Personal"
+path = "~/work/claude"
 
 [adapters.cursor]
 enabled = false           # leave an agent out

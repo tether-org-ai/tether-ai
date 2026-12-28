@@ -80,7 +80,7 @@ export const ar: Messages = {
     },
     share: {
       title: "أرسل محادثة إلى زميلك بنقرة واحدة",
-      body: "صدّر المحادثة في ملف ⁦.tether⁩ واحد مع إخفاء أسرارها. يستوردها زميلك في Claude أو Codex أو أي وكيل يستخدمه. هذا كل شيء.",
+      body: "صدّر المحادثة في ملف ⁦.tether⁩ واحد. يستوردها زميلك في Claude أو Codex أو أي وكيل يستخدمه. هذا كل شيء.",
     },
     search: {
       title: "ابحث عن أي محادثة",
@@ -104,7 +104,7 @@ export const ar: Messages = {
     body: "يبقى الخيط على حاسوبك. يقرأ Tether.ai الملفات التي يحتفظ بها وكلاؤك أصلًا، ويعمل على جهازك ويُفتح في متصفحك. الاستثناء الوحيد هو ملخص تسليم تطلب أنت أن يكتبه نموذج.",
     points: [
       ["لا سحابة ولا تتبّع", "لا حساب لدينا ولا تحليلات. الخطوط والأيقونات مضمّنة في التطبيق، فلا يرسل أي طلب إلى أي موقع آخر."],
-      ["الأسرار تبقى مخفية", "المفاتيح والرموز وكلمات المرور التي يُعثر عليها في محادثة تشاركها تُخفى قبل كتابة الملف."],
+      ["أنت تختار ما يُخفى", "قبل أن تشارك محادثة، اكتب كلمة مرور أو اسمًا. تُستبدل كل نسخة منه في النص قبل كتابة الملف."],
       ["لقطة قبل كل تغيير", "تُخطَّط كل كتابة وتُعرض عليك وتُحفظ نسخة قبلها ويُتحقق منها بعدها. وإذا بدا أي شيء خاطئًا فإنها تتراجع من تلقاء نفسها."],
     ],
   },
@@ -128,12 +128,10 @@ export const ar: Messages = {
     },
     titles: {
       "Install uv, once": "ثبّت uv، مرة واحدة",
-      "Create a virtual environment": "أنشئ بيئة افتراضية",
       "Install Tether.ai": "ثبّت Tether.ai",
       "Start Tether.ai": "شغّل Tether.ai",
       "Download the Compose file": "نزّل ملف Compose",
       "Start it as your own user": "شغّله بحسابك أنت",
-      "Read the setup link": "اقرأ رابط الإعداد",
       "Start it": "شغّله",
     },
     notes: {
@@ -143,16 +141,10 @@ export const ar: Messages = {
         "إن لم تجد الطرفية الأمر tether بعد ذلك، ففي دليل التثبيت أدناه ما عليك تنفيذه.",
       "Your browser opens on http://127.0.0.1:8765. Create the admin account there.":
         "يفتح متصفحك على http://127.0.0.1:8765. أنشئ حساب المسؤول هناك.",
-      "Needs Python 3.11 or later. On Ubuntu and Debian, install the python3-venv package first.":
-        "يحتاج إلى Python 3.11 أو أحدث. وعلى Ubuntu وDebian ثبّت الحزمة python3-venv أولًا.",
-      "Needs Python 3.11 or later, from python.org or Homebrew. The Python that Apple ships is older.":
-        "يحتاج إلى Python 3.11 أو أحدث، من python.org أو Homebrew. فنسخة Python التي توفّرها Apple أقدم.",
-      "Run it in PowerShell. Needs Python 3.11 or later, from python.org.":
-        "نفّذه في PowerShell. ويحتاج إلى Python 3.11 أو أحدث، من python.org.",
       "Remove from the file the mounts of agents you do not use.": "احذف من الملف مسارات الوكلاء الذين لا تستخدمهم.",
-      "For Claude Desktop, use the macOS line in the file instead of the Linux one.":
-        "لتطبيق Claude Desktop استخدم في الملف سطر macOS بدل سطر Linux.",
-      "Open http://127.0.0.1:8765 with the one-time code from the log.": "افتح http://127.0.0.1:8765 بالرمز المؤقت الظاهر في السجل.",
+      "For Claude Desktop, use the macOS line in the file. Remove the mounts of agents you do not use.":
+        "لتطبيق Claude Desktop استخدم سطر macOS في الملف. واحذف مسارات الوكلاء الذين لا تستخدمهم.",
+      "Open http://127.0.0.1:8765 and create the admin account.": "افتح http://127.0.0.1:8765 وأنشئ حساب المسؤول.",
       "Run it in PowerShell, with Docker Desktop running. Remove from the file the mounts of agents you do not use.":
         "نفّذه في PowerShell وDocker Desktop يعمل. واحذف من الملف مسارات الوكلاء الذين لا تستخدمهم.",
     },

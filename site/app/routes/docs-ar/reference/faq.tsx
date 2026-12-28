@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Code, Section } from "../../../components/docs/blocks";
+import { Code, Path, Section } from "../../../components/docs/blocks";
 import { CodeBlock } from "../../../components/docs/CodeBlock";
 import { DocPage } from "../../../components/docs/DocPage";
 import { useHref } from "../../../i18n";
@@ -63,6 +63,21 @@ export default function Faq() {
         </ul>
         <p>ما زال البحث يجد المحادثات المؤرشفة. ولسردها أيضًا:</p>
         <CodeBlock code="tether list --archived --all" lang="shell" />
+      </Section>
+      <Section id="damaged" title="يقول التنبيه إن قاعدة البيانات تالفة">
+        <p>
+          التالف هو فهرس البحث، أما محادثات وكلائك فسليمة. يبني Tether.ai الفهرس من جديد بنفسه. فإن بقي التنبيه، اختر فيه{" "}
+          <strong lang="en">Rebuild the index</strong>، أو أوقف Tether.ai ونفّذ:
+        </p>
+        <CodeBlock code="tether index rebuild" lang="shell" />
+        <p>
+          يبقى حساب المدير وسجل تغييراتك محفوظين. ولا تفيد إعادة تثبيت Tether.ai، لأن الفهرس في <Path>~/.tether</Path>،
+          وهو مجلد يبقى.
+        </p>
+        <p>
+          قد يسبّب ذلك تشغيل نسختين على مجلد البيانات نفسه، مثل نسخة من <Code>uvx</Code> وأخرى في Docker. شغّل واحدة في كل
+          مرة، أو أعطِ كل نسخة مجلدها بـ <Code>TETHER_HOME</Code>.
+        </p>
       </Section>
       <Section id="account" title="محادثة تظهر بحساب خاطئ">
         <p>

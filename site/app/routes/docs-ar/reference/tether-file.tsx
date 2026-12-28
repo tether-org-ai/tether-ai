@@ -33,7 +33,7 @@ export default function TetherFile() {
             [<Code key="f">cwd</Code>, "مجلد عمل المرسل"],
             [<Code key="f">repo</Code>, "عنوان المستودع البعيد بلا بيانات اعتماد، والفرع والالتزام والتغييرات غير الملتزَم بها"],
             [<Code key="f">counts</Code>, "الرسائل واستدعاءات الأدوات والصور"],
-            [<Code key="f">redactions</Code>, "كم قيمة أُخفيت"],
+            [<Code key="f">redactions</Code>, "كم نصًا أخفاه المرسل"],
             [<Code key="f">files</Code>, "بصمة (hash) كل ملف، تُفحص عند الفتح"],
           ]}
         />

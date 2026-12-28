@@ -17,9 +17,9 @@ export default function Accounts() {
       <Screen
         src={accounts}
         width={1186}
-        height={667}
-        alt="The Accounts screen: profiles grouped by agent, each with its folder and number of sessions, and a banner about sessions that only show in another account"
-        caption="Profiles grouped by agent, with the folder and the number of sessions in each. A banner flags sessions that only show in another account."
+        height={640}
+        alt="The Accounts screen: profiles grouped by agent, each with its account's name and email, its folder and its number of sessions"
+        caption="Profiles grouped by agent, with the account, the folder and the number of sessions in each."
       />
       <Section id="found" title="How they are found">
         <p>
@@ -31,7 +31,9 @@ export default function Accounts() {
       </Section>
       <Section id="names" title="Names">
         <p>
-          Where an agent keeps your email and name, they are shown. Otherwise you see an id: give the profile a name such as "Work" or "Personal".
+          Each account has the name that your agent keeps for it, with its email and organization under it. An account
+          with no name on file is called <Code>Account1</Code>, <Code>Account2</Code> and so on; its email, when there is
+          one, still tells it apart. Tether.ai shows these names and does not change them.
         </p>
       </Section>
       <Section id="wrong" title="A session under the wrong account">
@@ -42,7 +44,7 @@ export default function Accounts() {
         </p>
       </Section>
       <Section id="terminal" title="In the terminal">
-        <CodeBlock code={'tether accounts list\ntether accounts label claude:~/.claude "Work"'} lang="shell" />
+        <CodeBlock code="tether accounts list" lang="shell" />
       </Section>
     </DocPage>
   );

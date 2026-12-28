@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { Code, Section } from "../../../components/docs/blocks";
+import { Code, Path, Section } from "../../../components/docs/blocks";
 import { CodeBlock } from "../../../components/docs/CodeBlock";
 import { DocPage } from "../../../components/docs/DocPage";
 import { pageMeta } from "../../../meta";
@@ -63,6 +63,21 @@ export default function Faq() {
         </ul>
         <p>Search still finds archived sessions. To list them too:</p>
         <CodeBlock code="tether list --archived --all" lang="shell" />
+      </Section>
+      <Section id="damaged" title="The notice says the database is damaged">
+        <p>
+          The search index is damaged. Your agents' sessions are not. Tether.ai builds the index again by itself. If the
+          notice stays, choose <strong>Rebuild the index</strong> on it, or stop Tether.ai and run:
+        </p>
+        <CodeBlock code="tether index rebuild" lang="shell" />
+        <p>
+          Your admin account and your history of changes are kept. Installing Tether.ai again does not help, because the
+          index is in <Path>~/.tether</Path>, which stays.
+        </p>
+        <p>
+          Two copies running on the same data folder can cause it, such as one from <Code>uvx</Code> and one in Docker. Run
+          one at a time, or give each its own folder with <Code>TETHER_HOME</Code>.
+        </p>
       </Section>
       <Section id="account" title="A session shows the wrong account">
         <p>

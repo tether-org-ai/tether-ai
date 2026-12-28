@@ -38,10 +38,10 @@ export default function Docker() {
       TETHER_HOME_MAP: "\${HOME}=/host-home"
     volumes:
       - \${HOME}/.tether:/data
-      - \${HOME}/.claude:/host-home/.claude:ro
-      - \${HOME}/.claude.json:/host-home/.claude.json:ro
-      - \${HOME}/.config/Claude:/host-home/.config/Claude:ro
-      - \${HOME}/.codex:/host-home/.codex:ro
+      - \${HOME}:/host-home:ro
+      - \${HOME}/.claude:/host-home/.claude
+      - \${HOME}/.config/Claude:/host-home/.config/Claude
+      - \${HOME}/.codex:/host-home/.codex
     restart: unless-stopped`}
         />
         <p>
@@ -61,10 +61,15 @@ export default function Docker() {
           يجعل <Code>TETHER_HOME_MAP</Code> المجلدات تظهر كما هي على جهازك، فيعمل أمر الاستئناف عندما تلصقه في طرفيتك.
         </p>
       </Section>
-      <Section id="changes" title="اسمح بالتغييرات">
+      <Section id="changes" title="ما يستطيع رؤيته وتغييره">
         <p>
-          مع <Code>:ro</Code> تستطيع الحاوية أن تعرض كل شيء ولا تغيّر شيئًا. أزل <Code>:ro</Code> من المجلدات التي
-          تريد أن يستطيع Tether.ai تغييرها.
+          يُربط مجلدك الرئيسي للقراءة فقط (<Code>:ro</Code>)، حتى يظهر الانتقال إلى حساب آخر فورًا. تستطيع الحاوية رؤية كل
+          ملف فيه، لكن Tether.ai لا يفتح إلا مجلدات الوكلاء وملفاتهم. ومجلدات الوكلاء قابلة للكتابة، ولا تتغير إلا عندما
+          تطبّق تغييرًا عرضه عليك.
+        </p>
+        <p>
+          ولمنع كل تغيير، اضبط <Code>TETHER_READ_ONLY</Code> على <Code>"1"</Code> في الملف. ولا ترى الحاوية البرامج التي
+          تعمل على حاسوبك، فأغلق الوكيل قبل أن تغيّر إعداداته.
         </p>
       </Section>
       <Section id="commands" title="شغّل أوامر داخل الحاوية">

@@ -30,13 +30,16 @@ function PrivacyEn() {
             secrets. There is one exception you must turn on: a handoff written by a model sends the session to the
             provider you chose, after showing you the size and destination each time.
           </p>
-          <p>A package you share goes only where you send it yourself.</p>
+          <p>
+            A package you share goes only where you send it yourself. Tether.ai hides the text you type and nothing else, so
+            read the session before you send it.
+          </p>
         </Section>
         <Section id="protects" title="Who can open it">
           <p>
             It listens on <Code>127.0.0.1</Code> by default, and every page needs your admin password. The password is stored
-            only as a hash, sign-ins only as hashes, and repeated wrong passwords have to wait. Values that look like
-            secrets are masked until you reveal them.
+            only as a hash, sign-ins only as hashes, and repeated wrong passwords have to wait. Secrets in the
+            settings of MCP servers are masked until you reveal them.
           </p>
         </Section>
         <Section id="website" title="This website">
@@ -72,13 +75,16 @@ function PrivacyAr() {
             وهناك استثناء واحد عليك تفعيله بنفسك: ملخص تسليم يكتبه نموذج، فيُرسل المحادثة إلى المزوّد الذي اخترته، بعد أن
             يعرض عليك الحجم والوجهة في كل مرة.
           </p>
-          <p>الحزمة التي تشاركها تذهب فقط إلى حيث ترسلها أنت بنفسك.</p>
+          <p>
+            الحزمة التي تشاركها تذهب فقط إلى حيث ترسلها أنت بنفسك. ويُخفي Tether.ai النص الذي تكتبه ولا شيء غيره، فاقرأ
+            المحادثة قبل أن ترسلها.
+          </p>
         </Section>
         <Section id="protects" title="من يستطيع فتحه">
           <p>
             يستمع افتراضيًا على <Code>127.0.0.1</Code>، وتحتاج كل صفحة إلى كلمة مرور المسؤول. تُخزَّن كلمة المرور على هيئة
-            بصمة (hash) فقط، وكذلك عمليات تسجيل الدخول، وتضطر المحاولات الخاطئة المتكررة إلى الانتظار. وتُخفى القيم التي
-            تبدو أسرارًا إلى أن تكشفها.
+            بصمة (hash) فقط، وكذلك عمليات تسجيل الدخول، وتضطر المحاولات الخاطئة المتكررة إلى الانتظار. وتُخفى الأسرار في
+            إعدادات خوادم MCP إلى أن تكشفها.
           </p>
         </Section>
         <Section id="website" title="هذا الموقع">

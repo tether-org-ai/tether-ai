@@ -8,7 +8,7 @@ const LABELS: Record<Station["kind"], string> = {
   read: "The session viewer showing a question, a collapsed thought, a bash command with its output and the answer",
   move: "A session moving from Claude Code to Codex, with its messages and tool calls converted",
   sync: "A table of MCP servers by agent: one missing from Codex and one that differs in Cursor",
-  share: "A .tether file with API keys masked, ready to open in Claude Code or Codex",
+  share: "A .tether file with the text you chose hidden, ready to open in Claude Code or Codex",
   undo: "A list of recent changes, each with an Undo button",
 };
 
@@ -158,12 +158,12 @@ function Share() {
         </svg>
         <div className="flex min-w-0 flex-col gap-0.5">
           <div className="font-mono text-sm font-medium break-all">fix-flaky-auth-test.tether</div>
-          <div className="text-xs text-quiet">214 KB, secrets masked</div>
+          <div className="text-xs text-quiet">214 KB, one session</div>
         </div>
       </div>
       <div className="flex flex-col gap-1.5 px-0.5 py-1">
-        <div className={row}><span>API keys</span><span className={good}>2 masked</span></div>
-        <div className={row}><span>Home folder paths</span><span className={good}>replaced</span></div>
+        <div className={row}><span>Text you chose to hide</span><span className={good}>found 4 times</span></div>
+        <div className={row}><span>Their project folder</span><span className={good}>swapped for yours</span></div>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-[13px] text-quiet">
         Opens in

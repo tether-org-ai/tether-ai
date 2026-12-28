@@ -21,11 +21,12 @@ export default function TheIndex() {
       <Section id="rebuild" title="Delete it any time">
         <p>Rebuilding reads your agents' files from the start and loses nothing.</p>
         <CodeBlock code="tether index rebuild" lang="shell" />
+        <p>If the index is ever damaged, Tether.ai builds it again by itself.</p>
       </Section>
       <Section id="kept" title="What is kept elsewhere">
         <p>
           Your admin account, your history of changes and who shared each imported session are in{" "}
-          <Path>history.db</Path>, which is never rebuilt. Profile names are in <Path>config.toml</Path>.
+          <Path>history.db</Path>, which is never rebuilt. Your settings are in <Path>config.toml</Path>.
         </p>
       </Section>
     </DocPage>

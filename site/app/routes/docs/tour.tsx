@@ -87,9 +87,9 @@ export default function Tour() {
         <Screen
           src={accounts}
           width={1186}
-          height={667}
-          alt="The Accounts screen: profiles grouped by agent, each with its folder and number of sessions, and a banner about sessions that only show in another account"
-          caption="Profiles grouped by agent, with the folder and the number of sessions in each. A banner flags sessions that only show in another account."
+          height={640}
+          alt="The Accounts screen: profiles grouped by agent, each with its account's name and email, its folder and its number of sessions"
+          caption="Profiles grouped by agent, with the account, the folder and the number of sessions in each."
         />
       </Section>
       <Section id="history" title="History and trash">
