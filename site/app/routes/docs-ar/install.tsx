@@ -12,8 +12,8 @@ export default function Install() {
   return (
     <DocPage id="install">
       <p>
-        يعمل Tether.ai على Linux وmacOS وWindows. ثبّته بـ <a href="https://docs.astral.sh/uv/">uv</a> أو pipx، أو
-        شغّله في Docker.
+        يعمل Tether.ai على Linux وmacOS وWindows. ثبّته بـ <a href="https://docs.astral.sh/uv/">uv</a> أو pip أو
+        pipx، أو شغّله في Docker.
       </p>
       <Section id="install" title="ثبّته">
         <CodeBlock code={"uv tool install tether-hub\ntether"} lang="shell" />
@@ -32,6 +32,30 @@ export default function Install() {
         <p>
           ينزّل <Code>uvx</Code> برنامج Tether.ai في بيئة مخزّنة مؤقتًا ويشغّله، دون أن يضيف الأمر <Code>tether</Code> إلى
           جهازك. ويبقى حساب المدير وسجلّك محفوظين في <Path>~/.tether</Path>، فتجدهما إن ثبّته لاحقًا.
+        </p>
+      </Section>
+      <Section id="pip" title="ثبّته بـ pip">
+        <p>
+          تحتاج إلى Python 3.11 أو أحدث. وعلى Ubuntu وDebian ثبّت الحزمة <Code>python3-venv</Code> أولًا. وعلى macOS نزّل
+          Python من python.org أو Homebrew، فالنسخة التي توفّرها Apple أقدم.
+        </p>
+        <CodeBlock
+          code={"python3 -m venv ~/tether-env\n~/tether-env/bin/pip install tether-hub\n~/tether-env/bin/tether"}
+          lang="shell"
+        />
+        <p>
+          ينشئ الأمر الأول بيئة افتراضية، وهي مجلد يُبقي Tether.ai منفصلًا عن Python الخاص بنظامك. ومن دونها ترفض أنظمة
+          كثيرة <Code>pip install</Code>. أما الأمر الأخير فيشغّل Tether.ai، الآن وفي كل مرة لاحقة.
+        </p>
+        <p>وعلى Windows، في PowerShell:</p>
+        <CodeBlock
+          code={
+            'py -m venv "$env:USERPROFILE\\tether-env"\n& "$env:USERPROFILE\\tether-env\\Scripts\\pip" install tether-hub\n& "$env:USERPROFILE\\tether-env\\Scripts\\tether"'
+          }
+          lang="powershell"
+        />
+        <p>
+          وللترقية استخدم <Code>~/tether-env/bin/pip install --upgrade tether-hub</Code>.
         </p>
       </Section>
       <Section id="docker" title="شغّله بـ Docker">

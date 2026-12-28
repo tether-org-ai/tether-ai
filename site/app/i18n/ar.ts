@@ -128,6 +128,7 @@ export const ar: Messages = {
     },
     titles: {
       "Install uv, once": "ثبّت uv، مرة واحدة",
+      "Create a virtual environment": "أنشئ بيئة افتراضية",
       "Install Tether.ai": "ثبّت Tether.ai",
       "Start Tether.ai": "شغّل Tether.ai",
       "Download the Compose file": "نزّل ملف Compose",
@@ -142,6 +143,12 @@ export const ar: Messages = {
         "إن لم تجد الطرفية الأمر tether بعد ذلك، ففي دليل التثبيت أدناه ما عليك تنفيذه.",
       "Your browser opens on http://127.0.0.1:8765. Create the admin account there.":
         "يفتح متصفحك على http://127.0.0.1:8765. أنشئ حساب المسؤول هناك.",
+      "Needs Python 3.11 or later. On Ubuntu and Debian, install the python3-venv package first.":
+        "يحتاج إلى Python 3.11 أو أحدث. وعلى Ubuntu وDebian ثبّت الحزمة python3-venv أولًا.",
+      "Needs Python 3.11 or later, from python.org or Homebrew. The Python that Apple ships is older.":
+        "يحتاج إلى Python 3.11 أو أحدث، من python.org أو Homebrew. فنسخة Python التي توفّرها Apple أقدم.",
+      "Run it in PowerShell. Needs Python 3.11 or later, from python.org.":
+        "نفّذه في PowerShell. ويحتاج إلى Python 3.11 أو أحدث، من python.org.",
       "Remove from the file the mounts of agents you do not use.": "احذف من الملف مسارات الوكلاء الذين لا تستخدمهم.",
       "For Claude Desktop, use the macOS line in the file instead of the Linux one.":
         "لتطبيق Claude Desktop استخدم في الملف سطر macOS بدل سطر Linux.",
