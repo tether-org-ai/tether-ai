@@ -92,6 +92,8 @@ test("the install panel follows the tabs", async ({ page }) => {
   await expect(panel).toContainText("uv tool install tether-hub");
   await page.getByRole("tab", { name: "Windows" }).click();
   await expect(panel).toContainText("install.ps1");
+  await page.getByRole("tab", { name: "pip" }).click();
+  await expect(panel).toContainText("Scripts\\pip");
   await page.getByRole("tab", { name: "Docker" }).click();
   await expect(panel).toContainText("curl.exe");
   await page.getByRole("tab", { name: "macOS" }).click();

@@ -7,6 +7,7 @@ import { Rich } from "../app/components/Rich";
 import { agents } from "../app/content/agents";
 import { guessSystem, INSTALL, METHODS, SYSTEMS } from "../app/content/install";
 import { stations } from "../app/content/stations";
+import { ar as arabic } from "../app/i18n/ar";
 
 afterEach(cleanup);
 
@@ -41,13 +42,37 @@ describe("agent names in text", () => {
 });
 
 describe("install", () => {
-  it("has commands for each of the six combinations, and uv installs Tether.ai the same way everywhere", () => {
+  it("has commands for each of the nine combinations, and uv installs Tether.ai the same way everywhere", () => {
     for (const m of METHODS) for (const s of SYSTEMS) expect(INSTALL[m.id][s.id].length).toBeGreaterThan(1);
     for (const s of SYSTEMS)
       expect(INSTALL.uv[s.id].slice(1).map((step) => step.code)).toEqual(["uv tool install tether-hub", "tether"]);
     expect(INSTALL.uv.windows[0]!.code).toMatch(/install\.ps1/);
     expect(INSTALL.docker.windows[0]!.code).toMatch(/curl\.exe/);
     expect(INSTALL.docker.macos[1]!.note).toMatch(/Claude Desktop/);
+  });
+
+  it("offers pip between uv and Docker, in an environment of its own: many systems refuse a bare pip install", () => {
+    expect(METHODS.map((m) => m.label)).toEqual(["uv", "pip", "Docker"]);
+    for (const s of ["linux", "macos"] as const)
+      expect(INSTALL.pip[s].map((step) => step.code)).toEqual([
+        "python3 -m venv ~/tether-env",
+        "~/tether-env/bin/pip install tether-hub",
+        "~/tether-env/bin/tether",
+      ]);
+    expect(INSTALL.pip.windows.map((step) => step.code)).toEqual([
+      'py -m venv "$env:USERPROFILE\\tether-env"',
+      '& "$env:USERPROFILE\\tether-env\\Scripts\\pip" install tether-hub',
+      '& "$env:USERPROFILE\\tether-env\\Scripts\\tether"',
+    ]);
+    for (const s of SYSTEMS) expect(INSTALL.pip[s.id][0]!.note).toContain("Python 3.11 or later");
+  });
+
+  it("has every step title and note in Arabic", () => {
+    const steps = METHODS.flatMap((m) => SYSTEMS.flatMap((s) => INSTALL[m.id][s.id]));
+    for (const step of steps) {
+      expect(arabic.install.titles).toHaveProperty([step.title]);
+      if (step.note) expect(arabic.install.notes).toHaveProperty([step.note]);
+    }
   });
 
   it("guesses the system from the browser", () => {
@@ -59,7 +84,7 @@ describe("install", () => {
   it("shows one panel at a time and switches with the tabs and the arrow keys", () => {
     render(<MemoryRouter basename="/tether-ai/" initialEntries={["/tether-ai/"]}><InstallSection /></MemoryRouter>);
     const visible = () => [...document.querySelectorAll<HTMLElement>("[role=tabpanel]")].filter((p) => !p.hidden);
-    expect(document.querySelectorAll("[role=tabpanel]")).toHaveLength(6);
+    expect(document.querySelectorAll("[role=tabpanel]")).toHaveLength(9);
     expect(visible()).toHaveLength(1);
     fireEvent.click(screen.getByRole("tab", { name: "Docker" }));
     expect(visible()[0]!.id).toBe("install-docker-linux");

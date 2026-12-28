@@ -11,8 +11,8 @@ export default function Install() {
   return (
     <DocPage id="install">
       <p>
-        Tether.ai runs on Linux, macOS and Windows. Install it with <a href="https://docs.astral.sh/uv/">uv</a> or pipx,
-        or run it in Docker.
+        Tether.ai runs on Linux, macOS and Windows. Install it with <a href="https://docs.astral.sh/uv/">uv</a>, pip or
+        pipx, or run it in Docker.
       </p>
       <Section id="install" title="Install it">
         <CodeBlock code={"uv tool install tether-hub\ntether"} lang="shell" />
@@ -32,6 +32,31 @@ export default function Install() {
           <Code>uvx</Code> downloads Tether.ai into a cached environment and starts it, without adding a{" "}
           <Code>tether</Code> command to your machine. Your admin account and your history are kept in{" "}
           <Path>~/.tether</Path>, so they are still there if you install it later.
+        </p>
+      </Section>
+      <Section id="pip" title="Install it with pip">
+        <p>
+          You need Python 3.11 or later. On Ubuntu and Debian, install the <Code>python3-venv</Code> package first. On
+          macOS, get Python from python.org or Homebrew: the one that Apple ships is older.
+        </p>
+        <CodeBlock
+          code={"python3 -m venv ~/tether-env\n~/tether-env/bin/pip install tether-hub\n~/tether-env/bin/tether"}
+          lang="shell"
+        />
+        <p>
+          The first command creates a virtual environment, a folder that keeps Tether.ai apart from your system's Python.
+          Without it, many systems refuse <Code>pip install</Code>. The last command starts Tether.ai, now and every
+          time after.
+        </p>
+        <p>On Windows, in PowerShell:</p>
+        <CodeBlock
+          code={
+            'py -m venv "$env:USERPROFILE\\tether-env"\n& "$env:USERPROFILE\\tether-env\\Scripts\\pip" install tether-hub\n& "$env:USERPROFILE\\tether-env\\Scripts\\tether"'
+          }
+          lang="powershell"
+        />
+        <p>
+          Upgrade with <Code>~/tether-env/bin/pip install --upgrade tether-hub</Code>.
         </p>
       </Section>
       <Section id="docker" title="Run it with Docker">

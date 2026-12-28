@@ -13,7 +13,7 @@ import { LICENSE } from "../links";
 import { CodeBlock } from "./docs/CodeBlock";
 import { Tabs } from "./Tabs";
 
-/** Two ways to start Tether.ai on each of the three systems. Every combination is in the page; one is shown. */
+/** Three ways to start Tether.ai on each of the three systems. Every combination is in the page; one is shown. */
 export function InstallSection() {
   const tx = useMessages().install;
   const href = useHref();
