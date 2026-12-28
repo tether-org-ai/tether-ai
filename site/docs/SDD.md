@@ -276,7 +276,7 @@ site/
 │   │   ├── home.tsx, privacy.tsx, not-found.tsx
 │   │   └── docs/…                 # one file per docs page, folders as in section 5
 │   └── assets/                    # lockups, marks, the Sessions screenshot, og image
-├── public/                        # favicon.svg, robots.txt
+├── public/                        # favicon.svg, favicon.ico, apple-touch-icon.png, robots.txt
 ├── scripts/assemble.mjs           # dist/ for Pages, 404.html, Pagefind, sitemap (section 3.1)
 ├── scripts/check-dist.mjs         # the built-site checks (section 10)
 ├── tests/                         # Vitest unit and component tests

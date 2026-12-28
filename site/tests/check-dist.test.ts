@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { checkDist } from "../scripts/check-dist.mjs";
 
 const page = (body = "", head = "") =>
-  `<!doctype html><html lang="en"><head><title>T</title><meta name="description" content="d">${head}</head><body><h1>H</h1>${body}</body></html>`;
+  `<!doctype html><html lang="en"><head><title>T</title><meta name="description" content="d"><link rel="icon" href="/tether-ai/favicon.svg">${head}</head><body><h1>H</h1>${body}</body></html>`;
 
 const sitemap = (...paths: string[]) =>
   `<urlset>${paths.map((p) => `<url><loc>https://tether-org-ai.github.io/tether-ai${p}</loc></url>`).join("")}</urlset>`;
@@ -19,6 +19,7 @@ function site(files: Record<string, string | null> = {}) {
     "404.html": page(),
     "sitemap.xml": sitemap("/", "/docs/"),
     "assets/a.css": "",
+    "favicon.svg": "",
     "pagefind/pagefind.js": "",
     ...files,
   };
@@ -42,6 +43,15 @@ describe("checkDist", () => {
       '<link rel="stylesheet" href="/tether-ai/assets/a.css"><link rel="canonical" href="https://tether-org-ai.github.io/tether-ai/">',
     );
     expect(await problems({ "index.html": html })).toBe("");
+  });
+
+  it("flags a page that links no icon: a site in a subfolder gets none by itself", async () => {
+    const bare = page().replace(/<link rel="icon"[^>]*>/, "");
+    expect(await problems({ "docs/index.html": bare })).toBe("docs/index.html: no icon");
+  });
+
+  it("flags an icon whose file is missing", async () => {
+    expect(await problems({ "favicon.svg": null })).toContain("no file at /tether-ai/favicon.svg");
   });
 
   it("flags a broken internal link", async () => {
