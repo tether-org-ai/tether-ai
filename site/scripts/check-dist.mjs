@@ -46,6 +46,8 @@ export async function checkDist(dir, { basePath }) {
     if (!html.querySelector("html")?.getAttribute("lang")) report(file, "no lang on <html>");
     if (!html.querySelector("title")?.text.trim()) report(file, "no <title>");
     if (!html.querySelector('meta[name="description"]')?.getAttribute("content")) report(file, "no meta description");
+    // A browser looks for /favicon.ico at the root of the domain, which is not this site.
+    if (!html.querySelector('link[rel~="icon"]')) report(file, "no icon");
     const headings = html.querySelectorAll("h1").length;
     if (headings !== 1) report(file, `${headings} <h1>, expected 1`);
 
