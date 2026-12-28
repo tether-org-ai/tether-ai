@@ -14,20 +14,22 @@ export default function FirstRun() {
     <DocPage id="first-run">
       <p>Tether.ai has one account, the admin, and every page needs it, also on your own machine.</p>
       <Section id="admin" title="Create the admin account">
-        <p>The first time it starts, the terminal shows a setup link and a one-time code:</p>
+        <p>The first time it starts, the terminal shows the address of the setup page:</p>
         <CodeBlock
-          code={"Tether.ai has no admin account yet. Create it at:\n  http://127.0.0.1:8765/setup\nand enter this setup code: …"}
+          code={"Tether.ai has no admin account yet. Create it at:\n  http://127.0.0.1:8765/setup"}
         />
         <Steps>
-          <li>Open the setup page. Your browser usually opens it by itself.</li>
-          <li>Type the code from the terminal.</li>
+          <li>
+            Open the setup page. Your browser usually opens it by itself. With Docker, open{" "}
+            <Code>http://127.0.0.1:8765</Code>.
+          </li>
           <li>
             Choose a username (3 to 32 characters) and a password of at least 12 characters that is not a common one.
           </li>
         </Steps>
         <Note>
-          The code works once, and only while this server runs: a restart prints a new one. It is there so that nobody
-          who merely reaches the port can claim your instance.
+          Do this right after the first start: until the account exists, anyone who can open the page can create it. By
+          default only your own computer can.
         </Note>
         <p>After you sign in you land on the Sessions screen, which lists everything Tether.ai found on this computer.</p>
         <Screen
@@ -45,14 +47,14 @@ export default function FirstRun() {
           accepted as a flag or a plain variable, because other users of the machine could read it.
         </p>
       </Section>
-      <Section id="profiles" title="Name your profiles">
+      <Section id="profiles" title="See what it found">
         <p>
-          After you sign in, the welcome screen shows the agents and sessions it found, any warnings, and one box to
-          name each profile, such as "Work" or "Personal". The same is available in the terminal:
+          After you sign in, the welcome screen shows the agents, accounts and sessions it found, and any warnings. The same
+          list is available in the terminal:
         </p>
         <CodeBlock code="tether init" lang="shell" />
         <p>
-          You can rename a profile later. See <Link to={href("accounts")}>profiles and accounts</Link>.
+          Each account has the name your agent keeps for it. See <Link to={href("accounts")}>profiles and accounts</Link>.
         </p>
       </Section>
     </DocPage>

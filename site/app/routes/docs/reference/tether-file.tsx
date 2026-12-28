@@ -33,7 +33,7 @@ export default function TetherFile() {
             ["cwd", "The sender's working folder"],
             ["repo", "Remote address without credentials, branch, commit and uncommitted changes"],
             ["counts", "Messages, tool calls and images"],
-            ["redactions", "How many values were hidden"],
+            ["redactions", "How many pieces of text the sender hid"],
             ["files", "A hash of every file, checked when opened"],
           ]}
         />

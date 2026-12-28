@@ -37,10 +37,10 @@ export default function Docker() {
       TETHER_HOME_MAP: "\${HOME}=/host-home"
     volumes:
       - \${HOME}/.tether:/data
-      - \${HOME}/.claude:/host-home/.claude:ro
-      - \${HOME}/.claude.json:/host-home/.claude.json:ro
-      - \${HOME}/.config/Claude:/host-home/.config/Claude:ro
-      - \${HOME}/.codex:/host-home/.codex:ro
+      - \${HOME}:/host-home:ro
+      - \${HOME}/.claude:/host-home/.claude
+      - \${HOME}/.config/Claude:/host-home/.config/Claude
+      - \${HOME}/.codex:/host-home/.codex
     restart: unless-stopped`}
         />
         <p>
@@ -61,10 +61,15 @@ export default function Docker() {
           paste it in your own terminal.
         </p>
       </Section>
-      <Section id="changes" title="Allow changes">
+      <Section id="changes" title="What it can see and change">
         <p>
-          With <Code>:ro</Code>, the container can show everything and change nothing. Remove <Code>:ro</Code> from the
-          folders you want Tether.ai to be able to change.
+          Your home folder is mounted read-only (<Code>:ro</Code>), so that a switch to another account is seen at once.
+          The container can see every file in it, but Tether.ai opens only the agents' own folders and files. The agent
+          folders are writable, and change only when you apply a change it has shown you.
+        </p>
+        <p>
+          To allow no changes, set <Code>TETHER_READ_ONLY</Code> to <Code>"1"</Code> in the file. A container cannot see
+          the programs on your computer, so close an agent before you change its settings.
         </p>
       </Section>
       <Section id="commands" title="Run commands in the container">

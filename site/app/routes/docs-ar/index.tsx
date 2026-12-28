@@ -23,7 +23,7 @@ export default function DocsHome() {
             <Link to={h("install")}>ثبّته</Link> بأمر واحد، أو بـ Docker.
           </li>
           <li>
-            <Link to={h("first-run")}>أنشئ حساب المدير</Link> وسمِّ ملفاتك الشخصية.
+            <Link to={h("first-run")}>أنشئ حساب المدير</Link> واطّلع على ما وجده.
           </li>
           <li>
             <Link to={h("tour")}>خذ جولة</Link> في الشاشات.

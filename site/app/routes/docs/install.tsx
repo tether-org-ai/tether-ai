@@ -11,13 +11,13 @@ export default function Install() {
   return (
     <DocPage id="install">
       <p>
-        Tether.ai runs on Linux, macOS and Windows. Install it with <a href="https://docs.astral.sh/uv/">uv</a>, pip or
-        pipx, or run it in Docker.
+        Tether.ai runs on Linux, macOS and Windows. Install it with <a href="https://docs.astral.sh/uv/">uv</a>, or run
+        it in Docker.
       </p>
       <Section id="install" title="Install it">
         <CodeBlock code={"uv tool install tether-hub\ntether"} lang="shell" />
         <p>
-          The first command puts <Code>tether</Code> on your path; <Code>pipx install tether-hub</Code> works too. With no
+          The first command puts <Code>tether</Code> on your path. With no
           arguments, <Code>tether</Code> starts the server on <Code>http://127.0.0.1:8765</Code> and opens the browser,
           like <Code>tether serve</Code>. Stop it with <Code>Ctrl+C</Code>.
         </p>
@@ -34,35 +34,10 @@ export default function Install() {
           <Path>~/.tether</Path>, so they are still there if you install it later.
         </p>
       </Section>
-      <Section id="pip" title="Install it with pip">
-        <p>
-          You need Python 3.11 or later. On Ubuntu and Debian, install the <Code>python3-venv</Code> package first. On
-          macOS, get Python from python.org or Homebrew: the one that Apple ships is older.
-        </p>
-        <CodeBlock
-          code={"python3 -m venv ~/tether-env\n~/tether-env/bin/pip install tether-hub\n~/tether-env/bin/tether"}
-          lang="shell"
-        />
-        <p>
-          The first command creates a virtual environment, a folder that keeps Tether.ai apart from your system's Python.
-          Without it, many systems refuse <Code>pip install</Code>. The last command starts Tether.ai, now and every
-          time after.
-        </p>
-        <p>On Windows, in PowerShell:</p>
-        <CodeBlock
-          code={
-            'py -m venv "$env:USERPROFILE\\tether-env"\n& "$env:USERPROFILE\\tether-env\\Scripts\\pip" install tether-hub\n& "$env:USERPROFILE\\tether-env\\Scripts\\tether"'
-          }
-          lang="powershell"
-        />
-        <p>
-          Upgrade with <Code>~/tether-env/bin/pip install --upgrade tether-hub</Code>.
-        </p>
-      </Section>
       <Section id="docker" title="Run it with Docker">
         <p>
           The image is <Code>ghcr.io/tether-org-ai/tether-ai</Code>, for Intel and ARM. The sample Compose file runs it
-          as your user, mounts your agent folders read-only, and publishes the port on <Code>127.0.0.1</Code> only.
+          as your user, lets it change only your agents' folders, and publishes the port on <Code>127.0.0.1</Code> only.
         </p>
         <Steps>
           <li>
@@ -79,8 +54,7 @@ export default function Install() {
             <CodeBlock code="TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d" lang="shell" />
           </li>
           <li>
-            Read the setup link and its one-time code in the log.
-            <CodeBlock code="docker compose logs tether" lang="shell" />
+            Open <Code>http://127.0.0.1:8765</Code> and create the admin account.
           </li>
         </Steps>
         <p>

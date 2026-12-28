@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
@@ -42,29 +44,20 @@ describe("agent names in text", () => {
 });
 
 describe("install", () => {
-  it("has commands for each of the nine combinations, and uv installs Tether.ai the same way everywhere", () => {
+  it("has commands for each of the six combinations, and uv installs Tether.ai the same way everywhere", () => {
     for (const m of METHODS) for (const s of SYSTEMS) expect(INSTALL[m.id][s.id].length).toBeGreaterThan(1);
     for (const s of SYSTEMS)
       expect(INSTALL.uv[s.id].slice(1).map((step) => step.code)).toEqual(["uv tool install tether-hub", "tether"]);
     expect(INSTALL.uv.windows[0]!.code).toMatch(/install\.ps1/);
     expect(INSTALL.docker.windows[0]!.code).toMatch(/curl\.exe/);
-    expect(INSTALL.docker.macos[1]!.note).toMatch(/Claude Desktop/);
+    expect(INSTALL.docker.macos[0]!.note).toMatch(/Claude Desktop/);
+    for (const s of SYSTEMS) expect(INSTALL.docker[s.id].at(-1)!.note).toMatch(/Open http:\/\/127\.0\.0\.1:8765 and create the admin account/);
   });
 
-  it("offers pip between uv and Docker, in an environment of its own: many systems refuse a bare pip install", () => {
-    expect(METHODS.map((m) => m.label)).toEqual(["uv", "pip", "Docker"]);
-    for (const s of ["linux", "macos"] as const)
-      expect(INSTALL.pip[s].map((step) => step.code)).toEqual([
-        "python3 -m venv ~/tether-env",
-        "~/tether-env/bin/pip install tether-hub",
-        "~/tether-env/bin/tether",
-      ]);
-    expect(INSTALL.pip.windows.map((step) => step.code)).toEqual([
-      'py -m venv "$env:USERPROFILE\\tether-env"',
-      '& "$env:USERPROFILE\\tether-env\\Scripts\\pip" install tether-hub',
-      '& "$env:USERPROFILE\\tether-env\\Scripts\\tether"',
-    ]);
-    for (const s of SYSTEMS) expect(INSTALL.pip[s.id][0]!.note).toContain("Python 3.11 or later");
+  it("offers uv and Docker, and no other way", () => {
+    expect(METHODS.map((m) => m.label)).toEqual(["uv", "Docker"]);
+    const files = readdirSync("app", { recursive: true, encoding: "utf8" }).filter((f) => /\.tsx?$/.test(f));
+    expect(files.filter((f) => /\bpipx?\b/.test(readFileSync(join("app", f), "utf8")))).toEqual([]);
   });
 
   it("has every step title and note in Arabic", () => {
@@ -84,7 +77,7 @@ describe("install", () => {
   it("shows one panel at a time and switches with the tabs and the arrow keys", () => {
     render(<MemoryRouter basename="/tether-ai/" initialEntries={["/tether-ai/"]}><InstallSection /></MemoryRouter>);
     const visible = () => [...document.querySelectorAll<HTMLElement>("[role=tabpanel]")].filter((p) => !p.hidden);
-    expect(document.querySelectorAll("[role=tabpanel]")).toHaveLength(9);
+    expect(document.querySelectorAll("[role=tabpanel]")).toHaveLength(6);
     expect(visible()).toHaveLength(1);
     fireEvent.click(screen.getByRole("tab", { name: "Docker" }));
     expect(visible()[0]!.id).toBe("install-docker-linux");

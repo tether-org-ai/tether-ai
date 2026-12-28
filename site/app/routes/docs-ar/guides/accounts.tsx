@@ -17,9 +17,9 @@ export default function Accounts() {
       <Screen
         src={accounts}
         width={1186}
-        height={667}
-        alt="شاشة الحسابات: ملفات شخصية مجمّعة حسب الوكيل، لكل منها مجلدها وعدد محادثاتها، ولافتة عن محادثات لا تظهر إلا في حساب آخر"
-        caption="ملفات شخصية مجمّعة حسب الوكيل، مع المجلد وعدد المحادثات في كل منها. وتنبّه لافتة إلى محادثات لا تظهر إلا في حساب آخر."
+        height={640}
+        alt="شاشة الحسابات: ملفات شخصية مجمّعة حسب الوكيل، لكل منها اسم حسابها وبريده ومجلدها وعدد محادثاتها"
+        caption="ملفات شخصية مجمّعة حسب الوكيل، مع الحساب والمجلد وعدد المحادثات في كل منها."
       />
       <Section id="found" title="كيف تُكتشف">
         <p>
@@ -30,7 +30,8 @@ export default function Accounts() {
       </Section>
       <Section id="names" title="الأسماء">
         <p>
-          حيث يحتفظ الوكيل ببريدك واسمك، يُعرضان. وإلا فسترى معرّفًا: سمِّ الملف الشخصي باسم مثل «العمل» أو «شخصي».
+          لكل حساب الاسم الذي يحتفظ به وكيلك له، وتحته بريده ومؤسسته. والحساب الذي لا اسم له يُسمّى <Code>Account1</Code>{" "}
+          و<Code>Account2</Code> وهكذا، ويبقى بريده، إن وُجد، يميّزه عن غيره. يعرض Tether.ai هذه الأسماء ولا يغيّرها.
         </p>
       </Section>
       <Section id="wrong" title="محادثة تحت حساب خاطئ">
@@ -40,7 +41,7 @@ export default function Accounts() {
         </p>
       </Section>
       <Section id="terminal" title="في الطرفية">
-        <CodeBlock code={'tether accounts list\ntether accounts label claude:~/.claude "Work"'} lang="shell" />
+        <CodeBlock code="tether accounts list" lang="shell" />
       </Section>
     </DocPage>
   );

@@ -17,7 +17,7 @@ export const stations: readonly Station[] = [
   {
     kind: "share",
     title: "Send a session to your teammate with one click",
-    body: "Export the session as one .tether file, with its secrets hidden. Your teammate imports it into Claude, Codex or whichever agent they use. That's it.",
+    body: "Export the session as one .tether file. Your teammate imports it into Claude, Codex or whichever agent they use. That's it.",
   },
   {
     kind: "search",

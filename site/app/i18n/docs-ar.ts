@@ -15,11 +15,11 @@ export const DOCS_AR: Record<string, PageText> = {
   },
   install: {
     title: "التثبيت",
-    description: "ثبّت Tether.ai بـ uv أو pip أو pipx، أو جرّبه بأمر uvx واحد، أو شغّله بـ Docker Compose.",
+    description: "ثبّت Tether.ai بـ uv، أو جرّبه بأمر uvx واحد، أو شغّله بـ Docker Compose.",
   },
   "first-run": {
     title: "التشغيل الأول",
-    description: "أنشئ حساب المدير برمز الإعداد المستخدم مرة واحدة، ثم سمِّ الملفات الشخصية التي وجدها Tether.ai.",
+    description: "أنشئ حساب المدير باسم مستخدم وكلمة مرور، ثم اطّلع على الوكلاء والحسابات التي وجدها Tether.ai.",
   },
   tour: {
     title: "جولة في الشاشات",
@@ -43,7 +43,7 @@ export const DOCS_AR: Record<string, PageText> = {
   },
   "share-sessions": {
     title: "شارك محادثة",
-    description: "سلّم محادثة لزميل في ملف ⁦.tether⁩ واحد مع إخفاء الأسرار، وافتح ما يصلك من ملفات.",
+    description: "سلّم محادثة لزميل في ملف ⁦.tether⁩ واحد، وأخفِ النص الذي تختاره، وافتح ما يصلك من ملفات.",
   },
   skills: {
     title: "المهارات",
@@ -55,7 +55,7 @@ export const DOCS_AR: Record<string, PageText> = {
   },
   accounts: {
     title: "الملفات الشخصية والحسابات",
-    description: "كيف يجد Tether.ai الملفات الشخصية والحسابات لوكلائك، وكيف تسمّيها.",
+    description: "كيف يجد Tether.ai الملفات الشخصية والحسابات لوكلائك، وأي اسم يعرضه لكل منها.",
   },
   undo: {
     title: "التراجع والاستعادة",

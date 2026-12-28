@@ -32,7 +32,7 @@ export default function FindSessions() {
         <p>
           Type in the search box at the top, or press <Kbd>Ctrl</Kbd> <Kbd>K</Kbd> (<Kbd>⌘</Kbd> <Kbd>K</Kbd> on a
           Mac). Results are grouped by session, with the matching words highlighted; choosing one opens the session at
-          that message.
+          that message. While you type a filter, the box suggests its values and how many sessions each one finds.
         </p>
         <Table
           label="Search filters"

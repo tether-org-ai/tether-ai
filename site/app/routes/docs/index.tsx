@@ -22,7 +22,7 @@ export default function DocsHome() {
             <Link to={href("install")}>Install it</Link> with one command, or with Docker.
           </li>
           <li>
-            <Link to={href("first-run")}>Create the admin account</Link> and name your profiles.
+            <Link to={href("first-run")}>Create the admin account</Link> and see what it found.
           </li>
           <li>
             <Link to={href("tour")}>Take the tour</Link> of the screens.

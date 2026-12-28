@@ -21,11 +21,12 @@ export default function TheIndex() {
       <Section id="rebuild" title="احذفه في أي وقت">
         <p>تقرأ إعادة البناء ملفات وكلائك من البداية ولا تفقد شيئًا.</p>
         <CodeBlock code="tether index rebuild" lang="shell" />
+        <p>وإذا تلف الفهرس يومًا، يبنيه Tether.ai من جديد بنفسه.</p>
       </Section>
       <Section id="kept" title="ما يُحفظ في مكان آخر">
         <p>
           حساب المدير وسجل تغييراتك ومن شارك كل محادثة مستوردة موجودة في <Path>history.db</Path>، الذي لا يُعاد بناؤه
-          أبدًا. وأسماء الملفات الشخصية في <Path>config.toml</Path>.
+          أبدًا. وإعداداتك في <Path>config.toml</Path>.
         </p>
       </Section>
     </DocPage>

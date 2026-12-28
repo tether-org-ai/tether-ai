@@ -35,7 +35,7 @@ export default function Cli() {
         {commands("Server and setup commands", [
           ["tether", "Start the server and open the browser, like tether serve"],
           ["tether serve", "Start the server. Options: --host, --port, --no-browser, --read-only"],
-          ["tether init", "Find agents and profiles, print a summary and ask for names"],
+          ["tether init", "Show the agents and accounts it found, with their names and emails"],
           ["tether doctor", "Agent versions, folders, watcher state and anything unverified"],
           ["tether index rebuild", "Delete the search index and build it again"],
           ["tether admin show", "The admin's username and when the password last changed"],
@@ -50,15 +50,16 @@ export default function Cli() {
           ["tether export <key> --format md|uir", "Export as Markdown or JSON"],
           ["tether fork|prune|delete|rename <key>", "Change a session"],
           ["tether transfer <key> --to <agent>[:profile]", "Send to another agent. Options: --mode raw|handoff, --cwd PATH"],
-          ["tether share <key>", "Write a .tether package. Options: -o FILE, --name, --note, --keep-secrets"],
-          ["tether import <file>", "Show a package, then add it to an agent with --to"],
+          ["tether share <key>", "Write a .tether package. Options: -o FILE, --by NAME, --note TEXT, --hide TEXT (repeat it), --hide-from FILE, --yes, --force"],
+          ["tether open <file>", "Check a package someone sent you, and print its id"],
+          ["tether import <id> --to <agent>", "Add an opened package to an agent. Options: --cwd PATH, your folder for it; --title"],
         ])}
       </Section>
       <Section id="more" title="Skills, MCP, accounts and history">
         {commands("Skills, MCP, account and history commands", [
           ["tether skills list|show|copy|delete", "Work with skills (beta)"],
           ["tether mcp list|show|copy|edit|enable|disable|delete", "Work with MCP servers (beta)"],
-          ["tether accounts list|label|move", "Profiles, their names, and moving sessions between accounts"],
+          ["tether accounts list|move|copy", "Your accounts, and moving or copying sessions between Claude Desktop accounts"],
           ["tether history", "Every change made"],
           ["tether undo <op-id>", "Undo a change"],
           ["tether gc", "Remove snapshots that are past their limits"],

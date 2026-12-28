@@ -35,7 +35,7 @@ export default function Cli() {
         {commands("أوامر الخادم والإعداد", [
           ["tether", "يشغّل الخادم ويفتح المتصفح، مثل tether serve"],
           ["tether serve", "يشغّل الخادم. الخيارات: --host و--port و--no-browser و--read-only"],
-          ["tether init", "يبحث عن الوكلاء والملفات الشخصية، ويطبع ملخصًا ويسأل عن الأسماء"],
+          ["tether init", "يعرض الوكلاء والحسابات التي وجدها، بأسمائها وبريدها"],
           ["tether doctor", "إصدارات الوكلاء والمجلدات وحالة المراقب وأي شيء لم يُتحقق منه"],
           ["tether index rebuild", "يحذف فهرس البحث ويبنيه من جديد"],
           ["tether admin show", "اسم مستخدم المدير ومتى تغيّرت كلمة المرور آخر مرة"],
@@ -50,15 +50,16 @@ export default function Cli() {
           ["tether export <key> --format md|uir", "يصدّر بصيغة Markdown أو JSON"],
           ["tether fork|prune|delete|rename <key>", "يغيّر محادثة"],
           ["tether transfer <key> --to <agent>[:profile]", "يرسل إلى وكيل آخر. الخيارات: --mode raw|handoff و--cwd PATH"],
-          ["tether share <key>", "يكتب حزمة .tether. الخيارات: -o FILE و--name و--note و--keep-secrets"],
-          ["tether import <file>", "يعرض حزمة، ثم يضيفها إلى وكيل بـ --to"],
+          ["tether share <key>", "يكتب حزمة .tether. الخيارات: -o FILE و--by NAME و--note TEXT و--hide TEXT (يمكن تكراره) و--hide-from FILE و--yes و--force"],
+          ["tether open <file>", "يفحص حزمة أرسلها إليك أحدهم، ويطبع معرّفها"],
+          ["tether import <id> --to <agent>", "يضيف حزمة مفتوحة إلى وكيل. الخيارات: --cwd PATH، وهو مجلدك لها؛ و--title"],
         ])}
       </Section>
       <Section id="more" title="المهارات وMCP والحسابات والسجل">
         {commands("أوامر المهارات وMCP والحسابات والسجل", [
           ["tether skills list|show|copy|delete", "العمل مع المهارات (تجريبي)"],
           ["tether mcp list|show|copy|edit|enable|disable|delete", "العمل مع خوادم MCP (تجريبي)"],
-          ["tether accounts list|label|move", "الملفات الشخصية وأسماؤها ونقل المحادثات بين الحسابات"],
+          ["tether accounts list|move|copy", "حساباتك، ونقل المحادثات أو نسخها بين حسابات Claude Desktop"],
           ["tether history", "كل تغيير أُجري"],
           ["tether undo <op-id>", "يتراجع عن تغيير"],
           ["tether gc", "يزيل اللقطات التي تجاوزت حدودها"],

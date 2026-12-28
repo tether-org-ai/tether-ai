@@ -61,7 +61,7 @@ export const agents: readonly Agent[] = [
     about: "The Codex CLI and the ChatGPT desktop app, which share one folder.",
     folders: inHome(".codex/"),
     reads: [
-      "Session files from the CLI and the desktop app",
+      "Session files from the CLI and the desktop app, also those Codex has compressed",
       "Skills from .codex/skills and a project's .agents/skills",
       "MCP servers from config.toml",
       "The signed-in account's email and name",
