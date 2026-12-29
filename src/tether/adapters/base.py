@@ -160,6 +160,19 @@ class SessionReimporter(Protocol):
 
 
 @runtime_checkable
+class SessionStarter(Protocol):
+    """An adapter for an agent that a shell command can start (FR-SES-12)."""
+
+    def start_command(
+        self, profile: Profile, folder: str, *, session: str | None = None, prompt: str | None = None
+    ) -> str | None:
+        """The command that starts the agent in the project folder `folder`, quoted for a POSIX shell. `session`: go
+        on with this one (its native id) instead of a new one. `prompt`: what the agent is told first. None when this
+        profile is not started from a shell, such as an account of a desktop app."""
+        ...
+
+
+@runtime_checkable
 class ConversationStamper(Protocol):
     """An adapter for an agent that keeps sessions in a database: it can say whether a conversation is still what
     Tether.ai wrote, which for a file is its hash."""

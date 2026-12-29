@@ -5,11 +5,13 @@ its scrubbed fixtures in tests/fixtures/home). Importing this module from pytest
 """
 
 import json
+import shlex
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from tether.adapters.base import AgentAdapter
+from tether.adapters.base import AgentAdapter, SessionStarter
 from tether.domain.identity import Profile
 from tether.domain.uir import UIRSession
 from tether.domain.uir_rules import problems
@@ -71,6 +73,22 @@ class AdapterContract:
             assert UIRSession.model_validate_json(session.model_dump_json()) == session
             found = problems(session)
             assert not found, f"{meta.key}: {found}"
+
+    def test_start_command_goes_to_the_folder_and_survives_a_shell(
+        self, adapter: AgentAdapter, profile: Profile, tmp_path: Path
+    ) -> None:
+        if not isinstance(adapter, SessionStarter):
+            pytest.skip("this agent is not started from a shell")
+        folder, prompt = tmp_path / 'it\'s a "$HOME" folder; x', "Read `x` and don't stop: $(id)"
+        folder.mkdir()
+        for session in (None, "a-session"):
+            command = adapter.start_command(profile, str(folder), session=session, prompt=prompt)
+            if command is None:
+                pytest.skip("this profile is not started from a shell")
+            words = shlex.split(command)
+            assert words[:3] == ["cd", str(folder), "&&"]
+            assert words[-1] == prompt
+            assert ("a-session" in words) == (session is not None)
 
     def test_resume_command_names_the_session(self, adapter: AgentAdapter, profile: Profile) -> None:
         for meta in adapter.list_sessions(profile):

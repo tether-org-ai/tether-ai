@@ -1549,6 +1549,17 @@
             "title": "Kind",
             "type": "string"
           },
+          "next_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Command"
+          },
           "preview": {
             "items": {
               "$ref": "#/components/schemas/PreviewOut"

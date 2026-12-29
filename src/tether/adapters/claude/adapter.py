@@ -25,6 +25,7 @@ from tether.adapters.claude.sessions import (
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused, rewrite_lines
 from tether.adapters.sdk.live import pid_alive
 from tether.adapters.sdk.mcp_write import McpChange
+from tether.adapters.sdk.shell import command_line
 from tether.adapters.sdk.surgical import SurgeryError, json_set
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
@@ -420,6 +421,14 @@ class Adapter:
         if profile.kind == "config-dir" and profile.root != self.home / ".claude":
             return f"CLAUDE_CONFIG_DIR={shlex.quote(str(profile.root))} {base}"
         return base
+
+    def start_command(
+        self, profile: Profile, folder: str, *, session: str | None = None, prompt: str | None = None
+    ) -> str | None:
+        if profile.kind == "desktop-account":
+            return None
+        env = {} if profile.root == self.home / ".claude" else {"CLAUDE_CONFIG_DIR": profile.root}
+        return command_line(folder, ["claude", *(("--resume", session) if session else ()), prompt], env)
 
     def list_skills(self, profile: Profile) -> list[Skill]:
         return extensions.list_skills(profile, self.home, self.id)

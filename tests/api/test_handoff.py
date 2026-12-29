@@ -1,6 +1,7 @@
 """Hand work over with a short brief: a new session that starts with it (FR-SES-12, SDD 9.3)."""
 
 import hashlib
+import shlex
 from pathlib import Path
 from typing import Any
 
@@ -214,3 +215,32 @@ def test_a_file_is_refused_with_the_reason_in_a_container_and_where_it_cannot_be
     refused = to_file(api, "/home/me/project")
     assert (refused.status_code, refused.json()["code"]) == (422, "UNSUPPORTED")
     assert "read-only" in refused.json()["detail"]
+
+
+def test_the_plan_ends_with_the_command_that_starts_the_agent_in_the_folder(both: Api) -> None:
+    api = both
+    there = Path(folder(api, "dana's app"))
+    quoted = f"cd {shlex.quote(str(there))} && "
+
+    new = plan(api, CLAUDE_SESSIONS[0], folder_of(api, "claude"), cwd=str(there), text="Go on")
+    key = applied(api, new)
+    native = next(s["path"] for s in api.client.get(f"/api/sessions/{key}").json()["sources"]).split("/")[-1][:-6]
+    assert new.json()["next_command"] == f"{quoted}claude --resume {native} 'Go on with the work in the brief above.'"
+
+    asked = "'Read HANDOFF.md and go on with the work it describes.'"
+    file = to_file(api, str(there), target=folder_of(api, "codex"))
+    assert file.json()["next_command"] == f"{quoted}codex {asked}"
+    assert to_file(api, str(there)).json()["next_command"] is None, "no agent was named"
+
+
+def test_a_desktop_account_has_no_command_and_a_container_shows_the_hosts_paths(both: Api) -> None:
+    api = both
+    with api.services.index() as conn:
+        account = conn.execute("SELECT id FROM profiles WHERE kind = 'desktop-account'").fetchone()[0]
+    assert plan(api, CODEX_SESSION, account, text="Go on").json()["next_command"] is None
+
+    (api.home / "project").mkdir()
+    api.services.settings.home_map = HomeMap(host=Path("/home/me"), container=api.home)
+    shown = plan(api, CODEX_SESSION, folder_of(api, "codex"), text="Go on", cwd="/home/me/project").json()
+    assert shown["next_command"].startswith("cd /home/me/project && codex resume ")
+    assert str(api.home) not in str(shown)

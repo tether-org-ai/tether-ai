@@ -25,6 +25,7 @@ from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused, r
 from tether.adapters.sdk.jsonl import DamagedFile, read_jsonl
 from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
 from tether.adapters.sdk.mcp_write import McpChange
+from tether.adapters.sdk.shell import command_line
 from tether.adapters.sdk.text import any_written_recently, clean_title
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
@@ -534,6 +535,12 @@ class Adapter:
         if profile.root != self.home / ".codex":
             return f"CODEX_HOME={shlex.quote(str(profile.root))} {base}"
         return base
+
+    def start_command(
+        self, profile: Profile, folder: str, *, session: str | None = None, prompt: str | None = None
+    ) -> str | None:
+        env = {} if profile.root == self.home / ".codex" else {"CODEX_HOME": profile.root}
+        return command_line(folder, ["codex", *(("resume", session) if session else ()), prompt], env)
 
     def list_skills(self, profile: Profile) -> list[Skill]:
         return extensions.list_skills(profile, self.id)

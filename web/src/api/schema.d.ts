@@ -1202,6 +1202,8 @@ export interface components {
             id: string;
             /** Kind */
             kind: string;
+            /** Next Command */
+            next_command?: string | null;
             /** Preview */
             preview: components["schemas"]["PreviewOut"][];
             /** Title */

@@ -13,11 +13,11 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from tether.adapters.base import SessionImporter
+from tether.adapters.base import SessionImporter, SessionStarter
 from tether.adapters.sdk.forking import ImportRefused
 from tether.adapters.sdk.text import clean_title
 from tether.domain import handoff
-from tether.domain.identity import SessionRef, session_key
+from tether.domain.identity import Profile, SessionRef, session_key
 from tether.domain.operations import FileAction, GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
 from tether.domain.session import SessionMeta
 from tether.domain.uir import TextBlock, UIRMessage, UIRSession, UIRSource
@@ -69,6 +69,15 @@ def _folder(context: "WriteContext", meta: SessionMeta, params: dict[str, Any]) 
     return folder
 
 
+def _start(
+    context: "WriteContext", target: Profile, folder: str, prompt: str, session: str | None = None
+) -> str | None:
+    adapter = context.adapter(target.agent)
+    if not isinstance(adapter, SessionStarter):
+        return None
+    return adapter.start_command(target, folder, session=session, prompt=prompt)
+
+
 def _as_session(meta: SessionMeta, text: str, folder: str) -> UIRSession:
     now = meta.updated_at
     said = UIRMessage(id="brief", role="user", blocks=[TextBlock(text=text)])
@@ -92,6 +101,8 @@ def _file_plan(context: "WriteContext", meta: SessionMeta, params: dict[str, Any
     there = path.is_file()
     if there:
         content = path.read_bytes()
+    target_id = _given(params, "target")  # only which agent's command is shown
+    target = context.profile(target_id) if target_id is not None else None
     lines = difflib.unified_diff(
         content.decode(errors="replace").splitlines(), text.splitlines(), FILE_NAME, FILE_NAME, lineterm=""
     )
@@ -120,6 +131,9 @@ def _file_plan(context: "WriteContext", meta: SessionMeta, params: dict[str, Any
             f"Git sees {FILE_NAME} as a file of the project. Delete it, or undo this, when the work goes on.",
             "The original session stays as it is.",
         ],
+        next_command=_start(context, target, folder, f"Read {FILE_NAME} and go on with the work it describes.")
+        if target is not None
+        else None,
         projects=[Path(folder)],
         provenance={"source_key": meta.key},
         created_at=meta.updated_at,
@@ -181,6 +195,7 @@ def plan_handoff(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             *destinations.shows_in(context, target),
             "The original session stays as it is.",
         ],
+        next_command=_start(context, target, folder, "Go on with the work in the brief above.", draft.native_id),
         provenance={"session_key": new_key, "source_key": meta.key, "target_profile_id": target.id},
         created_at=meta.updated_at,
     )

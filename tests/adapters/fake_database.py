@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft, UnknownSelection
+from tether.adapters.sdk.shell import command_line
 from tether.adapters.sdk.sqlite import Statement, insert_row, read_tables, stamp_of
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
@@ -252,6 +253,11 @@ class DatabaseAdapter:
 
     def resume_command(self, ref: SessionRef) -> str:
         return f"rowbase resume {ref.native_id}"
+
+    def start_command(
+        self, profile: Profile, folder: str, *, session: str | None = None, prompt: str | None = None
+    ) -> str | None:
+        return command_line(folder, ["rowbase", *(("resume", session) if session else ()), prompt])
 
     def list_skills(self, profile: Profile) -> list[Skill]:
         return []
