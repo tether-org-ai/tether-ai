@@ -4,7 +4,7 @@ file behind."""
 import hashlib
 import json
 import sqlite3
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Collection, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, TypeVar
@@ -14,6 +14,9 @@ from tether.infra.sqlite_read import open_database, read_database
 
 T = TypeVar("T")
 Statement = tuple[str, tuple[Any, ...]]
+Allowed = Iterable[str] | Mapping[str, Collection[str] | None]
+"""The tables an adapter may read. As a mapping it also names the columns, for a table that keeps a secret next to what
+is needed from it; None is every column."""
 
 
 def quoted(name: str) -> str:
@@ -37,14 +40,14 @@ def stamp_of(rows: Iterable[Mapping[str, Any]]) -> str:
 
 
 class TableNotAllowedError(PermissionError):
-    """A query touched a table that was not on the adapter's allow-list (for example OpenCode's credentials)."""
+    """A query read a table or column that was not on the adapter's allow-list (such as OpenCode's credentials)."""
 
 
-def read_tables(path: Path, allowed_tables: Iterable[str], work: Callable[[sqlite3.Connection], T]) -> T:
+def read_tables(path: Path, allowed_tables: Allowed, work: Callable[[sqlite3.Connection], T]) -> T:
     """What `work` returns for the database, with only the allowed tables readable. `work` runs again when the agent
     wrote to the file meanwhile, so it must only read, and return everything it needs."""
     check_readable(path)
-    allowed = frozenset(allowed_tables)
+    allowed = _columns(allowed_tables)
 
     def limited(conn: sqlite3.Connection) -> T:
         _limit(conn, allowed)
@@ -54,7 +57,7 @@ def read_tables(path: Path, allowed_tables: Iterable[str], work: Callable[[sqlit
 
 
 @contextmanager
-def open_readonly(path: Path, allowed_tables: Iterable[str]) -> Iterator[sqlite3.Connection]:
+def open_readonly(path: Path, allowed_tables: Allowed) -> Iterator[sqlite3.Connection]:
     """Open a database read-only. Only the allowed tables can be read: SQLite itself refuses the others.
 
     The authorizer is the safety net for databases that mix sessions with secrets in one file (OpenCode keeps its
@@ -63,20 +66,29 @@ def open_readonly(path: Path, allowed_tables: Iterable[str]) -> Iterator[sqlite3
     """
     check_readable(path)
     with open_database(path) as conn:
-        _limit(conn, frozenset(allowed_tables))
+        _limit(conn, _columns(allowed_tables))
         yield conn
 
 
-def _limit(conn: sqlite3.Connection, allowed: frozenset[str]) -> None:
+def _columns(allowed: Allowed) -> dict[str, frozenset[str] | None]:
+    if not isinstance(allowed, Mapping):
+        return dict.fromkeys(allowed)
+    return {table: None if columns is None else frozenset(columns) for table, columns in allowed.items()}
+
+
+def _limit(conn: sqlite3.Connection, allowed: dict[str, frozenset[str] | None]) -> None:
     conn.row_factory = sqlite3.Row
 
     def authorizer(action: int, arg1: str | None, arg2: str | None, _db: str | None, _source: str | None) -> int:
         if action == sqlite3.SQLITE_SELECT or action == sqlite3.SQLITE_FUNCTION:
             return sqlite3.SQLITE_OK
         if action == sqlite3.SQLITE_READ:
-            if arg1 in allowed or (arg1 or "").startswith("sqlite_"):
+            if (arg1 or "").startswith("sqlite_"):
                 return sqlite3.SQLITE_OK
-            return sqlite3.SQLITE_DENY
+            if arg1 not in allowed:
+                return sqlite3.SQLITE_DENY
+            columns = allowed[arg1]  # no column is named when only the rows are counted
+            return sqlite3.SQLITE_OK if columns is None or not arg2 or arg2 in columns else sqlite3.SQLITE_DENY
         if action == sqlite3.SQLITE_PRAGMA and arg1 in {"table_info", "table_xinfo", "user_version", "data_version"}:
             return sqlite3.SQLITE_OK
         return sqlite3.SQLITE_DENY

@@ -142,7 +142,7 @@ Goal: OpenCode's sessions read, changed and exchanged with the other agents, CLI
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 22.2.1 | [ ] Profile and account labels; `credential.value`, tokens and `env_secret` can't be selected | 🤖 | a query for them is refused by SQLite |
+| 22.2.1 | [x] Profile and account labels; `credential.value`, tokens and `env_secret` can't be selected | 🤖 | a query for them is refused by SQLite |
 | 22.2.2 | [ ] List sessions: title, folder, times, models, archived; sub-agent sessions under their parent | 🤖 | expected metadata matches |
 | 22.2.3 | [ ] Messages into the UIR: text, reasoning, tool pairs, compaction, model switches; unknown types kept | 🤖 | expected UIR matches |
 | 22.2.4 | [ ] CLI or Desktop label, resume command, skills and MCP servers | 🤖 | contract tests pass; no clear secret in any output |
