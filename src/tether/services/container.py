@@ -19,6 +19,7 @@ from tether.infra import history_db, presence
 from tether.infra.datadir import DataDir
 from tether.infra.settings import Settings
 from tether.services import imports
+from tether.services.batches import BatchService
 from tether.services.events import EventBus
 from tether.services.jobs import JobRunner
 from tether.services.reader import SessionReader
@@ -35,11 +36,13 @@ class Services:
     jobs: JobRunner = field(init=False)
     reader: SessionReader = field(init=False)
     writes: WriteService = field(init=False)
+    batches: BatchService = field(init=False)
 
     def __post_init__(self) -> None:
         self.jobs = JobRunner(self.bus)
         self.reader = SessionReader(self.registry)
         self.writes = WriteService(self)
+        self.batches = BatchService(self)
 
     @contextmanager
     def index(self) -> Iterator[sqlite3.Connection]:

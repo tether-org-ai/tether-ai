@@ -585,7 +585,7 @@ The points, in order: `after_snapshot`, `after_start`, `after_action:N` (after e
 Up to 100 sessions, one page of the list, can be selected.
 
 - **Delete** is one plan: one preview, one snapshot, one undo. It is applied whole or not at all. A session written to in the last seconds is left out and named in the preview, so it does not block the others.
-- **Transfer** and **handoff** are one plan per session, run one after the other by one job. A session that fails is reported and does not stop the rest. The operations share a `batch` id in the journal, so `tether undo <batch>` takes back all of them, and each can still be undone alone.
+- **Transfer** and **handoff** are one plan per session, run one after the other by one job. A session that fails is reported and does not stop the rest. The operations share a `batch` id in the journal (in the plan's `provenance`), so `tether undo <batch>` takes back all of them, and each can still be undone alone. The preview keeps what the plans say, not the plans: a hundred conversations would not fit in memory. Each plan is made again when its turn comes, and only when its session has the same fingerprint as in the preview.
 - **Export** is a zip with one Markdown or UIR file per session. It changes nothing.
 - The preview says how much disk space the snapshot needs, and the plan is refused (`NO_SPACE`) when there is not enough, with 8 MB to spare. The guards do this for every plan, not only for several sessions.
 
@@ -924,7 +924,9 @@ These apply to every request, signed in or not:
 | GET         | `/api/packages/{id}`, `/api/packages/{id}/messages` | One opened package; its messages for the viewer                                                                                                                             |
 | GET         | `/api/plans/{id}`                                   | The plan's actions, previews, diffs, `warnings` (points to consider) and `cautions`                                                                                         |
 | POST        | `/api/plans/{id}/apply`                             | Run the plan; returns `202` with a job id                                                                                                                                   |
-| POST | `/api/plans/batch` | R3. One plan per selected session, for `transfer` or `handoff` (section 8.9); applied as one job |
+| POST | `/api/batches/{kind}` | R3. Plan `transfer` or `handoff` for each of `sessions` (section 8.9); `202` with a job whose result has the `batch_id` |
+| GET | `/api/batches/{id}` | R3. What each session's plan says and, once applied, how each one went |
+| POST | `/api/batches/{id}/apply`, `/api/batches/{id}/undo` | R3. Run the plans one after the other as one job; take all of them back |
 | GET         | `/api/operations`                                   | History, including trash (deletes still restorable)                                                                                                                         |
 | POST        | `/api/operations/{id}/undo`                         | Build and run the undo plan                                                                                                                                                 |
 | GET         | `/api/skills`, `/api/skills/{key}`                  | Matrix and one skill with its file tree                                                                                                                                     |

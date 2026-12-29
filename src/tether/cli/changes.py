@@ -138,8 +138,39 @@ def history(
     )
 
 
+def _undo_batch(services: Services, batch: str, *, force: bool, yes: bool, dry_run: bool, as_json: bool) -> None:
+    """Undo what one command did to several sessions. What cannot be undone is named, and the rest goes on."""
+    changes = services.batches.changes(batch)
+    if as_json and dry_run:
+        print_json({"undo": [{"id": op_id, "title": title} for op_id, title in changes], "applied": False})
+        return
+    if not as_json:
+        typer.echo(f"Undo {len(changes)} changes that were made together:")
+        print_table(None, ["Id", "Change"], changes)
+    if dry_run:
+        typer.echo("Dry run: nothing was changed.")
+        return
+    if not yes and not typer.confirm("Undo these changes?", default=False):
+        typer.echo("Cancelled. Nothing was changed.")
+        raise typer.Exit(EXIT_ERROR)
+    undone = services.batches.undo_now(batch, force=force)
+    if as_json:
+        print_json({"undone": undone.done, "failed": [{"title": t, "problem": why} for t, why in undone.failed]})
+    else:
+        typer.echo(f"Undone: {undone.done} of {len(changes)}.")
+        for title, why in undone.failed:
+            warn(f"Still there: {clean(title)}. {clean(why)}")
+    if undone.failed:
+        raise typer.Exit(EXIT_ERROR)
+
+
 def undo(
-    change: Annotated[str, typer.Argument(help="A change id from `tether history`, the start of one, or `last`.")],
+    change: Annotated[
+        str,
+        typer.Argument(
+            help="An id from `tether history`, the start of one, or `last`. The id of a batch undoes all of it."
+        ),
+    ],
     force: Annotated[
         bool, typer.Option("--force", help="Undo although files changed since; they are put back.")
     ] = False,
@@ -153,7 +184,9 @@ def undo(
     if as_json and not (yes or dry_run):
         fail("--json needs --yes or --dry-run, because a question cannot be answered in a pipe.", EXIT_USAGE)
     try:
-        op_id = services.writes.find_operation(change)
+        found, op_id = services.writes.find_change(change)
+        if found is None:
+            return _undo_batch(services, op_id, force=force, yes=yes, dry_run=dry_run, as_json=as_json)
         original = services.writes.check_undo(op_id, force=force)
     except PlanRefused as error:
         refused(error, services)

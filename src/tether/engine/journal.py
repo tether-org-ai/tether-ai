@@ -8,12 +8,13 @@ import json
 import secrets
 import sqlite3
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any
 
 from tether.domain.operations import Operation, OperationStatus, WritePlan
 
 _CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+_BATCH = "json_extract(plan_json, '$.provenance.batch')"
 _COLUMNS = "id, status, plan_json, snapshot_id, result_json, error, undo_of, started_at, finished_at"
 
 
@@ -80,6 +81,32 @@ class Journal:
             (kind, kind, limit, offset),
         )
         return [_operation(row) for row in rows]
+
+    def since(self, at: datetime) -> list[Operation]:
+        """The changes that ended at this moment or later, newest first."""
+        rows = self.conn.execute(
+            f"SELECT {_COLUMNS} FROM operations WHERE finished_at >= ? ORDER BY started_at DESC, id DESC",  # noqa: S608
+            (at.astimezone(UTC).isoformat(),),
+        )
+        return [_operation(row) for row in rows]
+
+    def of_batch(self, batch_id: str) -> list[Operation]:
+        """The changes made together for several sessions, newest first."""
+        rows = self.conn.execute(
+            f"SELECT {_COLUMNS} FROM operations WHERE {_BATCH} = ? AND undo_of IS NULL"  # noqa: S608
+            " ORDER BY started_at DESC, id DESC",
+            (batch_id,),
+        )
+        return [_operation(row) for row in rows]
+
+    def find_batches(self, prefix: str, limit: int = 6) -> list[str]:
+        """Ids of batches that start with `prefix` (any case), newest first."""
+        text = prefix.upper()
+        rows = self.conn.execute(
+            f"SELECT DISTINCT {_BATCH} FROM operations WHERE substr({_BATCH}, 1, ?) = ? ORDER BY 1 DESC LIMIT ?",  # noqa: S608
+            (len(text), text, limit),
+        )
+        return [row[0] for row in rows]
 
     def find_ids(self, prefix: str, limit: int = 6) -> list[str]:
         """Ids that start with `prefix` (any case), newest first."""

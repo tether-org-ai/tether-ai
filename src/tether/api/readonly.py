@@ -40,9 +40,9 @@ def write_router(**kwargs: object) -> APIRouter:
     return APIRouter(dependencies=[Depends(writes_allowed)], **kwargs)  # type: ignore[arg-type]
 
 
-# Paths that plan or apply a change (SDD 11.3). Every method under /api/plans counts, because a plan is part of the
-# change; elsewhere only the methods that are not GET do.
-EVERY_METHOD = re.compile(r"^/api/plans(/|$)")
+# Paths that plan or apply a change (SDD 11.3). Every method under /api/plans and /api/batches counts, because a
+# plan is part of the change; elsewhere only the methods that are not GET do.
+EVERY_METHOD = re.compile(r"^/api/(plans|batches)(/|$)")
 CHANGING_METHOD = (
     re.compile(r"/apply$"),
     re.compile(r"/undo$"),

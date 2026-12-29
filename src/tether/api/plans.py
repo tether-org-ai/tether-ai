@@ -67,6 +67,8 @@ class OperationOut(BaseModel):
     undoable: bool
     error: str | None
     paths: list[str]
+    batch: str | None = None
+    """The changes made together for several sessions share this id."""
 
 
 class OperationList(BaseModel):
@@ -112,6 +114,7 @@ def operation_out(operation: Operation, undoable: bool, settings: Settings) -> O
         undoable=undoable,
         error=operation.error,
         paths=[settings.shown(item.path) for item in operation.plan.preview],
+        batch=operation.plan.provenance.get("batch"),
     )
 
 

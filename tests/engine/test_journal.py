@@ -113,3 +113,31 @@ def test_the_history_is_newest_first_and_unfinished_ones_can_be_found(journal: J
 def test_an_unknown_operation_is_an_error(journal: Journal) -> None:
     with pytest.raises(JournalError, match="no operation"):
         journal.get("nope")
+
+
+def test_the_changes_since_a_moment_are_all_found_however_many(journal: Journal, tmp_path: Path) -> None:
+    for minute in range(30):
+        started = journal.start(plan_of(create(tmp_path / f"{minute}")), NOW + timedelta(minutes=minute))
+        journal.finish(started.id, "applied", NOW + timedelta(minutes=minute))
+    still = journal.start(plan_of(create(tmp_path / "still")), NOW + timedelta(minutes=31))
+
+    recent = journal.since(NOW + timedelta(minutes=10))
+
+    assert [op.plan.actions[0].path.name for op in recent] == [str(n) for n in range(29, 9, -1)]
+    assert still.id not in {op.id for op in recent}
+
+
+def test_the_changes_of_a_batch_are_found_by_its_id_and_an_undo_is_not_one_of_them(
+    journal: Journal, tmp_path: Path
+) -> None:
+    batch = new_id(NOW)
+    together = [
+        journal.start(plan_of(create(tmp_path / name), provenance={"batch": batch}), NOW + timedelta(seconds=n))
+        for n, name in enumerate("ab")
+    ]
+    journal.start(plan_of(create(tmp_path / "c")), NOW)
+    journal.start(plan_of(create(tmp_path / "a"), provenance={"batch": batch}), NOW, undo_of=together[0].id)
+
+    assert [op.id for op in journal.of_batch(batch)] == [together[1].id, together[0].id]
+    assert journal.find_batches(batch[:20].lower()) == [batch]
+    assert journal.find_batches("ZZZZZZ") == []
