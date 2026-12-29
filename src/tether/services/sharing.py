@@ -140,6 +140,14 @@ _KEPT_IN_RECORDS: dict[str, Any] = {
         "item": _fields("id", "type"),
         "replacement_history": {**_fields("id", "type", "role", "call_id"), "content": _fields("type")},
     },
+    # OpenCode: a row's own `id` and `type`, and what its `data` says about its kind and how it ended
+    "id": {},
+    "data": {
+        **_fields("status", "outcome"),
+        "content": {**_fields("type", "id"), "state": {**_fields("status"), "content": _fields("type")}},
+        "files": _fields("mime"),
+        "metadata": _fields("keepID"),
+    },
 }
 """The fields of an agent's own record that make it a record of that session: its ids, its kind, its time. The agent
 writes them, nobody types in them, and a session is rebuilt from them in the same agent."""
