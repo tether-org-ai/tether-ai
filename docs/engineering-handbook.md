@@ -807,9 +807,9 @@ Before 1.0, the project is allowed to change fast. Releases map to the SRS plan:
 ```mermaid
 timeline
   title Release plan (SRS section 12)
-  R1 · v0.1 : Read-only hub : Claude Code, Claude Desktop, Codex, Cursor, OpenCode, Antigravity : search, view, export : admin login : Docker image
+  R1 · v0.1 : Read-only hub : Claude Code, Claude Desktop, Codex (0.1.2) : search, view, export : admin login : Docker image
   R2 · v0.2 : Safe writes : snapshots and undo : delete, prune, fork, transfer : sharing (.tether)
-  R3 · v0.3 : More writes : Cursor, OpenCode, Antigravity : Gemini CLI : handoff, sync groups
+  R3 · v0.3 : More agents : OpenCode, Cursor, Antigravity, Gemini CLI : handoff, path remap, bulk actions : sync groups, shared history
   R4 · v1.0 : Stable : Windows : full docs
 ```
 

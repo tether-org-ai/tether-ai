@@ -2,7 +2,7 @@
 
 <img src="design/brand/logo/svg/tether-mark.svg" alt="Tether.ai logo" width="96">
 
-Dec 8, 2026 · @mirage_14_48 · revised Dec 9, 2026 (session sharing, section 9.5; renamed from Switchboard to Tether.ai) · revised Dec 10, 2026 (single-admin authentication, section 11.2) · revised Dec 17, 2026 (GitHub Copilot app, section 5.8)
+Dec 8, 2026 · @mirage_14_48 · revised Dec 9, 2026 (session sharing, section 9.5; renamed from Switchboard to Tether.ai) · revised Dec 10, 2026 (single-admin authentication, section 11.2) · revised Dec 17, 2026 (GitHub Copilot app, section 5.8) · revised Dec 29, 2026 (v0.3 broken down, section 20.3)
 
 This document describes how to build what Doc specifies. Requirement IDs (FR-, NFR-, AC-) refer to that SRS.
 
@@ -84,8 +84,8 @@ tether-ai/
 │   │   ├── registry.py         # entry-point loading, version gating
 │   │   ├── sdk/                # shared helpers: jsonl, paths, frontmatter, toml/json patch
 │   │   ├── claude/  codex/                    # R1 read, R2 write
-│   │   ├── opencode/  cursor/  cursor_cli/  antigravity/  antigravity_cli/   # R1 read-only; writes in R3
-│   │   └── gemini_cli/                        # later, not scheduled
+│   │   ├── opencode/  cursor/  cursor_cli/  antigravity/  antigravity_cli/   # R3: read, then write
+│   │   └── gemini_cli/                        # R3: read, then write
 │   ├── index/                  # index.db schema, scanner, watcher, search
 │   ├── engine/                 # executor, snapshots, journal, guards, recovery, gc
 │   ├── services/               # sessions, transfer, handoff, sharing, skills, mcp, accounts, history
@@ -187,7 +187,7 @@ class McpEntry(Model):           # a server as found in one agent
 
 ```python
 class FileAction(Model):         # one atomic step for the engine
-    kind: Literal["create", "replace", "delete", "mkdir", "symlink",
+    kind: Literal["create", "replace", "delete", "mkdir", "symlink", "move",  # move: R3
                   "copytree", "sqlite"]
     path: Path
     content: bytes | None = None            # create / replace
@@ -287,18 +287,39 @@ Claude is **one agent** (`claude`) read from two sources: Claude Code transcript
 
 **Compressed rollouts.** Codex can turn a rollout nobody touched for 7 days into `<name>.jsonl.zst`. It is the same session, with the same id: it is listed, searched, archived or not, forked and sent like any other. The rules are Codex's own: the plain file counts when both are there, a change writes the plain file and removes the compressed one, and a delete takes both. One that is damaged is listed by its id and reported, and hides no other session.
 
-### 5.7 Cursor, OpenCode and Antigravity (R1 read-only), later adapters
+### 5.7 OpenCode, Cursor, Antigravity and Gemini CLI (R3)
 
 All findings below come from [`docs/formats/`](formats/README.md), the source of truth for adapters. Read it before changing an adapter.
 
-- **Cursor and Cursor CLI (R1, read-only; two adapters, `cursor` and `cursor-cli`).** Desktop: `state.vscdb` in `globalStorage`; the session list is the `composerHeaders` table (its `workspaceId` is the `workspaceStorage/<hash>` folder name, or `empty-window`); messages are JSON blobs addressed by sha256 (`agentKv:blob:<hash>`) and listed in a protobuf field of `composerData.conversationState`. Only partly decoded and no tool calls seen yet, so v0.1 lists sessions and reads messages from the `agent-transcripts` text mirror when blobs can't be decoded. The `agent` / `cursor-agent` command is the Grok Build CLI and keeps its sessions in `~/.grok/agent-host/sessions/<id>/session.sqlite`; it shares no store, id or login with the desktop app. Never export `blobEncryptionKey` or `speculativeSummarizationEncryptionKey`.
-- **OpenCode (R1, read-only).** One SQLite database, `~/.local/share/opencode/opencode.db`: `session_v2` and `session_message` (ordered by `seq`, JSON `data`). The CLI and the desktop app share it through one background service. The same database holds the `credential` table, so the adapter uses an explicit table allow-list and never selects `credential.value`. Gate on the latest `migration.id` (75 seen).
-- **Antigravity and Antigravity CLI (R1, read-only; two adapters, `antigravity` and `antigravity-cli`, sharing one reader module).** Sending a session to Antigravity writes it into one of the two folders only; the user picks the target. Antigravity 2.x is not a VS Code fork. Each conversation is a SQLite file `conversations/<id>.db` with protobuf blobs; the plain-JSON transcript `brain/<id>/.system_generated/logs/transcript.jsonl` is the practical way to read messages, and `conversation_summaries.db` (FTS5) gives the list. Desktop uses `~/.gemini/antigravity`, the `agy` CLI uses `~/.gemini/antigravity-cli`; both share `~/.gemini/config` (projects, MCP, skills, workflows) and one Google login in the OS keyring. A conversation without a transcript is listed as "content not supported yet". The Electron folder `~/.config/Antigravity` is never read.
+None of these adapters exists yet: they were planned for R1 and moved when v0.1 shipped with Claude only (section 20.1). So R3 builds each one in the same order: test sessions, format report, reader, then writes.
+
+- **Cursor and Cursor CLI (two adapters, `cursor` and `cursor-cli`).** Desktop: `state.vscdb` in `globalStorage`; the session list is the `composerHeaders` table (its `workspaceId` is the `workspaceStorage/<hash>` folder name, or `empty-window`); messages are JSON blobs addressed by sha256 (`agentKv:blob:<hash>`) and listed in a protobuf field of `composerData.conversationState`. Only partly decoded and no tool calls seen yet, so the reader lists sessions and takes messages from the `agent-transcripts` text mirror when blobs can't be decoded. The `agent` / `cursor-agent` command is the Grok Build CLI and keeps its sessions in `~/.grok/agent-host/sessions/<id>/session.sqlite`; it shares no store, id or login with the desktop app. Never export `blobEncryptionKey` or `speculativeSummarizationEncryptionKey`.
+- **OpenCode.** One SQLite database, `~/.local/share/opencode/opencode.db`: `session_v2` and `session_message` (ordered by `seq`, JSON `data`). The CLI and the desktop app share it through one background service. The same database holds the `credential` table, so the adapter uses an explicit table allow-list and never selects `credential.value`. Gate on the latest `migration.id` (75 seen).
+- **Antigravity and Antigravity CLI (two adapters, `antigravity` and `antigravity-cli`, sharing one reader module).** Sending a session to Antigravity writes it into one of the two folders only; the user picks the target. Antigravity 2.x is not a VS Code fork. Each conversation is a SQLite file `conversations/<id>.db` with protobuf blobs; the plain-JSON transcript `brain/<id>/.system_generated/logs/transcript.jsonl` is the practical way to read messages, and `conversation_summaries.db` (FTS5) gives the list. Desktop uses `~/.gemini/antigravity`, the `agy` CLI uses `~/.gemini/antigravity-cli`; both share `~/.gemini/config` (projects, MCP, skills, workflows) and one Google login in the OS keyring. A conversation without a transcript is listed as "content not supported yet". The Electron folder `~/.config/Antigravity` is never read.
 - **Codex accounts and surfaces.** One `~/.codex` serves the CLI and the ChatGPT desktop app (which runs a bundled copy of the same Codex as an `app-server`). Each `CODEX_HOME` folder is one profile (default `~/.codex`, plus `~/.codex-*` and user-added folders). The login in `auth.json` names the account (e-mail and name from its ID token, id from `tokens.account_id`, the same id every session's `session_meta.creator_account_id` records); without a usable login, `creator_account_id` is shown as an id. The desktop's `sqlite/codex.db` also lists ChatGPT cloud threads that have no local file; they are ignored. M2 still has to check what a desktop-created session looks like (none existed when inspected).
-- **Gemini CLI (later, not scheduled):** JSONL chats under `~/.gemini/tmp/<project>/chats/`; MCP in `~/.gemini/settings.json`; skills in `~/.gemini/skills/`.
+- **Gemini CLI (`gemini-cli`).** JSONL chats under `~/.gemini/tmp/<project>/chats/session-*.jsonl`; MCP in `~/.gemini/settings.json`; skills in `~/.gemini/skills/`. The program is open source (Apache-2.0), and its record types are in `packages/core/src/services/chatRecordingTypes.ts`: a first record with `sessionId` and `projectHash`, messages of type `user`, `gemini`, `info`, `error` and `warning` (tool calls sit inside the `gemini` message), and three records that change earlier ones, `$set`, `$patch` and `$rewindTo`. There is no format report yet. Since 18 June 2026 it only accepts Gemini Code Assist Standard or Enterprise licences and paid API keys; personal accounts moved to Antigravity CLI ([its README](https://github.com/google-gemini/gemini-cli)).
 - **Third-party adapters:** `tether dev new-adapter <name>` creates a package from a template with the contract tests wired in.
 
-### 5.8 GitHub Copilot adapters: `copilot-cli` and `copilot` (R1 read-only, 0.1.x)
+**How each one can be written**
+
+| Agent | Delete and rename | Fork, or take a session from another agent | How sure |
+| --- | --- | --- | --- |
+| OpenCode | Rows of `session_v2`, `session_message` and the tables that point to them; the `title` column | New rows, the same ones OpenCode's own `session import` writes (ADR-17) | High: the importer's source is public (MIT), and it shows every row |
+| Cursor CLI | The session's folder; the title in `meta.json` and in `agentHost:listingProjection` | A new folder with sha256 message blobs and a protobuf root that lists them | Medium: the format is read, but no tool call has been seen |
+| Cursor | The `composerHeaders` row and the `composerData:<id>` keys | The same blobs, plus `conversationState` and the headers, in a database the app writes all the time | Unknown: decided by a spike |
+| Antigravity, Antigravity CLI | The conversation's database, its `brain/<id>/` folder and its annotation, which holds the title. Never the summaries database: Antigravity rebuilds it | Protobuf `steps`, of which 4 types are known and the names are guesses | Low: decided by a spike |
+| Gemini CLI | The session's JSONL file; a `$set` record | A new JSONL file with the public record types | High, once a real session has been inspected |
+
+A **spike** writes a copied session into a sandbox profile, starts the agent, and checks three things: the agent lists the session, opens it, and answers a new message using what was said before. If one fails, the adapter does not declare `sessions.write`, the agent stays readable, and a handoff (section 9.3) is how a conversation continues there (ADR-18).
+
+**Rules for agents that keep sessions in a database**
+
+- **One database, many sessions.** A session is stamped by its own rows (`time_updated` and the last `seq` in OpenCode), not by the file. The file changes with every message in any session, and stamping by file would read all of them again each time.
+- **Reading leaves nothing behind.** Opening a WAL database with `mode=ro` creates `-wal` and `-shm` files next to it, and fails when the folder is read-only, as in a container (checked on 29 December 2026). So: with no `-wal` file, open with `immutable=1` and read again if the file changed meanwhile; with one, open with `mode=ro`; in a read-only folder, read a temporary copy with mode 0600 that is deleted at once.
+- **A snapshot never holds a credential.** OpenCode's database has the `credential` table, and Cursor's has `cursorAuth/*` and `secret://*` keys. For these files the engine keeps only the changed rows (section 8.2) and no full copy (ADR-19).
+- **Deletes name every table.** They do not rely on the database's cascade, so each deleted row is in the snapshot and can be put back.
+
+### 5.8 GitHub Copilot adapters: `copilot-cli` and `copilot` (later, read-only)
 
 Two adapters, one per session store. `copilot-cli` covers three surfaces that share one store: the `copilot` command, the **GitHub Copilot app** (the desktop app for Windows, macOS and Linux) and the VS Code Copilot agent host. It is one agent, and each session gets a surface label, as Claude's do. `copilot` covers Copilot Chat in VS Code, which keeps its own files.
 
@@ -510,6 +531,8 @@ Run once when the plan is built, and again just before apply:
 - Files that will be created are recorded with `existed: false`, so rollback deletes them.
 - SQLite files are copied with the SQLite backup API, never with a byte copy.
 - **Rows** (`engine/rows.py`). An agent writes to its database all the time, so the whole file is not what goes back. The statements are first run on a temporary copy, and the rows they change (table, key, before, after) are kept in the entry's `rows`. Rollback and undo touch only these: a deleted row is inserted again, an added one is deleted, and of a changed one only the columns the change set are written. A row or column the agent changed again since is a conflict. The full copy is still taken; it goes back whole only when `rows` is null (an older snapshot, or statements that could not be tried) or when the database is gone.
+- **Databases with credentials** (R3, ADR-19). The adapter marks the file, and the engine keeps `rows` and no full copy. If the rows cannot be worked out, the change is refused.
+- **Moves** (R3, ADR-21). A `move` action renames a file or folder on the same file system. Nothing is copied: the manifest keeps both paths, and undo renames it back.
 - **Logs** (`FileAction.log`). Codex adds lines to the end of `session_index.jsonl`. When such a file still starts with what the write left there, undo puts back the old content and keeps the lines added since.
 - The snapshot folder and its manifest are written and flushed before step 4 starts. `sha256_after` is filled in at commit and used by undo.
 
@@ -557,6 +580,15 @@ When the variable `TETHER_FAULT` is set (tests only, ignored in release builds u
 
 The points, in order: `after_snapshot`, `after_start`, `after_action:N` (after each action), `after_record`, `before_commit`, and `in_rollback`. A `:exit` suffix ends the process at once, as a crash would; `:raise` (the default) raises an error the engine must survive.
 
+### 8.9 Several sessions at once (R3, FR-SES-16)
+
+Up to 100 sessions, one page of the list, can be selected.
+
+- **Delete** is one plan: one preview, one snapshot, one undo. It is applied whole or not at all. A session written to in the last seconds is left out and named in the preview, so it does not block the others.
+- **Transfer** and **handoff** are one plan per session, run one after the other by one job. A session that fails is reported and does not stop the rest. The operations share a `batch` id in the journal, so `tether undo <batch>` takes back all of them, and each can still be undone alone.
+- **Export** is a zip with one Markdown or UIR file per session. It changes nothing.
+- The preview says how much disk space the snapshot needs, and the plan is refused when there is not enough.
+
 ## 9. Transfer engine
 
 A transfer is a plan like any other write. `TransferService` builds the plan from the source session, and the write engine applies it. Both modes, raw and handoff, end with a new native session in the target agent that the user resumes there.
@@ -590,19 +622,26 @@ class TransferRequest(Model):
 
 *Times.* A session written here is new in the target: its own time is the time of the write, so it is listed first. Codex: the rollout's `session_meta` timestamp, and the `threads` row's `created_at`, `updated_at` and `recency_at` (a send again moves `updated_at` and `recency_at`, not `created_at`), which Codex lists by. Claude Code: a last `system`/`turn_duration` record carrying the write time, the record Claude Code itself ends a turn with, and the file time. The messages keep their own times, which are history.
 
-### 9.3 Handoff
+### 9.3 Handoff (R3, FR-SES-12)
 
-A handoff replaces the long history with one short brief. It is the better choice for very long sessions or for agents with small context windows.
+A handoff replaces the long history with one short brief. It is the better choice for very long sessions, for agents with small context windows, and the only one for agents Tether.ai can't write to.
 
-- **Rules summariser (default, no network).** It extracts the first user message as the goal; the last 3 user requests; files touched, from write and edit tool inputs; commands run, from shell tools; the last error output; and the last assistant message as the current state. The result is a Markdown brief of at most 8,000 characters.
-- **Model summariser (optional).** It sends the active path, trimmed to the provider's context limit, to a provider set in `[handoff]` (Anthropic, OpenAI, or any OpenAI-compatible URL), with the API key taken from an environment variable. The UI shows the exact size and destination before sending, and asks for confirmation each time.
-- **Output.** `session` creates a new native session in the target with the brief as its first user message. `file` writes `HANDOFF.md` in the project folder, through the engine like any other write.
+- **Rules summariser (default, no network).** It extracts the first user message as the goal; the last 3 user requests; files touched, from write and edit tool inputs; commands run, from shell tools; the last error output; and the last assistant message as the current state. Text the agent added to a message (reminders, command output) is left out, as in the previews. The result is a Markdown brief of at most 8,000 characters, and the person can edit it before anything is written.
+- **Model summariser (optional).** It sends the active path, trimmed to the provider's context limit, to a provider set in `[handoff]` (Anthropic, or any OpenAI-compatible URL, which covers OpenAI and local models), with the API key taken from an environment variable. The UI shows the exact size and destination before sending, and asks for confirmation each time. The person can type text to hide first, as when sharing (section 9.5).
+- **Output.** `session` creates a new native session in the target with the brief as its first user message. `file` writes `HANDOFF.md` in the project folder, through the engine like any other write; a file that is already there is shown as a diff. Both end with the command that starts the target agent in that folder (`start_command` of the adapter), so an agent that can't take a session still gets the brief.
+- **Same agent.** Unlike a raw transfer, a handoff may stay in the same agent: it is a fresh start for a session that grew too long.
+- **Container.** Project folders are mounted read-only there, so `file` is refused with the reason, and the brief can be copied or downloaded.
 
-### 9.4 Path remap details
+### 9.4 Path remap (FR-SES-13)
 
-- Rewriting applies to string values only, and only where a value starts with the old root followed by a path separator.
-- The report lists how many values were rewritten.
-- Remap never touches the source session.
+Rewriting has worked since 0.2.0 where a session changes place: a transfer (the `cwd` option), a session that ran in a Claude Code worktree, and a shared session added to a local folder. R3 makes it general:
+
+- **Fork into another folder.** The same agent gets a copy of the session that belongs to the new folder (`tether fork --cwd`). It is what a person needs after moving or cloning a project.
+- **The folder is typed and checked**, as for shared sessions: it has to exist. Tether.ai suggests no folder.
+- **The preview counts** the values that were rewritten.
+- **Several sessions** of one project can go to one new folder (section 8.9).
+
+Rules, unchanged: the old folder is replaced wherever it is a whole path or the start of one (`/home/dana/api/src/x.py`, but not `/home/dana/api2`), in string values only. Remap never touches the source session.
 
 ### 9.5 Session sharing (FR-SHR)
 
@@ -705,7 +744,7 @@ When the adapter can write over a session (`SessionReimporter.plan_reimport`, Co
 
 The Codex adapter also writes the session's row in Codex's `state_5.sqlite` (`threads`, `INSERT OR IGNORE`, built from the rollout with the values Codex stores for such a rollout; an update rewrites only `cwd`, the title and the timestamps), as a `sqlite` action in the same plan, so undo restores it with the rest. The terminal and the desktop app list from that table with `useStateDbOnly`; without the row the session is only listed after `codex resume <id>`, and a row with an empty `preview` is left out, so a session in which nobody typed anything has its title there. A database that is missing, or whose `threads` table has a column the adapter cannot fill, gets no row.
 
-## 10. Skills and MCP services
+## 10. Skills, MCP services and shared history
 
 **Shared configuration files.** Skills and MCP servers are modelled per **configuration file**, not per agent. Each adapter declares the files it reads (`config_sources`), and the services merge agents that declare the same file into one column, labelled with every agent that uses it (for example "Antigravity + Antigravity CLI" for `~/.gemini/config/mcp_config.json`, "Cursor + Cursor CLI" for `~/.cursor/mcp.json`). A change is one plan on one file, and it shows under every agent that reads that file. Files that only one app reads (Antigravity's per-app `builtin/skills/`, the CLI's `hooks.json`) stay in that agent's own column. Claude is the reverse case: one agent, two MCP files (Claude Code's `~/.claude.json` and Desktop's `claude_desktop_config.json`), so it gets two columns.
 Both services follow one pattern: collect entries from every adapter, group them by name into a matrix, and turn user actions into write plans. Skills are copied as folders. MCP servers are converted through the neutral `McpServer` model.
@@ -717,8 +756,8 @@ Both services follow one pattern: collect entries from every adapter, group them
 - **Copy plan.** One `copytree` action per target, or one `symlink` action when the user picks linking. An existing target folder with a different hash needs the user to tick "overwrite"; it is then snapshotted first.
 - **Compatibility check.** Each adapter declares `skill_frontmatter_fields` and `skill_features`. Unknown front-matter keys or features become plan warnings (FR-SKL-05).
 - **Delete plan.** One `delete` action per file of the skill folder, then the folder.
-- **Sync groups (R3).** Stored in `config.toml` under `[[sync.skills]]`: `name`, `skills`, `profiles`, `source` (the profile that holds the truth). Drift = a hash that differs from the source. "Fix drift" builds one copy plan for all drifted cells.
-- **Editor (R3).** Saves through a `replace` plan, after validating that front matter parses and `name` and `description` are present.
+- **Sync groups (R3).** Section 10.3.
+- **Editor (later, not in v0.3).** Saves through a `replace` plan, after validating that front matter parses and `name` and `description` are present.
 
 ### 10.2 MCP service
 
@@ -729,7 +768,31 @@ Both services follow one pattern: collect entries from every adapter, group them
 - **Copy plan.** For each target: check the transport against the adapter's `mcp_transports` (block remote servers for Codex, FR-MCP-06); convert to the target shape; ask the adapter for a `replace` action that changes only the MCP section (FR-MCP-07).
 - **Surgical writers.** JSON files: load, change only the `mcpServers` key, write with the file's detected indentation and key order. TOML files: `tomlkit` document edits on `mcp_servers.<name>` tables only, so comments and other tables stay. The plan preview carries a unified diff of the whole file.
 - **Name clash.** If the target already has a server with that name and a different spec, the user picks skip, overwrite, or rename to `<name>-<source-agent>`.
-- **Health check (R3).** Uses the official `mcp` Python SDK client: start a stdio server or connect to a URL, call `list_tools` with a 15-second timeout, and return the tool names or the error. It runs only on user request and never at scan time.
+- **Health check (later, not in v0.3).** Uses the official `mcp` Python SDK client: start a stdio server or connect to a URL, call `list_tools` with a 15-second timeout, and return the tool names or the error. It runs only on user request and never at scan time.
+
+### 10.3 Sync groups (R3, FR-SKL-07, FR-MCP-09)
+
+A sync group keeps chosen skills, or chosen MCP servers, the same in several places. It is stored in `config.toml` (section 14.2): a name, the items, the profiles, and the `source`, the profile that holds the truth.
+
+- **Nothing runs by itself.** A scan works out the drift and the screen shows it. "Fix drift" builds one plan for every cell that differs, with the usual preview and undo (ADR-20).
+- **One direction.** The source wins. A change made in another place shows as drift and is never copied back.
+- **Cells** are `same`, `differs`, `missing` or `not possible`, with the reason (a remote server for Codex, FR-MCP-06).
+- **Nothing is deleted.** An item that only a target has stays. Taking an item or a place out of the group changes no file.
+- **Secrets of MCP servers** are not compared, as in the matrix. A fix keeps the values a place already has and copies the source's only for keys it lacks. The preview masks both.
+- **Plugin and built-in items** can't be in a group, because they are view-only.
+- The Skills and MCP servers screens stay read-only except for this.
+
+### 10.4 Shared history for Claude Code profiles (R3, FR-ACC-05)
+
+People with several Claude Code profiles (`~/.claude`, `~/.claude-work`) can let them share one history: each profile's `projects/` folder becomes a link to one shared folder.
+
+1. **Choose** two or more profiles, and the shared folder (`~/.claude-shared/projects` by default).
+2. **Check.** Claude Code must be closed: this changes whole profiles, so a running agent is a refusal and not a caution. The folders have to be on one file system. A session that two profiles hold with different content is named, and the setup stops there.
+3. **Preview and apply.** The transcripts move into the shared folder (`move`, ADR-21), then each `projects/` becomes a link. Nothing is copied, so the size of the history does not matter.
+4. **Afterwards** a session no longer belongs to one profile. It is listed once and shows every profile that shares it.
+5. **Undo** moves each transcript back to the profile it came from. Sessions made since then go to the first profile chosen, and the preview says so.
+
+Two parts of the app have to follow the link: the path check of section 8.1, which would refuse a transcript outside the profile's folder, and the watcher, which does not follow links by itself. From a container the setup is refused with the reason, because the shared folder is not mounted there.
 
 ## 11. Backend API
 
@@ -847,9 +910,11 @@ These apply to every request, signed in or not:
 | GET         | `/api/sessions/{key}`                               | Session metadata and summary                                                                                                                                                |
 | GET         | `/api/sessions/{key}/messages`                      | Active-path messages in pages of 200, with `around=<message_id>`                                                                                                            |
 | GET         | `/api/sessions/{key}/export`                        | Markdown or UIR JSON download                                                                                                                                               |
+| POST | `/api/sessions/export` | R3. A zip with several sessions, as Markdown or UIR |
+| POST | `/api/sessions/{key}/handoff` | R3. The brief as text, to read and edit before a plan is built; nothing is written |
 | GET         | `/api/search`                                       | Full-text search with filters (section 7.4)                                                                                                                                 |
 | GET         | `/api/search/filters`                               | What the filters `agent:`, `account:` and `project:` can be, each with its number of sessions (section 7.4)                                                                 |
-| POST        | `/api/plans/{kind}`                                 | Build a plan: `delete`, `fork`, `prune`, `transfer`, `import`, `rename`, `account-copy`, `skill-copy`, `skill-delete`, `mcp-copy`, `mcp-edit`, `mcp-delete`, `account-move` |
+| POST        | `/api/plans/{kind}`                                 | Build a plan: `delete`, `fork`, `prune`, `transfer`, `import`, `rename`, `account-copy`, `skill-copy`, `skill-delete`, `mcp-copy`, `mcp-edit`, `mcp-delete`, `account-move`; in R3 also `handoff`, `skill-sync`, `mcp-sync` and `history-share`. `delete` takes several sessions in R3 |
 | GET         | `/api/sessions/{key}/share/check`                   | What the share dialog shows first: the name, the repository, the pictures                                                                                                   |
 | POST        | `/api/sessions/{key}/share/find`                    | Count each text the sharer wants hidden (FR-SHR-07); the answer does not repeat them                                                                                        |
 | POST        | `/api/sessions/{key}/share`                         | Build and stream a `.tether` package (options: name, note, hidden hits)                                                                                                     |
@@ -857,11 +922,13 @@ These apply to every request, signed in or not:
 | GET         | `/api/packages/{id}`, `/api/packages/{id}/messages` | One opened package; its messages for the viewer                                                                                                                             |
 | GET         | `/api/plans/{id}`                                   | The plan's actions, previews, diffs, `warnings` (points to consider) and `cautions`                                                                                         |
 | POST        | `/api/plans/{id}/apply`                             | Run the plan; returns `202` with a job id                                                                                                                                   |
+| POST | `/api/plans/batch` | R3. One plan per selected session, for `transfer` or `handoff` (section 8.9); applied as one job |
 | GET         | `/api/operations`                                   | History, including trash (deletes still restorable)                                                                                                                         |
 | POST        | `/api/operations/{id}/undo`                         | Build and run the undo plan                                                                                                                                                 |
 | GET         | `/api/skills`, `/api/skills/{key}`                  | Matrix and one skill with its file tree                                                                                                                                     |
 | GET         | `/api/mcp`, `/api/mcp/{key}`                        | Matrix and one server, secrets masked                                                                                                                                       |
-| POST        | `/api/mcp/reveal`, `/api/mcp/{key}/check`           | Reveal one secret; health check                                                                                                                                             |
+| POST        | `/api/mcp/reveal`, `/api/mcp/{key}/check`           | Reveal one secret; health check (later, not in v0.3)                                                                                                                                             |
+| GET, PUT, DELETE | `/api/sync`, `/api/sync/{kind}/{name}` | R3. Sync groups of skills or MCP servers with their drift; save or remove a group in `config.toml` |
 | GET         | `/api/accounts`                                     | Profiles with accounts: title, e-mail and organization                                                                                                                                             |
 | GET         | `/api/jobs/{id}`                                    | Job state and result                                                                                                                                                        |
 | GET         | `/api/events`                                       | Server-Sent Events: `index.changed`, `job.progress`, `job.done`, `warning`                                                                                                  |
@@ -904,11 +971,15 @@ The CLI is a Typer app that calls the service layer in-process, so it works with
 | `tether list`                                                                     | Sessions with filters `--agent`, `--account`, `--project`, `--since`; `--archived` adds the archived ones                              | R1                |
 | `tether search <query>`                                                           | Full-text search with the same filter syntax as the UI                                            | R1                |
 | `tether show <key>` / `export <key> --format md\|uir`                             | Print or export a session                                                                         | R1                |
-| `tether skills list\|show\|copy\|delete\|sync`                                    | Skills module                                                                                     | R1 read, R2 write |
-| `tether mcp list\|show\|copy\|edit\|delete\|check`                                | MCP module                                                                                        | R1 read, R2 write |
+| `tether skills list\|show\|copy\|delete\|sync`                                    | Skills module                                                                                     | R1 read, R2 write, R3 sync |
+| `tether mcp list\|show\|copy\|edit\|delete\|sync`                                | MCP module                                                                                        | R1 read, R2 write, R3 sync |
 | `tether accounts list\|move`                                                       | Accounts module                                                                                   | R1 read, R2 move  |
 | `tether fork\|prune\|delete\|rename <key>`                                        | Session writes                                                                                    | R2                |
 | `tether transfer <key> --to <agent>[:profile] [--mode raw\|handoff] [--cwd PATH]` | Transfer                                                                                          | R2                |
+| `tether handoff <key> [--to <agent>[:profile]] [--file] [--print]` | Short brief instead of the whole session: a new session, `HANDOFF.md`, or the text | R3 |
+| `tether fork <key> --cwd PATH` | Copy a session into another project folder | R3 |
+| `tether delete\|transfer\|handoff\|export <key>…` | Several sessions at once | R3 |
+| `tether accounts share-history` | One shared history for several Claude Code profiles | R3 |
 | `tether share <key> [-o FILE] [--by NAME] [--note TEXT] [--hide TEXT]… [--hide-from FILE] [--yes]` | Write a `.tether` package; with text to hide, show the counts and ask first                       | R2                |
 | `tether import <file> [--to <agent>[:profile]] [--cwd PATH]`                      | Show a package's manifest and repo match, then add it to an agent                                 | R2                |
 | `tether history` / `undo <op-id>`                                                 | Operation history and undo                                                                        | R2                |
@@ -1050,7 +1121,7 @@ live_window_seconds = 10
 
 [handoff]
 summariser = "rules"              # or "model"
-provider = "anthropic"            # anthropic | openai | openai-compatible
+provider = "anthropic"            # anthropic | openai-compatible
 model = "<model id>"
 api_key_env = "ANTHROPIC_API_KEY" # the key itself is never stored
 base_url = ""
@@ -1063,6 +1134,12 @@ max_package_mb = 500
 [[sync.skills]]                   # R3
 name = "core"
 skills = ["frontend-design", "code-review"]
+profiles = ["claude:~/.claude", "codex:~/.codex"]
+source = "claude:~/.claude"
+
+[[sync.mcp]]                      # R3
+name = "databases"
+servers = ["postgres"]
 profiles = ["claude:~/.claude", "codex:~/.codex"]
 source = "claude:~/.claude"
 ```
@@ -1099,7 +1176,7 @@ Tether.ai reads private code conversations and MCP secrets, and it can rewrite a
 | Malicious third-party adapter                                               | Adapters are code the user installs; `doctor` lists them with their package source. Core adapters ship in the main package                                                                   |
 | Supply chain                                                                | Locked dependencies (`uv.lock`, `pnpm-lock.yaml`); Dependabot; `pip-audit` and `pnpm audit` in CI; PyPI trusted publishing; Sigstore attestations on releases                                |
 
-- **No telemetry.** Tether.ai makes no network calls except handoff model calls and MCP health checks the user starts.
+- **No telemetry.** Tether.ai makes no network calls except the handoff model calls a person starts and confirms.
 - **Content Security Policy.** The SPA is served with `default-src 'self'`, no inline scripts, and `frame-ancestors 'none'`. Rendered Markdown is sanitised; raw HTML in messages is shown as text.
 
 ## 16. Performance design
@@ -1241,7 +1318,7 @@ R1 is built in eight milestones, each ending in something that runs and is teste
 
 ### 20.1 R1 — read-only hub (v0.1)
 
-> **Scope decision (16 December 2026): v0.1 ships with the Claude adapter only** (Claude Code transcripts and Claude Desktop). The other five read adapters (Codex, Cursor and Cursor CLI, OpenCode, Antigravity, and Copilot CLI with the GitHub Copilot app) follow in 0.1.x releases, each as soon as its format report and fixtures exist. The milestones below keep their order; M2 and M3 are done for Claude and continue for the rest after the tag, and the acceptance tests of v0.1 run against the Claude fixture home.
+> **Scope decision (16 December 2026): v0.1 ships with the Claude adapter only** (Claude Code transcripts and Claude Desktop). The other five read adapters (Codex, Cursor and Cursor CLI, OpenCode, Antigravity, and Copilot CLI with the GitHub Copilot app) follow in 0.1.x releases, each as soon as its format report and fixtures exist. (Codex did, in 0.1.2. On 29 December 2026 Cursor, OpenCode and Antigravity moved to R3, and Copilot to later.) The milestones below keep their order; M2 and M3 are done for Claude and continue for the rest after the tag, and the acceptance tests of v0.1 run against the Claude fixture home.
 
 1. **M0 Bootstrap.** Repo, `uv` project with `src/` layout, Vite app, `ruff`, `mypy`, `import-linter`, `pre-commit`, `ci.yml`, license, `CONTRIBUTING.md`, `dev` branch and rulesets.
     - Done when: CI is green on an empty app that serves a "hello" page from the wheel.
@@ -1271,14 +1348,44 @@ R1 is built in eight milestones, each ending in something that runs and is teste
 7. **Sharing.** Package writer and reader, archive checks, repo matcher, hiding text, `shared_imports` table, share dialog and package screen. Done when AC-13 and AC-14 pass.
 8. **Release.** AC-6 to AC-10, AC-13 and AC-14 pass, plus the manual resume checklist; tag `v0.2.0`.
 
-### 20.3 R3 and R4
+### 20.3 R3 — the other agents, handoff and sync (v0.3)
 
-- **R3 (v0.3):** writes for Cursor, OpenCode and Antigravity, Gemini CLI adapter, handoff, path remap, bulk actions, sync groups, skill editor, MCP health check, shared-history wizard.
+The tasks are in the [v0.3 implementation map](implementation-map-v0-3.md). The scope was set on 29 December 2026: writes for Cursor, OpenCode and Antigravity, the Gemini CLI adapter, handoff, path remap, bulk actions, sync groups and the shared-history wizard. The skill editor (FR-SKL-08) and the MCP health check (FR-MCP-10) are left out for now.
+
+**Where it starts from.** Reading Cursor, OpenCode and Antigravity was planned for R1 and never built, so R3 includes it. Path rewriting already works in transfers and shared sessions. The engine, the plans, the preview and undo are used as they are, with two additions (sections 8.2 and 5.7).
+
+1. **Groundwork.** No list of two agents left in the code: a third adapter is offered wherever its capabilities allow it. Sessions in a shared database stamped by their rows, reading that leaves no file behind, snapshots without credentials. The maintainer makes the test sessions meanwhile.
+    - Done when: a fake third agent, with its sessions in one database, passes the contract suite and appears in every screen.
+2. **Path remap and handoff.** Both work for Claude and Codex at once and need no new agent. Handoff comes early because it is what remains for an agent that can't be written to.
+    - Done when: a session forked into another folder, and one started from a brief, both continue in the real agents.
+3. **Bulk actions.** Delete, export, transfer and hand off up to 100 sessions.
+    - Done when: a batch with one failing session finishes the others, and one undo restores everything.
+4. **OpenCode.** Report, fixtures, reader, then writes and transfer. First of the new agents, because its format is the best known.
+    - Done when: AC-1 to AC-4 and AC-6 to AC-9 pass for it.
+5. **Cursor CLI and Cursor.** Report, fixtures, readers, then a spike for each, then writes where the spike says yes.
+    - Done when: AC-1 to AC-4 pass for both, and AC-6 to AC-9 for each that can be written to.
+6. **Antigravity and Antigravity CLI.** The same steps, with one spike.
+    - Done when: as for Cursor.
+7. **Gemini CLI.** The same steps. Last of the agents, because only people with a company licence or a paid API key can still use it.
+    - Done when: AC-11 passes.
+8. **Sync groups.** After the agents, so that a group can hold all of them.
+    - Done when: drift made by hand in one place is shown, fixed with one plan, and undone.
+9. **Shared history.** The wizard of section 10.4.
+    - Done when: two profiles show the same sessions in Claude Code, and undo gives each its own back.
+10. **Release.** AC-11, AC-16 and AC-17 pass, plus the manual checklist with the real agents; tag `v0.3.0`.
+
+Items 2, 3, 8 and 9 don't depend on the new agents, and 4 to 7 don't depend on each other. If one agent is held up, the others go on.
+
+**How it reaches `main`.** An adapter declares a write capability only when its fault tests pass (ADR-18). Half-built writes are therefore never offered, no switch is needed, and any finished step can go out in a release of its own when the maintainer wants one.
+
+### 20.4 After v0.3
+
 - **R4 (v1.0):** Windows support (file locking and path tests), usage stats, git skill import, secret references, full docs.
+- **Later, no release set:** skill editor (FR-SKL-08), MCP health check (FR-MCP-10), sharing a handoff (FR-SHR-08), launch commands (FR-ACC-06), API tokens (FR-AUTH-08), and the two GitHub Copilot adapters (section 5.8).
 
 ## 21. Design decisions and open items
 
-The decisions below are binding for R1 and R2. Each one becomes a file in `docs/adr/` when the repo is created; reversing one needs a new ADR.
+The decisions below are binding. ADR-17 to ADR-21 are for R3 and were proposed with its plan on 29 December 2026. Each one becomes a file in `docs/adr/` when the repo is created; reversing one needs a new ADR.
 
 ### 21.1 Decisions
 
@@ -1300,6 +1407,11 @@ The decisions below are binding for R1 and R2. Each one becomes a file in `docs/
 | ADR-14 | A single admin account with a password and server-side sessions protects the whole app, on localhost too   | A start-up token in the opening URL only; trust anyone who can reach `127.0.0.1`; several users with roles; OAuth or OIDC sign-in | One mental model for local, Docker and homelab use, as in Portainer; stops other local users and exposed ports; no external identity provider to run; multi-user can be added later without changing the session design |
 | ADR-15 | A newer or unreadable agent version blocks nothing and is not warned about; the people who run Tether.ai decide (17 December 2026, warning removed 19 December 2026) | Switch that agent to read-only; block only when a record type is unknown | Agents update far more often than Tether.ai releases; every write is previewed, snapshotted, verified and can be undone |
 | ADR-16 | From a container, Claude Code and Codex session writes are allowed on the session's own file age, with a running agent only a warning; A change to a Claude Desktop account, whole or by session, only warns (17, 20 and 21 December 2026) | No writes from a container; `pid: host` in the Compose file | A container cannot see host processes, and the Desktop app leaves no lock file to check; sharing the host's process list widens what the container can do |
+| ADR-17 | A session goes into OpenCode as database rows written by the engine, the same rows its own `session import` writes. A test imports one session both ways and compares them | Run `opencode session import` (ADR-11) | The command writes through OpenCode's background service, where the engine can't take a snapshot, check the result or undo it; it isn't available in a container either |
+| ADR-18 | An agent is writable only after a spike in the real agent and its fault tests; until then its adapter doesn't declare the capability. An agent that fails the spike ships read-only, with handoff | Guess the format and warn; hide unfinished writes behind a switch | A session the agent can't open is worse than none. The capability already decides what the screens offer, so nothing else is needed |
+| ADR-19 | For a database that also holds credentials, a snapshot keeps only the changed rows | A full copy, as for other databases; a full copy with the secret tables emptied | A token must never be copied into Tether.ai's data folder. Undo uses the rows anyway |
+| ADR-20 | Sync groups never change anything by themselves: Tether.ai shows the drift and a person applies the fix | Sync in the background after each scan | Every change to an agent's files is previewed first; a mistake in the source would otherwise reach every agent at once |
+| ADR-21 | A `move` action renames within one file system, and undo renames back | Copy to the new place, then delete | A Claude Code history can be larger than the snapshot limit (1.5 GB on the maintainer's computer, with a limit of 2 GB) |
 
 ### 21.2 Open items
 
@@ -1309,8 +1421,10 @@ The decisions below are binding for R1 and R2. Each one becomes a file in `docs/
 - [ ] GitHub Copilot app (section 5.8): on a real install, confirm the `client_name` values, the shared MCP and skills files, and whether the app keeps data of its own that the adapter should read or must never read.
 - [x] Package name `tether-hub` on PyPI; repository and image `tether-ai` (decided 14 December 2026).
 - [x] License: MIT (decided 14 December 2026).
-- [ ] Handoff model providers in the first version.
-- [ ] Named API tokens for scripts that call the HTTP API (FR-AUTH-08, R3: created in Settings, shown once, stored hashed).
+- [ ] Handoff model providers in the first version. Proposed for R3: Anthropic, and any OpenAI-compatible URL.
+- [ ] Writes for Cursor and for Antigravity: possible or not, decided by the spikes of R3 (section 5.7).
+- [ ] Gemini CLI: a licence or a paid API key to make test sessions with.
+- [ ] Named API tokens for scripts that call the HTTP API (FR-AUTH-08, later: created in Settings, shown once, stored hashed).
 - [x] SRS: authentication requirements added in SRS 0.3 (section 8.3, FR-AUTH-01 to 08, NFR-SEC-01 to 04, AC-15).
 - [ ] UI design: add the `/setup` and `/login` screens and the Settings → Account tab.
 - [ ] Windows: file locking during atomic replace, and path handling (before R4).

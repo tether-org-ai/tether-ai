@@ -223,6 +223,6 @@ Staged on `dev` and merged to `main` together with the release, because the samp
 
 ## Not in v0.2
 
-- **Other agents** (Cursor, OpenCode, Antigravity, Copilot): their read adapters follow in 0.1.x releases and do not block v0.2. Their writes are R3.
+- **Other agents** (Cursor, OpenCode, Antigravity, Copilot): not needed for v0.2. Reading and writing them is planned in the [v0.3 map](implementation-map-v0-3.md); Copilot has no release yet.
 - **R3 features:** handoff transfer, general path remap, bulk actions, sync groups, skill editor, health check, shared history setup.
 - **Small fixes from v0.1**, any time: no live badge in Docker (11.2.2 covers the guard), the home folder as a project filter matches nearly every session, plugin skills are not shown, the version warning in Docker, XML tags in titles and messages.
