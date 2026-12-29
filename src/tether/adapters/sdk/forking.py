@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from tether.domain.operations import FileAction
+from tether.domain.paths import PathRewrite
 
 PLACEHOLDER = "[Output removed with Tether.ai to make this session smaller.]"
 
@@ -97,6 +98,18 @@ def erase(value: Any, words: Collection[str], key: str = "") -> Any:
     if isinstance(value, list):
         return [erase(v, words, key) for v in value]
     return value
+
+
+def rewrite_lines(content: bytes, rewrite: PathRewrite) -> bytes:
+    """A JSONL transcript with its paths in another folder. A line that names none keeps its bytes."""
+    out: list[bytes] = []
+    for line in content.splitlines(keepends=True):
+        data = json.loads(line)
+        moved = rewrite(data)
+        out.append(
+            line if moved == data else json.dumps(moved, ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+        )
+    return b"".join(out)
 
 
 TITLE_START = 24

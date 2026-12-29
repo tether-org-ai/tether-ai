@@ -14,6 +14,7 @@ from tether.adapters.sdk.mcp_write import McpChange
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
 from tether.domain.operations import FileAction, LiveStatus
+from tether.domain.paths import PathRewrite
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession
 
@@ -105,10 +106,17 @@ class SessionWriter(Protocol):
         ...
 
     def plan_fork(
-        self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
+        self,
+        meta: SessionMeta,
+        new_id: str,
+        remove: set[str],
+        trim: set[str],
+        title: str | None,
+        rewrite: PathRewrite | None = None,
     ) -> ForkDraft:
         """A new session with the same history, minus the messages in `remove` (with the calls and results that go
-        with them) and with the tool outputs in `trim` replaced by a short note. The original is not touched. Raises
+        with them) and with the tool outputs in `trim` replaced by a short note. The original is not touched. With
+        `rewrite` the new session belongs to that other folder, and every path in it is rewritten (FR-SES-13). Raises
         `UnknownSelection` for ids that name nothing."""
         ...
 

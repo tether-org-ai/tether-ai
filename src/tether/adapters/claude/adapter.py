@@ -22,7 +22,7 @@ from tether.adapters.claude.sessions import (
     recently_written,
     transcripts,
 )
-from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
+from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused, rewrite_lines
 from tether.adapters.sdk.live import pid_alive
 from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.sdk.surgical import SurgeryError, json_set
@@ -30,6 +30,7 @@ from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
 from tether.domain.operations import FileAction, LiveStatus
+from tether.domain.paths import PathRewrite
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession
 from tether.infra.fingerprint import state_of
@@ -253,21 +254,32 @@ class Adapter:
         return [FileAction(kind="replace", path=transcript, content=content, expected_hash=state_of(transcript))], role
 
     def plan_fork(
-        self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
+        self,
+        meta: SessionMeta,
+        new_id: str,
+        remove: set[str],
+        trim: set[str],
+        title: str | None,
+        rewrite: PathRewrite | None = None,
     ) -> ForkDraft:
         """A new transcript next to the original, under `new_id` (FR-SES-09, FR-SES-10). Side folders (sub-agent notes,
         saved tool outputs) are not copied. Every Desktop account that lists the original gets a pointer for the fork,
-        so Claude Desktop lists it too."""
+        so Claude Desktop lists it too. Claude Code keeps a transcript under the name of its folder, so a fork into
+        another one goes there."""
         transcript = next(s.path for s in meta.sources if s.role == "transcript")
         forked = fork_transcript(transcript, new_id, remove, trim, title)
-        listed = self._fork_pointers(meta, new_id, title or meta.title or "")
+        content, path = forked.content, transcript.with_name(f"{new_id}.jsonl")
+        if rewrite is not None:
+            content = rewrite_lines(content, rewrite)
+            path = importer.transcript_path(transcript.parents[2], rewrite.new, new_id)
+        listed = self._fork_pointers(meta, new_id, title or meta.title or "", rewrite.new if rewrite else None)
         notes = ["Sub-agent notes and saved tool outputs of the original are not copied."]
         if listed:
             notes.append("If Claude Desktop is open, restart it to see the fork.")
         return ForkDraft(
             native_id=new_id,
             actions=[
-                FileAction(kind="create", path=transcript.with_name(f"{new_id}.jsonl"), content=forked.content),
+                FileAction(kind="create", path=path, content=content),
                 *listed,
             ],
             removed_messages=forked.removed_messages,
@@ -278,18 +290,18 @@ class Adapter:
             notes=notes,
         )
 
-    def _fork_pointers(self, meta: SessionMeta, new_id: str, title: str) -> list[FileAction]:
-        """A pointer for a fork in each Desktop account that lists the original. It opens in the original's folder, with
-        its model and effort."""
+    def _fork_pointers(self, meta: SessionMeta, new_id: str, title: str, folder: str | None) -> list[FileAction]:
+        """A pointer for a fork in each Desktop account that lists the original. It opens in `folder`, or in the
+        original's when that is None, with its model and effort."""
         actions: list[FileAction] = []
-        for folder, path in {s.path.parent: s.path for s in meta.sources if s.role == "pointer"}.items():
+        for account, path in {s.path.parent: s.path for s in meta.sources if s.role == "pointer"}.items():
             try:
                 original = json.loads(path.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue  # Desktop cannot list the original by it either
             if not isinstance(original, dict):
                 continue
-            cwd = original.get("cwd")
+            cwd = folder or original.get("cwd")
             local_id = f"local_{uuid.uuid4()}"
             pointer = accounts.new_pointer(
                 original,
@@ -299,7 +311,7 @@ class Adapter:
                 title=title,
                 now=datetime.now(UTC),
             )
-            actions.append(FileAction(kind="create", path=folder / f"{local_id}.json", content=pointer))
+            actions.append(FileAction(kind="create", path=account / f"{local_id}.json", content=pointer))
         return actions
 
     def plan_import(

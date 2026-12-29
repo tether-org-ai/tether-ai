@@ -5,6 +5,7 @@ A command that changes agent files builds a plan and passes it to `run_plan`. Th
 it (the agent is running, read-only mode, writes switched off), 4 when a file changed since the plan was made.
 """
 
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -35,6 +36,11 @@ FAILED_CODES = {"NOT_FOUND", "UNSUPPORTED", "PACKAGE_INVALID", "FOLDER_NOT_FOUND
 
 Yes = Annotated[bool, typer.Option("--yes", "-y", help="Don't ask; apply it.")]
 DryRun = Annotated[bool, typer.Option("--dry-run", help="Show what would change and stop.")]
+
+
+def typed_path(text: str) -> str:
+    """A folder as a person types it in a shell: `.` and `../api` count from where they are."""
+    return text if text.startswith(("~", "/")) else str(Path.cwd() / text)
 
 
 def ready_services() -> Services:

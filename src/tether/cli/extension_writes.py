@@ -9,7 +9,7 @@ from typing import Annotated
 
 import typer
 
-from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan
+from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan, typed_path
 from tether.cli.extensions import Table, accounts_app, entry_key, mcp_app, skills_app
 from tether.cli.output import EXIT_USAGE, JsonOption, fail, resolve_key
 from tether.cli.sessions import NoScan
@@ -226,7 +226,7 @@ def import_package(
         refresh_index(services)
     params: dict[str, object] = {"package": package, "target": _profile(services, to, "config-dir")}
     if cwd:
-        params["cwd"] = cwd
+        params["cwd"] = typed_path(cwd)
     if title:
         params["title"] = title
     _build(services, "import", params, yes, dry_run, as_json)
@@ -254,7 +254,7 @@ def transfer(
         full = resolve_key(conn, key)
     params: dict[str, object] = {"session": full, "target": _profile(services, to, "config-dir")}
     if cwd:
-        params["cwd"] = cwd
+        params["cwd"] = typed_path(cwd)
     if title:
         params["title"] = title
     _build(services, "transfer", params, yes, dry_run, as_json)

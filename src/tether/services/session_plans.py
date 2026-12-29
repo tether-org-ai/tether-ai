@@ -15,6 +15,7 @@ from tether.adapters.sdk.forking import UnknownSelection, repeats
 from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import AGENT_NAMES
 from tether.domain.operations import FileAction, GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
+from tether.domain.paths import PathRewrite
 from tether.domain.session import SessionMeta
 from tether.domain.transfer import user_words
 from tether.domain.uir import TextBlock
@@ -143,6 +144,28 @@ def _first_prompt_left(context: "WriteContext", meta: SessionMeta, remove: set[s
     return None
 
 
+def _new_folder(
+    context: "WriteContext", meta: SessionMeta, typed: object, remove: set[str]
+) -> tuple[dict[str, PathRewrite], list[str]]:
+    """How the fork's paths change when the person typed another folder for it (FR-SES-13), and the note about it."""
+    if not isinstance(typed, str) or not typed.strip():
+        return {}, []
+    own = str(meta.cwd) if meta.cwd else None
+    if typed == own:
+        return {}, []
+    folder = destinations.typed_folder(context.services.settings, typed)
+    if own is None:
+        raise PlanRefused("UNSUPPORTED", "This session has no working folder to change.")
+    if folder == own:
+        return {}, []
+    rewrite = PathRewrite(own, folder)
+    try:
+        count = rewrite.mentions(context.services.reader.read(meta), without=remove)
+    except SessionUnreadable as error:
+        raise PlanRefused("SESSION_UNREADABLE", str(error)) from error
+    return {"rewrite": rewrite}, [rewrite.note(count)]
+
+
 def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     """A copy of the session as a new one, with messages removed and tool outputs shortened if asked (FR-SES-09,
     FR-SES-10). The original is not in the plan's actions: it is never changed."""
@@ -155,14 +178,15 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         else f"{meta.title or meta.ref.native_id} (fork)"
     )
     new_id = str(uuid.uuid4())
+    rewrite, moved = _new_folder(context, meta, params.get("cwd"), remove)
     try:
-        draft = adapter.plan_fork(meta, new_id, remove, trim, title)
+        draft = adapter.plan_fork(meta, new_id, remove, trim, title, **rewrite)
     except UnknownSelection as error:
         raise PlanRefused("INVALID_REQUEST", f"Not in this session: {', '.join(error.ids)}.") from error
     named = isinstance(wanted, str) and bool(wanted.strip())
     if not named and repeats(meta.title or "", draft.words):  # the title was a prompt that is now removed
         title = f"{_first_prompt_left(context, meta, remove, draft.words) or 'Pruned session'} (fork)"
-        draft = adapter.plan_fork(meta, new_id, remove, trim, title)
+        draft = adapter.plan_fork(meta, new_id, remove, trim, title, **rewrite)
     draft = replace(draft, actions=host_paths.on_host(context.services.settings, draft.actions))
     saved = max(draft.tokens_before - draft.tokens_after, 0)
     summary = f"New session “{title}”: about {draft.tokens_after:,} tokens (estimated), was {draft.tokens_before:,}"
@@ -190,7 +214,7 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
                 sessions=[SessionCheck(ref=meta.ref.model_copy(update={"native_id": draft.native_id}), title=title)]
             ),
             "preview": preview,
-            "warnings": draft.notes,
+            "warnings": [*moved, *draft.notes],
             "created_at": meta.updated_at,
         }
     )

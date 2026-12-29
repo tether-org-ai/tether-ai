@@ -21,7 +21,7 @@ from tether.adapters.codex.rollout import (
     scan_rollout,
     surface_of,
 )
-from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
+from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused, rewrite_lines
 from tether.adapters.sdk.jsonl import DamagedFile, read_jsonl
 from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
 from tether.adapters.sdk.mcp_write import McpChange
@@ -30,6 +30,7 @@ from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
 from tether.domain.operations import FileAction, LiveStatus
+from tether.domain.paths import PathRewrite
 from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
 from tether.domain.uir import UIRSession
 from tether.infra.fingerprint import state_of
@@ -449,7 +450,13 @@ class Adapter:
         )
 
     def plan_fork(
-        self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
+        self,
+        meta: SessionMeta,
+        new_id: str,
+        remove: set[str],
+        trim: set[str],
+        title: str | None,
+        rewrite: PathRewrite | None = None,
     ) -> ForkDraft:
         """A new rollout next to the original, named for `new_id`, a row for it in Codex's database, which is what
         Codex lists sessions from, and a line in session_index.jsonl (FR-SES-09, FR-SES-10)."""
@@ -460,9 +467,10 @@ class Adapter:
         forked = fork_rollout(rollout, new_id, remove, trim)
         name = plain_form(rollout).name.replace(meta.ref.native_id, new_id)
         path = rollout.with_name(name)
-        actions = [FileAction(kind="create", path=path, content=forked.content)]
+        content = forked.content if rewrite is None else rewrite_lines(forked.content, rewrite)
+        actions = [FileAction(kind="create", path=path, content=content)]
         now = int(datetime.now(UTC).timestamp() * 1000)
-        row = importer.thread_row(forked.content, path, title)
+        row = importer.thread_row(content, path, title)
         row |= {
             "name": title,
             "archived": int(meta.archived),

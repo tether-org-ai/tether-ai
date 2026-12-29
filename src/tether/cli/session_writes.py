@@ -5,7 +5,7 @@ from typing import Annotated
 
 import typer
 
-from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan
+from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan, typed_path
 from tether.cli.output import JsonOption, resolve_key
 from tether.cli.world import refresh_index
 from tether.engine.guards import PlanRefused
@@ -59,11 +59,15 @@ def fork(
         list[str] | None, typer.Option("--trim-output", help="A tool call id whose output is shortened (repeat it).")
     ] = None,
     title: Annotated[str | None, typer.Option("--title", help="The new session's name.")] = None,
+    cwd: Annotated[
+        str | None, typer.Option("--cwd", help="Another project folder for the copy; its paths are rewritten.")
+    ] = None,
     yes: Yes = False,
     dry_run: DryRun = False,
     as_json: JsonOption = False,
 ) -> None:
-    """Save a copy of a session as a new one, optionally without some messages or with shorter tool outputs.
+    """Save a copy of a session as a new one, optionally in another project folder, without some messages or with
+    shorter tool outputs.
 
     The original is not changed. `tether undo` removes the copy.
     """
@@ -75,6 +79,8 @@ def fork(
     params: dict[str, object] = {"session": full, "remove": remove or [], "trim_outputs": trim_output or []}
     if title is not None:
         params["title"] = title
+    if cwd is not None:
+        params["cwd"] = typed_path(cwd)
     try:
         plan = services.writes.build("fork", params)
     except PlanRefused as error:
