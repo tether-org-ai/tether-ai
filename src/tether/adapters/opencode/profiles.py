@@ -7,6 +7,7 @@ the profile is named by the labels in use, unless an OpenCode account gives its 
 
 import sqlite3
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from pathlib import Path
 
 from tether.adapters.opencode import database
@@ -24,6 +25,28 @@ def data_folders(home: Path, env: Mapping[str, str], extra: Iterable[Path] = ())
         if folder.is_dir():
             found.setdefault(folder.resolve(), folder)
     return list(found.values())
+
+
+@dataclass(frozen=True)
+class Folders:
+    """The folders that belong with a data folder."""
+
+    home: Path
+    config: Path
+    state: Path
+
+
+def folders_of(root: Path, home: Path, env: Mapping[str, str]) -> Folders:
+    """Where the OpenCode with this data folder keeps its settings and its state. For a data folder in another home
+    (`<home>/.local/share/opencode`) they are in that home."""
+    other = root.parents[2] if root.parts[-3:] == (".local", "share", "opencode") else home
+    if other != home:
+        return Folders(other, other / ".config" / "opencode", other / ".local" / "state" / "opencode")
+
+    def base(name: str, usual: Path) -> Path:
+        return (Path(env[name]).expanduser() if env.get(name) else usual) / "opencode"
+
+    return Folders(home, base("XDG_CONFIG_HOME", home / ".config"), base("XDG_STATE_HOME", home / ".local" / "state"))
 
 
 def _account_address(db: sqlite3.Connection) -> str | None:

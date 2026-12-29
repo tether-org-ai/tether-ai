@@ -111,7 +111,7 @@ def test_what_a_sub_agent_answered_is_not_the_persons_words(adapter: Adapter) ->
     assert [m.role for m in session.messages] == ["user", "assistant", "assistant", "system", "assistant"]
 
 
-def test_a_picture_is_read_and_another_file_stays_in_the_record(adapter: Adapter, path: Path) -> None:
+def test_a_picture_is_read_and_another_file_is_only_named(adapter: Adapter, path: Path) -> None:
     files = [
         {"data": "iVBORw0KGgo=", "mime": "image/png", "source": {"type": "inline"}, "name": "red.png"},
         {"data": "aGk=", "mime": "text/plain", "source": {"type": "uri"}, "name": "a.txt"},
@@ -125,7 +125,8 @@ def test_a_picture_is_read_and_another_file_stays_in_the_record(adapter: Adapter
 
     assert prompt.blocks == [TextBlock(text="Look"), ImageBlock(media_type="image/png", data_b64="iVBORw0KGgo=")]
     assert prompt.native is not None
-    assert prompt.native.data["data"]["files"] == files
+    named = {"mime": "text/plain", "source": {"type": "uri"}, "name": "a.txt"}
+    assert prompt.native.data["data"]["files"] == [files[0], named], "its base64 would carry text nobody can see"
 
 
 def test_a_compaction_is_its_summary_and_a_failed_one_is_kept(adapter: Adapter) -> None:

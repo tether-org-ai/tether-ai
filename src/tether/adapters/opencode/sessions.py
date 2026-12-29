@@ -14,9 +14,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from tether.adapters.opencode import database
-from tether.adapters.opencode.messages import blocks_of, message_rows, model_of, when
+from tether.adapters.opencode.messages import blocks_of, message_rows, model_of, surface_of, when
 from tether.adapters.sdk.text import clean_title
-from tether.domain.identity import Profile, SessionRef
+from tether.domain.identity import Profile, SessionRef, Surface
 from tether.domain.session import RowStamp, SessionMeta, SessionSource, fingerprint
 from tether.domain.uir import TextBlock
 
@@ -39,6 +39,7 @@ class Details:
     messages: int
     size: int
     models: list[str]
+    surfaces: list[Surface]
     first_prompt: str | None
 
 
@@ -99,6 +100,7 @@ class SessionList:
             message_count=details.messages,
             size_bytes=sum(part.details.size for part in (item, *agents)),
             models=details.models,
+            surfaces=details.surfaces,
             archived=row["time_archived"] is not None,
             sources=[SessionSource(role="transcript", path=self.path, db_row=row["id"])],
             fingerprint=fingerprint(
@@ -116,6 +118,7 @@ def _details(db: sqlite3.Connection, native: str) -> Details:
         messages=len(turns),
         size=sum(row.size for row in rows),
         models=list(dict.fromkeys(model for row in rows if (model := model_of(row)))),
+        surfaces=list(dict.fromkeys(surface for row in rows if (surface := surface_of(row)))) or ["cli"],
         first_prompt=next(typed, None),
     )
 

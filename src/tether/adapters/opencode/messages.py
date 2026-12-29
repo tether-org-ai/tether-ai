@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from typing import Any, Literal
 
 from tether.adapters.sdk.sqlite import table_names
+from tether.domain.identity import Surface
 from tether.domain.uir import (
     Block,
     ImageBlock,
@@ -138,7 +139,8 @@ def _reply(content: object) -> list[Block]:
 
 def blocks_of(row: MessageRow) -> tuple[Role, list[Block]] | None:
     """Who said a message and what is in it, or None for a row that is no message: how a turn ended, a switch of the
-    model, a compaction that failed, a reply that never came, or a type this version of Tether.ai does not know."""
+    model, a notice about its instructions, a compaction that failed, a reply that never came, or a type this version of
+    Tether.ai does not know."""
     data = row.data
     if data is None:
         return None
@@ -151,7 +153,7 @@ def blocks_of(row: MessageRow) -> tuple[Role, list[Block]] | None:
     elif row.type == "assistant":
         role = "assistant"
         blocks = _reply(data.get("content"))
-    elif row.type in ("synthetic", "system"):  # what OpenCode told the model: a sub-agent's answer, a notice
+    elif row.type == "synthetic":  # what OpenCode told the model, such as a sub-agent's answer
         blocks = [TextBlock(text=data["text"])] if _text(data.get("text")) else []
     elif row.type == "compaction":  # only a finished one has a summary
         blocks = [TextBlock(text=data["summary"])] if _text(data.get("summary")) else []
@@ -163,6 +165,14 @@ def blocks_of(row: MessageRow) -> tuple[Role, list[Block]] | None:
 def model_of(row: MessageRow) -> str | None:
     model = row.data.get("model") if row.data and row.type == "assistant" else None
     return _text(model.get("id")) or None if isinstance(model, dict) else None
+
+
+def surface_of(row: MessageRow) -> Surface | None:
+    """Where a prompt was typed. The desktop app records how it showed the prompt; the CLI never does."""
+    if row.type != "user" or row.data is None:
+        return None
+    metadata = row.data.get("metadata")
+    return "desktop" if isinstance(metadata, dict) and "displayText" in metadata else "cli"
 
 
 def _usage(data: dict[str, Any]) -> Usage | None:
@@ -183,22 +193,31 @@ def _usage(data: dict[str, Any]) -> Usage | None:
     )
 
 
+def _is_picture(item: dict[str, Any]) -> bool:
+    return str(item.get("mime", "")).startswith("image/")
+
+
 def raw(row: MessageRow) -> RawRecord:
-    """The row as it can be written again: with the parts inside the message, as OpenCode's own export has it."""
-    data = {
-        "id": row.id,
-        "type": row.type,
-        "time_created": row.created,
-        "data": row.text if row.data is None else row.data,
-    }
-    return RawRecord(format=FORMAT, data=data, line=row.seq)
+    """The row as it can be written again: with the parts inside the message, as OpenCode's own export has it.
+
+    An attached file that is not a picture loses its contents here. They are base64 text, in which nobody sees a secret
+    and a search for the text to hide in a shared session finds nothing."""
+    data: Any = row.text
+    if row.data is not None:
+        data = dict(row.data)
+        if files := _dicts(data.get("files")):
+            data["files"] = [f if _is_picture(f) else {k: v for k, v in f.items() if k != "data"} for f in files]
+    record = {"id": row.id, "type": row.type, "time_created": row.created, "data": data}
+    return RawRecord(format=FORMAT, data=record, line=row.seq)
 
 
 def conversation(rows: list[MessageRow]) -> tuple[list[UIRMessage], list[RawRecord]]:
     """The messages, each following the one before it, and the rows that are not messages."""
     messages: list[UIRMessage] = []
     others: list[RawRecord] = []
+    surface: Surface | None = None
     for row in rows:
+        surface = surface_of(row) or surface
         turn = blocks_of(row)
         if turn is None:
             others.append(raw(row))
@@ -211,6 +230,7 @@ def conversation(rows: list[MessageRow]) -> tuple[list[UIRMessage], list[RawReco
                 role=role,
                 timestamp=when(row.created),
                 model=model_of(row),
+                surface=surface,
                 blocks=blocks,
                 usage=_usage(row.data or {}) if role == "assistant" else None,
                 native=raw(row),

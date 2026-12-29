@@ -80,7 +80,7 @@ def _limit(conn: sqlite3.Connection, allowed: dict[str, frozenset[str] | None]) 
     conn.row_factory = sqlite3.Row
 
     def authorizer(action: int, arg1: str | None, arg2: str | None, _db: str | None, _source: str | None) -> int:
-        if action == sqlite3.SQLITE_SELECT or action == sqlite3.SQLITE_FUNCTION:
+        if action in (sqlite3.SQLITE_SELECT, sqlite3.SQLITE_FUNCTION, sqlite3.SQLITE_RECURSIVE):
             return sqlite3.SQLITE_OK
         if action == sqlite3.SQLITE_READ:
             if (arg1 or "").startswith("sqlite_"):

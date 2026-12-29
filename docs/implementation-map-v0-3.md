@@ -145,7 +145,7 @@ Goal: OpenCode's sessions read, changed and exchanged with the other agents, CLI
 | 22.2.1 | [x] Profile and account labels; `credential.value`, tokens and `env_secret` can't be selected | 🤖 | a query for them is refused by SQLite |
 | 22.2.2 | [x] List sessions: title, folder, times, models, archived; sub-agent sessions under their parent | 🤖 | expected metadata matches |
 | 22.2.3 | [x] Messages into the UIR: text, reasoning, tool pairs, compaction, model switches; unknown types kept | 🤖 | expected UIR matches |
-| 22.2.4 | [ ] CLI or Desktop label, resume command, skills and MCP servers | 🤖 | contract tests pass; no clear secret in any output |
+| 22.2.4 | [x] CLI or Desktop label, resume command, skills and MCP servers | 🤖 | contract tests pass; no clear secret in any output |
 | 22.2.5 | [ ] Register it; Compose mount; README table and its test; quick start | 🤖 | AC-1 to AC-5 pass with three agents |
 
 ### Phase 22.3 · Writer

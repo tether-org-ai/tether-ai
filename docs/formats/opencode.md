@@ -247,6 +247,7 @@ Multi-profile: XDG env vars (`XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME
 
 ## CLI and desktop
 
+- No column says which front end a session is from. A prompt does (**checked**): the desktop app writes `metadata.displayText` (with `attachments` and `comments`) into its `user` messages. The name occurs in the desktop app's code and nowhere in the CLI, and the prompts typed in the CLI have no `metadata`.
 - The desktop is Electron (`app.asar` 255 MB, app id `ai.opencode.desktop`). It does not embed its own storage for sessions. `main.log` shows: "starting v2 background service", "v2 CLI executable resolved bundled /opt/OpenCode/resources/opencode-cli", "staged ... ~/.config/ai.opencode.desktop/cli/2.5.1-x64/opencode-cli", "v2 CLI background service ready".
 - The service is `opencode serve --service` (CLI help: "Start the v2 API and web server", flags `--hostname --port --cors --service --stdio`). It listens on 127.0.0.1 and registers itself in `~/.local/state/opencode/service.json` (id, version, url, pid, password).
 - In this snapshot the only service process was started at 16:13, before the desktop launched at 16:24, and its command is `~/.opencode/bin/opencode serve --service`. So the desktop attached to the CLI-started service rather than spawning its own. If the registered version differs, the log shows a restart (`background service starting reason=... previousVersion=...`).
@@ -297,7 +298,7 @@ The inspected machine had no `opencode.json`. The shapes of `mcp` and the skill 
 ## What an adapter should do
 
 1. Find the data folder: `$XDG_DATA_HOME/opencode` or `~/.local/share/opencode`; `OPENCODE_DB` names another database.
-2. Read the database as SDD 5.7 says: nothing is left behind, and only the tables on a list can be read. The list never has `env_secret`, `account` or `control_account`, and of `credential` only `id, integration_id, label, active, time_updated` are selected.
+2. Read the database as SDD 5.7 says: nothing is left behind, and only the tables on a list can be read. The list never has `env_secret` or `control_account`. Of `credential` only `id, integration_id, label, active` and its times can be selected, and of `account` only `id` and `email`.
 3. Gate on the latest `migration.id` and on the tables and columns a write needs.
 4. List the sessions without a `parent_id`. Stamp each by its own rows: `time_updated`, the last `seq`, the title and `time_archived`.
 5. Read messages by `seq`, with their parts from `session_part`, or from `data.content` when there are none. `idle`, `model-switched`, `system` and unknown types are kept as they are and shown as no message.

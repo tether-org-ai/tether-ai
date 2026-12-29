@@ -1,17 +1,23 @@
 """The OpenCode adapter: sessions, accounts, skills and MCP servers of OpenCode's CLI and desktop app."""
 
 import os
-from collections.abc import Iterator, Mapping
+import shlex
+import sqlite3
+import time
+from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 
-from tether.adapters.opencode import database
+from tether.adapters.opencode import database, extensions
 from tether.adapters.opencode.messages import conversation, message_rows, when
-from tether.adapters.opencode.profiles import AGENT, find_profiles
-from tether.adapters.opencode.sessions import SessionList
-from tether.adapters.sdk.text import clean_title
+from tether.adapters.opencode.profiles import AGENT, Folders, find_profiles, folders_of
+from tether.adapters.opencode.sessions import SessionList, descendants
+from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
+from tether.adapters.sdk.shell import command_line
+from tether.adapters.sdk.text import any_written_recently, clean_title
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
+from tether.domain.operations import LiveStatus
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession, UIRSource
 
@@ -43,8 +49,56 @@ class Adapter:
     def installed_version(self) -> str | None:
         return run_version_command(("opencode", "--version"))
 
+    def folders(self, profile: Profile) -> Folders:
+        return folders_of(profile.root, self.home, self.env)
+
     def is_live(self, profile: Profile) -> bool:
-        return False
+        return self.live_status(profile).live
+
+    def live_status(
+        self,
+        profile: Profile,
+        *,
+        in_container: bool = False,
+        window: float = 10.0,
+        ignore: Collection[Path] = (),
+        sessions: Collection[str] | None = None,
+    ) -> LiveStatus:
+        """Whether one of the sessions was written to a moment ago, or, for a change of the settings, whether those
+        were. A running OpenCode is only a warning: its service stays on after the last window is closed, it reads the
+        database again for each request, and it never rewrites the settings by itself."""
+        pid = read_pid(self.folders(profile).state / "service.json")  # the pid is all that is kept of this file
+        running = None if in_container else processes_named("opencode")
+        warnings = []
+        if (pid is not None and (in_container or pid_alive(pid))) or running:
+            warnings.append(
+                "OpenCode is running. Open the session again to see this change."
+                if sessions is not None
+                else "OpenCode is running. Run `opencode reload` or restart it to use this change."
+            )
+        reasons = []
+        if sessions is None:
+            changed = [p for p in self.config_sources(profile) if p.is_file() and p not in ignore]
+            if any_written_recently(changed, window=window):
+                reasons.append(f"OpenCode's settings changed in the last {window:g} seconds")
+        elif self._written_recently(profile, sessions, window, ignore):
+            reasons.append(f"the session changed in the last {window:g} seconds")
+        return LiveStatus(live=bool(reasons), reasons=reasons, warnings=warnings, process_check=running is not None)
+
+    def _written_recently(
+        self, profile: Profile, sessions: Collection[str], window: float, ignore: Collection[Path]
+    ) -> bool:
+        path = profile.root / database.NAME
+        if not sessions or path in ignore or not path.is_file():
+            return False
+
+        def newest(db: sqlite3.Connection) -> int:
+            mine = [i for native in sessions for i in (native, *descendants(db, native))]
+            marks = ", ".join("?" for _ in mine)
+            row = db.execute(f"SELECT max(time_updated) FROM session_v2 WHERE id IN ({marks})", mine).fetchone()  # noqa: S608 - only question marks
+            return row[0] or 0
+
+        return time.time() - database.read(path, newest) / 1000 < window
 
     def _database(self, ref: SessionRef) -> Path:
         profile = next((p for p in self.detect() if p.id == ref.profile_id), None)
@@ -80,14 +134,29 @@ class Adapter:
             passthrough=others,
         )
 
+    def _env(self, profile: Profile) -> dict[str, Path | str]:
+        """What a command needs to use this profile's data folder."""
+        usual = self.home / ".local" / "share" / "opencode"
+        return {} if profile.root == usual else {"XDG_DATA_HOME": profile.root.parent}
+
     def resume_command(self, ref: SessionRef) -> str:
-        return f"opencode --session {ref.native_id}"
+        profile = next((p for p in self.detect() if p.id == ref.profile_id), None)
+        if profile is None:
+            raise KeyError(f"unknown profile {ref.profile_id}")
+        env = [f"{name}={shlex.quote(str(value))}" for name, value in self._env(profile).items()]
+        return " ".join([*env, "opencode", "--session", shlex.quote(ref.native_id)])
+
+    def start_command(
+        self, profile: Profile, folder: str, *, session: str | None = None, prompt: str | None = None
+    ) -> str | None:
+        words = ["opencode", *(("--session", session) if session else ()), *(("--prompt", prompt) if prompt else ())]
+        return command_line(folder, words, self._env(profile))
 
     def list_skills(self, profile: Profile) -> list[Skill]:
-        return []
+        return extensions.list_skills(profile, self.folders(profile), self.id)
 
     def read_mcp(self, profile: Profile) -> list[McpEntry]:
-        return []
+        return extensions.read_mcp(profile, self.folders(profile), self.id, self.mcp_key)
 
     def config_sources(self, profile: Profile) -> list[Path]:
-        return []
+        return extensions.config_sources(self.folders(profile))
