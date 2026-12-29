@@ -53,6 +53,17 @@ Tick each box as you go.
 - [ ] **`agy` CLI** in `~/tether-sandbox`: run **B**.
 - [ ] If you have a second Google account: try `AGY_ACCOUNT` as described by `agy --help`, and note what changes.
 
+### Gemini CLI
+Google serves Gemini CLI only to people with a Gemini Code Assist Standard or Enterprise licence, or with a paid API key. Without one of these, skip this part: Gemini CLI is then left out of this version (decision D5).
+
+- [ ] Install it (`npm install -g @google/gemini-cli`), run `gemini` in `~/tether-sandbox` and sign in.
+- [ ] Run **A**, then **B**, and let both turns finish. Quit.
+- [ ] Start it again with `gemini --resume latest` and send **C**.
+- [ ] In a new session, run **A**, then `/rewind` to the first prompt and send **A** again.
+- [ ] In a new session, run **A**, then `/chat save first`, and `/compress`.
+- [ ] Ask for a **sub-agent task** once, for example: `Use a subagent to count the lines in hello.py.`
+- [ ] Note: the version (`gemini --version`), and what `gemini --list-sessions` prints (the number of sessions is enough).
+
 ### GitHub Copilot (CLI and VS Code)
 - [ ] **Copilot CLI** (`cd ~/tether-sandbox && copilot`): run **B**, quit, then run `copilot --resume` and send **C**. Note whether it lists the sessions VS Code started.
 - [ ] **VS Code, Copilot Chat, Ask mode**, folder `~/tether-sandbox`: run **A**.

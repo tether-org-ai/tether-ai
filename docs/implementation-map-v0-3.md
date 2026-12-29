@@ -72,7 +72,7 @@ The sessions on the maintainer's computer hold almost no tool calls for these ag
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 19.3.1 | [ ] The OpenCode, Cursor and Antigravity parts of [test-sessions.md](formats/test-sessions.md), in `~/tether-sandbox` | 🧑 | "sessions are ready" |
-| 19.3.2 | [ ] Add Gemini CLI to test-sessions.md | 🤖 | the checklist has its part |
+| 19.3.2 | [x] Add Gemini CLI to test-sessions.md | 🤖 | the checklist has its part |
 | 19.3.3 | [ ] Install Gemini CLI, sign in with a licence or a paid API key, and run its part (D5) | 🧑 | "sessions are ready", or D5 says it is left out |
 
 ## Tier 20 · Path remap and handoff
