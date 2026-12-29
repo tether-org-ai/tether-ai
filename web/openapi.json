@@ -587,6 +587,33 @@
         "title": "EndedBody",
         "type": "object"
       },
+      "ExportIn": {
+        "properties": {
+          "format": {
+            "default": "md",
+            "enum": [
+              "md",
+              "uir"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "title": "ExportIn",
+        "type": "object"
+      },
       "FacetValue": {
         "properties": {
           "count": {
@@ -4934,6 +4961,44 @@
           }
         },
         "summary": "List Sessions",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/export": {
+      "post": {
+        "description": "Download several sessions as a zip with one file for each. Nothing is changed. A session that cannot be read is\nnamed in a file of the zip.",
+        "operationId": "export_sessions_api_sessions_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Sessions",
         "tags": [
           "sessions"
         ]

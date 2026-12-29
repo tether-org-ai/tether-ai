@@ -7,10 +7,15 @@ agents' own records included, so a person (or a later import) loses nothing.
 
 import json
 import re
+import zipfile
+from collections.abc import Callable, Iterable
 from datetime import datetime
+from tempfile import SpooledTemporaryFile
+from typing import IO, Literal
 
 from tether.domain.identity import AGENT_NAMES
 from tether.domain.markdown import fence
+from tether.domain.session import SessionMeta
 from tether.domain.uir import (
     Block,
     ImageBlock,
@@ -22,7 +27,13 @@ from tether.domain.uir import (
     UIRSession,
 )
 from tether.domain.uir_rules import active_path
+from tether.services.reader import SessionUnreadable
 
+Format = Literal["md", "uir"]
+EXTENSIONS: dict[Format, str] = {"md": "md", "uir": "uir.json"}
+IN_MEMORY = 16 * 1024 * 1024
+"""A zip larger than this is written to a temporary file, which is gone when it is closed."""
+NOT_EXPORTED = "not-exported.txt"
 ROLE_TITLES = {"user": "User", "assistant": "Assistant", "system": "System", "tool": "Tool"}
 
 
@@ -101,3 +112,36 @@ def file_name(session: UIRSession, key: str, extension: str) -> str:
     """A safe download name: the title as ASCII words, then the first characters of the key."""
     words = re.sub(r"[^A-Za-z0-9]+", "-", session.title or "").strip("-").lower()[:48].strip("-")
     return f"{words or 'session'}-{key[:6]}.{extension}"
+
+
+def written(session: UIRSession, title: str | None, kind: Format) -> str:
+    """The session as the text of its file."""
+    return to_markdown(titled(session, title)) if kind == "md" else to_uir_json(session)
+
+
+def to_zip(metas: Iterable[SessionMeta], read: Callable[[SessionMeta], UIRSession], kind: Format) -> IO[bytes]:
+    """A zip with one file for each session, open at its start. One that cannot be read is named in `not-exported.txt`,
+    so that it is missed by nobody and does not stop the others."""
+    out = SpooledTemporaryFile(max_size=IN_MEMORY)  # noqa: SIM115 - the caller closes it
+    names, unread = {NOT_EXPORTED}, []
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as archive:
+        for meta in metas:
+            try:
+                session = read(meta)
+            except SessionUnreadable as error:
+                unread.append(f"{meta.key}  {meta.title or ''}\n    {error}\n")
+                continue
+            named = titled(session, meta.title)
+            name = file_name(named, meta.key, EXTENSIONS[kind])
+            if name in names:  # the same title, and keys that begin alike
+                name = f"{meta.key}-{name}"
+            names.add(name)
+            archive.writestr(name, written(session, meta.title, kind))
+        if unread:
+            archive.writestr(NOT_EXPORTED, "These sessions could not be read:\n\n" + "\n".join(unread))
+    out.seek(0)
+    return out
+
+
+def zip_name(day: datetime) -> str:
+    return f"tether-sessions-{day:%Y-%m-%d}.zip"

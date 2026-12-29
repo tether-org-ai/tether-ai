@@ -123,7 +123,7 @@ Goal: act on up to 100 sessions at once (FR-SES-16; SDD 8.9).
 | 21.1 | [x] Delete several sessions as one plan with one undo; a session in use is left out and named | 🤖 | after undo every file is identical; the fault suite passes |
 | 21.2 | [x] The preview says how much space the snapshot needs; refused when there isn't enough | 🤖 | tests with a small fake disk |
 | 21.3 | [x] Transfer and hand off several sessions: one plan each, one job, a `batch` id in the journal | 🤖 | one failing session doesn't stop the others; `tether undo <batch>` takes back all |
-| 21.4 | [ ] Export several sessions as a zip | 🤖 | names don't clash; no agent file changes |
+| 21.4 | [x] Export several sessions as a zip | 🤖 | names don't clash; no agent file changes |
 | 21.5 | [ ] The CLI takes several keys | 🤖 | CLI tests |
 | 21.6 | [ ] Web: checkboxes in the sessions list, a bar with the actions, and a result for each session | 🤖 | web tests; keyboard and screen reader checks; a flow in `make accept` |
 

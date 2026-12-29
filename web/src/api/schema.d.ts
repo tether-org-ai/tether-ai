@@ -567,6 +567,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Sessions
+         * @description Download several sessions as a zip with one file for each. Nothing is changed. A session that cannot be read is
+         *     named in a file of the zip.
+         */
+        post: operations["export_sessions_api_sessions_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/facets": {
         parameters: {
             query?: never;
@@ -1029,6 +1050,17 @@ export interface components {
         EndedBody: {
             /** Ended */
             ended: number;
+        };
+        /** ExportIn */
+        ExportIn: {
+            /**
+             * Format
+             * @default md
+             * @enum {string}
+             */
+            format: "md" | "uir";
+            /** Sessions */
+            sessions: string[];
         };
         /** FacetValue */
         FacetValue: {
@@ -2914,6 +2946,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_sessions_api_sessions_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
                 };
             };
             /** @description Validation Error */
