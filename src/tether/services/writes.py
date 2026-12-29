@@ -60,8 +60,8 @@ class WriteContext:
     def can(self, agent: str, capability: str) -> bool:
         return self.services.registry.can(agent, capability)
 
-    def session_changes(self, agent: str) -> list[str]:
-        return self.services.registry.session_changes(agent)
+    def plans(self, agent: str, change: str) -> bool:
+        return self.services.registry.plans(agent, change)
 
     def takes_sessions(self, agent: str) -> bool:
         return self.services.registry.takes_sessions(agent)

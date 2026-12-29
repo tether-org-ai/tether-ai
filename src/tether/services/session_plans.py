@@ -32,7 +32,7 @@ def _session_of(context: "WriteContext", params: dict[str, Any], change: str) ->
         raise PlanRefused("INVALID_REQUEST", 'Say which session: {"session": <key>}.')
     meta = context.session(key)
     adapter = context.adapter(meta.ref.agent)
-    if change not in context.session_changes(meta.ref.agent):
+    if not context.plans(meta.ref.agent, change):
         raise PlanRefused(
             "UNSUPPORTED", f"{AGENT_NAMES.get(meta.ref.agent, meta.ref.agent)} sessions cannot be changed yet."
         )
