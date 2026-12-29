@@ -12,11 +12,20 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from tether.domain.transfer import Call, Text, turns_of
-from tether.domain.uir import RawRecord, UIRSession
+from tether.domain.transfer import Call, Target, Text, exec_command, turns_of
+from tether.domain.uir import RawRecord, ToolCallBlock, UIRSession
 
 FORMAT = "claude-jsonl"
 _UNSAFE = re.compile(r"[^A-Za-z0-9]")
+
+
+def _own_call(call: ToolCallBlock) -> tuple[str, dict[str, Any]] | None:
+    shell = exec_command(call)
+    return None if shell is None else ("Bash", shell)
+
+
+TARGET = Target(own_call=_own_call)
+"""Claude Code runs a shell command again as `Bash`, and has no way to hide what the assistant said."""
 
 
 class CannotImport(ValueError):
@@ -148,7 +157,7 @@ def from_other_agent(
     """Claude Code records for a conversation another agent had: user and assistant records in one chain. A shell call
     Claude Code can run again stays a `Bash` call with its result; everything else is assistant text (domain/transfer),
     which Claude Code cannot hide."""
-    turns, report = turns_of(session, target="claude", closing_note=closing_note)
+    turns, report = turns_of(session, target=TARGET, closing_note=closing_note)
     if not turns:
         raise CannotImport("The session has no messages to carry over.")
     base = session.created_at

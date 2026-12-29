@@ -59,7 +59,7 @@ export function PackagePage({ id }: { id: string }) {
   const canWrite = status.data?.writes_enabled === true;
   // The agent that wrote the session first: the same agent takes it back as it was, another one as a conversation.
   const profiles = (accounts.data ?? [])
-    .filter((account) => account.agent === "claude" || account.agent === "codex")
+    .filter((account) => account.takes_sessions)
     .sort((a, b) => Number(b.agent === manifest.source.agent) - Number(a.agent === manifest.source.agent));
   const chosenTarget = target === "" ? (profiles[0]?.id ?? "") : target;
   const hint = destinationHint(
@@ -201,7 +201,7 @@ export function PackagePage({ id }: { id: string }) {
               </label>
               {hint !== null && <p className="text-[13px] text-quiet">{hint}</p>}
               {profiles.length === 0 && (
-                <p className="text-quiet">No Claude Code or Codex folder was found on this computer to add it to.</p>
+                <p className="text-quiet">No agent that can take a shared session was found on this computer.</p>
               )}
               <Button
                 variant="primary"

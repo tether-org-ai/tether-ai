@@ -95,6 +95,7 @@ const account = (
     root,
     sessions,
     writable,
+    takes_sessions: writable,
   };
 };
 
@@ -422,6 +423,7 @@ export const SESSION_DETAIL = {
   created_at: "2026-12-08T09:12:00Z",
   resume_command: "claude --resume 7f3c2a91",
   sources: [{ path: "~/.claude/projects/-home-me-code-billing-api/7f3c2a91.jsonl", role: "transcript" }],
+  changes: ["delete", "rename", "edit", "fork"],
 } satisfies S["SessionDetail"];
 
 const text = (value: string) => ({ type: "text" as const, text: value });

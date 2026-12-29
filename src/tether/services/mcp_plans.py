@@ -29,7 +29,7 @@ Scope = Literal["user", "project", "local"]
 
 def _writer(context: "WriteContext", agent: str) -> McpWriter:
     adapter = context.adapter(agent)
-    if not callable(getattr(adapter, "plan_mcp", None)):
+    if not context.can(agent, "mcp.write"):
         raise PlanRefused("UNSUPPORTED", f"{AGENT_NAMES.get(agent, agent)} servers cannot be changed yet.")
     return cast(McpWriter, adapter)
 

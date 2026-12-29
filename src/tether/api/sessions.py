@@ -70,6 +70,9 @@ class SourceFile(BaseModel):
 class SessionDetail(SessionSummary):
     resume_command: str | None
     sources: list[SourceFile]
+    changes: list[str]
+    """What can be done to this session in its agent: `delete`, `rename`, `edit`, `fork`. Empty for an agent that
+    Tether.ai can only read."""
 
 
 def summary_of(item: Listed) -> SessionSummary:
@@ -197,6 +200,7 @@ def detail_of(item: Listed, services: Services) -> SessionDetail:
         **summary_of(item).model_dump(),
         resume_command=services.settings.shown_text(resume) if resume else None,
         sources=[SourceFile(role=s.role, path=Path(services.settings.shown(s.path))) for s in meta.sources],
+        changes=services.registry.session_changes(meta.ref.agent),
     )
 
 

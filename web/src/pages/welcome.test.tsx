@@ -16,6 +16,7 @@ const adapter = (over: Record<string, unknown>) => ({
   tested_versions: ["2.1.339"],
   capabilities: ["sessions.read"],
   writable: false,
+  takes_sessions: false,
   profiles: 2,
   warnings: [],
   ...over,
@@ -35,6 +36,7 @@ const account = (over: Record<string, unknown>) => ({
   org_uuid: null,
   agent_version: "2.1.339",
   writable: false,
+  takes_sessions: false,
   sessions: 5,
   ...over,
 });

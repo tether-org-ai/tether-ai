@@ -106,7 +106,7 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "UNSUPPORTED", f"This is already a {source_name} session. To copy it, fork it; to move it, use its account."
         )
     adapter = context.adapter(target.agent)
-    if not callable(getattr(adapter, "plan_import", None)):
+    if not context.takes_sessions(target.agent):
         raise PlanRefused("UNSUPPORTED", f"{target_name} cannot take a session from another agent yet.")
     try:
         session = context.services.reader.read(meta)

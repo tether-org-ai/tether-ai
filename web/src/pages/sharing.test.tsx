@@ -34,6 +34,7 @@ const DETAIL = {
   live: false,
   resume_command: null,
   sources: [{ path: "/home/me/.claude/projects/-work-tether/abc123.jsonl", role: "transcript" }],
+  changes: ["delete", "rename", "edit", "fork"],
 };
 
 const CHECK = {
@@ -86,6 +87,7 @@ const ACCOUNT = {
   agent_version: null,
   sessions: 3,
   writable: true,
+  takes_sessions: true,
 };
 
 afterEach(() => {

@@ -60,6 +60,13 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   const status = useQuery(systemStatusQuery);
   const inUse = useQuery(inUseQuery);
   const canWrite = status.data?.writes_enabled === true;
+  /** Why a change is not offered, or undefined when it is: writes are off, or this agent does not support it. */
+  function whyNot(change: "delete" | "rename" | "edit" | "fork"): string | undefined {
+    if (!canWrite) return "Changing sessions is switched off on this server";
+    if (session.data !== undefined && !session.data.changes.includes(change))
+      return `Tether.ai can only read ${session.data.agent_name} sessions for now`;
+    return undefined;
+  }
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planning, setPlanning] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -229,8 +236,8 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             <ExportMenu sessionKey={sessionKey} />
             <Button
               size="viewer"
-              disabled={!canWrite}
-              title={canWrite ? undefined : "Changing sessions is switched off on this server"}
+              disabled={whyNot("rename") !== undefined}
+              title={whyNot("rename")}
               onClick={() => {
                 setRenaming(s.title ?? "");
               }}
@@ -240,20 +247,16 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             <ShareButton sessionKey={sessionKey} />
             <Button
               size="viewer"
-              disabled={!canWrite}
-              title={canWrite ? undefined : "Changing sessions is switched off on this server"}
+              disabled={whyNot("fork") !== undefined}
+              title={whyNot("fork")}
               onClick={() => void planChange("fork")}
             >
               Fork
             </Button>
             <Button
               size="viewer"
-              disabled={!canWrite}
-              title={
-                canWrite
-                  ? "Choose messages to leave out, then fork"
-                  : "Changing sessions is switched off on this server"
-              }
+              disabled={whyNot("fork") !== undefined}
+              title={whyNot("fork") ?? "Choose messages to leave out, then fork"}
               onClick={() => {
                 setPruning(pruning === null ? { removed: new Set(), shortened: new Set() } : null);
               }}
@@ -263,9 +266,9 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
             <Button
               size="viewer"
               variant="danger"
-              disabled={!canWrite}
+              disabled={whyNot("delete") !== undefined}
               busy={planning}
-              title={canWrite ? undefined : "Changing sessions is switched off on this server"}
+              title={whyNot("delete")}
               onClick={() => void planChange("delete")}
             >
               Delete
@@ -340,7 +343,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
               highlightId={link.state === "found" ? messageId : undefined}
               scrollTo={link.state === "found" ? link.index : undefined}
               onCopyLink={copyLink}
-              onEdit={canWrite ? startEdit : undefined}
+              onEdit={whyNot("edit") === undefined ? startEdit : undefined}
               prune={prune}
             />
           )}

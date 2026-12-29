@@ -79,6 +79,16 @@ class Result:
 Part = Text | Call | Result
 
 
+@dataclass(frozen=True)
+class Target:
+    """What the agent that receives a conversation can do with it. Each adapter that takes sessions has its own."""
+
+    hides_context: bool = False
+    """It can keep assistant context out of the conversation it shows, so only the model reads tool output."""
+    own_call: Callable[[ToolCallBlock], tuple[str, dict[str, Any]] | None] = lambda _call: None
+    """A tool call as one of its own tools (name and input), or None when it has no tool that does the same."""
+
+
 @dataclass
 class Turn:
     role: Literal["user", "assistant"]
@@ -229,15 +239,14 @@ def _shortened(body: str) -> str:
 
 
 def turns_of(
-    session: UIRSession, *, target: Literal["claude", "codex"], closing_note: str | None = None
+    session: UIRSession, *, target: Target, closing_note: str | None = None
 ) -> tuple[list[Turn], TransferReport]:
     """The conversation as turns for `target`. Calls the target can run again stay calls (their result is the user's
-    record that Claude Code needs); every other call and result is assistant text, hidden where the target can hide it
-    (Codex). No tool output is ever a user message. `closing_note` is one more assistant message after the last turn
+    record that Claude Code needs); every other call and result is assistant text, hidden where the target can hide it.
+    No tool output is ever a user message. `closing_note` is one more assistant message after the last turn
     (never joined to the one before it): what Tether.ai wants the person to read at the end of the conversation, as said
     by the agent and not typed by the user."""
-    hides = target == "codex"
-    report = TransferReport(hidden=hides)
+    report = TransferReport(hidden=target.hides_context)
     thinking = images = added = long_outputs = 0
     items: list[tuple[Literal["user", "assistant"], Part, str | None]] = []
     runnable: set[str] = set()
@@ -267,9 +276,9 @@ def turns_of(
             elif isinstance(block, ImageBlock):
                 images += 1
             elif isinstance(block, ToolCallBlock):
-                shell = exec_command(block) if target == "claude" else None
-                if shell is not None:
-                    items.append(("assistant", Call(block.call_id, "Bash", shell), stamp))
+                own = target.own_call(block)
+                if own is not None:
+                    items.append(("assistant", Call(block.call_id, *own), stamp))
                     runnable.add(block.call_id)
                     report.calls_kept += 1
                 else:

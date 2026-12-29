@@ -57,6 +57,15 @@ class WriteContext:
             raise PlanRefused("UNSUPPORTED", f"{AGENT_NAMES.get(agent, agent)} is not available here.")
         return loaded.adapter
 
+    def can(self, agent: str, capability: str) -> bool:
+        return self.services.registry.can(agent, capability)
+
+    def session_changes(self, agent: str) -> list[str]:
+        return self.services.registry.session_changes(agent)
+
+    def takes_sessions(self, agent: str) -> bool:
+        return self.services.registry.takes_sessions(agent)
+
     def profiles(self) -> list[Profile]:
         found: list[Profile] = []
         for loaded in self.services.registry.adapters.values():

@@ -32,6 +32,7 @@ const DETAIL = {
   live: false,
   resume_command: "claude --resume abc123",
   sources: [{ path: "/home/me/.claude/projects/-work-tether/abc123.jsonl", role: "transcript" }],
+  changes: ["delete", "rename", "edit", "fork"],
 };
 
 function msg(index: number, extra: Record<string, unknown> = {}) {
@@ -120,6 +121,26 @@ describe("the session viewer", () => {
     expect(screen.getByRole("button", { name: "Send to another agent" })).toBeDisabled();
   });
 
+  it("offers only the changes this agent supports, and says why the others are off", async () => {
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "/api/sessions/abc123": () => json({ ...DETAIL, agent_name: "Newcomer", changes: ["delete"] }),
+    });
+    renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
+    });
+    for (const name of ["Rename", "Fork", "Prune…"]) {
+      expect(screen.getByRole("button", { name })).toBeDisabled();
+      expect(screen.getByRole("button", { name })).toHaveAttribute(
+        "title",
+        "Tether.ai can only read Newcomer sessions for now",
+      );
+    }
+    expect(screen.getByRole("button", { name: "Send to another agent" })).toBeEnabled();
+  });
+
   it("has Delete switched off, with the reason, while changes are switched off", async () => {
     server();
     renderApp("/sessions/abc123");
@@ -197,6 +218,7 @@ describe("the session viewer", () => {
       agent_version: null,
       sessions: 1,
       writable: true,
+      takes_sessions: true,
     });
     server({
       "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
@@ -789,6 +811,7 @@ describe("deep links", () => {
       agent_version: null,
       sessions: 1,
       writable: false,
+      takes_sessions: false,
     });
     server({
       "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),

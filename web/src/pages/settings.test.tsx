@@ -88,6 +88,7 @@ function server(routes: Record<string, Handler> = {}) {
             org_uuid: null,
             agent_version: "2.1.339",
             writable: false,
+            takes_sessions: false,
             sessions: 1234,
           },
           {
@@ -104,6 +105,7 @@ function server(routes: Record<string, Handler> = {}) {
             org_uuid: null,
             agent_version: null,
             writable: false,
+            takes_sessions: false,
             sessions: 2,
           },
         ],

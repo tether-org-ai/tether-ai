@@ -33,6 +33,9 @@ WRITE_CAPABILITIES: frozenset[str] = frozenset(
     {"sessions.write", "sessions.import-native", "skills.write", "mcp.write"}
 )
 
+SESSION_CHANGES = ("delete", "rename", "edit", "fork")
+"""What a person can do to a session. An adapter has a `plan_<name>` method for each one it supports."""
+
 
 @runtime_checkable
 class AgentAdapter(Protocol):

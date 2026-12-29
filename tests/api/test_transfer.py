@@ -398,6 +398,8 @@ def _told(block: object) -> str:
 def test_a_codex_shell_call_becomes_a_bash_call_and_other_calls_become_assistant_text_never_a_user_message() -> None:
     from datetime import UTC, datetime
 
+    from tether.adapters.claude.importer import TARGET as CLAUDE
+    from tether.adapters.codex.importer import TARGET as CODEX
     from tether.domain.transfer import Call, Result, Text, turns_of
     from tether.domain.uir import UIRMessage, UIRSession, UIRSource
 
@@ -428,7 +430,7 @@ def test_a_codex_shell_call_becomes_a_bash_call_and_other_calls_become_assistant
         ],
     )
 
-    turns, report = turns_of(session, target="claude")
+    turns, report = turns_of(session, target=CLAUDE)
 
     parts = [p for t in turns for p in t.parts]
     assert Call("c1", "Bash", {"command": "python3 hello.py", "description": "Run a shell command"}) in parts
@@ -446,7 +448,7 @@ def test_a_codex_shell_call_becomes_a_bash_call_and_other_calls_become_assistant
     assert not any(isinstance(p, Text) and "It printed" in p.text for p in parts)
     assert report.lines()[-1].endswith("(it has no way to hide them).")
     assert (report.calls_kept, report.calls_as_context) == (1, 1)
-    to_codex, codex_report = turns_of(session, target="codex")
+    to_codex, codex_report = turns_of(session, target=CODEX)
     assert not [p for t in to_codex for p in t.parts if isinstance(p, (Call, Result))]
     assert [t.role for t in to_codex] == ["user", "assistant"]  # the outputs are not another message from the user
     assert all(p.hidden for p in to_codex[1].parts if isinstance(p, Text))

@@ -132,6 +132,10 @@
             "title": "Sessions",
             "type": "integer"
           },
+          "takes_sessions": {
+            "title": "Takes Sessions",
+            "type": "boolean"
+          },
           "title": {
             "title": "Title",
             "type": "string"
@@ -155,6 +159,7 @@
           "org_uuid",
           "agent_version",
           "writable",
+          "takes_sessions",
           "sessions"
         ],
         "title": "AccountOut",
@@ -2052,6 +2057,13 @@
             "title": "Archived",
             "type": "boolean"
           },
+          "changes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Changes",
+            "type": "array"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2215,7 +2227,8 @@
           "listed_in",
           "live",
           "resume_command",
-          "sources"
+          "sources",
+          "changes"
         ],
         "title": "SessionDetail",
         "type": "object"

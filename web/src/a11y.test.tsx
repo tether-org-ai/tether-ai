@@ -89,6 +89,7 @@ const account = (id: string, agent: string, name: string, root: string, title: s
   org_uuid: null,
   agent_version: "1.0.0",
   writable: false,
+  takes_sessions: false,
   sessions: 3,
 });
 
@@ -99,6 +100,7 @@ const adapter = (id: string, name: string, profiles: number) => ({
   tested_versions: ["1.0.0"],
   capabilities: ["sessions.read"],
   writable: false,
+  takes_sessions: false,
   profiles,
   warnings: [],
 });
@@ -138,7 +140,7 @@ function world(signedIn = true, setupRequired = false, extra: Record<string, () 
         models: [{ value: "claude-opus-5-5", count: 1, name: null }],
       }),
     "/api/sessions/abc123": () =>
-      json({ ...session, listed_in: [], resume_command: "claude --resume abc123", sources: [] }),
+      json({ ...session, listed_in: [], resume_command: "claude --resume abc123", sources: [], changes: [] }),
     "/api/sessions/abc123/messages": () =>
       json({ items: MESSAGES, total: 4, offset: 0, next_offset: null, prev_offset: null, focus: null }),
     "/api/search": () =>

@@ -24,6 +24,7 @@ const account = (id: string, agent: string, over: Record<string, unknown> = {}) 
   agent_version: null,
   sessions: 1,
   writable: true,
+  takes_sessions: true,
   ...over,
 });
 
@@ -111,6 +112,15 @@ describe("TransferButton", () => {
     await userEvent.click(within(dialog).getByRole("button", { name: "Preview" }));
     await screen.findByRole("dialog", { name: "Send “Fix” to Codex" });
     expect(asked).toEqual(['{"session":"abc123","target":"claude:desktop/a2/o2","cwd":"/home/me/api"}']);
+  });
+
+  it("offers any agent that can take a session, and none that cannot", async () => {
+    const { dialog } = await open("/home/me/api", "claude", [
+      account("newcomer:main", "newcomer", { title: "Work" }),
+      account("reader:main", "reader", { takes_sessions: false }),
+    ]);
+    const options = within(within(dialog).getByLabelText("Send to")).getAllByRole("option");
+    expect(options.map((option) => option.textContent)).toEqual(["newcomer: Work"]);
   });
 
   it("keeps the folder of a session that did not run in a worktree", async () => {

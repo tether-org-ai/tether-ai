@@ -46,7 +46,7 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     target = context.profile(target_id)
     target_name = destinations.name_of(target)
     adapter = context.adapter(target.agent)
-    if not callable(getattr(adapter, "plan_import", None)):
+    if not context.takes_sessions(target.agent):
         raise PlanRefused("UNSUPPORTED", f"{target_name} cannot take a shared session yet.")
     manifest, session = opened.manifest, opened.session
     notes: list[str] = []
