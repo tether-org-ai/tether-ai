@@ -1,0 +1,130 @@
+"""Hand work over with a short brief: a new session that starts with it (FR-SES-12, SDD 9.3)."""
+
+import hashlib
+from typing import Any
+
+import pytest
+
+from tests.api.conftest import Api
+from tests.api.test_transfer import CLAUDE_SESSIONS, CODEX_SESSION, all_keys, both, folder, key_of, new_sessions, wait
+from tests.api.test_transfer import profile_of as folder_of
+from tests.engine.test_snapshot import tree
+from tether.domain.handoff import brief
+from tether.domain.uir import TextBlock
+from tether.domain.uir_rules import active_path
+from tether.index.repo import Repo
+
+__all__ = ["both"]
+pytestmark = pytest.mark.usefixtures("gate_open")
+
+
+def files(api: Api) -> dict[str, Any]:
+    return {k: v for k, v in tree(api.home).items() if v[0] != "folder"}
+
+
+def plan(api: Api, native: str, target: str, **params: str) -> Any:
+    return api.client.post("/api/plans/handoff", json={"session": key_of(api, native), "target": target, **params})
+
+
+def applied(api: Api, answer: Any) -> str:
+    """The key of the session the plan made."""
+    assert answer.status_code == 200, answer.text
+    before = all_keys(api)
+    done = wait(api, api.client.post(f"/api/plans/{answer.json()['id']}/apply"))
+    assert done["status"] == "done", done
+    (new,) = new_sessions(api, before)
+    return str(new)
+
+
+def words(api: Api, key: str) -> list[tuple[str, str]]:
+    with api.services.index() as conn:
+        meta = Repo(conn).get_session(key)
+    assert meta is not None
+    return [
+        (m.role, "".join(b.text for b in m.blocks if isinstance(b, TextBlock)))
+        for m in active_path(api.services.reader.read(meta))
+    ]
+
+
+@pytest.mark.parametrize("native", [CLAUDE_SESSIONS[0], CODEX_SESSION])
+@pytest.mark.parametrize("agent", ["claude", "codex"])
+def test_the_new_session_has_the_brief_as_its_one_message_and_undo_removes_it(
+    both: Api, native: str, agent: str
+) -> None:
+    api = both
+    before = files(api)
+    transcript = next(api.home.rglob(f"*{native}.jsonl"))
+    original = hashlib.sha256(transcript.read_bytes()).hexdigest()
+    with api.services.index() as conn:
+        meta = Repo(conn).get_session(key_of(api, native))
+    assert meta is not None
+
+    new = applied(api, plan(api, native, folder_of(api, agent)))
+
+    assert words(api, new) == [("user", brief(api.services.reader.read(meta), meta.title).strip())]
+    made = api.client.get(f"/api/sessions/{new}").json()
+    assert (made["agent"], made["title"], made["cwd"]) == (agent, f"{meta.title} (handoff)", str(meta.cwd))
+    assert hashlib.sha256(transcript.read_bytes()).hexdigest() == original
+    operation = api.client.get("/api/operations").json()["operations"][0]
+    assert operation["kind"] == "handoff"
+    assert wait(api, api.client.post(f"/api/operations/{operation['id']}/undo", json={}))["status"] == "done"
+    assert files(api) == before
+
+
+def test_the_text_and_the_folder_are_the_ones_the_person_chose(both: Api) -> None:
+    api = both
+    there = folder(api, "elsewhere")
+
+    answer = plan(
+        api, CLAUDE_SESSIONS[0], folder_of(api, "codex"), text="  My own words.\n\n- one  ", cwd=there, title="Next"
+    )
+    new = applied(api, answer)
+
+    assert words(api, new) == [("user", "My own words.\n\n- one")]
+    made = api.client.get(f"/api/sessions/{new}").json()
+    assert (made["title"], made["cwd"]) == ("Next", there)
+    assert any("one message, the brief" in w for w in answer.json()["warnings"])
+
+
+def test_a_second_handoff_makes_a_second_session_and_leaves_an_earlier_transfer_alone(both: Api) -> None:
+    api, target = both, folder_of(both, "codex")
+    key = key_of(api, CLAUDE_SESSIONS[0])
+    sent = applied(api, api.client.post("/api/plans/transfer", json={"session": key, "target": target}))
+    said = words(api, sent)
+
+    first = applied(api, plan(api, CLAUDE_SESSIONS[0], target, text="One"))
+    second = applied(api, plan(api, CLAUDE_SESSIONS[0], target, text="Two"))
+
+    assert len({sent, first, second}) == 3
+    assert (words(api, sent), words(api, first)) == (said, [("user", "One")])
+
+
+def test_a_desktop_account_lists_the_new_session(both: Api) -> None:
+    api = both
+    with api.services.index() as conn:
+        account = conn.execute("SELECT id FROM profiles WHERE kind = 'desktop-account'").fetchone()[0]
+    pointers = set(api.home.rglob("local_*.json"))
+
+    new = applied(api, plan(api, CODEX_SESSION, account, text="Go on"))
+
+    assert words(api, new) == [("user", "Go on")]
+    assert len(set(api.home.rglob("local_*.json")) - pointers) == 1
+
+
+@pytest.mark.parametrize(
+    ("params", "status", "code"),
+    [
+        ({"text": "  "}, 422, "INVALID_REQUEST"),
+        ({"cwd": "/not/there"}, 422, "FOLDER_NOT_FOUND"),
+        ({"target": "claude:nowhere"}, 404, "NOT_FOUND"),
+        ({"target": ""}, 422, "INVALID_REQUEST"),
+    ],
+)
+def test_what_cannot_be_done_is_refused_with_its_reason(
+    both: Api, params: dict[str, str], status: int, code: str
+) -> None:
+    answer = both.client.post(
+        "/api/plans/handoff",
+        json={"session": key_of(both, CLAUDE_SESSIONS[0]), "target": folder_of(both, "claude"), **params},
+    )
+    assert (answer.status_code, answer.json()["code"]) == (status, code)

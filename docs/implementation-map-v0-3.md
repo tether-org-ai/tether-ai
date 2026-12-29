@@ -94,7 +94,7 @@ Transfers, worktree sessions and shared sessions already rewrite paths. This add
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 20.2.1 | [x] The brief: goal, last requests, files touched, commands run, last error, current state; at most 8,000 characters; text added by the agent left out | 🤖 | expected briefs for the Claude and Codex fixtures, a compacted session included |
-| 20.2.2 | [ ] A new session in the target that starts with the brief; the same agent is allowed | 🤖 | the session reads back with one user message; undo removes it |
+| 20.2.2 | [x] A new session in the target that starts with the brief; the same agent is allowed | 🤖 | the session reads back with one user message; undo removes it |
 | 20.2.3 | [ ] `HANDOFF.md` in the project folder; an existing file is shown as a diff; refused with the reason in a container | 🤖 | tests for the three cases |
 | 20.2.4 | [ ] The command that starts each agent in the folder with the brief (`start_command`) | 🤖 | the command is right for a folder with spaces and quotes |
 | 20.2.5 | [ ] `tether handoff` | 🤖 | CLI tests, `--print` and `--dry-run` included |

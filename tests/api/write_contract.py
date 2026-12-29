@@ -233,6 +233,20 @@ class WriteContract:
         api.services.writes.undo_now(done.id)
         assert held_in(profile.root) == before
 
+    def test_a_brief_starts_a_fresh_session_in_the_same_agent(
+        self, api: Api, adapter: AgentAdapter, profile: Profile, session: SessionMeta
+    ) -> None:
+        before, was = held_in(profile.root), self.read(api, session)
+        known = {m.key for m in self.listed(api, adapter.id)}
+
+        _, done = self.apply(api, "handoff", {"session": session.key, "target": profile.id, "text": "Go on with X."})
+
+        (new,) = [m for m in self.listed(api, adapter.id) if m.key not in known]
+        assert said(self.read(api, new)) == [("user", "Go on with X.")]
+        assert self.read(api, session) == was
+        api.services.writes.undo_now(done.id)
+        assert held_in(profile.root) == before
+
     @staticmethod
     def _says_something(message: UIRMessage) -> bool:
         return any(isinstance(b, TextBlock) and b.text.strip() for b in message.blocks) and not any(

@@ -27,6 +27,7 @@ from tether.index.repo import Repo
 from tether.infra.logs import get_logger
 from tether.services import (
     account_plans,
+    handoff_plans,
     import_plans,
     imports,
     mcp_plans,
@@ -104,6 +105,7 @@ class WriteService:
         account_plans.register(self.builders)
         import_plans.register(self.builders)
         transfer_plans.register(self.builders)
+        handoff_plans.register(self.builders)
         self._plans: dict[str, WritePlan] = {}
         self._lock = threading.Lock()
 
