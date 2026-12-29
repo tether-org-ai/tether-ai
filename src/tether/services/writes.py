@@ -87,6 +87,9 @@ class WriteContext:
             raise PlanRefused("NOT_FOUND", "There is no session with this key.")
         return meta
 
+    def in_use(self, guard: GuardSpec) -> bool:
+        return self.services.writes.live(guard).live
+
     def root_of(self, profile_id: str) -> Path:
         return self.profile(profile_id).root
 
@@ -275,7 +278,7 @@ class WriteService:
                 lock_path=data.root / "run" / "write.lock",
                 roots=[*roots, data.root],
                 files=self._config_files(context),
-                live=self._live,
+                live=self.live,
                 verify=self._verify,
                 read_only=self.services.settings.read_only,
                 clock=self.clock,
@@ -289,7 +292,8 @@ class WriteService:
             found += [p for p in adapter.config_sources(profile) if p.suffix in {".json", ".toml"}]
         return found
 
-    def _live(self, guard: GuardSpec) -> LiveStatus:
+    def live(self, guard: GuardSpec) -> LiveStatus:
+        """Whether what the guard protects is in use now."""
         context = WriteContext(self.services)
         window = max(float(self.services.settings.safety.live_window_seconds), guard.window_seconds or 0.0)
         return live_status_of(

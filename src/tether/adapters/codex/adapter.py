@@ -68,12 +68,13 @@ def _write_rollout(rollout: Path, content: bytes) -> list[FileAction]:
     ]
 
 
-def _names_thread(line: bytes, native: str) -> bool:
+def _thread_named(line: bytes) -> object:
+    """The thread a line of `session_index.jsonl` names, or None."""
     try:
         data = json.loads(line)
     except ValueError:
-        return False
-    return isinstance(data, dict) and data.get("id") == native
+        return None
+    return data.get("id") if isinstance(data, dict) else None
 
 
 def _thread_has_name(database: Path, native: str) -> bool:
@@ -295,39 +296,37 @@ class Adapter:
                 fingerprint=fingerprint([FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns)], name),
             )
 
-    def plan_delete(self, meta: SessionMeta) -> list[FileAction]:
+    def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
         """The rollout, the thread's name in session_index.jsonl, its row in Codex's `state_5.sqlite` and its row in the
         desktop app's list, `sqlite/codex.db` (FR-SES-08).
 
         Other sessions' lines in the index are kept byte for byte. The database row is only removed when the table and
         the row are there; Codex rebuilds that index from the rollouts, which is why it is safe to touch.
         """
-        native = meta.ref.native_id
-        rollout = _rollout_of(meta)
         actions = [  # both files when Codex left both: the session would come back from the other one
             FileAction(kind="delete", path=path, expected_hash=state_of(path))
+            for rollout in map(_rollout_of, metas)
             for path in present_forms(rollout) or [rollout]
         ]
-        root = next((p.root for p in self.detect() if p.id == meta.ref.profile_id), None)
+        root = next((p.root for p in self.detect() if metas and p.id == metas[0].ref.profile_id), None)
         if root is None:
             return actions
+        threads = [meta.ref.native_id for meta in metas]
         index = root / "session_index.jsonl"
         if index.is_file():
-            kept, found = [], False
-            for line in index.read_bytes().splitlines(keepends=True):
-                if _names_thread(line, native):
-                    found = True
-                else:
-                    kept.append(line)
-            if found:
+            lines = index.read_bytes().splitlines(keepends=True)
+            kept = [line for line in lines if _thread_named(line) not in threads]
+            if len(kept) < len(lines):
                 actions.append(
                     FileAction(
                         kind="replace", path=index, content=b"".join(kept), expected_hash=state_of(index), log=True
                     )
                 )
         for database, row in ((root / "state_5.sqlite", THREAD_ROW), (root / "sqlite" / "codex.db", CATALOG_ROW)):
-            if _has_row(database, row, native):
-                actions.append(FileAction(kind="sqlite", path=database, sql=[(f"DELETE {row}", (native,))]))
+            if found := [thread for thread in threads if _has_row(database, row, thread)]:
+                actions.append(
+                    FileAction(kind="sqlite", path=database, sql=[(f"DELETE {row}", (thread,)) for thread in found])
+                )
         return actions
 
     def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:

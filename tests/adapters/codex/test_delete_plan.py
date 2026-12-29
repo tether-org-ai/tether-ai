@@ -176,3 +176,21 @@ def test_planning_leaves_no_file_next_to_codexs_databases(tmp_path: Path) -> Non
     assert "sqlite" in {a.kind for a in adapter.plan_rename(meta, "New name")}
 
     assert sorted(p.name for p in root.iterdir()) == before
+
+
+def test_two_sessions_leave_together_with_one_change_to_each_shared_file(tmp_path: Path) -> None:
+    root = home_with_two(tmp_path)
+    kept = json.dumps({"id": "someone-else", "thread_name": "Third"}) + "\n"
+    with (root / "session_index.jsonl").open("a") as index:
+        index.write(kept)
+    with closing(sqlite3.connect(root / "state_5.sqlite")) as conn:
+        conn.execute("CREATE TABLE threads (id TEXT PRIMARY KEY, title TEXT)")
+        conn.executemany("INSERT INTO threads VALUES (?, ?)", [(SESSION, "one"), (OTHER, "two"), ("x", "three")])
+        conn.commit()
+    adapter = adapter_for(tmp_path)
+
+    actions = adapter.plan_delete(*adapter.list_sessions(only_profile(adapter)))
+
+    assert [a.kind for a in actions] == ["delete", "delete", "replace", "sqlite"]
+    assert actions[2].content == kept.encode()
+    assert sorted(values for _text, values in actions[3].sql or []) == sorted([(SESSION,), (OTHER,)])

@@ -92,8 +92,9 @@ class SessionWriter(Protocol):
     """An adapter that can say which files a session write touches. It returns actions and never writes (ADR-3);
     the engine snapshots, applies, checks and journals them."""
 
-    def plan_delete(self, meta: SessionMeta) -> list[FileAction]:
-        """Everything that makes up the session: the transcript, its pointers and side folders, its index entries."""
+    def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
+        """Everything that makes up these sessions of one profile: the transcripts, their pointers and side folders,
+        their index entries. A file they share is in one action."""
         ...
 
     def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:

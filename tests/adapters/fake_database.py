@@ -164,14 +164,9 @@ class DatabaseAdapter:
             lambda db: db.execute("SELECT * FROM message WHERE session_id = ? ORDER BY seq", (native,)).fetchall(),
         )
 
-    def plan_delete(self, meta: SessionMeta) -> list[FileAction]:
-        native = meta.ref.native_id
-        return self._change(
-            [
-                ("DELETE FROM message WHERE session_id = ?", (native,)),
-                ("DELETE FROM session WHERE id = ?", (native,)),
-            ]
-        )
+    def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
+        texts = ("DELETE FROM message WHERE session_id = ?", "DELETE FROM session WHERE id = ?")
+        return self._change([(text, (meta.ref.native_id,)) for meta in metas for text in texts])
 
     def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
         return self._change([("UPDATE session SET title = ? WHERE id = ?", (title, meta.ref.native_id))])
