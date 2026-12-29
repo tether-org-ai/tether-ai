@@ -1120,11 +1120,14 @@ retention_gb = 2
 live_window_seconds = 10
 
 [handoff]
-summariser = "rules"              # or "model"
+summariser = "rules"              # or "model": offers a summary by the model below, next to the rules
 provider = "anthropic"            # anthropic | openai-compatible
-model = "<model id>"
-api_key_env = "ANTHROPIC_API_KEY" # the key itself is never stored
-base_url = ""
+model = ""                        # empty: the default for Anthropic; needed for the other
+api_key_env = ""                  # the NAME of the variable with the key; the key itself is never stored
+                                  # empty: ANTHROPIC_API_KEY for Anthropic, no key for the other
+base_url = ""                     # e.g. "http://localhost:11434/v1" for a local model
+max_input_chars = 300000          # lower it for a model with a small context window
+timeout_seconds = 180
 
 [sharing]
 display_name = ""                 # empty: use git config user.name

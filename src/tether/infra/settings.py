@@ -117,6 +117,23 @@ class SafetySettings(Section):
     live_window_seconds: int = Field(default=10, ge=0)
 
 
+class HandoffSettings(Section):
+    """The optional summary of a session by a model (FR-SES-12). Off until `summariser` is "model"; the rules need none
+    of this."""
+
+    summariser: Literal["rules", "model"] = "rules"
+    provider: Literal["anthropic", "openai-compatible"] = "anthropic"
+    model: str = ""
+    """Empty: the default model for Anthropic. An OpenAI-compatible URL has no default."""
+    api_key_env: str = ""
+    """The name of the environment variable that holds the key, never the key. Empty: ANTHROPIC_API_KEY for Anthropic,
+    and no key for an OpenAI-compatible URL, so that a key never goes to a server it is not for."""
+    base_url: str = ""
+    max_input_chars: int = Field(default=300_000, ge=2_000)
+    """The most text sent in one request. Lower it for a model with a small context window."""
+    timeout_seconds: int = Field(default=180, ge=1)
+
+
 class SharingSettings(Section):
     display_name: str = ""
     project_roots: list[Path] = Field(default_factory=list)
@@ -149,6 +166,7 @@ class Settings(BaseSettings):
     index: IndexSettings = Field(default_factory=IndexSettings)
     safety: SafetySettings = Field(default_factory=SafetySettings)
     sharing: SharingSettings = Field(default_factory=SharingSettings)
+    handoff: HandoffSettings = Field(default_factory=HandoffSettings)
 
     @field_validator("home_map", mode="before")
     @classmethod
