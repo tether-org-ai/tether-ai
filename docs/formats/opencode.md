@@ -221,7 +221,12 @@ Parse `data` as JSON and dispatch on `type`. Children: `SELECT id FROM session_v
 | `session_v2` | `id`, `project_id`, `directory`, `path`, `title`, `cost`, the token totals, `time_created`, `time_busy`, `time_idle`, `idle_outcome` and `version` as in the file; a new `slug`; `time_updated` is the time of the import |
 | `session_message` | One row for each message, the same `id`, `type` and `time_created`; `seq` counts 1, 2, 3 without gaps; `time_updated` is the time of the import; the parts of assistant messages stay inline in `data.content` |
 | `event_sequence` | `(session id, last seq, NULL)`: the next message takes its number from here |
+| `worktree` | The folder of a git project, if it is not there yet, also for a repository without a commit |
 | `session_part`, `instruction_state` | Nothing. OpenCode makes the instructions when the session goes on |
+
+A repository with more than one first commit gets the lowest of their ids (**checked** with two). The token totals of a session also count the request that made its title, which is in no message.
+
+`tests/adapters/opencode/imported.json` holds five sessions and the rows an import made of them. The rows Tether.ai writes are compared with these.
 
 ### Writing while OpenCode runs
 

@@ -5,19 +5,22 @@ import shlex
 import sqlite3
 import time
 from collections.abc import Collection, Iterator, Mapping
+from dataclasses import replace
 from pathlib import Path
 
-from tether.adapters.opencode import database, extensions
+from tether.adapters.opencode import database, extensions, importer, writing
 from tether.adapters.opencode.messages import conversation, message_rows, when
 from tether.adapters.opencode.profiles import AGENT, Folders, find_profiles, folders_of
 from tether.adapters.opencode.sessions import SessionList, descendants
+from tether.adapters.sdk.forking import ImportDraft, ImportRefused
 from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
 from tether.adapters.sdk.shell import command_line
+from tether.adapters.sdk.sqlite import Statement
 from tether.adapters.sdk.text import any_written_recently, clean_title
 from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
-from tether.domain.operations import LiveStatus
+from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession, UIRSource
 
@@ -137,6 +140,65 @@ class Adapter:
             messages=messages,
             passthrough=others,
         )
+
+    # --- changes: rows of the database, and never a copy of it ----------------------------------
+
+    def _change(self, path: Path, statements: list[Statement]) -> list[FileAction]:
+        return [FileAction(kind="sqlite", path=path, sql=statements, private=True)]
+
+    def _added(
+        self,
+        session: UIRSession,
+        path: Path,
+        native: str,
+        cwd: str,
+        title: str | None,
+        closing_note: str | None,
+    ) -> tuple[list[Statement], ImportDraft]:
+        """The statements that write `session` as `native`, and a draft without them."""
+        now = time.time_ns() // 1_000_000
+        try:
+            built = importer.rebuild(session, now, closing_note)
+        except importer.CannotImport as error:
+            raise ImportRefused(str(error)) from error
+        ours = session.source.agent_version if session.source.agent == self.id else None
+        version = ours or self.installed_version() or self.tested_versions[0]
+        created = int(session.created_at.timestamp() * 1000) if session.created_at else now
+
+        def look(db: sqlite3.Connection) -> tuple[list[Statement], str]:
+            if missing := writing.missing_for_writing(db):
+                raise ImportRefused(f"This version of OpenCode keeps sessions differently: no {', '.join(missing)}.")
+            return writing.new_session(
+                db,
+                native,
+                built.messages,
+                built.ids,
+                cwd=cwd,
+                title=title,
+                version=version,
+                created=created,
+                now=now,
+            )
+
+        statements, stamp = database.read(path, look)
+        return statements, ImportDraft(native, [], built.notes, stamp)
+
+    def plan_import(
+        self,
+        session: UIRSession,
+        profile: Profile,
+        cwd: str,
+        new_id: str,
+        title: str | None,
+        closing_note: str | None = None,
+    ) -> ImportDraft:
+        """The rows `opencode session import` would write (ADR-17), under an id of OpenCode's kind."""
+        path = profile.root / database.NAME
+        if not path.is_file():
+            raise ImportRefused("OpenCode has no database yet. Start OpenCode once, then try again.")
+        native = writing.session_id(time.time_ns() // 1_000_000)
+        statements, draft = self._added(session, path, native, cwd, title, closing_note)
+        return replace(draft, actions=self._change(path, statements))
 
     def _env(self, profile: Profile) -> dict[str, Path | str]:
         """What a command needs to use this profile's data folder."""

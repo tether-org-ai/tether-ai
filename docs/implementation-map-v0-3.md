@@ -153,7 +153,7 @@ Goal: OpenCode's sessions read, changed and exchanged with the other agents, CLI
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 22.3.1 | [x] Spike in a sandbox database: a written session is listed, opened and continued, with the background service running | 🤖 🧑 | the result is in the report; go or no-go |
-| 22.3.2 | [ ] The rows written equal those of `opencode session import` for the same session (ADR-17) | 🤖 | the comparison test passes |
+| 22.3.2 | [x] The rows written equal those of `opencode session import` for the same session (ADR-17) | 🤖 | the comparison test passes |
 | 22.3.3 | [ ] Delete, rename, edit text, prune and fork | 🤖 | after undo every row is identical; the fault suite passes |
 | 22.3.4 | [ ] Transfer to and from Claude and Codex, with tool maps; send again updates the same session | 🤖 | AC-8 for each pair |
 | 22.3.5 | [ ] Share and add a shared session | 🤖 | AC-13 with OpenCode as the target |

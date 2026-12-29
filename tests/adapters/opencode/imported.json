@@ -1,0 +1,1693 @@
+{
+ "tools": {
+  "original": {
+   "project": [
+    {
+     "id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "worktree": "/box/project",
+     "vcs": "git",
+     "name": null,
+     "icon_url": null,
+     "icon_url_override": null,
+     "icon_color": null,
+     "time_created": 1798569279775,
+     "time_updated": 1798569279775,
+     "time_initialized": null,
+     "time_active": 1798569755722,
+     "time_archived": null,
+     "sandboxes": "[]",
+     "commands": null
+    }
+   ],
+   "worktree": [
+    {
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "directory": "/box/project",
+     "strategy": null,
+     "time_created": 1798569279781
+    }
+   ],
+   "session_v2": [
+    {
+     "id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "workspace_id": null,
+     "parent_id": null,
+     "fork_session_id": null,
+     "fork_boundary": null,
+     "slug": "quick-island",
+     "directory": "/box/project",
+     "path": "",
+     "title": "A short title",
+     "version": "2.5.1",
+     "share_url": null,
+     "summary_additions": null,
+     "summary_deletions": null,
+     "summary_files": null,
+     "summary_diffs": null,
+     "metadata": null,
+     "cost": 0.0,
+     "tokens_input": 1600,
+     "tokens_output": 160,
+     "tokens_reasoning": 0,
+     "tokens_cache_read": 0,
+     "tokens_cache_write": 0,
+     "revert": null,
+     "permission": null,
+     "agent": null,
+     "model": "{\"id\":\"fake2\",\"providerID\":\"local\"}",
+     "time_created": 1798569280286,
+     "time_updated": 1798569402504,
+     "time_busy": 1798569402315,
+     "time_idle": 1798569402513,
+     "time_viewed": null,
+     "idle_outcome": "succeeded",
+     "time_compacting": null,
+     "time_archived": null,
+     "time_suspended": null,
+     "resume_attempts": 0
+    }
+   ],
+   "session_message": [
+    {
+     "id": "msg_2c3154334001GTSaC45cOuNCjQ",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "user",
+     "seq": 4,
+     "time_created": 1798569281468,
+     "time_updated": 1798569281471,
+     "data": "{\"time\":{\"created\":1798569281468},\"text\":\"Hi there\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c3154804001KB84FomGF3Bfma",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "assistant",
+     "seq": 7,
+     "time_created": 1798569281561,
+     "time_updated": 1798569281687,
+     "data": "{\"time\":{\"created\":1798569281561,\"firstToken\":1798569281662,\"streamed\":1798569281675,\"completed\":1798569281686},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"c37017cf5fce21029de99e197f09caa89426920d\",\"end\":\"c37017cf5fce21029de99e197f09caa89426920d\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c31548a8001kBPSk9JVmRKdP5",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "idle",
+     "seq": 13,
+     "time_created": 1798569281704,
+     "time_updated": 1798569281708,
+     "data": "{\"time\":{\"created\":1798569281704},\"outcome\":\"succeeded\"}"
+    },
+    {
+     "id": "msg_2c3171fbe001XsGuMqBTtyat1j",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "model-switched",
+     "seq": 14,
+     "time_created": 1798569402302,
+     "time_updated": 1798569402304,
+     "data": "{\"time\":{\"created\":1798569402302},\"model\":{\"id\":\"fake2\",\"providerID\":\"local\"}}"
+    },
+    {
+     "id": "msg_2c3171fbb001tmk61JdMs74yJO",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "user",
+     "seq": 17,
+     "time_created": 1798569402333,
+     "time_updated": 1798569402334,
+     "data": "{\"time\":{\"created\":1798569402333},\"text\":\"Read hello.py and explain what it does in one sentence.\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c3171fe8001dryBbt9VtwDB9q",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "assistant",
+     "seq": 18,
+     "time_created": 1798569402359,
+     "time_updated": 1798569402428,
+     "data": "{\"time\":{\"created\":1798569402359,\"firstToken\":1798569402388,\"streamed\":1798569402406,\"completed\":1798569402426},\"agent\":\"build\",\"model\":{\"id\":\"fake2\",\"providerID\":\"local\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"d141482ba0a1f7b425a018b41bc41549e825e8cd\",\"end\":\"d141482ba0a1f7b425a018b41bc41549e825e8cd\",\"files\":[]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c317205200174mM6LJy3c33oI",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "assistant",
+     "seq": 28,
+     "time_created": 1798569402461,
+     "time_updated": 1798569402506,
+     "data": "{\"time\":{\"created\":1798569402461,\"firstToken\":1798569402487,\"streamed\":1798569402495,\"completed\":1798569402504},\"agent\":\"build\",\"model\":{\"id\":\"fake2\",\"providerID\":\"local\",\"variant\":\"default\"},\"content\":[],\"snapshot\":{\"start\":\"d141482ba0a1f7b425a018b41bc41549e825e8cd\",\"end\":\"d141482ba0a1f7b425a018b41bc41549e825e8cd\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c3172091001CPizRxRPU0ju3Z",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "idle",
+     "seq": 34,
+     "time_created": 1798569402513,
+     "time_updated": 1798569402514,
+     "data": "{\"time\":{\"created\":1798569402513},\"outcome\":\"succeeded\"}"
+    }
+   ],
+   "session_part": [
+    {
+     "message_id": "msg_2c3154804001KB84FomGF3Bfma",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "ordinal": 0,
+     "type": "text",
+     "call_id": null,
+     "time_created": 1798569281667,
+     "time_updated": 1798569281672,
+     "data": "{\"type\":\"text\",\"text\":\"Hello. What should I do?\"}"
+    },
+    {
+     "message_id": "msg_2c3171fe8001dryBbt9VtwDB9q",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "ordinal": 0,
+     "type": "reasoning",
+     "call_id": null,
+     "time_created": 1798569402391,
+     "time_updated": 1798569402398,
+     "data": "{\"type\":\"reasoning\",\"text\":\"I should look at the file first.\",\"native\":{\"reasoningField\":\"reasoning_content\"},\"time\":{\"created\":1798569402391,\"completed\":1798569402398}}"
+    },
+    {
+     "message_id": "msg_2c3171fe8001dryBbt9VtwDB9q",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "ordinal": 1,
+     "type": "tool",
+     "call_id": "call_1798569402364_0",
+     "time_created": 1798569402394,
+     "time_updated": 1798569402413,
+     "data": "{\"type\":\"tool\",\"id\":\"call_1798569402364_0\",\"name\":\"read\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"path\":\"hello.py\"},\"content\":[{\"type\":\"text\",\"text\":\"Read file hello.py, lines 1-10\\n1: def hello():\\n2:     return \\\"hello\\\"\\n3: \\n4: def goodbye():\\n5:     \\\"\\\"\\\"Say bye.\\\"\\\"\\\"\\n6:     \\\"\\\"\\\"Say bye.\\\"\\\"\\\"\\n7:     return \\\"bye\\\"\\n8: \\n9: print(hello())\\n10: print(goodbye())\"}],\"metadata\":{\"truncated\":false}},\"time\":{\"created\":1798569402394,\"ran\":1798569402403,\"completed\":1798569402413}}"
+    },
+    {
+     "message_id": "msg_2c317205200174mM6LJy3c33oI",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "ordinal": 0,
+     "type": "text",
+     "call_id": null,
+     "time_created": 1798569402489,
+     "time_updated": 1798569402492,
+     "data": "{\"type\":\"text\",\"text\":\"It defines `hello()`, which returns \\\"hello\\\", and prints it.\"}"
+    }
+   ],
+   "event_sequence": [
+    {
+     "aggregate_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "seq": 34,
+     "owner_id": null
+    }
+   ]
+  },
+  "imported": {
+   "project": [
+    {
+     "id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "worktree": "/box/project",
+     "vcs": "git",
+     "name": null,
+     "icon_url": null,
+     "icon_url_override": null,
+     "icon_color": null,
+     "time_created": 1798571183310,
+     "time_updated": 1798571183310,
+     "time_initialized": null,
+     "time_active": 1798571192505,
+     "time_archived": null,
+     "sandboxes": "[]",
+     "commands": null
+    }
+   ],
+   "worktree": [
+    {
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "directory": "/box/project",
+     "strategy": null,
+     "time_created": 1798571183326
+    }
+   ],
+   "session_v2": [
+    {
+     "id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "workspace_id": null,
+     "parent_id": null,
+     "fork_session_id": null,
+     "fork_boundary": null,
+     "slug": "playful-orchid",
+     "directory": "/box/project",
+     "path": "",
+     "title": "A short title",
+     "version": "2.5.1",
+     "share_url": null,
+     "summary_additions": null,
+     "summary_deletions": null,
+     "summary_files": null,
+     "summary_diffs": null,
+     "metadata": null,
+     "cost": 0.0,
+     "tokens_input": 1600,
+     "tokens_output": 160,
+     "tokens_reasoning": 0,
+     "tokens_cache_read": 0,
+     "tokens_cache_write": 0,
+     "revert": null,
+     "permission": null,
+     "agent": null,
+     "model": "{\"id\":\"fake2\",\"providerID\":\"local\",\"variant\":\"default\"}",
+     "time_created": 1798569280286,
+     "time_updated": 1798571183686,
+     "time_busy": 1798569402315,
+     "time_idle": 1798569402513,
+     "time_viewed": null,
+     "idle_outcome": "succeeded",
+     "time_compacting": null,
+     "time_archived": null,
+     "time_suspended": null,
+     "resume_attempts": 0
+    }
+   ],
+   "session_message": [
+    {
+     "id": "msg_2c3154334001GTSaC45cOuNCjQ",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "user",
+     "seq": 1,
+     "time_created": 1798569281468,
+     "time_updated": 1798571183694,
+     "data": "{\"time\":{\"created\":1798569281468},\"text\":\"Hi there\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c3154804001KB84FomGF3Bfma",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "assistant",
+     "seq": 2,
+     "time_created": 1798569281561,
+     "time_updated": 1798571183694,
+     "data": "{\"time\":{\"created\":1798569281561,\"firstToken\":1798569281662,\"streamed\":1798569281675,\"completed\":1798569281686},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"text\",\"text\":\"Hello. What should I do?\"}],\"snapshot\":{\"start\":\"c37017cf5fce21029de99e197f09caa89426920d\",\"end\":\"c37017cf5fce21029de99e197f09caa89426920d\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c31548a8001kBPSk9JVmRKdP5",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "idle",
+     "seq": 3,
+     "time_created": 1798569281704,
+     "time_updated": 1798571183694,
+     "data": "{\"time\":{\"created\":1798569281704},\"outcome\":\"succeeded\"}"
+    },
+    {
+     "id": "msg_2c3171fbe001XsGuMqBTtyat1j",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "model-switched",
+     "seq": 4,
+     "time_created": 1798569402302,
+     "time_updated": 1798571183694,
+     "data": "{\"time\":{\"created\":1798569402302},\"model\":{\"id\":\"fake2\",\"providerID\":\"local\"}}"
+    },
+    {
+     "id": "msg_2c3171fbb001tmk61JdMs74yJO",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "user",
+     "seq": 5,
+     "time_created": 1798569402333,
+     "time_updated": 1798571183694,
+     "data": "{\"time\":{\"created\":1798569402333},\"text\":\"Read hello.py and explain what it does in one sentence.\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c3171fe8001dryBbt9VtwDB9q",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "assistant",
+     "seq": 6,
+     "time_created": 1798569402359,
+     "time_updated": 1798571183694,
+     "data": "{\"time\":{\"created\":1798569402359,\"firstToken\":1798569402388,\"streamed\":1798569402406,\"completed\":1798569402426},\"agent\":\"build\",\"model\":{\"id\":\"fake2\",\"providerID\":\"local\",\"variant\":\"default\"},\"content\":[{\"type\":\"reasoning\",\"text\":\"I should look at the file first.\",\"native\":{\"reasoningField\":\"reasoning_content\"},\"time\":{\"created\":1798569402391,\"completed\":1798569402398}},{\"type\":\"tool\",\"id\":\"call_1798569402364_0\",\"name\":\"read\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"path\":\"hello.py\"},\"content\":[{\"type\":\"text\",\"text\":\"Read file hello.py, lines 1-10\\n1: def hello():\\n2:     return \\\"hello\\\"\\n3: \\n4: def goodbye():\\n5:     \\\"\\\"\\\"Say bye.\\\"\\\"\\\"\\n6:     \\\"\\\"\\\"Say bye.\\\"\\\"\\\"\\n7:     return \\\"bye\\\"\\n8: \\n9: print(hello())\\n10: print(goodbye())\"}],\"metadata\":{\"truncated\":false}},\"time\":{\"created\":1798569402394,\"ran\":1798569402403,\"completed\":1798569402413}}],\"snapshot\":{\"start\":\"d141482ba0a1f7b425a018b41bc41549e825e8cd\",\"end\":\"d141482ba0a1f7b425a018b41bc41549e825e8cd\",\"files\":[]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c317205200174mM6LJy3c33oI",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "assistant",
+     "seq": 7,
+     "time_created": 1798569402461,
+     "time_updated": 1798571183694,
+     "data": "{\"time\":{\"created\":1798569402461,\"firstToken\":1798569402487,\"streamed\":1798569402495,\"completed\":1798569402504},\"agent\":\"build\",\"model\":{\"id\":\"fake2\",\"providerID\":\"local\",\"variant\":\"default\"},\"content\":[{\"type\":\"text\",\"text\":\"It defines `hello()`, which returns \\\"hello\\\", and prints it.\"}],\"snapshot\":{\"start\":\"d141482ba0a1f7b425a018b41bc41549e825e8cd\",\"end\":\"d141482ba0a1f7b425a018b41bc41549e825e8cd\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c3172091001CPizRxRPU0ju3Z",
+     "session_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "type": "idle",
+     "seq": 8,
+     "time_created": 1798569402513,
+     "time_updated": 1798571183694,
+     "data": "{\"time\":{\"created\":1798569402513},\"outcome\":\"succeeded\"}"
+    }
+   ],
+   "session_part": [],
+   "event_sequence": [
+    {
+     "aggregate_id": "ses_d3ceabd52ffeJz1UhUTcuB6CdC",
+     "seq": 8,
+     "owner_id": null
+    }
+   ]
+  }
+ },
+ "picture": {
+  "original": {
+   "project": [
+    {
+     "id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "worktree": "/box/project",
+     "vcs": "git",
+     "name": null,
+     "icon_url": null,
+     "icon_url_override": null,
+     "icon_color": null,
+     "time_created": 1798569279775,
+     "time_updated": 1798569279775,
+     "time_initialized": null,
+     "time_active": 1798569755722,
+     "time_archived": null,
+     "sandboxes": "[]",
+     "commands": null
+    }
+   ],
+   "worktree": [
+    {
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "directory": "/box/project",
+     "strategy": null,
+     "time_created": 1798569279781
+    }
+   ],
+   "session_v2": [
+    {
+     "id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "workspace_id": null,
+     "parent_id": null,
+     "fork_session_id": null,
+     "fork_boundary": null,
+     "slug": "mighty-cactus",
+     "directory": "/box/project",
+     "path": "",
+     "title": "A short title",
+     "version": "2.5.1",
+     "share_url": null,
+     "summary_additions": null,
+     "summary_deletions": null,
+     "summary_files": null,
+     "summary_diffs": null,
+     "metadata": null,
+     "cost": 0.0,
+     "tokens_input": 2800,
+     "tokens_output": 280,
+     "tokens_reasoning": 0,
+     "tokens_cache_read": 0,
+     "tokens_cache_write": 0,
+     "revert": null,
+     "permission": null,
+     "agent": null,
+     "model": null,
+     "time_created": 1798569310670,
+     "time_updated": 1798569316041,
+     "time_busy": 1798569315725,
+     "time_idle": 1798569316053,
+     "time_viewed": null,
+     "idle_outcome": "succeeded",
+     "time_compacting": null,
+     "time_archived": null,
+     "time_suspended": null,
+     "resume_attempts": 0
+    }
+   ],
+   "session_message": [
+    {
+     "id": "msg_2c315b9df0011q80EVpSMLMqby",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "user",
+     "seq": 4,
+     "time_created": 1798569311811,
+     "time_updated": 1798569311812,
+     "data": "{\"time\":{\"created\":1798569311811},\"text\":\"Add a function goodbye() to hello.py that returns \\\"bye\\\", call it, then run python3 hello.py and show the output.\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c315be8a001orKr8Hdgrg6gTR",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 7,
+     "time_created": 1798569311897,
+     "time_updated": 1798569312172,
+     "data": "{\"time\":{\"created\":1798569311897,\"firstToken\":1798569311969,\"streamed\":1798569312027,\"completed\":1798569312170},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"c37017cf5fce21029de99e197f09caa89426920d\",\"end\":\"c37017cf5fce21029de99e197f09caa89426920d\",\"files\":[]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315bfbf001pvPlakswYNhdhD",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 23,
+     "time_created": 1798569312200,
+     "time_updated": 1798569312318,
+     "data": "{\"time\":{\"created\":1798569312200,\"firstToken\":1798569312221,\"streamed\":1798569312232,\"completed\":1798569312315},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"c37017cf5fce21029de99e197f09caa89426920d\",\"end\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"files\":[\"hello.py\"]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315c05c001ufQA7JSFy5O2gi",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 31,
+     "time_created": 1798569312358,
+     "time_updated": 1798569312872,
+     "data": "{\"time\":{\"created\":1798569312358,\"firstToken\":1798569312382,\"streamed\":1798569312402,\"completed\":1798569312868},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"end\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"files\":[]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315c297001U2UqrcbgsOrX3m",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 39,
+     "time_created": 1798569312943,
+     "time_updated": 1798569313053,
+     "data": "{\"time\":{\"created\":1798569312943,\"firstToken\":1798569313012,\"streamed\":1798569313032,\"completed\":1798569313051},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"end\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315c333001kzP3Y4ArMMv54N",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "idle",
+     "seq": 45,
+     "time_created": 1798569313076,
+     "time_updated": 1798569313079,
+     "data": "{\"time\":{\"created\":1798569313076},\"outcome\":\"succeeded\"}"
+    },
+    {
+     "id": "msg_2c315ca12001tKxqUmwB73hOIN",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "user",
+     "seq": 48,
+     "time_created": 1798569315769,
+     "time_updated": 1798569315771,
+     "data": "{\"time\":{\"created\":1798569315769},\"text\":\"Now add a short docstring to goodbye().\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c315cdce001lNOBeNdkgDZi19",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 49,
+     "time_created": 1798569315797,
+     "time_updated": 1798569315986,
+     "data": "{\"time\":{\"created\":1798569315797,\"firstToken\":1798569315896,\"streamed\":1798569315910,\"completed\":1798569315984},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[\"hello.py\"]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315cea7001wQlk96bWPqTOY3",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 57,
+     "time_created": 1798569316013,
+     "time_updated": 1798569316043,
+     "data": "{\"time\":{\"created\":1798569316013,\"firstToken\":1798569316027,\"streamed\":1798569316032,\"completed\":1798569316041},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315ced4001eT8EqRhtIiVV3w",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "idle",
+     "seq": 63,
+     "time_created": 1798569316053,
+     "time_updated": 1798569316056,
+     "data": "{\"time\":{\"created\":1798569316053},\"outcome\":\"succeeded\"}"
+    }
+   ],
+   "session_part": [
+    {
+     "message_id": "msg_2c315be8a001orKr8Hdgrg6gTR",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "ordinal": 0,
+     "type": "reasoning",
+     "call_id": null,
+     "time_created": 1798569311975,
+     "time_updated": 1798569311999,
+     "data": "{\"type\":\"reasoning\",\"text\":\"Read, then edit, then run.\",\"native\":{\"reasoningField\":\"reasoning_content\"},\"time\":{\"created\":1798569311975,\"completed\":1798569311999}}"
+    },
+    {
+     "message_id": "msg_2c315be8a001orKr8Hdgrg6gTR",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "ordinal": 1,
+     "type": "text",
+     "call_id": null,
+     "time_created": 1798569311981,
+     "time_updated": 1798569312022,
+     "data": "{\"type\":\"text\",\"text\":\"I will read the file and change it.\"}"
+    },
+    {
+     "message_id": "msg_2c315be8a001orKr8Hdgrg6gTR",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "ordinal": 2,
+     "type": "tool",
+     "call_id": "call_1798569311905_0",
+     "time_created": 1798569311988,
+     "time_updated": 1798569312066,
+     "data": "{\"type\":\"tool\",\"id\":\"call_1798569311905_0\",\"name\":\"read\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"path\":\"hello.py\"},\"content\":[{\"type\":\"text\",\"text\":\"Read file hello.py, lines 1-4\\n1: def hello():\\n2:     return \\\"hello\\\"\\n3: \\n4: print(hello())\"}],\"metadata\":{\"truncated\":false}},\"time\":{\"created\":1798569311988,\"ran\":1798569312009,\"completed\":1798569312066}}"
+    },
+    {
+     "message_id": "msg_2c315be8a001orKr8Hdgrg6gTR",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "ordinal": 3,
+     "type": "tool",
+     "call_id": "call_1798569311905_1",
+     "time_created": 1798569311992,
+     "time_updated": 1798569312140,
+     "data": "{\"type\":\"tool\",\"id\":\"call_1798569311905_1\",\"name\":\"glob\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"pattern\":\"*.py\"},\"content\":[{\"type\":\"text\",\"text\":\"/box/project/hello.py\"}],\"metadata\":{\"count\":1,\"truncated\":false}},\"time\":{\"created\":1798569311992,\"ran\":1798569312018,\"completed\":1798569312140}}"
+    },
+    {
+     "message_id": "msg_2c315bfbf001pvPlakswYNhdhD",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "ordinal": 0,
+     "type": "tool",
+     "call_id": "call_1798569312206_0",
+     "time_created": 1798569312223,
+     "time_updated": 1798569312246,
+     "data": "{\"type\":\"tool\",\"id\":\"call_1798569312206_0\",\"name\":\"edit\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"path\":\"hello.py\",\"oldString\":\"print(hello())\",\"newString\":\"def goodbye():\\n    return \\\"bye\\\"\\n\\nprint(hello())\\nprint(goodbye())\"},\"content\":[{\"type\":\"text\",\"text\":\"Edited hello.py (1 replacement)\"}],\"metadata\":{\"files\":[{\"file\":\"hello.py\",\"patch\":\"Index: hello.py\\n===================================================================\\n--- hello.py\\n+++ hello.py\\n@@ -1,4 +1,8 @@\\n def hello():\\n     return \\\"hello\\\"\\n \\n+def goodbye():\\n+    return \\\"bye\\\"\\n+\\n print(hello())\\n+print(goodbye())\\n\",\"status\":\"modified\",\"additions\":4,\"deletions\":0}],\"truncated\":false}},\"time\":{\"created\":1798569312223,\"ran\":1798569312230,\"completed\":1798569312246}}"
+    },
+    {
+     "message_id": "msg_2c315c05c001ufQA7JSFy5O2gi",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "ordinal": 0,
+     "type": "tool",
+     "call_id": "call_1798569312363_0",
+     "time_created": 1798569312385,
+     "time_updated": 1798569312769,
+     "data": "{\"type\":\"tool\",\"id\":\"call_1798569312363_0\",\"name\":\"shell\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"command\":\"python3 hello.py\"},\"content\":[{\"type\":\"text\",\"text\":\"hello\\nbye\\n\"}],\"metadata\":{\"status\":\"completed\",\"truncated\":false,\"exit\":0}},\"time\":{\"created\":1798569312385,\"ran\":1798569312397,\"completed\":1798569312769}}"
+    },
+    {
+     "message_id": "msg_2c315c297001U2UqrcbgsOrX3m",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "ordinal": 0,
+     "type": "text",
+     "call_id": null,
+     "time_created": 1798569313018,
+     "time_updated": 1798569313028,
+     "data": "{\"type\":\"text\",\"text\":\"Done. `hello.py` now has `goodbye()` and prints:\\n\\n```\\nhello\\nbye\\n```\"}"
+    },
+    {
+     "message_id": "msg_2c315cdce001lNOBeNdkgDZi19",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "ordinal": 0,
+     "type": "tool",
+     "call_id": "call_1798569315806_0",
+     "time_created": 1798569315900,
+     "time_updated": 1798569315926,
+     "data": "{\"type\":\"tool\",\"id\":\"call_1798569315806_0\",\"name\":\"edit\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"path\":\"hello.py\",\"oldString\":\"def goodbye():\\n\",\"newString\":\"def goodbye():\\n    \\\"\\\"\\\"Say bye.\\\"\\\"\\\"\\n\"},\"content\":[{\"type\":\"text\",\"text\":\"Edited hello.py (1 replacement)\"}],\"metadata\":{\"files\":[{\"file\":\"hello.py\",\"patch\":\"Index: hello.py\\n===================================================================\\n--- hello.py\\n+++ hello.py\\n@@ -1,8 +1,9 @@\\n def hello():\\n     return \\\"hello\\\"\\n \\n def goodbye():\\n+    \\\"\\\"\\\"Say bye.\\\"\\\"\\\"\\n     return \\\"bye\\\"\\n \\n print(hello())\\n print(goodbye())\\n\",\"status\":\"modified\",\"additions\":1,\"deletions\":0}],\"truncated\":false}},\"time\":{\"created\":1798569315900,\"ran\":1798569315908,\"completed\":1798569315926}}"
+    },
+    {
+     "message_id": "msg_2c315cea7001wQlk96bWPqTOY3",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "ordinal": 0,
+     "type": "text",
+     "call_id": null,
+     "time_created": 1798569316029,
+     "time_updated": 1798569316031,
+     "data": "{\"type\":\"text\",\"text\":\"I added the docstring.\"}"
+    }
+   ],
+   "event_sequence": [
+    {
+     "aggregate_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "seq": 63,
+     "owner_id": null
+    }
+   ]
+  },
+  "imported": {
+   "project": [
+    {
+     "id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "worktree": "/box/project",
+     "vcs": "git",
+     "name": null,
+     "icon_url": null,
+     "icon_url_override": null,
+     "icon_color": null,
+     "time_created": 1798571183310,
+     "time_updated": 1798571183310,
+     "time_initialized": null,
+     "time_active": 1798571192505,
+     "time_archived": null,
+     "sandboxes": "[]",
+     "commands": null
+    }
+   ],
+   "worktree": [
+    {
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "directory": "/box/project",
+     "strategy": null,
+     "time_created": 1798571183326
+    }
+   ],
+   "session_v2": [
+    {
+     "id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "workspace_id": null,
+     "parent_id": null,
+     "fork_session_id": null,
+     "fork_boundary": null,
+     "slug": "clever-circuit",
+     "directory": "/box/project",
+     "path": "",
+     "title": "A short title",
+     "version": "2.5.1",
+     "share_url": null,
+     "summary_additions": null,
+     "summary_deletions": null,
+     "summary_files": null,
+     "summary_diffs": null,
+     "metadata": null,
+     "cost": 0.0,
+     "tokens_input": 2800,
+     "tokens_output": 280,
+     "tokens_reasoning": 0,
+     "tokens_cache_read": 0,
+     "tokens_cache_write": 0,
+     "revert": null,
+     "permission": null,
+     "agent": null,
+     "model": null,
+     "time_created": 1798569310670,
+     "time_updated": 1798571185864,
+     "time_busy": 1798569315725,
+     "time_idle": 1798569316053,
+     "time_viewed": null,
+     "idle_outcome": "succeeded",
+     "time_compacting": null,
+     "time_archived": null,
+     "time_suspended": null,
+     "resume_attempts": 0
+    }
+   ],
+   "session_message": [
+    {
+     "id": "msg_2c315b9df0011q80EVpSMLMqby",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "user",
+     "seq": 1,
+     "time_created": 1798569311811,
+     "time_updated": 1798571185875,
+     "data": "{\"time\":{\"created\":1798569311811},\"text\":\"Add a function goodbye() to hello.py that returns \\\"bye\\\", call it, then run python3 hello.py and show the output.\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c315be8a001orKr8Hdgrg6gTR",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 2,
+     "time_created": 1798569311897,
+     "time_updated": 1798571185875,
+     "data": "{\"time\":{\"created\":1798569311897,\"firstToken\":1798569311969,\"streamed\":1798569312027,\"completed\":1798569312170},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"reasoning\",\"text\":\"Read, then edit, then run.\",\"native\":{\"reasoningField\":\"reasoning_content\"},\"time\":{\"created\":1798569311975,\"completed\":1798569311999}},{\"type\":\"text\",\"text\":\"I will read the file and change it.\"},{\"type\":\"tool\",\"id\":\"call_1798569311905_0\",\"name\":\"read\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"path\":\"hello.py\"},\"content\":[{\"type\":\"text\",\"text\":\"Read file hello.py, lines 1-4\\n1: def hello():\\n2:     return \\\"hello\\\"\\n3: \\n4: print(hello())\"}],\"metadata\":{\"truncated\":false}},\"time\":{\"created\":1798569311988,\"ran\":1798569312009,\"completed\":1798569312066}},{\"type\":\"tool\",\"id\":\"call_1798569311905_1\",\"name\":\"glob\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"pattern\":\"*.py\"},\"content\":[{\"type\":\"text\",\"text\":\"/box/project/hello.py\"}],\"metadata\":{\"count\":1,\"truncated\":false}},\"time\":{\"created\":1798569311992,\"ran\":1798569312018,\"completed\":1798569312140}}],\"snapshot\":{\"start\":\"c37017cf5fce21029de99e197f09caa89426920d\",\"end\":\"c37017cf5fce21029de99e197f09caa89426920d\",\"files\":[]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315bfbf001pvPlakswYNhdhD",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 3,
+     "time_created": 1798569312200,
+     "time_updated": 1798571185875,
+     "data": "{\"time\":{\"created\":1798569312200,\"firstToken\":1798569312221,\"streamed\":1798569312232,\"completed\":1798569312315},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"tool\",\"id\":\"call_1798569312206_0\",\"name\":\"edit\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"path\":\"hello.py\",\"oldString\":\"print(hello())\",\"newString\":\"def goodbye():\\n    return \\\"bye\\\"\\n\\nprint(hello())\\nprint(goodbye())\"},\"content\":[{\"type\":\"text\",\"text\":\"Edited hello.py (1 replacement)\"}],\"metadata\":{\"files\":[{\"file\":\"hello.py\",\"patch\":\"Index: hello.py\\n===================================================================\\n--- hello.py\\n+++ hello.py\\n@@ -1,4 +1,8 @@\\n def hello():\\n     return \\\"hello\\\"\\n \\n+def goodbye():\\n+    return \\\"bye\\\"\\n+\\n print(hello())\\n+print(goodbye())\\n\",\"status\":\"modified\",\"additions\":4,\"deletions\":0}],\"truncated\":false}},\"time\":{\"created\":1798569312223,\"ran\":1798569312230,\"completed\":1798569312246}}],\"snapshot\":{\"start\":\"c37017cf5fce21029de99e197f09caa89426920d\",\"end\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"files\":[\"hello.py\"]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315c05c001ufQA7JSFy5O2gi",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 4,
+     "time_created": 1798569312358,
+     "time_updated": 1798571185875,
+     "data": "{\"time\":{\"created\":1798569312358,\"firstToken\":1798569312382,\"streamed\":1798569312402,\"completed\":1798569312868},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"tool\",\"id\":\"call_1798569312363_0\",\"name\":\"shell\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"command\":\"python3 hello.py\"},\"content\":[{\"type\":\"text\",\"text\":\"hello\\nbye\\n\"}],\"metadata\":{\"status\":\"completed\",\"truncated\":false,\"exit\":0}},\"time\":{\"created\":1798569312385,\"ran\":1798569312397,\"completed\":1798569312769}}],\"snapshot\":{\"start\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"end\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"files\":[]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315c297001U2UqrcbgsOrX3m",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 5,
+     "time_created": 1798569312943,
+     "time_updated": 1798571185875,
+     "data": "{\"time\":{\"created\":1798569312943,\"firstToken\":1798569313012,\"streamed\":1798569313032,\"completed\":1798569313051},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"text\",\"text\":\"Done. `hello.py` now has `goodbye()` and prints:\\n\\n```\\nhello\\nbye\\n```\"}],\"snapshot\":{\"start\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"end\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315c333001kzP3Y4ArMMv54N",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "idle",
+     "seq": 6,
+     "time_created": 1798569313076,
+     "time_updated": 1798571185875,
+     "data": "{\"time\":{\"created\":1798569313076},\"outcome\":\"succeeded\"}"
+    },
+    {
+     "id": "msg_2c315ca12001tKxqUmwB73hOIN",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "user",
+     "seq": 7,
+     "time_created": 1798569315769,
+     "time_updated": 1798571185875,
+     "data": "{\"time\":{\"created\":1798569315769},\"text\":\"Now add a short docstring to goodbye().\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c315cdce001lNOBeNdkgDZi19",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 8,
+     "time_created": 1798569315797,
+     "time_updated": 1798571185875,
+     "data": "{\"time\":{\"created\":1798569315797,\"firstToken\":1798569315896,\"streamed\":1798569315910,\"completed\":1798569315984},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"tool\",\"id\":\"call_1798569315806_0\",\"name\":\"edit\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"path\":\"hello.py\",\"oldString\":\"def goodbye():\\n\",\"newString\":\"def goodbye():\\n    \\\"\\\"\\\"Say bye.\\\"\\\"\\\"\\n\"},\"content\":[{\"type\":\"text\",\"text\":\"Edited hello.py (1 replacement)\"}],\"metadata\":{\"files\":[{\"file\":\"hello.py\",\"patch\":\"Index: hello.py\\n===================================================================\\n--- hello.py\\n+++ hello.py\\n@@ -1,8 +1,9 @@\\n def hello():\\n     return \\\"hello\\\"\\n \\n def goodbye():\\n+    \\\"\\\"\\\"Say bye.\\\"\\\"\\\"\\n     return \\\"bye\\\"\\n \\n print(hello())\\n print(goodbye())\\n\",\"status\":\"modified\",\"additions\":1,\"deletions\":0}],\"truncated\":false}},\"time\":{\"created\":1798569315900,\"ran\":1798569315908,\"completed\":1798569315926}}],\"snapshot\":{\"start\":\"fbc952d9fc37dc9156a5add79ae1c7bf7c7d90bd\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[\"hello.py\"]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315cea7001wQlk96bWPqTOY3",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "assistant",
+     "seq": 9,
+     "time_created": 1798569316013,
+     "time_updated": 1798571185875,
+     "data": "{\"time\":{\"created\":1798569316013,\"firstToken\":1798569316027,\"streamed\":1798569316032,\"completed\":1798569316041},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"text\",\"text\":\"I added the docstring.\"}],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315ced4001eT8EqRhtIiVV3w",
+     "session_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "type": "idle",
+     "seq": 10,
+     "time_created": 1798569316053,
+     "time_updated": 1798571185875,
+     "data": "{\"time\":{\"created\":1798569316053},\"outcome\":\"succeeded\"}"
+    }
+   ],
+   "session_part": [],
+   "event_sequence": [
+    {
+     "aggregate_id": "ses_d3cea4638ffeDNB0bTNCEVyvzJ",
+     "seq": 10,
+     "owner_id": null
+    }
+   ]
+  }
+ },
+ "synthetic": {
+  "original": {
+   "project": [
+    {
+     "id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "worktree": "/box/project",
+     "vcs": "git",
+     "name": null,
+     "icon_url": null,
+     "icon_url_override": null,
+     "icon_color": null,
+     "time_created": 1798569279775,
+     "time_updated": 1798569279775,
+     "time_initialized": null,
+     "time_active": 1798569755722,
+     "time_archived": null,
+     "sandboxes": "[]",
+     "commands": null
+    }
+   ],
+   "worktree": [
+    {
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "directory": "/box/project",
+     "strategy": null,
+     "time_created": 1798569279781
+    }
+   ],
+   "session_v2": [
+    {
+     "id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "workspace_id": null,
+     "parent_id": null,
+     "fork_session_id": null,
+     "fork_boundary": null,
+     "slug": "quiet-sailor",
+     "directory": "/box/project",
+     "path": "",
+     "title": "A short title",
+     "version": "2.5.1",
+     "share_url": null,
+     "summary_additions": null,
+     "summary_deletions": null,
+     "summary_files": null,
+     "summary_diffs": null,
+     "metadata": null,
+     "cost": 0.0,
+     "tokens_input": 1600,
+     "tokens_output": 160,
+     "tokens_reasoning": 0,
+     "tokens_cache_read": 0,
+     "tokens_cache_write": 0,
+     "revert": null,
+     "permission": null,
+     "agent": null,
+     "model": null,
+     "time_created": 1798569316796,
+     "time_updated": 1798569317978,
+     "time_busy": 1798569317932,
+     "time_idle": 1798569317981,
+     "time_viewed": null,
+     "idle_outcome": "succeeded",
+     "time_compacting": null,
+     "time_archived": null,
+     "time_suspended": null,
+     "resume_attempts": 0
+    }
+   ],
+   "session_message": [
+    {
+     "id": "msg_2c315d1c8001nvgkpcFLX2yxHW",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "user",
+     "seq": 4,
+     "time_created": 1798569317338,
+     "time_updated": 1798569317339,
+     "data": "{\"time\":{\"created\":1798569317338},\"text\":\"Use a subagent to count the lines in hello.py.\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c315d407001yBE7ePunQE6r7g",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "assistant",
+     "seq": 7,
+     "time_created": 1798569317391,
+     "time_updated": 1798569317538,
+     "data": "{\"time\":{\"created\":1798569317391,\"firstToken\":1798569317459,\"streamed\":1798569317470,\"completed\":1798569317535},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315d4b80016NpoYs9D7bbTcC",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "assistant",
+     "seq": 15,
+     "time_created": 1798569317572,
+     "time_updated": 1798569317660,
+     "data": "{\"time\":{\"created\":1798569317572,\"firstToken\":1798569317627,\"streamed\":1798569317636,\"completed\":1798569317659},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315d524001JFszWTwi6Wu8k6",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "idle",
+     "seq": 21,
+     "time_created": 1798569317668,
+     "time_updated": 1798569317670,
+     "data": "{\"time\":{\"created\":1798569317668},\"outcome\":\"succeeded\"}"
+    },
+    {
+     "id": "msg_2c315d46b001EnC9Wy72u3BVS2",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "synthetic",
+     "seq": 24,
+     "time_created": 1798569317938,
+     "time_updated": 1798569317938,
+     "data": "{\"metadata\":{\"source\":\"subagent\",\"childID\":\"ses_d3cea2b9dffeG8VG7LwgsBQ7Ax\",\"agent\":\"General\",\"state\":\"completed\"},\"time\":{\"created\":1798569317938},\"text\":\"<background-result kind=\\\"subagent\\\" sessionID=\\\"ses_d3cea2b9dffeG8VG7LwgsBQ7Ax\\\" state=\\\"completed\\\" description=\\\"Count lines\\\">\\n8 lines.\\n</background-result>\",\"description\":\"Count lines\"}"
+    },
+    {
+     "id": "msg_2c315d637001MtNkq6B0dD684t",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "assistant",
+     "seq": 25,
+     "time_created": 1798569317949,
+     "time_updated": 1798569317978,
+     "data": "{\"time\":{\"created\":1798569317949,\"firstToken\":1798569317964,\"streamed\":1798569317970,\"completed\":1798569317978},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315d65d0013nHlh8JB8G2I71",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "idle",
+     "seq": 31,
+     "time_created": 1798569317981,
+     "time_updated": 1798569317982,
+     "data": "{\"time\":{\"created\":1798569317981},\"outcome\":\"succeeded\"}"
+    }
+   ],
+   "session_part": [
+    {
+     "message_id": "msg_2c315d407001yBE7ePunQE6r7g",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "ordinal": 0,
+     "type": "tool",
+     "call_id": "call_1798569317396_0",
+     "time_created": 1798569317461,
+     "time_updated": 1798569317485,
+     "data": "{\"type\":\"tool\",\"id\":\"call_1798569317396_0\",\"name\":\"subagent\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"agent\":\"general\",\"description\":\"Count lines\",\"prompt\":\"Count the lines in hello.py with wc and answer with the number.\"},\"content\":[{\"type\":\"text\",\"text\":\"The subagent is working in the background (sessionID: ses_d3cea2b9dffeG8VG7LwgsBQ7Ax). You will receive a <background-result kind=\\\"subagent\\\"> message when it goes idle, and again after each later round of work.\\nDO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.\\nWork on non-overlapping tasks, or briefly tell the user what you launched and end your response.\\nTo send it follow-ups or change its instructions while it runs, call subagent again with this sessionID.\"}],\"metadata\":{\"sessionID\":\"ses_d3cea2b9dffeG8VG7LwgsBQ7Ax\",\"status\":\"running\",\"truncated\":false}},\"time\":{\"created\":1798569317461,\"ran\":1798569317468,\"completed\":1798569317485}}"
+    },
+    {
+     "message_id": "msg_2c315d4b80016NpoYs9D7bbTcC",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "ordinal": 0,
+     "type": "text",
+     "call_id": null,
+     "time_created": 1798569317630,
+     "time_updated": 1798569317633,
+     "data": "{\"type\":\"text\",\"text\":\"The sub-agent counted them.\"}"
+    },
+    {
+     "message_id": "msg_2c315d637001MtNkq6B0dD684t",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "ordinal": 0,
+     "type": "text",
+     "call_id": null,
+     "time_created": 1798569317966,
+     "time_updated": 1798569317969,
+     "data": "{\"type\":\"text\",\"text\":\"Hello. What should I do?\"}"
+    }
+   ],
+   "event_sequence": [
+    {
+     "aggregate_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "seq": 31,
+     "owner_id": null
+    }
+   ]
+  },
+  "imported": {
+   "project": [
+    {
+     "id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "worktree": "/box/project",
+     "vcs": "git",
+     "name": null,
+     "icon_url": null,
+     "icon_url_override": null,
+     "icon_color": null,
+     "time_created": 1798571183310,
+     "time_updated": 1798571183310,
+     "time_initialized": null,
+     "time_active": 1798571192505,
+     "time_archived": null,
+     "sandboxes": "[]",
+     "commands": null
+    }
+   ],
+   "worktree": [
+    {
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "directory": "/box/project",
+     "strategy": null,
+     "time_created": 1798571183326
+    }
+   ],
+   "session_v2": [
+    {
+     "id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "workspace_id": null,
+     "parent_id": null,
+     "fork_session_id": null,
+     "fork_boundary": null,
+     "slug": "clever-island",
+     "directory": "/box/project",
+     "path": "",
+     "title": "A short title",
+     "version": "2.5.1",
+     "share_url": null,
+     "summary_additions": null,
+     "summary_deletions": null,
+     "summary_files": null,
+     "summary_diffs": null,
+     "metadata": null,
+     "cost": 0.0,
+     "tokens_input": 1600,
+     "tokens_output": 160,
+     "tokens_reasoning": 0,
+     "tokens_cache_read": 0,
+     "tokens_cache_write": 0,
+     "revert": null,
+     "permission": null,
+     "agent": null,
+     "model": null,
+     "time_created": 1798569316796,
+     "time_updated": 1798571187970,
+     "time_busy": 1798569317932,
+     "time_idle": 1798569317981,
+     "time_viewed": null,
+     "idle_outcome": "succeeded",
+     "time_compacting": null,
+     "time_archived": null,
+     "time_suspended": null,
+     "resume_attempts": 0
+    }
+   ],
+   "session_message": [
+    {
+     "id": "msg_2c315d1c8001nvgkpcFLX2yxHW",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "user",
+     "seq": 1,
+     "time_created": 1798569317338,
+     "time_updated": 1798571187979,
+     "data": "{\"time\":{\"created\":1798569317338},\"text\":\"Use a subagent to count the lines in hello.py.\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c315d407001yBE7ePunQE6r7g",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "assistant",
+     "seq": 2,
+     "time_created": 1798569317391,
+     "time_updated": 1798571187979,
+     "data": "{\"time\":{\"created\":1798569317391,\"firstToken\":1798569317459,\"streamed\":1798569317470,\"completed\":1798569317535},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"tool\",\"id\":\"call_1798569317396_0\",\"name\":\"subagent\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"agent\":\"general\",\"description\":\"Count lines\",\"prompt\":\"Count the lines in hello.py with wc and answer with the number.\"},\"content\":[{\"type\":\"text\",\"text\":\"The subagent is working in the background (sessionID: ses_d3cea2b9dffeG8VG7LwgsBQ7Ax). You will receive a <background-result kind=\\\"subagent\\\"> message when it goes idle, and again after each later round of work.\\nDO NOT sleep, poll, proactively check on its progress, or duplicate this subagent's work.\\nWork on non-overlapping tasks, or briefly tell the user what you launched and end your response.\\nTo send it follow-ups or change its instructions while it runs, call subagent again with this sessionID.\"}],\"metadata\":{\"sessionID\":\"ses_d3cea2b9dffeG8VG7LwgsBQ7Ax\",\"status\":\"running\",\"truncated\":false}},\"time\":{\"created\":1798569317461,\"ran\":1798569317468,\"completed\":1798569317485}}],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315d4b80016NpoYs9D7bbTcC",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "assistant",
+     "seq": 3,
+     "time_created": 1798569317572,
+     "time_updated": 1798571187979,
+     "data": "{\"time\":{\"created\":1798569317572,\"firstToken\":1798569317627,\"streamed\":1798569317636,\"completed\":1798569317659},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"text\",\"text\":\"The sub-agent counted them.\"}],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315d524001JFszWTwi6Wu8k6",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "idle",
+     "seq": 4,
+     "time_created": 1798569317668,
+     "time_updated": 1798571187979,
+     "data": "{\"time\":{\"created\":1798569317668},\"outcome\":\"succeeded\"}"
+    },
+    {
+     "id": "msg_2c315d46b001EnC9Wy72u3BVS2",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "synthetic",
+     "seq": 5,
+     "time_created": 1798569317938,
+     "time_updated": 1798571187979,
+     "data": "{\"metadata\":{\"source\":\"subagent\",\"childID\":\"ses_d3cea2b9dffeG8VG7LwgsBQ7Ax\",\"agent\":\"General\",\"state\":\"completed\"},\"time\":{\"created\":1798569317938},\"text\":\"<background-result kind=\\\"subagent\\\" sessionID=\\\"ses_d3cea2b9dffeG8VG7LwgsBQ7Ax\\\" state=\\\"completed\\\" description=\\\"Count lines\\\">\\n8 lines.\\n</background-result>\",\"description\":\"Count lines\"}"
+    },
+    {
+     "id": "msg_2c315d637001MtNkq6B0dD684t",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "assistant",
+     "seq": 6,
+     "time_created": 1798569317949,
+     "time_updated": 1798571187979,
+     "data": "{\"time\":{\"created\":1798569317949,\"firstToken\":1798569317964,\"streamed\":1798569317970,\"completed\":1798569317978},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"text\",\"text\":\"Hello. What should I do?\"}],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315d65d0013nHlh8JB8G2I71",
+     "session_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "type": "idle",
+     "seq": 7,
+     "time_created": 1798569317981,
+     "time_updated": 1798571187979,
+     "data": "{\"time\":{\"created\":1798569317981},\"outcome\":\"succeeded\"}"
+    }
+   ],
+   "session_part": [],
+   "event_sequence": [
+    {
+     "aggregate_id": "ses_d3cea2e5affeKyS4Gv23xvnltd",
+     "seq": 7,
+     "owner_id": null
+    }
+   ]
+  }
+ },
+ "failed": {
+  "original": {
+   "project": [
+    {
+     "id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "worktree": "/box/project",
+     "vcs": "git",
+     "name": null,
+     "icon_url": null,
+     "icon_url_override": null,
+     "icon_color": null,
+     "time_created": 1798569279775,
+     "time_updated": 1798569279775,
+     "time_initialized": null,
+     "time_active": 1798569755722,
+     "time_archived": null,
+     "sandboxes": "[]",
+     "commands": null
+    }
+   ],
+   "worktree": [
+    {
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "directory": "/box/project",
+     "strategy": null,
+     "time_created": 1798569279781
+    }
+   ],
+   "session_v2": [
+    {
+     "id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "workspace_id": null,
+     "parent_id": null,
+     "fork_session_id": null,
+     "fork_boundary": null,
+     "slug": "neon-wolf",
+     "directory": "/box/project",
+     "path": "",
+     "title": "A short title",
+     "version": "2.5.1",
+     "share_url": null,
+     "summary_additions": null,
+     "summary_deletions": null,
+     "summary_files": null,
+     "summary_diffs": null,
+     "metadata": null,
+     "cost": 0.0,
+     "tokens_input": 1600,
+     "tokens_output": 160,
+     "tokens_reasoning": 0,
+     "tokens_cache_read": 0,
+     "tokens_cache_write": 0,
+     "revert": null,
+     "permission": null,
+     "agent": null,
+     "model": null,
+     "time_created": 1798569318601,
+     "time_updated": 1798569319902,
+     "time_busy": 1798569319389,
+     "time_idle": 1798569319915,
+     "time_viewed": null,
+     "idle_outcome": "succeeded",
+     "time_compacting": null,
+     "time_archived": null,
+     "time_suspended": null,
+     "resume_attempts": 0
+    }
+   ],
+   "session_message": [
+    {
+     "id": "msg_2c315d8d8001tATX6OQdFiu9cz",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "type": "user",
+     "seq": 4,
+     "time_created": 1798569319415,
+     "time_updated": 1798569319416,
+     "data": "{\"time\":{\"created\":1798569319415},\"text\":\"Show what goes wrong with missing files\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c315dc1d0010HJoax8VicKwzI",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "type": "assistant",
+     "seq": 7,
+     "time_created": 1798569319466,
+     "time_updated": 1798569319721,
+     "data": "{\"time\":{\"created\":1798569319466,\"firstToken\":1798569319551,\"streamed\":1798569319571,\"completed\":1798569319720},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315dd35001NYFXwf0vmIFCN2",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "type": "assistant",
+     "seq": 19,
+     "time_created": 1798569319739,
+     "time_updated": 1798569319824,
+     "data": "{\"time\":{\"created\":1798569319739,\"firstToken\":1798569319753,\"streamed\":1798569319761,\"completed\":1798569319821},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"3022040e245da424820d74766dde736abe76df44\",\"files\":[\"notes/todo.md\"]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315dd9d001LsM9M0S1fT9Vxf",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "type": "assistant",
+     "seq": 27,
+     "time_created": 1798569319842,
+     "time_updated": 1798569319904,
+     "data": "{\"time\":{\"created\":1798569319842,\"firstToken\":1798569319870,\"streamed\":1798569319887,\"completed\":1798569319902},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"3022040e245da424820d74766dde736abe76df44\",\"end\":\"3022040e245da424820d74766dde736abe76df44\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315ddeb001ym37VhWsDfYunY",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "type": "idle",
+     "seq": 33,
+     "time_created": 1798569319915,
+     "time_updated": 1798569319920,
+     "data": "{\"time\":{\"created\":1798569319915},\"outcome\":\"succeeded\"}"
+    }
+   ],
+   "session_part": [
+    {
+     "message_id": "msg_2c315dc1d0010HJoax8VicKwzI",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "ordinal": 0,
+     "type": "tool",
+     "call_id": "call_1798569319472_0",
+     "time_created": 1798569319559,
+     "time_updated": 1798569319578,
+     "data": "{\"type\":\"tool\",\"id\":\"call_1798569319472_0\",\"name\":\"read\",\"executed\":false,\"state\":{\"status\":\"error\",\"input\":{\"path\":\"missing.py\"},\"error\":{\"type\":\"tool.execution\",\"message\":\"File not found: missing.py\"}},\"time\":{\"created\":1798569319559,\"ran\":1798569319566,\"completed\":1798569319578}}"
+    },
+    {
+     "message_id": "msg_2c315dc1d0010HJoax8VicKwzI",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "ordinal": 1,
+     "type": "tool",
+     "call_id": "call_1798569319472_1",
+     "time_created": 1798569319562,
+     "time_updated": 1798569319707,
+     "data": "{\"type\":\"tool\",\"id\":\"call_1798569319472_1\",\"name\":\"shell\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"command\":\"ls /nowhere\"},\"content\":[{\"type\":\"text\",\"text\":\"ls: cannot access '/nowhere': No such file or directory\\n\"},{\"type\":\"text\",\"text\":\"Exit code: 2\"}],\"metadata\":{\"status\":\"completed\",\"truncated\":false,\"exit\":2}},\"time\":{\"created\":1798569319562,\"ran\":1798569319569,\"completed\":1798569319707}}"
+    },
+    {
+     "message_id": "msg_2c315dd35001NYFXwf0vmIFCN2",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "ordinal": 0,
+     "type": "tool",
+     "call_id": "call_1798569319743_0",
+     "time_created": 1798569319754,
+     "time_updated": 1798569319770,
+     "data": "{\"type\":\"tool\",\"id\":\"call_1798569319743_0\",\"name\":\"write\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"path\":\"notes/todo.md\",\"content\":\"# Todo\\n\\n- fix it\\n\"},\"content\":[{\"type\":\"text\",\"text\":\"Created file successfully: notes/todo.md\"}],\"metadata\":{\"truncated\":false}},\"time\":{\"created\":1798569319754,\"ran\":1798569319757,\"completed\":1798569319770}}"
+    },
+    {
+     "message_id": "msg_2c315dd9d001LsM9M0S1fT9Vxf",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "ordinal": 0,
+     "type": "text",
+     "call_id": null,
+     "time_created": 1798569319873,
+     "time_updated": 1798569319880,
+     "data": "{\"type\":\"text\",\"text\":\"Neither exists. I wrote `notes/todo.md`.\"}"
+    }
+   ],
+   "event_sequence": [
+    {
+     "aggregate_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "seq": 33,
+     "owner_id": null
+    }
+   ]
+  },
+  "imported": {
+   "project": [
+    {
+     "id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "worktree": "/box/project",
+     "vcs": "git",
+     "name": null,
+     "icon_url": null,
+     "icon_url_override": null,
+     "icon_color": null,
+     "time_created": 1798571183310,
+     "time_updated": 1798571183310,
+     "time_initialized": null,
+     "time_active": 1798571192505,
+     "time_archived": null,
+     "sandboxes": "[]",
+     "commands": null
+    }
+   ],
+   "worktree": [
+    {
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "directory": "/box/project",
+     "strategy": null,
+     "time_created": 1798571183326
+    }
+   ],
+   "session_v2": [
+    {
+     "id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "workspace_id": null,
+     "parent_id": null,
+     "fork_session_id": null,
+     "fork_boundary": null,
+     "slug": "shiny-harbor",
+     "directory": "/box/project",
+     "path": "",
+     "title": "A short title",
+     "version": "2.5.1",
+     "share_url": null,
+     "summary_additions": null,
+     "summary_deletions": null,
+     "summary_files": null,
+     "summary_diffs": null,
+     "metadata": null,
+     "cost": 0.0,
+     "tokens_input": 1600,
+     "tokens_output": 160,
+     "tokens_reasoning": 0,
+     "tokens_cache_read": 0,
+     "tokens_cache_write": 0,
+     "revert": null,
+     "permission": null,
+     "agent": null,
+     "model": null,
+     "time_created": 1798569318601,
+     "time_updated": 1798571190325,
+     "time_busy": 1798569319389,
+     "time_idle": 1798569319915,
+     "time_viewed": null,
+     "idle_outcome": "succeeded",
+     "time_compacting": null,
+     "time_archived": null,
+     "time_suspended": null,
+     "resume_attempts": 0
+    }
+   ],
+   "session_message": [
+    {
+     "id": "msg_2c315d8d8001tATX6OQdFiu9cz",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "type": "user",
+     "seq": 1,
+     "time_created": 1798569319415,
+     "time_updated": 1798571190337,
+     "data": "{\"time\":{\"created\":1798569319415},\"text\":\"Show what goes wrong with missing files\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c315dc1d0010HJoax8VicKwzI",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "type": "assistant",
+     "seq": 2,
+     "time_created": 1798569319466,
+     "time_updated": 1798571190337,
+     "data": "{\"time\":{\"created\":1798569319466,\"firstToken\":1798569319551,\"streamed\":1798569319571,\"completed\":1798569319720},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"tool\",\"id\":\"call_1798569319472_0\",\"name\":\"read\",\"executed\":false,\"state\":{\"status\":\"error\",\"input\":{\"path\":\"missing.py\"},\"error\":{\"type\":\"tool.execution\",\"message\":\"File not found: missing.py\"}},\"time\":{\"created\":1798569319559,\"ran\":1798569319566,\"completed\":1798569319578}},{\"type\":\"tool\",\"id\":\"call_1798569319472_1\",\"name\":\"shell\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"command\":\"ls /nowhere\"},\"content\":[{\"type\":\"text\",\"text\":\"ls: cannot access '/nowhere': No such file or directory\\n\"},{\"type\":\"text\",\"text\":\"Exit code: 2\"}],\"metadata\":{\"status\":\"completed\",\"truncated\":false,\"exit\":2}},\"time\":{\"created\":1798569319562,\"ran\":1798569319569,\"completed\":1798569319707}}],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"files\":[]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315dd35001NYFXwf0vmIFCN2",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "type": "assistant",
+     "seq": 3,
+     "time_created": 1798569319739,
+     "time_updated": 1798571190337,
+     "data": "{\"time\":{\"created\":1798569319739,\"firstToken\":1798569319753,\"streamed\":1798569319761,\"completed\":1798569319821},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"tool\",\"id\":\"call_1798569319743_0\",\"name\":\"write\",\"executed\":false,\"state\":{\"status\":\"completed\",\"input\":{\"path\":\"notes/todo.md\",\"content\":\"# Todo\\n\\n- fix it\\n\"},\"content\":[{\"type\":\"text\",\"text\":\"Created file successfully: notes/todo.md\"}],\"metadata\":{\"truncated\":false}},\"time\":{\"created\":1798569319754,\"ran\":1798569319757,\"completed\":1798569319770}}],\"snapshot\":{\"start\":\"515b443990750819e47d3752c74757e80a7c64f9\",\"end\":\"3022040e245da424820d74766dde736abe76df44\",\"files\":[\"notes/todo.md\"]},\"finish\":\"tool-calls\",\"rawFinish\":\"tool_calls\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315dd9d001LsM9M0S1fT9Vxf",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "type": "assistant",
+     "seq": 4,
+     "time_created": 1798569319842,
+     "time_updated": 1798571190337,
+     "data": "{\"time\":{\"created\":1798569319842,\"firstToken\":1798569319870,\"streamed\":1798569319887,\"completed\":1798569319902},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"text\",\"text\":\"Neither exists. I wrote `notes/todo.md`.\"}],\"snapshot\":{\"start\":\"3022040e245da424820d74766dde736abe76df44\",\"end\":\"3022040e245da424820d74766dde736abe76df44\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c315ddeb001ym37VhWsDfYunY",
+     "session_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "type": "idle",
+     "seq": 5,
+     "time_created": 1798569319915,
+     "time_updated": 1798571190337,
+     "data": "{\"time\":{\"created\":1798569319915},\"outcome\":\"succeeded\"}"
+    }
+   ],
+   "session_part": [],
+   "event_sequence": [
+    {
+     "aggregate_id": "ses_d3cea2757ffeHrNR2l1l6GFFcR",
+     "seq": 5,
+     "owner_id": null
+    }
+   ]
+  }
+ },
+ "compacted": {
+  "original": {
+   "project": [
+    {
+     "id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "worktree": "/box/project",
+     "vcs": "git",
+     "name": null,
+     "icon_url": null,
+     "icon_url_override": null,
+     "icon_color": null,
+     "time_created": 1798569279775,
+     "time_updated": 1798569279775,
+     "time_initialized": null,
+     "time_active": 1798569755722,
+     "time_archived": null,
+     "sandboxes": "[]",
+     "commands": null
+    }
+   ],
+   "worktree": [
+    {
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "directory": "/box/project",
+     "strategy": null,
+     "time_created": 1798569279781
+    }
+   ],
+   "session_v2": [
+    {
+     "id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "workspace_id": null,
+     "parent_id": null,
+     "fork_session_id": null,
+     "fork_boundary": null,
+     "slug": "crisp-canyon",
+     "directory": "/box/project",
+     "path": "",
+     "title": "Kept short",
+     "version": "2.5.1",
+     "share_url": null,
+     "summary_additions": null,
+     "summary_deletions": null,
+     "summary_files": null,
+     "summary_diffs": null,
+     "metadata": null,
+     "cost": 0.0,
+     "tokens_input": 32300,
+     "tokens_output": 120,
+     "tokens_reasoning": 0,
+     "tokens_cache_read": 0,
+     "tokens_cache_write": 0,
+     "revert": null,
+     "permission": null,
+     "agent": null,
+     "model": null,
+     "time_created": 1798569588105,
+     "time_updated": 1798569590420,
+     "time_busy": 1798569589870,
+     "time_idle": 1798569590446,
+     "time_viewed": null,
+     "idle_outcome": "succeeded",
+     "time_compacting": null,
+     "time_archived": null,
+     "time_suspended": null,
+     "resume_attempts": 0
+    }
+   ],
+   "session_message": [
+    {
+     "id": "msg_2c319f60b001iPR2c6ig8uZe6q",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "user",
+     "seq": 5,
+     "time_created": 1798569588356,
+     "time_updated": 1798569588358,
+     "data": "{\"time\":{\"created\":1798569588356},\"text\":\"Tell me a long story\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c319f6b1001keAgegHaAWWGrC",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "assistant",
+     "seq": 6,
+     "time_created": 1798569588449,
+     "time_updated": 1798569588889,
+     "data": "{\"time\":{\"created\":1798569588449,\"firstToken\":1798569588744,\"streamed\":1798569588812,\"completed\":1798569588881},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"e4514ccebd155bf28d61c16145b78def41f9d818\",\"end\":\"e4514ccebd155bf28d61c16145b78def41f9d818\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":31500,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c319f8ca001ZcSQ1wMxTrVnsI",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "idle",
+     "seq": 12,
+     "time_created": 1798569588938,
+     "time_updated": 1798569588957,
+     "data": "{\"time\":{\"created\":1798569588938},\"outcome\":\"succeeded\"}"
+    },
+    {
+     "id": "msg_2c319fc37001J0xo8TJnRBVU3U",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "user",
+     "seq": 16,
+     "time_created": 1798569589943,
+     "time_updated": 1798569589945,
+     "data": "{\"time\":{\"created\":1798569589943},\"text\":\"What came after that?\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c319fd0b001GF51EtE2gnLrUG",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "compaction",
+     "seq": 17,
+     "time_created": 1798569590027,
+     "time_updated": 1798569590039,
+     "data": "{\"metadata\":{\"keepID\":\"msg_2c319f6b1001keAgegHaAWWGrC\"},\"time\":{\"created\":1798569590027},\"status\":\"completed\",\"reason\":\"auto\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"summary\":\"## Objective\\n- Tell a story about a greeting.\\n\\n## Requirements\\n- (none)\\n\\n## Decisions\\n- (none)\\n\\n## Work State\\n### Completed\\n- The story was told.\\n\\n### Active\\n- (none)\\n\\n### Blocked\\n- (none)\\n\\n## Next Move\\n1. (none)\\n\\n## Relevant Files\\n- `hello.py`: the greeting\\n\\n## Important Context\\n- (none)\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c319fd1f001bw9nhss9dI8VA1",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "assistant",
+     "seq": 19,
+     "time_created": 1798569590110,
+     "time_updated": 1798569590425,
+     "data": "{\"time\":{\"created\":1798569590110,\"firstToken\":1798569590258,\"streamed\":1798569590344,\"completed\":1798569590420},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[],\"snapshot\":{\"start\":\"e4514ccebd155bf28d61c16145b78def41f9d818\",\"end\":\"e4514ccebd155bf28d61c16145b78def41f9d818\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c319feae0011k1hDRotubhmYt",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "idle",
+     "seq": 25,
+     "time_created": 1798569590446,
+     "time_updated": 1798569590450,
+     "data": "{\"time\":{\"created\":1798569590446},\"outcome\":\"succeeded\"}"
+    }
+   ],
+   "session_part": [
+    {
+     "message_id": "msg_2c319f6b1001keAgegHaAWWGrC",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "ordinal": 0,
+     "type": "text",
+     "call_id": null,
+     "time_created": 1798569588762,
+     "time_updated": 1798569588789,
+     "data": "{\"type\":\"text\",\"text\":\"This is a long story about a greeting. It goes on and on.\"}"
+    },
+    {
+     "message_id": "msg_2c319fd1f001bw9nhss9dI8VA1",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "ordinal": 0,
+     "type": "text",
+     "call_id": null,
+     "time_created": 1798569590286,
+     "time_updated": 1798569590301,
+     "data": "{\"type\":\"text\",\"text\":\"After that the greeting was kept.\"}"
+    }
+   ],
+   "event_sequence": [
+    {
+     "aggregate_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "seq": 25,
+     "owner_id": null
+    }
+   ]
+  },
+  "imported": {
+   "project": [
+    {
+     "id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "worktree": "/box/project",
+     "vcs": "git",
+     "name": null,
+     "icon_url": null,
+     "icon_url_override": null,
+     "icon_color": null,
+     "time_created": 1798571183310,
+     "time_updated": 1798571183310,
+     "time_initialized": null,
+     "time_active": 1798571192505,
+     "time_archived": null,
+     "sandboxes": "[]",
+     "commands": null
+    }
+   ],
+   "worktree": [
+    {
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "directory": "/box/project",
+     "strategy": null,
+     "time_created": 1798571183326
+    }
+   ],
+   "session_v2": [
+    {
+     "id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "project_id": "0c459fbddf3579fd2e7d4204a940756ee870d314",
+     "workspace_id": null,
+     "parent_id": null,
+     "fork_session_id": null,
+     "fork_boundary": null,
+     "slug": "quiet-rocket",
+     "directory": "/box/project",
+     "path": "",
+     "title": "Kept short",
+     "version": "2.5.1",
+     "share_url": null,
+     "summary_additions": null,
+     "summary_deletions": null,
+     "summary_files": null,
+     "summary_diffs": null,
+     "metadata": null,
+     "cost": 0.0,
+     "tokens_input": 32300,
+     "tokens_output": 120,
+     "tokens_reasoning": 0,
+     "tokens_cache_read": 0,
+     "tokens_cache_write": 0,
+     "revert": null,
+     "permission": null,
+     "agent": null,
+     "model": null,
+     "time_created": 1798569588105,
+     "time_updated": 1798571192703,
+     "time_busy": 1798569589870,
+     "time_idle": 1798569590446,
+     "time_viewed": null,
+     "idle_outcome": "succeeded",
+     "time_compacting": null,
+     "time_archived": null,
+     "time_suspended": null,
+     "resume_attempts": 0
+    }
+   ],
+   "session_message": [
+    {
+     "id": "msg_2c319f60b001iPR2c6ig8uZe6q",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "user",
+     "seq": 1,
+     "time_created": 1798569588356,
+     "time_updated": 1798571192720,
+     "data": "{\"time\":{\"created\":1798569588356},\"text\":\"Tell me a long story\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c319f6b1001keAgegHaAWWGrC",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "assistant",
+     "seq": 2,
+     "time_created": 1798569588449,
+     "time_updated": 1798571192720,
+     "data": "{\"time\":{\"created\":1798569588449,\"firstToken\":1798569588744,\"streamed\":1798569588812,\"completed\":1798569588881},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"text\",\"text\":\"This is a long story about a greeting. It goes on and on.\"}],\"snapshot\":{\"start\":\"e4514ccebd155bf28d61c16145b78def41f9d818\",\"end\":\"e4514ccebd155bf28d61c16145b78def41f9d818\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":31500,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c319f8ca001ZcSQ1wMxTrVnsI",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "idle",
+     "seq": 3,
+     "time_created": 1798569588938,
+     "time_updated": 1798571192720,
+     "data": "{\"time\":{\"created\":1798569588938},\"outcome\":\"succeeded\"}"
+    },
+    {
+     "id": "msg_2c319fc37001J0xo8TJnRBVU3U",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "user",
+     "seq": 4,
+     "time_created": 1798569589943,
+     "time_updated": 1798571192720,
+     "data": "{\"time\":{\"created\":1798569589943},\"text\":\"What came after that?\",\"files\":[]}"
+    },
+    {
+     "id": "msg_2c319fd0b001GF51EtE2gnLrUG",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "compaction",
+     "seq": 5,
+     "time_created": 1798569590027,
+     "time_updated": 1798571192720,
+     "data": "{\"metadata\":{\"keepID\":\"msg_2c319f6b1001keAgegHaAWWGrC\"},\"time\":{\"created\":1798569590027},\"status\":\"completed\",\"reason\":\"auto\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"summary\":\"## Objective\\n- Tell a story about a greeting.\\n\\n## Requirements\\n- (none)\\n\\n## Decisions\\n- (none)\\n\\n## Work State\\n### Completed\\n- The story was told.\\n\\n### Active\\n- (none)\\n\\n### Blocked\\n- (none)\\n\\n## Next Move\\n1. (none)\\n\\n## Relevant Files\\n- `hello.py`: the greeting\\n\\n## Important Context\\n- (none)\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c319fd1f001bw9nhss9dI8VA1",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "assistant",
+     "seq": 6,
+     "time_created": 1798569590110,
+     "time_updated": 1798571192720,
+     "data": "{\"time\":{\"created\":1798569590110,\"firstToken\":1798569590258,\"streamed\":1798569590344,\"completed\":1798569590420},\"agent\":\"build\",\"model\":{\"id\":\"fake\",\"providerID\":\"local\"},\"content\":[{\"type\":\"text\",\"text\":\"After that the greeting was kept.\"}],\"snapshot\":{\"start\":\"e4514ccebd155bf28d61c16145b78def41f9d818\",\"end\":\"e4514ccebd155bf28d61c16145b78def41f9d818\",\"files\":[]},\"finish\":\"stop\",\"rawFinish\":\"stop\",\"cost\":0,\"tokens\":{\"input\":400,\"output\":40,\"reasoning\":0,\"cache\":{\"read\":0,\"write\":0}}}"
+    },
+    {
+     "id": "msg_2c319feae0011k1hDRotubhmYt",
+     "session_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "type": "idle",
+     "seq": 7,
+     "time_created": 1798569590446,
+     "time_updated": 1798571192720,
+     "data": "{\"time\":{\"created\":1798569590446},\"outcome\":\"succeeded\"}"
+    }
+   ],
+   "session_part": [],
+   "event_sequence": [
+    {
+     "aggregate_id": "ses_d3ce60a90fferXjNZdJ36lf9Vn",
+     "seq": 7,
+     "owner_id": null
+    }
+   ]
+  }
+ }
+}
