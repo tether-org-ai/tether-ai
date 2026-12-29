@@ -105,5 +105,7 @@ def test_in_a_container_a_folder_is_looked_for_where_the_home_is_mounted(both: A
         return api.client.post("/api/plans/transfer", json=body).json()  # type: ignore[no-any-return]
 
     assert not _missing(plan("/home/me/scraping"))
-    assert _missing(plan("/home/me/not-there"))
-    assert not _missing(plan("/srv/elsewhere")), "outside the mounted home the container cannot tell"
+    assert plan("/home/me/not-there")["code"] == "FOLDER_NOT_FOUND"
+    outside = plan("/srv/elsewhere")
+    assert outside["code"] == "FOLDER_NOT_FOUND"
+    assert "runs in a container" in outside["detail"]
