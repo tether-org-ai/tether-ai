@@ -29,12 +29,27 @@ class FileStamp(Model):
     mtime_ns: int
 
 
-def fingerprint(stamps: Iterable[FileStamp], name: str | None = None) -> str:
-    """Order-independent hash of every source's (path, size, mtime), and of the session's name when that is kept outside
-    its sources: equal means nothing changed."""
+class RowStamp(Model):
+    """The same for a session that shares a database with others: the file changes with every message in any of them, so
+    the session is stamped by its own rows (SDD 5.7)."""
+
+    path: Path
+    row: str
+    """What names the session in the database."""
+    version: str
+    """Something that changes with every change to the session's rows: when it was updated, its last message."""
+
+
+def fingerprint(stamps: Iterable[FileStamp | RowStamp], name: str | None = None) -> str:
+    """Order-independent hash of every source's (path, size, mtime), or of its rows, and of the session's name when that
+    is kept outside its sources: equal means nothing changed."""
     digest = hashlib.sha256()
-    for stamp in sorted(stamps, key=lambda s: str(s.path)):
-        digest.update(f"{stamp.path}\0{stamp.size}\0{stamp.mtime_ns}\n".encode())
+    lines = [
+        f"{s.path}\0{s.size}\0{s.mtime_ns}\n" if isinstance(s, FileStamp) else f"{s.path}\0row\0{s.row}\0{s.version}\n"
+        for s in stamps
+    ]
+    for line in sorted(lines):
+        digest.update(line.encode())
     if name:
         digest.update(f"name\0{name}\n".encode())
     return digest.hexdigest()
