@@ -15,6 +15,7 @@ from tether.adapters.opencode.profiles import AGENT, Folders, find_profiles, fol
 from tether.adapters.opencode.sessions import SessionList, descendants
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
 from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
+from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.sdk.shell import command_line
 from tether.adapters.sdk.sqlite import Statement
 from tether.adapters.sdk.text import any_written_recently, clean_title
@@ -30,7 +31,9 @@ from tether.domain.uir import UIRSession, UIRSource
 class Adapter:
     id = AGENT
     tested_versions = ["2.5.1"]  # noqa: RUF012 - the protocol declares a plain list attribute
-    capabilities = {"sessions.read", "sessions.write", "skills.read", "mcp.read", "accounts"}  # noqa: RUF012
+    capabilities = {  # noqa: RUF012
+        "sessions.read", "skills.read", "mcp.read", "accounts", "sessions.write", "skills.write", "mcp.write",
+    }  # fmt: skip
 
     def __init__(
         self,
@@ -308,6 +311,16 @@ class Adapter:
 
     def read_mcp(self, profile: Profile) -> list[McpEntry]:
         return extensions.read_mcp(profile, self.folders(profile), self.id, self.mcp_key)
+
+    mcp_transports = extensions.TRANSPORTS
+    skill_fields = extensions.SKILL_FIELDS
+
+    def skills_dir(self, profile: Profile, scope: str, project: Path | None) -> Path | None:
+        return extensions.skills_dir(self.folders(profile), scope, project)
+
+    def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
+        """The file changes that set or delete servers in this profile's settings (FR-MCP-04 to 08)."""
+        return extensions.plan_mcp(self.folders(profile), changes)
 
     def config_sources(self, profile: Profile) -> list[Path]:
         return extensions.config_sources(self.folders(profile))

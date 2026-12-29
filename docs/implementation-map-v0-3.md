@@ -157,7 +157,7 @@ Goal: OpenCode's sessions read, changed and exchanged with the other agents, CLI
 | 22.3.3 | [x] Delete, rename, edit text, prune and fork | 🤖 | after undo every row is identical; the fault suite passes |
 | 22.3.4 | [x] Transfer to and from Claude and Codex, with tool maps; send again updates the same session | 🤖 | AC-8 for each pair |
 | 22.3.5 | [x] Share and add a shared session | 🤖 | AC-13 with OpenCode as the target |
-| 22.3.6 | [ ] MCP servers and skills: the write side that sync groups need | 🤖 | AC-9 for OpenCode; comments and other keys of the file are kept |
+| 22.3.6 | [x] MCP servers and skills: the write side that sync groups need | 🤖 | AC-9 for OpenCode; comments and other keys of the file are kept |
 | 22.3.7 | [ ] Delete and undo, fork, transfer and handoff in the real CLI and desktop app | 🧑 | every line ticked |
 
 ## Tier 23 · Cursor CLI and Cursor

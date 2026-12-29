@@ -157,6 +157,13 @@ def _checks(entry_for: list[tuple[Profile, McpChange]]) -> list[McpCheck]:
     ]
 
 
+def _file_changes(context: "WriteContext", profile: Profile, changes: list[McpChange]) -> list[FileAction]:
+    try:
+        return _writer(context, profile.agent).plan_mcp(profile, changes)
+    except UnsupportedChange as error:
+        raise PlanRefused("UNSUPPORTED", str(error)) from error
+
+
 def _plan(
     kind: str,
     title: str,
@@ -170,11 +177,7 @@ def _plan(
     guards: list[GuardSpec] = []
     checks: list[tuple[Profile, McpChange]] = []
     for profile, changes in by_profile.values():
-        writer = _writer(context, profile.agent)
-        try:
-            actions += writer.plan_mcp(profile, changes)
-        except UnsupportedChange as error:
-            raise PlanRefused("UNSUPPORTED", str(error)) from error
+        actions += _file_changes(context, profile, changes)
         guards.append(GuardSpec(agent=profile.agent, profile_id=profile.id))
         checks += [(profile, c) for c in changes]
     if not actions:
@@ -207,8 +210,7 @@ def _plan(
 
 def _source_of(profile: Profile, context: "WriteContext", change: McpChange) -> Path:
     """The file a change lands in, for attaching its diff: the one action whose file holds this scope."""
-    actions = _writer(context, profile.agent).plan_mcp(profile, [change])
-    return actions[0].path
+    return _file_changes(context, profile, [change])[0].path
 
 
 def _merge(original: McpServer, wanted: dict[str, Any]) -> McpServer:

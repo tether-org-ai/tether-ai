@@ -89,8 +89,12 @@ def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     actions: list[FileAction] = []
     preview: list[PreviewItem] = []
     profiles: list[Profile] = []
-    for skill in skills:
+    warnings: list[str] = []
+    for skill in {s.path: s for s in skills}.values():  # one folder may be listed by two agents
         profile = context.profile(skill.profile_id)
+        if others := _also_read_by(context, skill):
+            warnings.append(f"{' and '.join(others)} read “{skill.name}” from the same folder, so it goes there too.")
+            profiles += others.values()
         actions.append(FileAction(kind="delete", path=skill.path, expected_hash=state_of(skill.path)))
         where = AGENT_NAMES.get(skill.agent, skill.agent)
         link = " It is a link; only the link goes." if skill.path.is_symlink() else ""
@@ -104,7 +108,17 @@ def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         profiles.append(profile)
     names = ", ".join(sorted({s.name for s in skills}))
     projects = [s.project for s in skills if s.project is not None]
-    return _plan("skill_delete", f"Delete {names}", context, actions, preview, profiles, [], projects)
+    return _plan("skill_delete", f"Delete {names}", context, actions, preview, profiles, warnings, projects)
+
+
+def _also_read_by(context: "WriteContext", skill: _Skill) -> dict[str, Profile]:
+    """The other agents that list this very folder, by name: OpenCode also reads Claude Code's skills."""
+    with context.services.index() as conn:
+        found = conn.execute(
+            "SELECT agent, profile_id FROM skills WHERE path = ? AND agent <> ? ORDER BY agent",
+            (str(skill.path), skill.agent),
+        ).fetchall()
+    return {AGENT_NAMES.get(row["agent"], row["agent"]): context.profile(row["profile_id"]) for row in found}
 
 
 def _targets(

@@ -6,6 +6,7 @@ be nested. OpenCode reads its own folders and also Claude Code's and the shared 
 """
 
 import sqlite3
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -13,9 +14,11 @@ from tether.adapters.opencode import database
 from tether.adapters.opencode.profiles import Folders
 from tether.adapters.sdk import jsonc
 from tether.adapters.sdk.mcp import entries, secrets
+from tether.adapters.sdk.mcp_write import McpChange, Place, UnsupportedChange, plan_changes, secret_values
 from tether.adapters.sdk.skills import read_skill, skills_in
 from tether.domain.extensions import McpEntry, McpServer, Skill, SkillScope
 from tether.domain.identity import AgentId, Profile
+from tether.domain.operations import FileAction
 
 CONFIG_NAMES = ("opencode.json", "opencode.jsonc")
 KNOWN_KEYS = {"type", "command", "environment", "url", "headers", "enabled", "disabled"}
@@ -123,3 +126,69 @@ def list_skills(profile: Profile, folders: Folders, agent: AgentId) -> list[Skil
 
 def config_sources(folders: Folders) -> list[Path]:
     return [*(folders.config / name for name in CONFIG_NAMES), folders.config / "skills", folders.config / "skill"]
+
+
+# --- writing skills ------------------------------------------------------------------------------
+
+SKILL_FIELDS = frozenset({"name", "description", "metadata", "disable-model-invocation"})
+"""Front-matter fields OpenCode reads. It accepts others, such as `license`, and does nothing with them."""
+
+
+def skills_dir(folders: Folders, scope: str, project: Path | None) -> Path | None:
+    if scope == "global":
+        return folders.config / "skills"
+    return project / ".opencode" / "skills" if project is not None else None
+
+
+# --- writing MCP ---------------------------------------------------------------------------------
+
+TRANSPORTS = frozenset({"stdio", "http"})
+"""For a remote server OpenCode 2.5 speaks streamable HTTP. It does not fall back to the older SSE (checked)."""
+
+
+def native_server(server: McpServer, *, older: bool = False) -> dict[str, Any]:
+    """A server as OpenCode writes it. The older shape says `enabled: false` where the present one says `disabled`."""
+    out: dict[str, Any] = {}
+    if server.transport == "stdio":
+        out = {"type": "local", "command": [server.command, *server.args]}
+        if server.env:
+            out["environment"] = secret_values(server.env)
+    else:
+        out = {"type": "remote", "url": server.url}
+        if server.headers:
+            out["headers"] = secret_values(server.headers)
+    if not server.enabled:
+        out |= {"enabled": False} if older else {"disabled": True}
+    return out | server.extra
+
+
+def _place(path: Path, name: str) -> Place | None:
+    """Where in this file the server is, in the shape the file uses, or None when it is not there."""
+    mcp = jsonc.load(path).get("mcp")
+    if not isinstance(mcp, dict):
+        return None
+    nested = mcp.get("servers")
+    if isinstance(nested, dict) and not _is_server(nested) and _is_server(nested.get(name)):
+        return Place(path, "jsonc", ("mcp", "servers"))
+    if _is_server(mcp.get(name)):
+        return Place(path, "jsonc", ("mcp",), partial(native_server, older=True))
+    return None
+
+
+def plan_mcp(folders: Folders, changes: list[McpChange]) -> list[FileAction]:
+    def place(change: McpChange) -> list[Place]:
+        if change.scope == "user":
+            folder = folders.config
+        elif change.scope == "project" and change.project is not None:
+            folder = change.project
+        else:
+            raise UnsupportedChange("OpenCode has user servers and project servers only.")
+        files = config_files(folder)
+        there = [found for path in files if (found := _place(path, change.name)) is not None]
+        if change.server is None:  # one left in the other file would come back
+            return there
+        if there:
+            return there[-1:]
+        return [Place(files[-1] if files else folder / CONFIG_NAMES[0], "jsonc", ("mcp", "servers"))]
+
+    return plan_changes(changes, place, native_server)
