@@ -68,6 +68,8 @@ Subclass `AdapterContract` from `tether.adapters.sdk.contract` with your adapter
 
 An adapter that writes also subclasses `WriteContract` from `tests/api/write_contract.py`, as `tests/api/test_database_agent.py` does for a fake agent with every session in one database. It deletes, renames, edits and forks a session and sends one each way, each time through the plan, the engine and the check after it, and compares the agent's folder before the change with the folder after its undo. A database that also holds credentials gets actions with `private=True`: its snapshot keeps the changed rows and never a copy of the file. An agent without a transcript file per session also has `conversation_stamp`, so a session that was sent before and continued since is noticed.
 
+An agent that a shell command can start also has `start_command` (`SessionStarter` in `tether.adapters.base`): a handoff ends with it. Build it with `command_line` from `tether.adapters.sdk.shell`, which quotes the folder and the text.
+
 ## Checklist for a new agent
 
 1. The format report in `docs/formats/<agent>.md`, from a real install.

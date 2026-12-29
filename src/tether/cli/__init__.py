@@ -24,6 +24,7 @@ from tether.cli import (
     extension_writes,
     extensions,
     gc,
+    handoff,
     inspect,
     session_writes,
     sessions,
@@ -58,6 +59,7 @@ app.command("share")(sharing.share)
 app.command("open")(packages_cli.open_package)
 app.command("import")(extension_writes.import_package)
 app.command("transfer")(extension_writes.transfer)
+app.command("handoff")(handoff.handoff)
 app.command()(inspect.doctor)
 app.command()(inspect.init)
 app.command("list")(sessions.list_command)

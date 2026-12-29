@@ -106,10 +106,14 @@ def run_plan(services: Services, plan: WritePlan, *, yes: bool, dry_run: bool, a
         refused(error, services)
     except WriteFailed as error:
         fail(f"{error} Everything was put back as it was.", EXIT_ERROR)
+    go_on = services.settings.shown_text(plan.next_command) if plan.next_command else None
     if as_json:
-        print_json({"operation": operation_out(operation, True, services.settings), "applied": True})
+        done = {"operation": operation_out(operation, True, services.settings), "applied": True}
+        print_json(done if go_on is None else {**done, "next_command": go_on})
     else:
         typer.echo(f"Done. To undo it: tether undo {operation.id}")
+        if go_on is not None:
+            typer.echo(f"To go on from here:\n\n  {clean(go_on, len(go_on) * 8)}\n")
     return operation
 
 
