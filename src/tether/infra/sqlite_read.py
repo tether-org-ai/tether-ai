@@ -76,6 +76,28 @@ def open_database(path: Path, *, timeout: float = 2.0) -> Iterator[sqlite3.Conne
 
 
 @contextmanager
+def readable(path: Path) -> Iterator[str]:
+    """An address (URI) for the database that can be opened or attached more than once, for work that needs the same
+    content each time. Raises `DatabaseChanged` at the end when anything was written to it meanwhile."""
+    before = _stamp(path)
+    if _in_wal_mode(path):
+        if not _size(_beside(path, "-wal")):
+            options = "immutable=1"
+        elif (live := _connect_live(path, 2.0)) is not None:
+            live.close()
+            options = "mode=ro&readonly_shm=1"
+        else:
+            with _copy_of(path) as private:
+                yield f"{private.absolute().as_uri()}?mode=rw"
+            return
+    else:
+        options = "mode=ro"
+    yield f"{path.absolute().as_uri()}?{options}"
+    if _stamp(path) != before:
+        raise DatabaseChanged(f"{path.name} changed while it was read")
+
+
+@contextmanager
 def _from_copy(path: Path, timeout: float) -> Iterator[sqlite3.Connection]:
     with _copy_of(path) as private, closing(_connect(private, "mode=rw", timeout)) as conn:
         conn.execute("PRAGMA query_only = ON")

@@ -43,6 +43,9 @@ class FileAction(Model):
     """Statements for one SQLite database, run in one transaction."""
     log: bool = False
     """The agent adds lines to the end of this file. Undo keeps what was added since the change."""
+    private: bool = False
+    """The database also holds credentials: the snapshot keeps the rows the statements change and never a copy of the
+    file (ADR-19)."""
 
     @model_validator(mode="before")
     @classmethod

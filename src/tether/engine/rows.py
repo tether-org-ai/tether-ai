@@ -10,7 +10,7 @@ from contextlib import closing, suppress
 from pathlib import Path
 
 from tether.domain.base import Model
-from tether.infra.sqlite_read import read_database
+from tether.infra.sqlite_read import TRIES, DatabaseChanged, read_database, readable
 
 Statement = tuple[str, tuple[object, ...]]
 
@@ -43,26 +43,38 @@ class RowChange(Model):
 
 def changes_of(database: Path, statements: Sequence[Statement]) -> list[RowChange] | None:
     """The rows the statements change, found by running them on a temporary copy of `database`. None when they cannot be
-    tried, or write to no table: the snapshot then stands for the whole database."""
-    try:
-        with closing(sqlite3.connect("", isolation_level=None, uri=True)) as trial:
-            with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as source:
-                source.backup(trial)
-            written: list[str] = []
+    tried, or write to no table: the snapshot then stands for the whole database.
 
-            def note(action: int, table: str | None, *_: object) -> int:
-                if action in _WRITES and table and not table.startswith("sqlite_") and table not in written:
-                    written.append(table)
-                return sqlite3.SQLITE_OK
+    The copy is a database without a name: SQLite removes its file as soon as it is open, so nothing of it stays even
+    after a crash. That matters for a database that also holds credentials."""
+    for _ in range(TRIES):
+        try:
+            with readable(database) as address:
+                return _try(address, statements)
+        except DatabaseChanged:
+            continue  # the agent wrote to it: what was compared is not one moment
+        except (sqlite3.Error, UnicodeError):
+            return None
+    return None
 
-            trial.set_authorizer(note)
-            for text, parameters in statements:
-                trial.execute(text, parameters)
-            trial.set_authorizer(None)
-            trial.execute("ATTACH ? AS old", (f"{database.as_uri()}?mode=ro",))
-            return [change for table in written for change in _compare(trial, table)] if written else None
-    except (sqlite3.Error, UnicodeError):
-        return None
+
+def _try(address: str, statements: Sequence[Statement]) -> list[RowChange] | None:
+    with closing(sqlite3.connect("", isolation_level=None, uri=True)) as trial:
+        with closing(sqlite3.connect(address, uri=True)) as source:
+            source.backup(trial)
+        written: list[str] = []
+
+        def note(action: int, table: str | None, *_: object) -> int:
+            if action in _WRITES and table and not table.startswith("sqlite_") and table not in written:
+                written.append(table)
+            return sqlite3.SQLITE_OK
+
+        trial.set_authorizer(note)
+        for text, parameters in statements:
+            trial.execute(text, parameters)
+        trial.set_authorizer(None)
+        trial.execute("ATTACH ? AS old", (address,))
+        return [change for table in written for change in _compare(trial, table)] if written else None
 
 
 def _compare(trial: sqlite3.Connection, table: str) -> Iterator[RowChange]:
