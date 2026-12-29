@@ -51,7 +51,7 @@ def when(ms: int) -> datetime:
     return datetime.fromtimestamp(ms / 1000, tz=UTC)
 
 
-def _object(text: str) -> dict[str, Any] | None:
+def as_object(text: str) -> dict[str, Any] | None:
     try:
         value = json.loads(text)
     except ValueError:
@@ -72,9 +72,9 @@ def message_rows(db: sqlite3.Connection, native: str) -> list[MessageRow]:
         "SELECT id, type, seq, time_created, data FROM session_message WHERE session_id = ? ORDER BY seq", (native,)
     ):
         own = parts.get(row["id"], [])
-        data = _object(row["data"])
+        data = as_object(row["data"])
         if data is not None and own:
-            data["content"] = [content for p in own if (content := _object(p["data"])) is not None]
+            data["content"] = [content for p in own if (content := as_object(p["data"])) is not None]
         size = len(row["data"].encode()) + sum(len(p["data"].encode()) for p in own)
         found.append(MessageRow(row["id"], row["type"], row["seq"], row["time_created"], row["data"], data, own, size))
     return found

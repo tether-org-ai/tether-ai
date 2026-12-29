@@ -39,6 +39,10 @@ def stamp_of(rows: Iterable[Mapping[str, Any]]) -> str:
     return digest.hexdigest()
 
 
+_SHAPE = frozenset({"data_version", "foreign_key_list", "table_info", "table_xinfo", "user_version"})
+"""The pragmas that tell what a database looks like and nothing of what is in it."""
+
+
 class TableNotAllowedError(PermissionError):
     """A query read a table or column that was not on the adapter's allow-list (such as OpenCode's credentials)."""
 
@@ -89,7 +93,7 @@ def _limit(conn: sqlite3.Connection, allowed: dict[str, frozenset[str] | None]) 
                 return sqlite3.SQLITE_DENY
             columns = allowed[arg1]  # no column is named when only the rows are counted
             return sqlite3.SQLITE_OK if columns is None or not arg2 or arg2 in columns else sqlite3.SQLITE_DENY
-        if action == sqlite3.SQLITE_PRAGMA and arg1 in {"table_info", "table_xinfo", "user_version", "data_version"}:
+        if action == sqlite3.SQLITE_PRAGMA and arg1 in _SHAPE:
             return sqlite3.SQLITE_OK
         return sqlite3.SQLITE_DENY
 
@@ -98,6 +102,17 @@ def _limit(conn: sqlite3.Connection, allowed: dict[str, frozenset[str] | None]) 
 
 def table_names(conn: sqlite3.Connection) -> list[str]:
     return [r["name"] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")]
+
+
+def tables_pointing_to(conn: sqlite3.Connection, table: str) -> dict[str, str]:
+    """The tables whose rows belong to a row of `table`, and the column that names it: what the database itself would
+    delete along with that row."""
+    return {
+        name: link["from"]
+        for name in table_names(conn)
+        for link in conn.execute(f"PRAGMA foreign_key_list({quoted(name)})").fetchall()
+        if link["table"] == table
+    }
 
 
 def rows(conn: sqlite3.Connection, sql: str, params: tuple[Any, ...] = ()) -> list[sqlite3.Row]:

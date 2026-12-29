@@ -8,12 +8,14 @@ import json
 import secrets
 import sqlite3
 import string
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
+from tether.adapters.opencode.messages import MessageRow, as_object, blocks_of
 from tether.adapters.opencode.projects import project_of
-from tether.adapters.sdk.sqlite import Statement, insert_row, stamp_of, table_names
+from tether.adapters.sdk.forking import UnknownSelection
+from tether.adapters.sdk.sqlite import Statement, insert_row, quoted, stamp_of, table_names, tables_pointing_to
 
 _LETTERS = string.digits + string.ascii_uppercase + string.ascii_lowercase
 _BITS = 0xFFFFFFFFFFFF
@@ -105,8 +107,10 @@ def new_session(
     version: str,
     created: int,
     now: int,
+    also: Mapping[str, Any] | None = None,
 ) -> tuple[list[Statement], str]:
-    """The statements that add the session, and the stamp its conversation will have."""
+    """The statements that add the session, and the stamp its conversation will have. `also`: other columns of the
+    session, such as the agent a fork goes on with."""
     project = project_of(db, cwd, now)
     prompts = [m.created for m in messages if m.type == "user"]
     ended = [m for m in messages if m.type == "idle"]
@@ -125,6 +129,7 @@ def new_session(
         "time_busy": prompts[-1] if prompts else None,
         "time_idle": ended[-1].created if ended else now,
         "idle_outcome": ended[-1].data.get("outcome", "succeeded") if ended else "succeeded",
+        **(also or {}),
     }
     rows = [
         {
@@ -151,3 +156,78 @@ def missing_for_writing(db: sqlite3.Connection) -> list[str]:
     """What a write needs and this version of OpenCode does not have."""
     needed = {"session_v2", "session_message", "event_sequence", "project", "worktree"}
     return sorted(needed - set(table_names(db)))
+
+
+def stored_stamp(db: sqlite3.Connection, native: str) -> str | None:
+    """The stamp of a conversation as it is in the database now."""
+    found = db.execute("SELECT * FROM session_message WHERE session_id = ? ORDER BY seq", (native,)).fetchall()
+    rows = [dict(row) for row in found]
+    if "session_part" in table_names(db):
+        query = "SELECT * FROM session_part WHERE session_id = ? ORDER BY message_id, ordinal"
+        rows += [dict(row) for row in db.execute(query, (native,))]
+    return message_stamp(rows) if rows else None
+
+
+def delete_sessions(db: sqlite3.Connection, natives: Sequence[str]) -> list[Statement]:
+    """Every row of these sessions. The tables are named one by one: the engine keeps the rows each statement deletes,
+    and `event_sequence` and `event` are tied to a session by nothing but its id."""
+    marks = ", ".join("?" for _ in natives)
+    tables = [
+        *tables_pointing_to(db, "session_v2").items(),
+        ("event", "aggregate_id"),
+        ("event_sequence", "aggregate_id"),
+    ]
+    there = set(table_names(db))
+    return [
+        (f"DELETE FROM {quoted(table)} WHERE {quoted(column)} IN ({marks})", tuple(natives))  # noqa: S608 - quoted names
+        for table, column in [*tables, ("session_v2", "id")]
+        if table in there
+    ]
+
+
+def _text_parts(row: MessageRow) -> list[int]:
+    """Where the texts of a reply are among its parts, as the reader counts them."""
+    content = (row.data or {}).get("content")
+    parts = content if isinstance(content, list) else []
+    return [n for n, p in enumerate(parts) if isinstance(p, dict) and p.get("type") == "text" and p.get("text")]
+
+
+def edit_message(
+    rows: Iterable[MessageRow], message: str, text: str, block: int, now: int
+) -> tuple[list[Statement], str]:
+    """The statements that replace one text of one message, and the message's role. They change nothing when OpenCode
+    has written to that text since it was read."""
+    row = next((r for r in rows if r.id == message), None)
+    turn = blocks_of(row) if row is not None else None
+    if row is None or turn is None or row.data is None:
+        raise UnknownSelection([message])
+    role = turn[0]
+    if role == "system":
+        return [], role
+    texts = _text_parts(row) if role == "assistant" else [0] if row.data.get("text") else []
+    if block >= len(texts):
+        raise ValueError(f"the message has {len(texts)} text blocks, not {block + 1}")
+    touch = "UPDATE session_message SET data = ?, time_updated = ? WHERE id = ? AND data = ?"
+    if role == "user":
+        data = {**row.data, "text": text}
+        metadata = data.get("metadata")
+        if isinstance(metadata, dict) and "displayText" in metadata:  # what the desktop app shows of a prompt
+            data["metadata"] = {**metadata, "displayText": text}
+        return [(touch, (as_json(data), now, message, row.text))], role
+    place = texts[block]
+    if not row.parts:
+        content = [{**p, "text": text} if n == place else p for n, p in enumerate(row.data["content"])]
+        return [(touch, (as_json({**row.data, "content": content}), now, message, row.text))], role
+    part = [p for p in row.parts if as_object(p["data"]) is not None][place]
+    changed = as_json({**row.data["content"][place], "text": text})
+    return [
+        (
+            "UPDATE session_part SET data = ?, time_updated = ? WHERE message_id = ? AND ordinal = ? AND data = ?",
+            (changed, now, message, part["ordinal"], part["data"]),
+        ),
+        (  # the list of sessions is read again where a message has a new time
+            "UPDATE session_message SET time_updated = ? WHERE id = ? AND EXISTS"
+            " (SELECT 1 FROM session_part WHERE message_id = ? AND ordinal = ? AND data = ? AND time_updated = ?)",
+            (now, message, message, part["ordinal"], changed, now),
+        ),
+    ], role

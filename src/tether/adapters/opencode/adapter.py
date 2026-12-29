@@ -9,10 +9,11 @@ from dataclasses import replace
 from pathlib import Path
 
 from tether.adapters.opencode import database, extensions, importer, writing
+from tether.adapters.opencode.fork import fork_messages
 from tether.adapters.opencode.messages import conversation, message_rows, when
 from tether.adapters.opencode.profiles import AGENT, Folders, find_profiles, folders_of
 from tether.adapters.opencode.sessions import SessionList, descendants
-from tether.adapters.sdk.forking import ImportDraft, ImportRefused
+from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
 from tether.adapters.sdk.live import pid_alive, processes_named, read_pid
 from tether.adapters.sdk.shell import command_line
 from tether.adapters.sdk.sqlite import Statement
@@ -21,6 +22,7 @@ from tether.adapters.versions import run_version_command
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
 from tether.domain.operations import FileAction, LiveStatus
+from tether.domain.paths import PathRewrite
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession, UIRSource
 
@@ -28,7 +30,7 @@ from tether.domain.uir import UIRSession, UIRSource
 class Adapter:
     id = AGENT
     tested_versions = ["2.5.1"]  # noqa: RUF012 - the protocol declares a plain list attribute
-    capabilities = {"sessions.read", "skills.read", "mcp.read", "accounts"}  # noqa: RUF012
+    capabilities = {"sessions.read", "sessions.write", "skills.read", "mcp.read", "accounts"}  # noqa: RUF012
 
     def __init__(
         self,
@@ -146,6 +148,75 @@ class Adapter:
     def _change(self, path: Path, statements: list[Statement]) -> list[FileAction]:
         return [FileAction(kind="sqlite", path=path, sql=statements, private=True)]
 
+    def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
+        """The sessions and their sub-agents, as `opencode session delete` removes them."""
+        if not metas:
+            return []
+        path = self._database(metas[0].ref)
+
+        def look(db: sqlite3.Connection) -> list[Statement]:
+            mine = dict.fromkeys(i for m in metas for i in (m.ref.native_id, *descendants(db, m.ref.native_id)))
+            return writing.delete_sessions(db, list(mine))
+
+        return self._change(path, database.read(path, look))
+
+    def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
+        statement = ("UPDATE session_v2 SET title = ? WHERE id = ?", (title, meta.ref.native_id))
+        return self._change(self._database(meta.ref), [statement])
+
+    def plan_edit(self, meta: SessionMeta, message: str, text: str, block: int) -> tuple[list[FileAction], str]:
+        path = self._database(meta.ref)
+        rows = database.read(path, lambda db: message_rows(db, meta.ref.native_id))
+        statements, role = writing.edit_message(rows, message, text, block, time.time_ns() // 1_000_000)
+        return self._change(path, statements), role
+
+    def plan_fork(
+        self,
+        meta: SessionMeta,
+        new_id: str,
+        remove: set[str],
+        trim: set[str],
+        title: str | None,
+        rewrite: PathRewrite | None = None,
+    ) -> ForkDraft:
+        """A new session with messages of its own, as OpenCode's own fork has. Its sub-agents stay with the original,
+        and so do the permissions the person gave there."""
+        path, now = self._database(meta.ref), time.time_ns() // 1_000_000
+        native = writing.session_id(now)
+
+        def look(db: sqlite3.Connection) -> ForkDraft:
+            session = db.execute("SELECT * FROM session_v2 WHERE id = ?", (meta.ref.native_id,)).fetchone()
+            if session is None:
+                raise FileNotFoundError(f"no session {meta.ref.native_id} in OpenCode's database")
+            forked = fork_messages(message_rows(db, meta.ref.native_id), remove, trim, rewrite)
+            statements, _stamp = writing.new_session(
+                db,
+                native,
+                forked.messages,
+                forked.ids,
+                cwd=session["directory"] if rewrite is None else rewrite.new,
+                title=title,
+                version=session["version"],
+                created=now,
+                now=now,
+                also={"agent": session["agent"], "model": session["model"], "time_archived": session["time_archived"]},
+            )
+            return ForkDraft(
+                native,
+                self._change(path, statements),
+                forked.removed_messages,
+                forked.trimmed_outputs,
+                forked.tokens_before,
+                forked.tokens_after,
+                forked.words,
+            )
+
+        return database.read(path, look)
+
+    def conversation_stamp(self, meta: SessionMeta) -> str | None:
+        path = self._database(meta.ref)
+        return database.read(path, lambda db: writing.stored_stamp(db, meta.ref.native_id))
+
     def _added(
         self,
         session: UIRSession,
@@ -199,6 +270,20 @@ class Adapter:
         native = writing.session_id(time.time_ns() // 1_000_000)
         statements, draft = self._added(session, path, native, cwd, title, closing_note)
         return replace(draft, actions=self._change(path, statements))
+
+    def plan_reimport(
+        self,
+        session: UIRSession,
+        profile: Profile,
+        existing: SessionMeta,
+        cwd: str,
+        closing_note: str | None = None,
+    ) -> ImportDraft:
+        """The conversation written again under the same id, so OpenCode lists one session and not two."""
+        path = profile.root / database.NAME
+        statements, draft = self._added(session, path, existing.ref.native_id, cwd, existing.title, closing_note)
+        (delete,) = self.plan_delete(existing)
+        return replace(draft, actions=self._change(path, [*(delete.sql or []), *statements]))
 
     def _env(self, profile: Profile) -> dict[str, Path | str]:
         """What a command needs to use this profile's data folder."""

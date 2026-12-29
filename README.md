@@ -43,7 +43,7 @@ Every change is planned, previewed, snapshotted and undoable. Nothing leaves you
 |---|---|---|---|---|
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Claude_Symbol_0.svg" width="20" alt=""> | **Claude** | Claude Code CLI, Claude Desktop | v0.1 | v0.2 |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/OpenAI_Symbol_dark.svg" width="20" alt=""> | **Codex** | Codex CLI, ChatGPT desktop app | 0.1.2 | v0.2 |
-| <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/OpenCode_Symbol_0.svg" width="20" alt=""> | **OpenCode** | CLI, desktop app | v0.3 | Later |
+| <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/OpenCode_Symbol_0.svg" width="20" alt=""> | **OpenCode** | CLI, desktop app | v0.3 | v0.3 |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Cursor_Symbol_dark.svg" width="20" alt=""> | **Cursor** | Desktop app | Planned | Later |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Cursor_Symbol_dark.svg" width="20" alt=""> | **Cursor CLI** | `agent` command | Planned | Later |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Google_Antigravity_Symbol_0.svg" width="20" alt=""> | **Antigravity** | Desktop app | Planned | Later |

@@ -314,7 +314,7 @@ The inspected machine had no `opencode.json`. The shapes of `mcp` and the skill 
 4. List the sessions without a `parent_id`. Stamp each by its own rows: `time_updated`, the last `seq`, the title and `time_archived`.
 5. Read messages by `seq`, with their parts from `session_part`, or from `data.content` when there are none. `idle`, `model-switched`, `system` and unknown types are kept as they are and shown as no message.
 6. Write what `session import` writes. A new session needs its project's row. The id of a project OpenCode has not seen (**checked**): the first commit of a git repository (`git rev-list --max-parents=0 HEAD`), and `sha1("directory:" + path)` for a folder without git or without a commit. A git project also gets a `worktree` row.
-7. Delete by naming each table: `session_part`, `session_message`, `instruction_state`, `instruction_entry`, `session_inbox`, `blob_ref`, `event`, `event_sequence`, `session_v2`, for the session and its sub-agents.
+7. Delete by naming each table: those with a foreign key to `session_v2` (`session_part`, `session_message`, `instruction_state`, `instruction_entry`, `session_inbox`, `blob_ref` and two of `codemode_repl_*` in this version), then `event`, `event_sequence` and `session_v2` itself, for the session and its sub-agents. The database names the first group (`PRAGMA foreign_key_list`), so a table a later version adds is not forgotten.
 8. Never read `service.json`'s password, the Electron `Cookies`, `Local Storage` and `Session Storage`, or `prompt-history.jsonl`.
 
 ## Still open
