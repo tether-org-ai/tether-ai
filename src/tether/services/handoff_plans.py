@@ -2,10 +2,15 @@
 
 `{"session": <key>, "target": <profile id>, "text": <optional edited brief>, "cwd": <optional folder>, "title":
 <optional>}` starts a new session in the target, which may be the same agent, with the brief as its one message. The
-source session is read and never changed."""
+source session is read and never changed.
 
+`{"session": <key>, "output": "file", ...}` writes the brief to `HANDOFF.md` in the project folder instead: that is what
+remains for an agent that cannot take a session."""
+
+import difflib
 import uuid
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from tether.adapters.base import SessionImporter
@@ -13,10 +18,11 @@ from tether.adapters.sdk.forking import ImportRefused
 from tether.adapters.sdk.text import clean_title
 from tether.domain import handoff
 from tether.domain.identity import SessionRef, session_key
-from tether.domain.operations import GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
+from tether.domain.operations import FileAction, GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
 from tether.domain.session import SessionMeta
 from tether.domain.uir import TextBlock, UIRMessage, UIRSession, UIRSource
 from tether.engine.guards import PlanRefused
+from tether.infra.fingerprint import state_of
 from tether.services import destinations, host_paths
 from tether.services.reader import SessionUnreadable
 from tether.services.transfer_plans import project_of_worktree
@@ -25,6 +31,7 @@ if TYPE_CHECKING:
     from tether.services.container import Services
     from tether.services.writes import PlanBuilder, WriteContext
 
+FILE_NAME = "HANDOFF.md"
 WRITTEN_BY = "tether"
 """The agent a brief comes from: no agent's own records, so each one writes it as a new conversation."""
 
@@ -69,8 +76,62 @@ def _as_session(meta: SessionMeta, text: str, folder: str) -> UIRSession:
     return UIRSession(id="brief", source=source, cwd=folder, created_at=now, updated_at=now, messages=[said])
 
 
+def _file_plan(context: "WriteContext", meta: SessionMeta, params: dict[str, Any]) -> WritePlan:
+    """The brief as `HANDOFF.md` in the project folder. A file that is there already is shown as a diff."""
+    if context.services.settings.home_map is not None:
+        raise PlanRefused(
+            "UNSUPPORTED",
+            f"Tether.ai runs in a container, where your project folders are read-only, so it cannot write {FILE_NAME}. "
+            "Copy the brief instead, or start a new session with it.",
+        )
+    folder = destinations.typed_folder(context.services.settings, _folder(context, meta, params))
+    path = Path(folder) / FILE_NAME
+    if path.is_dir():
+        raise PlanRefused("UNSUPPORTED", f"{path} is a folder, so the brief cannot be written there.", [path])
+    text, content = _text(context, meta, params), b""
+    there = path.is_file()
+    if there:
+        content = path.read_bytes()
+    lines = difflib.unified_diff(
+        content.decode(errors="replace").splitlines(), text.splitlines(), FILE_NAME, FILE_NAME, lineterm=""
+    )
+    action = FileAction(
+        kind="replace" if there else "create",
+        path=path,
+        content=text.encode(),
+        expected_hash=state_of(path) if there else None,
+    )
+    return WritePlan(
+        id="",
+        kind="handoff",
+        title=f"Write the brief of “{meta.title or meta.ref.native_id}” to {FILE_NAME}",
+        actions=[action],
+        guards=[],
+        verify=VerifySpec(),
+        preview=[
+            PreviewItem(
+                path=path,
+                change="change" if there else "create",
+                summary=f"Replace the {FILE_NAME} that is there" if there else "The brief, in the project folder",
+                diff="\n".join(lines) or None,
+            )
+        ],
+        warnings=[
+            f"Git sees {FILE_NAME} as a file of the project. Delete it, or undo this, when the work goes on.",
+            "The original session stays as it is.",
+        ],
+        projects=[Path(folder)],
+        provenance={"source_key": meta.key},
+        created_at=meta.updated_at,
+    )
+
+
 def plan_handoff(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     key, target_id = _given(params, "session"), _given(params, "target")
+    if params.get("output", "session") not in ("session", "file"):
+        raise PlanRefused("INVALID_REQUEST", 'The output is "session" or "file".')
+    if key is not None and params.get("output") == "file":
+        return _file_plan(context, context.session(key), params)
     if key is None or target_id is None:
         raise PlanRefused("INVALID_REQUEST", 'Say which session and where: {"session": <key>, "target": <profile id>}.')
     meta, target = context.session(key), context.profile(target_id)

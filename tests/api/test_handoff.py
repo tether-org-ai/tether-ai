@@ -1,6 +1,7 @@
 """Hand work over with a short brief: a new session that starts with it (FR-SES-12, SDD 9.3)."""
 
 import hashlib
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -13,6 +14,7 @@ from tether.domain.handoff import brief
 from tether.domain.uir import TextBlock
 from tether.domain.uir_rules import active_path
 from tether.index.repo import Repo
+from tether.infra.settings import HomeMap
 
 __all__ = ["both"]
 pytestmark = pytest.mark.usefixtures("gate_open")
@@ -128,3 +130,87 @@ def test_what_cannot_be_done_is_refused_with_its_reason(
         json={"session": key_of(both, CLAUDE_SESSIONS[0]), "target": folder_of(both, "claude"), **params},
     )
     assert (answer.status_code, answer.json()["code"]) == (status, code)
+
+
+def to_file(api: Api, cwd: str, **params: str) -> Any:
+    return api.client.post(
+        "/api/plans/handoff",
+        json={"session": key_of(api, CLAUDE_SESSIONS[0]), "output": "file", "cwd": cwd, "text": "Go on", **params},
+    )
+
+
+def finished(api: Api, answer: Any) -> str:
+    """The id of the change once it is applied."""
+    assert answer.status_code == 200, answer.text
+    done = wait(api, api.client.post(f"/api/plans/{answer.json()['id']}/apply"))
+    assert done["status"] == "done", done
+    return str(done["result"]["operation_id"])
+
+
+def undo(api: Api, operation: str) -> None:
+    assert wait(api, api.client.post(f"/api/operations/{operation}/undo", json={}))["status"] == "done"
+
+
+def test_the_brief_is_written_to_a_file_in_the_project_and_undo_takes_it_away(both: Api) -> None:
+    api = both
+    file = Path(folder(api, "project")) / "HANDOFF.md"
+    before = files(api)
+
+    answer = to_file(api, str(file.parent))
+    assert not file.exists(), "a plan writes nothing"
+    operation = finished(api, answer)
+
+    assert file.read_text() == "Go on\n"
+    (item,) = answer.json()["preview"]
+    assert (item["path"], item["change"]) == (str(file), "create")
+    assert "+Go on" in item["diff"]
+    assert {k: v for k, v in files(api).items() if "HANDOFF" not in str(k)} == before
+    undo(api, operation)
+    assert files(api) == before
+
+
+def test_a_file_that_is_there_is_shown_as_a_diff_and_undo_brings_it_back(both: Api) -> None:
+    api = both
+    file = Path(folder(api, "project")) / "HANDOFF.md"
+    file.write_text("My own notes\nkept\n")
+
+    answer = to_file(api, str(file.parent), text="Go on\nkept")
+    (item,) = answer.json()["preview"]
+    assert item["change"] == "change"
+    assert {"-My own notes", "+Go on", " kept"} <= set(item["diff"].splitlines())
+    operation = finished(api, answer)
+    assert file.read_text() == "Go on\nkept\n"
+    undo(api, operation)
+    assert file.read_text() == "My own notes\nkept\n"
+
+    stale = to_file(api, str(file.parent))
+    file.write_text("Changed since\n")
+    refused = api.client.post(f"/api/plans/{stale.json()['id']}/apply")
+    assert (refused.status_code, refused.json()["code"]) == (409, "HASH_CONFLICT")
+    assert file.read_text() == "Changed since\n"
+
+
+def test_a_link_out_of_the_project_is_not_followed(both: Api, tmp_path: Path) -> None:
+    outside = tmp_path / "outside.md"
+    outside.write_text("Not yours\n")
+    project = Path(folder(both, "project"))
+    (project / "HANDOFF.md").symlink_to(outside)
+
+    answer = to_file(both, str(project))
+
+    assert answer.json()["code"] == "PATH_NOT_ALLOWED"
+    assert outside.read_text() == "Not yours\n"
+
+
+def test_a_file_is_refused_with_the_reason_in_a_container_and_where_it_cannot_be(both: Api) -> None:
+    api = both
+    project = Path(folder(api, "project"))
+    (project / "HANDOFF.md").mkdir()
+    assert "is a folder" in to_file(api, str(project)).json()["detail"]
+    assert to_file(api, "/not/there").json()["code"] == "FOLDER_NOT_FOUND"
+    assert to_file(api, str(project), output="paper").json()["code"] == "INVALID_REQUEST"
+
+    api.services.settings.home_map = HomeMap(host=Path("/home/me"), container=api.home)
+    refused = to_file(api, "/home/me/project")
+    assert (refused.status_code, refused.json()["code"]) == (422, "UNSUPPORTED")
+    assert "read-only" in refused.json()["detail"]
