@@ -1,21 +1,19 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { EXPORT_SESSIONS } from "./fixture-facts";
 import { hashTree } from "./hash-tree";
-import { env, finish, post, sessionKeyOf, sessions, signIn } from "./helpers";
+import { env, finish, post, sessions, signIn } from "./helpers";
 
-/** Tick the three sessions in the list, with the keyboard, and give the bar with what can be done with them. */
+/** Tick three Claude sessions of the list, with the keyboard, and give the bar with what can be done with them. */
 async function tickThree(page: Page) {
-  const listed = await sessions(page);
-  const keys = await Promise.all(EXPORT_SESSIONS.map((id) => sessionKeyOf(page, id)));
+  const keys = (await sessions(page, { agent: "claude" })).slice(0, 3).map((session) => session.key);
+  expect(keys).toHaveLength(3);
   await page.goto("/");
   await page.getByRole("button", { name: "Select sessions" }).click();
-  const table = page.getByRole("table", { name: "Sessions" });
+  const rows = page.getByRole("table", { name: "Sessions" }).getByRole("row");
   for (const key of keys) {
-    const title = listed.find((session) => session.key === key)?.title ?? "";
-    await table
-      .getByRole("checkbox", { name: `Select ${title}`, exact: true })
-      .first()
+    await rows
+      .filter({ has: page.locator(`a[href="/sessions/${key}"]`) })
+      .getByRole("checkbox")
       .focus();
     await page.keyboard.press("Space");
   }
@@ -55,7 +53,7 @@ test("several sessions are sent together, each with its result, and undone toget
   const chooser = page.getByRole("dialog", { name: "Send these sessions to another agent" });
   await expect(chooser.getByRole("combobox", { name: "Send to" })).toHaveValue(/codex/);
   await chooser.getByRole("button", { name: "Preview" }).click();
-  await expect(page.getByText("Will be sent")).toHaveCount(3);
+  await expect(page.getByText("Will be sent", { exact: true })).toHaveCount(3);
   expect(await hashTree(home), "a preview writes nothing").toEqual(before);
 
   await page.getByRole("button", { name: "Send 3 sessions" }).click();
