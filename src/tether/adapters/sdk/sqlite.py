@@ -1,8 +1,10 @@
 """Read-only SQLite access for Cursor, OpenCode, Codex and Antigravity (SDD 5.1 and 5.7): it never writes and leaves no
 file behind."""
 
+import hashlib
+import json
 import sqlite3
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, TypeVar
@@ -11,6 +13,27 @@ from tether.adapters.sdk.guard import check_readable
 from tether.infra.sqlite_read import open_database, read_database
 
 T = TypeVar("T")
+Statement = tuple[str, tuple[Any, ...]]
+
+
+def quoted(name: str) -> str:
+    """A table or column name as SQL writes it."""
+    return '"' + name.replace('"', '""') + '"'
+
+
+def insert_row(table: str, row: Mapping[str, Any]) -> Statement:
+    """The statement that adds one row, for a write plan."""
+    names, marks = ", ".join(quoted(n) for n in row), ", ".join("?" for _ in row)
+    return f"INSERT INTO {quoted(table)} ({names}) VALUES ({marks})", tuple(row.values())  # noqa: S608 - quoted names
+
+
+def stamp_of(rows: Iterable[Mapping[str, Any]]) -> str:
+    """A fingerprint of a conversation kept in rows, in their order: the same when nobody touched them since they were
+    written, so a session that was sent before is known to be untouched."""
+    digest = hashlib.sha256()
+    for row in rows:
+        digest.update(json.dumps(dict(sorted(row.items())), ensure_ascii=False, default=repr).encode() + b"\n")
+    return digest.hexdigest()
 
 
 class TableNotAllowedError(PermissionError):

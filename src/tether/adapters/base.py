@@ -152,6 +152,16 @@ class SessionReimporter(Protocol):
 
 
 @runtime_checkable
+class ConversationStamper(Protocol):
+    """An adapter for an agent that keeps sessions in a database: it can say whether a conversation is still what
+    Tether.ai wrote, which for a file is its hash."""
+
+    def conversation_stamp(self, meta: SessionMeta) -> str | None:
+        """A fingerprint of the session's conversation as it is stored now, or None when it is gone."""
+        ...
+
+
+@runtime_checkable
 class LiveReporter(Protocol):
     """An adapter that can say why an agent is in use, not only whether (optional: `is_live` is the fallback)."""
 

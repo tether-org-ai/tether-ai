@@ -81,5 +81,10 @@ class SessionMeta(Model):
         return self.ref.key
 
     @property
+    def in_database(self) -> bool:
+        """Its conversation is rows in a database that it shares with other sessions, not a file of its own."""
+        return any(s.role == "transcript" and s.db_row is not None for s in self.sources)
+
+    @property
     def started_in(self) -> Surface:
         return self.surfaces[0] if self.surfaces else "unknown"

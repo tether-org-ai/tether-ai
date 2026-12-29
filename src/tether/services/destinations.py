@@ -62,3 +62,8 @@ def sidebar_summary(action: FileAction) -> str | None:
 def transcript_in(actions: Sequence[FileAction]) -> FileAction | None:
     """The action that writes the conversation itself."""
     return next((a for a in actions if a.path.suffix == ".jsonl" and "session_index" not in a.path.name), None)
+
+
+def conversation_in(actions: Sequence[FileAction]) -> FileAction | None:
+    """The same, also for an agent that keeps its sessions in a database."""
+    return transcript_in(actions) or next((a for a in actions if a.kind == "sqlite"), None)

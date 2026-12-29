@@ -141,6 +141,9 @@ class ImportDraft:
     native_id: str
     actions: list[FileAction]
     notes: list[str] = field(default_factory=list)
+    stamp: str | None = None
+    """What the adapter's `conversation_stamp` answers for the session while nobody has gone on with it. Only for an
+    agent that has no transcript file of its own for a session; otherwise the file's hash is used."""
 
 
 class ImportRefused(ValueError):

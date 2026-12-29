@@ -57,12 +57,18 @@ def _name(meta: SessionMeta) -> str:
     return meta.title or meta.ref.native_id
 
 
-def _preview(action: FileAction, retention_days: int) -> PreviewItem:
+def _preview(action: FileAction, retention_days: int, in_database: bool) -> PreviewItem:
     if action.kind == "delete":
         return PreviewItem(
             path=action.path,
             change="delete",
             summary=f"Moved to the trash, kept for {retention_days} days. `tether undo` brings it back.",
+        )
+    if action.kind == "sqlite" and in_database:
+        return PreviewItem(
+            path=action.path,
+            change="change",
+            summary="Remove this session from the agent's database. `tether undo` brings it back.",
         )
     if action.kind == "sqlite":
         return PreviewItem(path=action.path, change="change", summary="Remove this session's row from the agent's list")
@@ -81,7 +87,7 @@ def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "actions": actions,
             "guards": _guards(meta),
             "verify": VerifySpec(sessions=[SessionCheck(ref=meta.ref, exists=False)]),
-            "preview": [_preview(action, days) for action in actions],
+            "preview": [_preview(action, days, meta.in_database) for action in actions],
             "created_at": meta.updated_at,
         }
     )
@@ -181,7 +187,7 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "actions": draft.actions,
             "guards": _guards(meta, changes_it=False),
             "verify": VerifySpec(
-                sessions=[SessionCheck(ref=meta.ref.model_copy(update={"native_id": new_id}), title=title)]
+                sessions=[SessionCheck(ref=meta.ref.model_copy(update={"native_id": draft.native_id}), title=title)]
             ),
             "preview": preview,
             "warnings": draft.notes,

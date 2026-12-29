@@ -47,7 +47,7 @@ At start-up the registry imports each entry point, builds the adapter and calls 
 | Module | For |
 |---|---|
 | `jsonl` | Read a JSONL transcript as a stream, with byte offsets and a tolerated half-written last line |
-| `sqlite` | Open a database read-only, with an allow-list of tables |
+| `sqlite` | Read a database with an allow-list of tables, leaving no file next to it (`read_tables`), and build the statements of a plan (`insert_row`) |
 | `frontmatter` | Read the YAML front matter of a `SKILL.md` |
 | `guard` | The credential deny-list every read goes through |
 | `contract` | The shared tests every adapter must pass |
@@ -65,6 +65,8 @@ Read what it wrote before you commit it. The `fixture_home` pytest fixture copie
 ## Tests
 
 Subclass `AdapterContract` from `tether.adapters.sdk.contract` with your adapter and a profile, as `tests/adapters/claude/test_contract.py` does. The contract checks the declared capabilities and profiles, stable and unique session keys, metadata that matches the session, that every session reads into a valid UIR, a resume command that names the session, that reading leaves the files untouched, that no secret value appears in any output, and that skills and MCP servers are listed. Then add tests for what is particular to your agent.
+
+An adapter that writes also subclasses `WriteContract` from `tests/api/write_contract.py`, as `tests/api/test_database_agent.py` does for a fake agent with every session in one database. It deletes, renames, edits and forks a session and sends one each way, each time through the plan, the engine and the check after it, and compares the agent's folder before the change with the folder after its undo. A database that also holds credentials gets actions with `private=True`: its snapshot keeps the changed rows and never a copy of the file. An agent without a transcript file per session also has `conversation_stamp`, so a session that was sent before and continued since is noticed.
 
 ## Checklist for a new agent
 

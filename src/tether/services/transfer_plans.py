@@ -4,7 +4,6 @@
 and never changed. The target agent writes the conversation in its own format; what could not be carried over is in the
 plan's warnings (thinking, images, how tool calls were carried)."""
 
-import hashlib
 import os
 import re
 import subprocess
@@ -13,7 +12,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
-from tether.adapters.base import SessionImporter, SessionReimporter
+from tether.adapters.base import ConversationStamper, SessionImporter, SessionReimporter
 from tether.adapters.sdk.forking import ImportRefused
 from tether.adapters.sdk.jsonl import DamagedFile, content_hash
 from tether.adapters.sdk.text import clean_title
@@ -84,6 +83,9 @@ def _earlier(
         meta = context.session(found.target_key)
     except PlanRefused:
         return None
+    if isinstance(adapter, ConversationStamper):
+        stamp = adapter.conversation_stamp(meta)
+        return None if stamp is None else (meta, stamp != found.content_hash)
     transcript = next((s.path for s in meta.sources if s.role == "transcript" and s.path.is_file()), None)
     if transcript is None:
         return None
@@ -156,8 +158,9 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         raise PlanRefused("UNSUPPORTED", str(error)) from error
     draft = replace(draft, actions=host_paths.on_host(context.services.settings, draft.actions))
     ref = SessionRef(agent=target.agent, profile_id=target.id, native_id=draft.native_id)
-    rollout = destinations.transcript_in(draft.actions)
-    store = destinations.store_of(context, target, rollout)
+    written = destinations.conversation_in(draft.actions)
+    stamp = draft.stamp or (written.content_hash if written else None)
+    store = destinations.store_of(context, target, written)
     return WritePlan.model_validate(
         {
             "id": "",
@@ -190,7 +193,7 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
                             if earlier is None
                             else f"Write the conversation again over the {target_name} session “{title}”"
                         )
-                        if a is rollout
+                        if a is written
                         else (destinations.sidebar_summary(a) or "Give the new session its name in the agent's list")
                     ),
                 )
@@ -203,11 +206,7 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
                 "source_key": meta.key,
                 "target_profile_id": target.id,
                 "target_key": session_key(ref.agent, ref.profile_id, ref.native_id),
-                **(
-                    {}
-                    if rollout is None or rollout.content is None
-                    else {"content_hash": hashlib.sha256(rollout.content).hexdigest()}
-                ),
+                **({} if stamp is None else {"content_hash": stamp}),
             },
             "created_at": meta.updated_at,
         }

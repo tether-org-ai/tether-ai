@@ -73,7 +73,8 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         raise PlanRefused("UNSUPPORTED", str(error)) from error
     draft = replace(draft, actions=host_paths.on_host(context.services.settings, draft.actions))
     ref = SessionRef(agent=target.agent, profile_id=target.id, native_id=draft.native_id)
-    store = destinations.store_of(context, target, destinations.transcript_in(draft.actions))
+    written = destinations.conversation_in(draft.actions)
+    store = destinations.store_of(context, target, written)
     # The index lists the session under the folder that keeps its transcript, so "Shared by" is remembered under that.
     key = session_key(ref.agent, store.id, ref.native_id)
     when = manifest.shared_at.date().isoformat()
@@ -84,7 +85,7 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             summary=destinations.sidebar_summary(a)
             or (
                 f"New session “{title}”, shared by {manifest.shared_by} on {when}"
-                if a.kind == "create"
+                if a.kind == "create" or a is written
                 else "Give the new session its name in the agent's list"
             ),
         )

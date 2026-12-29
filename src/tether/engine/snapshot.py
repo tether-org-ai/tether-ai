@@ -220,6 +220,13 @@ def _rows_only(path: Path, statements: Sequence[tuple[str, tuple[object, ...]]])
             "it and try again.",
             [path],
         )
+    if not rows:
+        raise PlanRefused(
+            "HASH_CONFLICT",
+            f"Nothing in {path.name} would change: it already is that way, or the agent changed the session since this "
+            "was planned. Look at the session again and retry.",
+            [path],
+        )
     stat = path.stat()
     return SnapshotEntry(
         path=path, kind="sqlite", mode=stat.st_mode & 0o7777, mtime_ns=stat.st_mtime_ns, rows=rows, private=True
