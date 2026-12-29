@@ -51,6 +51,7 @@ tether-hub = "tether.cli:app"   # alias, so that `uvx tether-hub` works
 [project.entry-points."tether.adapters"]
 claude = "tether.adapters.claude:Adapter"
 codex = "tether.adapters.codex:Adapter"
+opencode = "tether.adapters.opencode:Adapter"
 
 [dependency-groups]
 dev = [

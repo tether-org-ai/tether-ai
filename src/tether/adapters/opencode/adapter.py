@@ -85,6 +85,10 @@ class Adapter:
             reasons.append(f"the session changed in the last {window:g} seconds")
         return LiveStatus(live=bool(reasons), reasons=reasons, warnings=warnings, process_check=running is not None)
 
+    def watched_files(self, profile: Profile) -> list[Path]:
+        """The database and its write-ahead log. The folder also holds OpenCode's logs, snapshots and repositories."""
+        return [profile.root / database.NAME, profile.root / f"{database.NAME}-wal"]
+
     def _written_recently(
         self, profile: Profile, sessions: Collection[str], window: float, ignore: Collection[Path]
     ) -> bool:

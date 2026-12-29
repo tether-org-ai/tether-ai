@@ -23,6 +23,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 fixture="$root/tests/fixtures/home/claude/2.1.339"
 codex_fixture="$root/tests/fixtures/home/codex/0.177.4"
+opencode_fixture="$root/tests/fixtures/home/opencode/2.5.1"
 mode="${1:-}"
 [ $# -gt 0 ] && shift
 artefact=""
@@ -79,6 +80,7 @@ data_b="$work/data-b"
 mkdir -p "$home" "$data" "$fresh" "$home_b" "$data_b"
 cp -a "$fixture/." "$home/"
 cp -a "$codex_fixture/." "$home/"
+cp -a "$opencode_fixture/." "$home/"
 # The fixture has no MCP server: add the ones AC-4 looks for (web/accept/fixture-overlay.json) to the copy.
 # The server's secret, made up per run so nothing secret-shaped is committed.
 secret="accept-$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
@@ -165,7 +167,8 @@ case "$mode" in
       docker run -d --name "$1" --user "$(id -u):$(id -g)" -p 127.0.0.1::8765 \
         -e TETHER_HOME_MAP="$5=/host-home" "${admin[@]}" \
         -v "$5:/host-home:ro" -v "$5/.claude:/host-home/.claude" -v "$5/.codex:/host-home/.codex" \
-        -v "$5/.config/Claude:/host-home/.config/Claude" -v "$2:/data" "$image" >/dev/null
+        -v "$5/.config/Claude:/host-home/.config/Claude" -v "$5/.config/opencode:/host-home/.config/opencode" \
+        -v "$5/.local/share/opencode:/host-home/.local/share/opencode" -v "$2:/data" "$image" >/dev/null
       containers+=("$1")
       logs+=("$3")
       for _ in $(seq 1 120); do

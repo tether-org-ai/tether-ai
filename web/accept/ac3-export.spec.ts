@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { CODEX_SESSION, EXPORT_SESSIONS } from "./fixture-facts";
-import { env, rolloutPath, sessionKeyOf, signIn, transcriptPath } from "./helpers";
+import { CODEX_SESSION, EXPORT_SESSIONS, OPENCODE_SESSION } from "./fixture-facts";
+import { env, openCodeRows, rolloutPath, sessionKeyOf, signIn, transcriptPath } from "./helpers";
 
 /**
  * AC-3 (SRS section 13): export three sessions to Markdown. Every user and assistant message is present, in order.
@@ -107,6 +107,43 @@ test("AC-3: a Codex session exports with its prompts and replies, in order", asy
   const expected = expectedCodexTexts(rolloutPath(env("TETHER_E2E_HOME"), CODEX_SESSION));
   expect(expected.length, "the rollout has text to export").toBeGreaterThan(1);
   const markdown = await exportMarkdown(page, await sessionKeyOf(page, CODEX_SESSION));
+  let from = 0;
+  for (const [index, text] of expected.entries()) {
+    const at = markdown.indexOf(text, from);
+    expect(at, `part ${String(index + 1)} of ${String(expected.length)} is there`).toBeGreaterThanOrEqual(0);
+    from = at + text.length;
+  }
+});
+
+/** The prompts and replies of an OpenCode session, read here without the server (docs/formats/opencode.md): a reply's
+ * parts are in the message, or in rows of their own. */
+function expectedOpenCodeTexts(home: string, session: string): string[] {
+  interface Data {
+    text?: string;
+    content?: { type: string; text?: string }[];
+  }
+  const parts = openCodeRows(
+    home,
+    "SELECT message_id, data FROM session_part WHERE session_id = ? AND type = 'text' ORDER BY ordinal",
+    session,
+  );
+  return openCodeRows(home, "SELECT id, type, data FROM session_message WHERE session_id = ? ORDER BY seq", session)
+    .filter(({ type }) => type === "user" || type === "assistant")
+    .flatMap(({ id, data }) => {
+      const message = JSON.parse(String(data)) as Data;
+      const own = parts.filter((part) => part.message_id === id).map((part) => JSON.parse(String(part.data)) as Data);
+      const inside = (message.content ?? []).filter((part) => part.type === "text");
+      return [message, ...(own.length > 0 ? own : inside)].map((part) => part.text ?? "");
+    })
+    .map((text) => text.replace(/^\n+|\n+$/g, ""))
+    .filter((text) => text.trim() !== "");
+}
+
+test("AC-3: an OpenCode session exports with its prompts and replies, in order", async ({ page }) => {
+  await signIn(page);
+  const expected = expectedOpenCodeTexts(env("TETHER_E2E_HOME"), OPENCODE_SESSION);
+  expect(expected.length, "the session has text to export").toBeGreaterThan(1);
+  const markdown = await exportMarkdown(page, await sessionKeyOf(page, OPENCODE_SESSION));
   let from = 0;
   for (const [index, text] of expected.entries()) {
     const at = markdown.indexOf(text, from);

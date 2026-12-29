@@ -23,6 +23,7 @@ PLANTED = {
     ".gnupg": "private-keys.gpg",
     ".config/gh": "hosts.yml",
     ".config/Other": "data.json",
+    ".local/share/keyrings": "login.keyring",
     "Documents": "notes.txt",
 }
 PLANTED_FILES = {".bash_history", ".netrc", ".npmrc"}
@@ -31,7 +32,7 @@ READS = ("open", "os.listdir", "os.scandir")
 
 @pytest.fixture
 def home_with_secrets(fixture_home: Callable[..., Path]) -> Path:
-    home = fixture_home("claude/2.1.339", "codex/0.177.4")
+    home = fixture_home("claude/2.1.339", "codex/0.177.4", "opencode/2.5.1")
     for folder, name in PLANTED.items():
         (home / folder).mkdir(parents=True, exist_ok=True)
         (home / folder / name).write_text("secret")

@@ -1,5 +1,5 @@
 /**
- * Facts about the fixture home (`tests/fixtures/home/claude/2.1.339` and `codex/0.177.4` in one folder) and the overlay `scripts/accept.sh` adds to its
+ * Facts about the fixture home (`tests/fixtures/home/claude/2.1.339`, `codex/0.177.4` and `opencode/2.5.1` in one folder) and the overlay `scripts/accept.sh` adds to its
  * copy (`fixture-overlay.json`), as the acceptance specs need them. How each was found:
  *
  * - UNIQUE_PHRASE: every word of 11 letters or more across the six transcripts was counted; "ommaldoariu" is the only
@@ -37,3 +37,9 @@ export const CODEX_SESSION = "df788154-dfb4-4390-ada7-a1908d86f60e";
 /** In `.codex/config.toml`, and the one skill under `.codex/skills`. */
 export const CODEX_MCP_SERVER = "docs";
 export const CODEX_SKILL_NAME = "release-notes";
+
+/** An OpenCode session with tool calls between its replies. One other session in that database is archived. */
+export const OPENCODE_SESSION = "ses_16ae46d3bsgm1jp0p2hjwikuwa";
+/** In `.config/opencode/opencode.jsonc`, and the one skill under `.config/opencode/skills` (named as Codex's is). */
+export const OPENCODE_MCP_SERVER = "tickets";
+export const OPENCODE_SKILL_NAME = "release-notes";
