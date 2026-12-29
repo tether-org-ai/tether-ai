@@ -1,4 +1,4 @@
-"""Find where a shared session's repository lives on this computer, and rewrite its paths to there (SDD 9.5, FR-SHR-05).
+"""Find where a shared session's repository lives on this computer (SDD 9.5, FR-SHR-05).
 
 Tether.ai only reads the repository: remotes from `.git/config`, and `git cat-file` and `git merge-base` to compare
 commits. It never runs fetch, checkout or anything else that changes it; the screen shows the command to run."""
@@ -12,7 +12,6 @@ from typing import Any, Literal
 from pydantic import BaseModel
 
 from tether.domain.sharing import RepoInfo
-from tether.domain.uir import UIRSession
 from tether.services.sharing import _git, remote_key
 
 CommitState = Literal["same", "behind", "ahead", "diverged", "missing", "unknown"]
@@ -120,25 +119,3 @@ def commit_state(folder: Path, repo: RepoInfo) -> CloneState:
     state: CommitState = "ahead" if shared_is_ancestor else "behind" if head_is_ancestor else "diverged"
     checkout = shlex.join(["git", "-C", str(folder), "checkout", repo.commit[:10]])
     return CloneState(**base, state=state, command=checkout)
-
-
-def _swap(value: Any, pattern: re.Pattern[str], new: str) -> Any:
-    if isinstance(value, str):
-        return pattern.sub(lambda _: new, value)
-    if isinstance(value, dict):
-        return {k: _swap(v, pattern, new) for k, v in value.items()}
-    if isinstance(value, list):
-        return [_swap(v, pattern, new) for v in value]
-    return value
-
-
-def rewrite_paths(session: UIRSession, old: str, new: str) -> UIRSession:
-    """The session with the sharer's working folder replaced by the local one wherever it is a whole path or the start
-    of one (`/home/dana/api` and `/home/dana/api/src/x.py`, but not `/home/dana/api2`), in the folder field, the
-    messages and the agent's own records."""
-    if not old or old == new:
-        return session
-    pattern = re.compile(rf"(?<![\w.~-]){re.escape(old.rstrip('/'))}(?![\w.-])")
-    document = _swap(session.model_dump(mode="json"), pattern, new.rstrip("/"))
-    document["cwd"] = new
-    return UIRSession.model_validate(document)

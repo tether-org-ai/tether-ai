@@ -14,9 +14,10 @@ from tether.adapters.sdk.forking import ImportRefused
 from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import SessionRef, session_key
 from tether.domain.operations import GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
+from tether.domain.paths import PathRewrite
 from tether.domain.uir_rules import broken_links
 from tether.engine.guards import PlanRefused
-from tether.services import clones, destinations, folders, host_paths, packages
+from tether.services import destinations, host_paths, packages
 from tether.services.packages import PackageError
 
 if TYPE_CHECKING:
@@ -52,15 +53,13 @@ def plan_import(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     notes: list[str] = []
     typed, wanted = _text(params, "cwd"), session.cwd
     if typed is not None:
-        try:
-            wanted = folders.typed_folder(context.services.settings, typed)
-        except folders.FolderRefused as error:
-            raise PlanRefused("FOLDER_NOT_FOUND", str(error)) from error
+        wanted = destinations.typed_folder(context.services.settings, typed)
     if wanted is None:
         raise PlanRefused("INVALID_REQUEST", 'The session has no working folder. Say which one: {"cwd": <folder>}.')
     if session.cwd and wanted != session.cwd:
-        session = clones.rewrite_paths(session, session.cwd, wanted)
-        notes.append(f"Paths under {manifest.cwd} now point into {wanted}.")
+        rewrite = PathRewrite(session.cwd, wanted)
+        notes.append(rewrite.note(rewrite.mentions(session)))
+        session = rewrite.session(session)
     notes += [
         *destinations.missing_folder(context.services.settings, wanted, target),
         *destinations.shows_in(context, target),

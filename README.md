@@ -35,7 +35,7 @@ If you use more than one coding agent, your work is scattered: Claude Code sessi
 - **Move work between agents.** Send a session from Claude Code to Codex, or back, and resume it there; copy or move a session to another Claude Desktop account; share a session with a teammate as a `.tether` file, with any text you choose hidden everywhere in it.
 - **Tidy up sessions.** Delete, rename or edit one, or fork it with messages left out and long tool outputs shortened.
 
-Every change is planned, previewed, snapshotted and undoable. Nothing leaves your machine.
+Every change is planned, previewed, snapshotted and undoable. Nothing leaves your machine unless you ask a model for a summary and confirm it.
 
 ## Supported agents
 

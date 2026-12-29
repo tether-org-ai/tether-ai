@@ -5,6 +5,7 @@ import { useContext, useState, type ReactNode } from "react";
 import { AgentMark } from "../components/agent-mark";
 import { PlanPreviewDialog } from "../components/changes/plan-preview-dialog";
 import { ExportMenu } from "../components/sessions/export-menu";
+import { ForkButton } from "../components/sessions/fork-dialog";
 import { InUseTag } from "../components/sessions/in-use-tag";
 import { ShareButton } from "../components/sessions/share-dialog";
 import { TransferButton } from "../components/sessions/transfer-dialog";
@@ -76,7 +77,12 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   const [pruning, setPruning] = useState<{ removed: ReadonlySet<string>; shortened: ReadonlySet<string> } | null>(null);
   const [applied, setApplied] = useState<"delete" | "rename" | "fork" | "edit">("delete");
 
-  async function planChange(kind: "delete" | "rename" | "fork" | "edit", params: Record<string, unknown> = {}) {
+  /** Build the plan and show it. The answer is what went wrong, or null; `quiet` leaves telling it to the caller. */
+  async function planChange(
+    kind: "delete" | "rename" | "fork" | "edit",
+    params: Record<string, unknown> = {},
+    quiet = false,
+  ): Promise<string | null> {
     setPlanning(true);
     try {
       setApplied(kind);
@@ -86,8 +92,10 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
       setRenaming(null);
       setEditing(null);
       setPruning(null);
+      return null;
     } catch (error) {
-      toast.show(describeError(error), "error");
+      if (!quiet) toast.show(describeError(error), "error");
+      return describeError(error);
     } finally {
       setPlanning(false);
     }
@@ -245,14 +253,12 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
               Rename
             </Button>
             <ShareButton sessionKey={sessionKey} />
-            <Button
-              size="viewer"
-              disabled={whyNot("fork") !== undefined}
-              title={whyNot("fork")}
-              onClick={() => void planChange("fork")}
-            >
-              Fork
-            </Button>
+            <ForkButton
+              title={s.title}
+              cwd={s.cwd}
+              disabledReason={whyNot("fork")}
+              onPreview={(params) => planChange("fork", params, true)}
+            />
             <Button
               size="viewer"
               disabled={whyNot("fork") !== undefined}

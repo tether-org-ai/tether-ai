@@ -1,4 +1,4 @@
-"""The folder a person typed for a shared session to belong to (FR-SHR-05). Only whether it is on this computer is
+"""The folder a person typed for a session to belong to (FR-SES-13, FR-SHR-05). Only whether it is on this computer is
 looked at, never what is in it."""
 
 import os

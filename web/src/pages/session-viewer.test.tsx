@@ -334,11 +334,54 @@ describe("the session viewer", () => {
     const { router } = renderApp("/sessions/abc123");
     await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
     await userEvent.click(await screen.findByRole("button", { name: "Fork" }));
+    const choose = await screen.findByRole("dialog", { name: "Fork this session" });
+    expect(within(choose).getByLabelText("Project folder")).toHaveValue("/work/tether");
+    await userEvent.click(within(choose).getByRole("button", { name: "Preview" }));
     const dialog = await screen.findByRole("dialog", { name: "Fork “Fix the login bug”" });
     await userEvent.click(within(dialog).getByRole("button", { name: "Apply" }));
     expect(await screen.findByText("Session forked")).toBeInTheDocument();
     expect(calls).toEqual(['plan {"session":"abc123"}']);
     expect(router.state.location.pathname).toBe("/sessions/abc123");
+  });
+
+  it("forks into another folder, and says in the dialog when the folder is not there", async () => {
+    const calls: string[] = [];
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "POST /api/plans/fork": async (request) => {
+        const body = (await request.json()) as { cwd?: string };
+        calls.push(JSON.stringify(body));
+        if (body.cwd === "/work/gone")
+          return json({ title: "Refused", status: 422, code: "FOLDER_NOT_FOUND", detail: "/work/gone is gone." }, 422);
+        return json({
+          id: "p4",
+          kind: "fork",
+          title: "Fork “Fix the login bug”",
+          preview: [],
+          warnings: [],
+          cautions: [],
+          expires_at: "2026-12-10T10:10:00Z",
+        });
+      },
+    });
+    renderApp("/sessions/abc123");
+    await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    await userEvent.click(await screen.findByRole("button", { name: "Fork" }));
+    const dialog = await screen.findByRole("dialog", { name: "Fork this session" });
+    const folder = within(dialog).getByLabelText("Project folder");
+    await userEvent.clear(folder);
+    await userEvent.type(folder, "/work/gone");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Preview" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("/work/gone is gone.");
+
+    await userEvent.clear(folder);
+    await userEvent.type(folder, "/work/clone");
+    await userEvent.type(within(dialog).getByLabelText("Name"), "Second try{Enter}");
+    await screen.findByRole("dialog", { name: "Fork “Fix the login bug”" });
+    expect(calls).toEqual([
+      '{"session":"abc123","cwd":"/work/gone"}',
+      '{"session":"abc123","title":"Second try","cwd":"/work/clone"}',
+    ]);
   });
 
   it("edits a message after a preview and offers Undo", async () => {

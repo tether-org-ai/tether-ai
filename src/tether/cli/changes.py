@@ -5,6 +5,7 @@ A command that changes agent files builds a plan and passes it to `run_plan`. Th
 it (the agent is running, read-only mode, writes switched off), 4 when a file changed since the plan was made.
 """
 
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -35,6 +36,11 @@ FAILED_CODES = {"NOT_FOUND", "UNSUPPORTED", "PACKAGE_INVALID", "FOLDER_NOT_FOUND
 
 Yes = Annotated[bool, typer.Option("--yes", "-y", help="Don't ask; apply it.")]
 DryRun = Annotated[bool, typer.Option("--dry-run", help="Show what would change and stop.")]
+
+
+def typed_path(text: str) -> str:
+    """A folder as a person types it in a shell: `.` and `../api` count from where they are."""
+    return text if text.startswith(("~", "/")) else str(Path.cwd() / text)
 
 
 def ready_services() -> Services:
@@ -100,10 +106,14 @@ def run_plan(services: Services, plan: WritePlan, *, yes: bool, dry_run: bool, a
         refused(error, services)
     except WriteFailed as error:
         fail(f"{error} Everything was put back as it was.", EXIT_ERROR)
+    go_on = services.settings.shown_text(plan.next_command) if plan.next_command else None
     if as_json:
-        print_json({"operation": operation_out(operation, True, services.settings), "applied": True})
+        done = {"operation": operation_out(operation, True, services.settings), "applied": True}
+        print_json(done if go_on is None else {**done, "next_command": go_on})
     else:
         typer.echo(f"Done. To undo it: tether undo {operation.id}")
+        if go_on is not None:
+            typer.echo(f"To go on from here:\n\n  {clean(go_on, len(go_on) * 8)}\n")
     return operation
 
 

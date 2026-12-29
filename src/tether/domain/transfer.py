@@ -13,6 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
+from tether.domain.tools import exec_command
 from tether.domain.uir import (
     ImageBlock,
     TextBlock,
@@ -50,9 +51,6 @@ _COMMAND_NAME = _tags("command-name")
 _COMMAND_ARGS = _tags("command-args")
 _NESTED = 10
 """How many times text is looked over for blocks that only show once another block is gone."""
-
-_CMD = re.compile(r'\bcmd\s*:\s*("(?:[^"\\]|\\.)*")')
-_WORKDIR = re.compile(r'\bworkdir\s*:\s*("(?:[^"\\]|\\.)*")')
 
 
 @dataclass(frozen=True)
@@ -142,24 +140,6 @@ class TransferReport:
             )
         out += [f"{d.count} {d.what} left out: {d.note}" for d in self.dropped]
         return out
-
-
-def exec_command(call: ToolCallBlock) -> dict[str, Any] | None:
-    """The shell command inside a Codex `exec` call, when its JavaScript is the plain `tools.exec_command({cmd: ...})`
-    shape (docs/formats/codex.md). Anything else is not guessed at."""
-    script = call.input.get("input")
-    if call.name != "exec" or not isinstance(script, str):
-        return None
-    found = _CMD.search(script)
-    if found is None:
-        return None
-    try:
-        command = json.loads(found.group(1))
-    except ValueError:
-        return None
-    if not isinstance(command, str):
-        return None
-    return {"command": command, "description": "Run a shell command"}
 
 
 def _replace_blocks(

@@ -85,28 +85,28 @@ Transfers, worktree sessions and shared sessions already rewrite paths. This add
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 20.1.1 | [ ] The preview says how many values were rewritten; the typed folder has to exist | 🤖 | tests for the count, a missing folder and `/api` next to `/api2` |
-| 20.1.2 | [ ] Fork into another folder, for Claude Code, Claude Desktop and Codex: `tether fork --cwd` | 🤖 | the fork is listed under the new folder; the original's hash is unchanged |
-| 20.1.3 | [ ] The same in the web app's Fork dialog | 🤖 | web test |
+| 20.1.1 | [x] The preview says how many values were rewritten; the typed folder has to exist | 🤖 | tests for the count, a missing folder and `/api` next to `/api2` |
+| 20.1.2 | [x] Fork into another folder, for Claude Code, Claude Desktop and Codex: `tether fork --cwd` | 🤖 | the fork is listed under the new folder; the original's hash is unchanged |
+| 20.1.3 | [x] The same in the web app's Fork dialog | 🤖 | web test |
 
 ### Phase 20.2 · Handoff by rules
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 20.2.1 | [ ] The brief: goal, last requests, files touched, commands run, last error, current state; at most 8,000 characters; text added by the agent left out | 🤖 | expected briefs for the Claude and Codex fixtures, a compacted session included |
-| 20.2.2 | [ ] A new session in the target that starts with the brief; the same agent is allowed | 🤖 | the session reads back with one user message; undo removes it |
-| 20.2.3 | [ ] `HANDOFF.md` in the project folder; an existing file is shown as a diff; refused with the reason in a container | 🤖 | tests for the three cases |
-| 20.2.4 | [ ] The command that starts each agent in the folder with the brief (`start_command`) | 🤖 | the command is right for a folder with spaces and quotes |
-| 20.2.5 | [ ] `tether handoff` | 🤖 | CLI tests, `--print` and `--dry-run` included |
-| 20.2.6 | [ ] Web: "Whole conversation" or "Short brief" in Send to; the brief can be edited before the preview | 🤖 | web tests; a flow in `make accept` |
+| 20.2.1 | [x] The brief: goal, last requests, files touched, commands run, last error, current state; at most 8,000 characters; text added by the agent left out | 🤖 | expected briefs for the Claude and Codex fixtures, a compacted session included |
+| 20.2.2 | [x] A new session in the target that starts with the brief; the same agent is allowed | 🤖 | the session reads back with one user message; undo removes it |
+| 20.2.3 | [x] `HANDOFF.md` in the project folder; an existing file is shown as a diff; refused with the reason in a container | 🤖 | tests for the three cases |
+| 20.2.4 | [x] The command that starts each agent in the folder with the brief (`start_command`) | 🤖 | the command is right for a folder with spaces and quotes |
+| 20.2.5 | [x] `tether handoff` | 🤖 | CLI tests, `--print` and `--dry-run` included |
+| 20.2.6 | [x] Web: "Whole conversation" or "Short brief" in Send to; the brief can be edited before the preview | 🤖 | web tests; a flow in `make accept` |
 
 ### Phase 20.3 · Summary by a model (optional for the person)
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 20.3.1 | [ ] Providers of D8; the key comes from an environment variable and is never stored or logged | 🤖 | tests against a local fake server; a planted key is in no log |
-| 20.3.2 | [ ] Before each call: the destination, the size, the text to hide, and a confirmation | 🤖 | nothing is sent without it, from the CLI too |
-| 20.3.3 | [ ] A failed call falls back to the rules brief and says so | 🤖 | tests for a timeout and a refusal |
+| 20.3.1 | [x] Providers of D8; the key comes from an environment variable and is never stored or logged | 🤖 | tests against a local fake server; a planted key is in no log |
+| 20.3.2 | [x] Before each call: the destination, the size, the text to hide, and a confirmation | 🤖 | nothing is sent without it, from the CLI too |
+| 20.3.3 | [x] A failed call falls back to the rules brief and says so | 🤖 | tests for a timeout and a refusal |
 
 ### Phase 20.4 · Check
 

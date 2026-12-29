@@ -120,7 +120,7 @@ def test_the_sharers_folder_is_swapped_for_the_local_one(api_over_fixtures: Api)
 
     assert plan.status_code == 200, plan.text
     assert plan.json()["preview"][0]["path"].split("/")[-2].endswith("-local-copy")
-    assert any(w.startswith("Paths under ") and w.endswith(f" now point into {mine}.") for w in plan.json()["warnings"])
+    assert any("in the conversation" in w and f" to {mine}." in w for w in plan.json()["warnings"])
 
 
 @pytest.mark.parametrize("typed", ["~/local-copy", "  {home}/local-copy/ ", "{home}/other/../local-copy"])
@@ -132,7 +132,7 @@ def test_a_typed_folder_is_understood_as_people_write_it(api_over_fixtures: Api,
     plan = plan_in(api, typed.format(home=api.home))
 
     assert plan.status_code == 200, plan.text
-    assert any(w.endswith(f" now point into {api.home / 'local-copy'}.") for w in plan.json()["warnings"])
+    assert any(f" to {api.home / 'local-copy'}." in w for w in plan.json()["warnings"])
 
 
 @pytest.mark.parametrize(
@@ -163,7 +163,7 @@ def test_in_a_container_a_typed_folder_is_looked_for_in_the_mounted_home(api_ove
     for typed in ("/home/me/billing", "~/billing"):
         plan = plan_in(api, typed)
         assert plan.status_code == 200, plan.text
-        assert any(w.endswith(" now point into /home/me/billing.") for w in plan.json()["warnings"])
+        assert any(" to /home/me/billing." in w for w in plan.json()["warnings"])
     for typed, why in {
         "/home/me/not-there": "/home/me/not-there is not a folder on this computer.",
         "/srv/billing": "Tether.ai runs in a container and sees only /home/me. Type a folder in it.",

@@ -99,6 +99,10 @@ class TextHider:
         as they are, whatever they hold, and so do the names of fields: each is counted as left."""
         return self._walk(value, kept, free=False, shown=False)
 
+    def hide_text(self, value: str) -> str:
+        """One text of the conversation, with the texts replaced and counted."""
+        return self._text(value, shown=True)
+
     def missed(self, value: Any) -> bool:
         """Whether a text that nothing had to be left for is still somewhere in `value`. It looks again without any of
         the rules above, so a mistake in them stops a package and does not leak."""

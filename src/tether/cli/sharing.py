@@ -24,7 +24,7 @@ from tether.services.reader import SessionUnreadable
 _TEXTS = TypeAdapter(list[HiddenText])
 
 
-def _texts(typed: list[str], source: str | None) -> list[str]:
+def texts_to_hide(typed: list[str], source: str | None) -> list[str]:
     """The texts to hide: the ones given, and the lines of the file (`-` reads them from the standard input)."""
     lines: list[str] = []
     if source is not None:
@@ -72,7 +72,7 @@ def share(
     as_json: JsonOption = False,
 ) -> None:
     """Save a session as a `.tether` file to hand to someone. Nothing in it is hidden but the text you give."""
-    texts = _texts(hide or [], hide_from)
+    texts = texts_to_hide(hide or [], hide_from)
     if texts and as_json and not yes:
         fail("--json with text to hide needs --yes, because a question cannot be answered in a pipe.", EXIT_USAGE)
     with world(scan=not no_scan) as (services, conn):

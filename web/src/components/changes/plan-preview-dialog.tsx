@@ -5,6 +5,7 @@ import { finishJob, REBUILDABLE, startApply, type Plan } from "../../lib/changes
 import { ApiError, describeError } from "../../lib/problem";
 import { Banner } from "../ui/banner";
 import { Button } from "../ui/button";
+import { CopyButton } from "../ui/copy-button";
 import { Dialog } from "../ui/dialog";
 
 /** More files than this, with some deleted, and the person must type a word before the change goes ahead. */
@@ -160,6 +161,15 @@ export function PlanPreviewDialog({ plan, onClose, onRebuild, onApplied }: PlanP
         ))}
       </ul>
       <PointsToConsider cautions={cautions} notes={plan.warnings} />
+      {plan.next_command ? (
+        <section aria-label="Go on from here" className="mt-4">
+          <h3 className="mb-1 text-body font-medium">After you apply, go on with</h3>
+          <div className="flex items-center gap-2 rounded-button bg-night py-2 pr-2 pl-3 text-rail-bright">
+            <code className="min-w-0 flex-1 font-mono text-code break-all select-all">{plan.next_command}</code>
+            <CopyButton compact text={plan.next_command} label="Copy the command" />
+          </div>
+        </section>
+      ) : null}
       {needsTyping ? (
         <label className="mt-3 block text-body">
           This deletes files. Type <b>{CONFIRM_WORD}</b> to go ahead.

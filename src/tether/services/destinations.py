@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from tether.domain.identity import AGENT_NAMES, Profile
 from tether.domain.operations import FileAction
+from tether.engine.guards import PlanRefused
 from tether.infra.settings import Settings
 from tether.services import folders
 
@@ -38,6 +39,15 @@ def shows_in(context: "WriteContext", target: Profile) -> list[str]:
     if any(p.agent == target.agent and p.kind == "desktop-account" for p in context.profiles()):
         return ["It goes to Claude Code and does not show in Claude Desktop. For that, pick a Claude Desktop account."]
     return []
+
+
+def typed_folder(settings: Settings, typed: str) -> str:
+    """The folder a person typed for a session, which has to exist. A folder nobody typed is only looked at
+    (`missing_folder`)."""
+    try:
+        return folders.typed_folder(settings, typed)
+    except folders.FolderRefused as error:
+        raise PlanRefused("FOLDER_NOT_FOUND", str(error)) from error
 
 
 def missing_folder(settings: Settings, folder: str, target: Profile) -> list[str]:

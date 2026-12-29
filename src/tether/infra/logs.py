@@ -23,7 +23,14 @@ _HANDLER_TAG = "_tether_handler"
 SECRET_KEY = re.compile(r"(key|token|secret|passw|auth|cookie|credential|bearer|session_id)", re.IGNORECASE)
 MAX_VALUE = 200
 REDACTED = "[redacted]"
+_QUIET = ("anthropic", "httpx2", "httpcore2")
+"""Libraries that write whole requests to the log at DEBUG: the text of a session, and headers with a key."""
 _TRUSTED = {"level", "logger", "timestamp", "request_id", "operation_id", "exception"}
+
+
+_TRACEBACKS = structlog.processors.ExceptionRenderer(structlog.tracebacks.ExceptionDictTransformer(show_locals=False))
+"""An error with where it happened, and without the values of the variables there: they hold messages, tokens and
+passwords, and the default writes them all."""
 
 
 def _clean(key: str, value: Any) -> Any:
@@ -104,7 +111,7 @@ def configure_logging(level: str = "INFO", log_dir: Path | None = None, console_
                 foreign_pre_chain=chain,
                 processors=[
                     structlog.stdlib.ProcessorFormatter.remove_processors_meta,
-                    structlog.processors.dict_tracebacks,
+                    _TRACEBACKS,
                     structlog.processors.JSONRenderer(),
                 ],
             )
@@ -115,6 +122,8 @@ def configure_logging(level: str = "INFO", log_dir: Path | None = None, console_
         setattr(handler, _HANDLER_TAG, True)
         root.addHandler(handler)
     root.setLevel(level)
+    for name in _QUIET:
+        logging.getLogger(name).setLevel(logging.WARNING)
 
 
 def get_logger(name: str | None = None) -> Any:

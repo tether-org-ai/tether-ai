@@ -1,11 +1,10 @@
-"""Find the local clone of a shared repository, and rewrite the sharer's paths to it (FR-SHR-05, SDD 9.5)."""
+"""Find the local clone of a shared repository (FR-SHR-05, SDD 9.5)."""
 
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
 
 from tether.domain.sharing import RepoInfo
-from tether.domain.uir import RawRecord, TextBlock, UIRMessage, UIRSession, UIRSource
 from tether.services import clones
 from tether.services.sharing import repo_info
 
@@ -79,34 +78,6 @@ def test_the_commit_is_compared_without_changing_the_repository(tmp_path: Path) 
     assert missing.command is not None
     assert "fetch" in missing.command
     assert sorted(p.name for p in (mine / ".git").iterdir() if p.name in before) == before
-
-
-def test_paths_move_to_the_local_clone_without_touching_a_longer_name() -> None:
-    record = RawRecord(format="claude-jsonl", data={"cwd": "/home/dana/api", "other": "/home/dana/api2/x"})
-    session = UIRSession(
-        id="k",
-        source=UIRSource(agent="claude", native_id="n"),
-        cwd="/home/dana/api",
-        created_at=NOW,
-        updated_at=NOW,
-        messages=[
-            UIRMessage(
-                id="m",
-                role="assistant",
-                blocks=[TextBlock(text="edited /home/dana/api/src/x.py and /home/dana/api2/y.py, see ~/home/dana/api")],
-                native=record,
-            )
-        ],
-    )
-
-    moved = clones.rewrite_paths(session, "/home/dana/api", "/work/api")
-
-    assert moved.cwd == "/work/api"
-    block = moved.messages[0].blocks[0]
-    assert isinstance(block, TextBlock)
-    assert block.text == "edited /work/api/src/x.py and /home/dana/api2/y.py, see ~/home/dana/api"
-    assert moved.messages[0].native is not None
-    assert moved.messages[0].native.data == {"cwd": "/work/api", "other": "/home/dana/api2/x"}
 
 
 def test_the_commands_shown_to_the_person_are_quoted_for_a_folder_with_odd_characters(tmp_path: Path) -> None:

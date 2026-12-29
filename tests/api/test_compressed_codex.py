@@ -9,7 +9,17 @@ from tests.adapters.codex.rollouts import compress
 from tests.adapters.codex.test_adapter import age
 from tests.api.conftest import Api
 from tests.api.test_delete_session import files_of
-from tests.api.test_transfer import CLAUDE_SESSIONS, CODEX_SESSION, _send, all_keys, both, key_of, new_sessions, wait
+from tests.api.test_transfer import (
+    CLAUDE_SESSIONS,
+    CODEX_SESSION,
+    _send,
+    all_keys,
+    both,
+    folder,
+    key_of,
+    new_sessions,
+    wait,
+)
 
 __all__ = ["both"]
 pytestmark = pytest.mark.usefixtures("gate_open")
@@ -104,7 +114,7 @@ def test_delete_and_undo_of_a_compressed_session(both: Api) -> None:
 
 def test_a_sent_session_codex_compressed_is_updated_and_was_not_continued(both: Api) -> None:
     api, before = both, all_keys(both)
-    first = _send(api, CLAUDE_SESSIONS[0], cwd="/first")
+    first = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "first"))
     assert wait(api, api.client.post(f"/api/plans/{first.json()['id']}/apply"))["status"] == "done"
     (new,) = new_sessions(api, before)
     rollout = max((api.home / ".codex" / "sessions").rglob("rollout-*.jsonl"), key=lambda p: p.stat().st_mtime)
@@ -112,7 +122,7 @@ def test_a_sent_session_codex_compressed_is_updated_and_was_not_continued(both: 
     compressed = compress(rollout)
     rescan(api)
 
-    again = _send(api, CLAUDE_SESSIONS[0], cwd="/second")
+    again = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "second"))
 
     assert again.json()["title"].startswith("Update the Codex session made from")
     assert not any("continued" in c for c in again.json()["cautions"]), "compressing it changed none of its words"

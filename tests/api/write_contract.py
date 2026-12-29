@@ -21,6 +21,7 @@ from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
 from tether.adapters.registry import LoadedAdapter, Registry
 from tether.domain.identity import Profile
 from tether.domain.operations import Operation, WritePlan
+from tether.domain.paths import PathRewrite
 from tether.domain.session import SessionMeta
 from tether.domain.transfer import user_words
 from tether.domain.uir import TextBlock, ToolCallBlock, ToolResultBlock, UIRMessage, UIRSession
@@ -211,6 +212,40 @@ class WriteContract:
         assert problems(fork) == []
         words = [b.text for b in gone.blocks if isinstance(b, TextBlock) and b.text.strip()]
         assert len(said(fork)) == len(said(was)) - len(words)
+
+    def test_a_fork_into_another_folder_belongs_there(
+        self, api: Api, adapter: AgentAdapter, profile: Profile, session: SessionMeta, tmp_path: Path
+    ) -> None:
+        before, was = held_in(profile.root), self.read(api, session)
+        known = {m.key for m in self.listed(api, adapter.id)}
+        there = tmp_path / "moved here"
+        there.mkdir()
+
+        plan, done = self.apply(api, "fork", {"session": session.key, "cwd": str(there), "title": "Moved"})
+
+        (new,) = [m for m in self.listed(api, adapter.id) if m.key not in known]
+        fork = self.read(api, new)
+        assert str(new.cwd) == fork.cwd == str(there)
+        assert was.cwd is not None
+        assert said(fork) == [(role, PathRewrite(was.cwd, str(there))(text)) for role, text in said(was)]
+        assert any(str(there) in note for note in plan.warnings), "the preview says what is rewritten"
+        assert self.read(api, session) == was
+        api.services.writes.undo_now(done.id)
+        assert held_in(profile.root) == before
+
+    def test_a_brief_starts_a_fresh_session_in_the_same_agent(
+        self, api: Api, adapter: AgentAdapter, profile: Profile, session: SessionMeta
+    ) -> None:
+        before, was = held_in(profile.root), self.read(api, session)
+        known = {m.key for m in self.listed(api, adapter.id)}
+
+        _, done = self.apply(api, "handoff", {"session": session.key, "target": profile.id, "text": "Go on with X."})
+
+        (new,) = [m for m in self.listed(api, adapter.id) if m.key not in known]
+        assert said(self.read(api, new)) == [("user", "Go on with X.")]
+        assert self.read(api, session) == was
+        api.services.writes.undo_now(done.id)
+        assert held_in(profile.root) == before
 
     @staticmethod
     def _says_something(message: UIRMessage) -> bool:

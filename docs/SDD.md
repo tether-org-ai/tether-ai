@@ -627,7 +627,7 @@ class TransferRequest(Model):
 A handoff replaces the long history with one short brief. It is the better choice for very long sessions, for agents with small context windows, and the only one for agents Tether.ai can't write to.
 
 - **Rules summariser (default, no network).** It extracts the first user message as the goal; the last 3 user requests; files touched, from write and edit tool inputs; commands run, from shell tools; the last error output; and the last assistant message as the current state. Text the agent added to a message (reminders, command output) is left out, as in the previews. The result is a Markdown brief of at most 8,000 characters, and the person can edit it before anything is written.
-- **Model summariser (optional).** It sends the active path, trimmed to the provider's context limit, to a provider set in `[handoff]` (Anthropic, or any OpenAI-compatible URL, which covers OpenAI and local models), with the API key taken from an environment variable. The UI shows the exact size and destination before sending, and asks for confirmation each time. The person can type text to hide first, as when sharing (section 9.5).
+- **Model summariser (optional).** It sends the active path as text, trimmed to `max_input_chars`, to the provider set in `[handoff]` (Anthropic, or any OpenAI-compatible URL, which covers OpenAI and local models), with the API key taken from an environment variable. Thinking and pictures are not sent; long tool calls and outputs are cut; when the text is too long, the first request and the latest messages stay. It takes two steps. The **check** sends nothing and shows the address, the model, the exact size, the messages left out and how often each text to hide was found (section 9.5); it gives a fingerprint of all of that. The **send** needs that fingerprint, so another text to hide, another provider or a session that went on asks again. One yes is one request: no retry and no redirect. From the CLI the question is asked each time, and `--yes` does not answer it. When the model writes nothing (a timeout, a refusal, a wrong key, an answer that was cut off), the brief of the rules stays and the reason is shown.
 - **Output.** `session` creates a new native session in the target with the brief as its first user message. `file` writes `HANDOFF.md` in the project folder, through the engine like any other write; a file that is already there is shown as a diff. Both end with the command that starts the target agent in that folder (`start_command` of the adapter), so an agent that can't take a session still gets the brief.
 - **Same agent.** Unlike a raw transfer, a handoff may stay in the same agent: it is a fresh start for a session that grew too long.
 - **Container.** Project folders are mounted read-only there, so `file` is refused with the reason, and the brief can be copied or downloaded.
@@ -912,6 +912,8 @@ These apply to every request, signed in or not:
 | GET         | `/api/sessions/{key}/export`                        | Markdown or UIR JSON download                                                                                                                                               |
 | POST | `/api/sessions/export` | R3. A zip with several sessions, as Markdown or UIR |
 | POST | `/api/sessions/{key}/handoff` | R3. The brief as text, to read and edit before a plan is built; nothing is written |
+| POST | `/api/sessions/{key}/handoff/model/check` | R3. What would be sent to the model and where, with a fingerprint; nothing is sent |
+| POST | `/api/sessions/{key}/handoff/model` | R3. Send exactly that, once, and answer with the brief. Refused in read-only mode |
 | GET         | `/api/search`                                       | Full-text search with filters (section 7.4)                                                                                                                                 |
 | GET         | `/api/search/filters`                               | What the filters `agent:`, `account:` and `project:` can be, each with its number of sessions (section 7.4)                                                                 |
 | POST        | `/api/plans/{kind}`                                 | Build a plan: `delete`, `fork`, `prune`, `transfer`, `import`, `rename`, `account-copy`, `skill-copy`, `skill-delete`, `mcp-copy`, `mcp-edit`, `mcp-delete`, `account-move`; in R3 also `handoff`, `skill-sync`, `mcp-sync` and `history-share`. `delete` takes several sessions in R3 |
@@ -976,7 +978,7 @@ The CLI is a Typer app that calls the service layer in-process, so it works with
 | `tether accounts list\|move`                                                       | Accounts module                                                                                   | R1 read, R2 move  |
 | `tether fork\|prune\|delete\|rename <key>`                                        | Session writes                                                                                    | R2                |
 | `tether transfer <key> --to <agent>[:profile] [--mode raw\|handoff] [--cwd PATH]` | Transfer                                                                                          | R2                |
-| `tether handoff <key> [--to <agent>[:profile]] [--file] [--print]` | Short brief instead of the whole session: a new session, `HANDOFF.md`, or the text | R3 |
+| `tether handoff <key> [--to <agent>[:profile]] [--file] [--print] [--model [--hide TEXT]]` | Short brief instead of the whole session: a new session, `HANDOFF.md`, or the text | R3 |
 | `tether fork <key> --cwd PATH` | Copy a session into another project folder | R3 |
 | `tether delete\|transfer\|handoff\|export <key>…` | Several sessions at once | R3 |
 | `tether accounts share-history` | One shared history for several Claude Code profiles | R3 |
@@ -1120,11 +1122,14 @@ retention_gb = 2
 live_window_seconds = 10
 
 [handoff]
-summariser = "rules"              # or "model"
+summariser = "rules"              # or "model": offers a summary by the model below, next to the rules
 provider = "anthropic"            # anthropic | openai-compatible
-model = "<model id>"
-api_key_env = "ANTHROPIC_API_KEY" # the key itself is never stored
-base_url = ""
+model = ""                        # empty: the default for Anthropic; needed for the other
+api_key_env = ""                  # the NAME of the variable with the key; the key itself is never stored
+                                  # empty: ANTHROPIC_API_KEY for Anthropic, no key for the other
+base_url = ""                     # e.g. "http://localhost:11434/v1" for a local model
+max_input_chars = 300000          # lower it for a model with a small context window
+timeout_seconds = 180
 
 [sharing]
 display_name = ""                 # empty: use git config user.name

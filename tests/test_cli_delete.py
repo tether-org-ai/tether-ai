@@ -115,6 +115,21 @@ def test_fork_adds_a_transcript_and_its_desktop_entry_and_undo_removes_both(home
     assert tree(home) == before
 
 
+def test_fork_into_another_folder_takes_a_path_from_where_the_person_is(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (home / "clone").mkdir()
+    monkeypatch.chdir(home)
+
+    result = runner.invoke(cli, ["fork", a_key(), "--cwd", "clone", "--dry-run"])
+    assert result.exit_code == 0, result.output
+    assert f"to {home / 'clone'}" in " ".join(result.output.split())
+
+    missing = runner.invoke(cli, ["fork", a_key(), "--cwd", "not-there", "--dry-run"])
+    assert missing.exit_code == 1
+    assert "is not a folder on this computer" in " ".join(missing.output.split())
+
+
 def test_fork_with_an_unknown_message_is_refused(home: Path) -> None:
     result = runner.invoke(cli, ["fork", a_key(), "--remove", "nope", "--yes"])
 

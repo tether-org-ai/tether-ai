@@ -23,7 +23,8 @@ def writes_allowed(request: Request) -> None:
 
 
 def not_read_only(request: Request) -> None:
-    """For a route that makes a file but changes nothing an agent owns (a package): only read-only mode stops it."""
+    """For a route that makes a file or sends text out, but changes nothing an agent owns: only read-only mode stops
+    it."""
     services: Services = request.app.state.services
     if services.settings.read_only:
         raise ApiError("READ_ONLY_MODE", "The server was started with --read-only, so it makes no changes.")
@@ -47,6 +48,7 @@ CHANGING_METHOD = (
     re.compile(r"/undo$"),
     re.compile(r"^/api/packages$"),
     re.compile(r"^/api/sessions/\{[^/}]+\}/share$"),
+    re.compile(r"/handoff/model$"),
 )
 HTTP_METHODS = ("get", "put", "post", "delete", "patch")
 

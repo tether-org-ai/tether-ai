@@ -9,7 +9,7 @@ from typing import Annotated
 
 import typer
 
-from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan
+from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan, typed_path
 from tether.cli.extensions import Table, accounts_app, entry_key, mcp_app, skills_app
 from tether.cli.output import EXIT_USAGE, JsonOption, fail, resolve_key
 from tether.cli.sessions import NoScan
@@ -25,7 +25,9 @@ def _keys(services: Services, names: list[str], table: Table = "mcp_entries") ->
         return [entry_key(conn, table, name) for name in names]
 
 
-def _build(services: Services, kind: str, params: dict[str, object], yes: bool, dry_run: bool, as_json: bool) -> None:
+def build_and_run(
+    services: Services, kind: str, params: dict[str, object], yes: bool, dry_run: bool, as_json: bool
+) -> None:
     try:
         plan = services.writes.build(kind, params)
     except PlanRefused as error:
@@ -33,7 +35,7 @@ def _build(services: Services, kind: str, params: dict[str, object], yes: bool, 
     run_plan(services, plan, yes=yes, dry_run=dry_run, as_json=as_json)
 
 
-def _profile(services: Services, text: str, kind: str | None = None) -> str:
+def profile_for(services: Services, text: str, kind: str | None = None) -> str:
     """A profile id, or the agent's name when it has just one profile (of `kind`, when that is given). An id is taken
     whatever its kind: the plan says so when it cannot use that profile."""
     with services.index() as conn:
@@ -66,9 +68,9 @@ def copy(
     require_writes(services)
     if not no_scan:
         refresh_index(services)
-    targets = [{"profile_id": _profile(services, t), "scope": scope, "project": project} for t in to]
+    targets = [{"profile_id": profile_for(services, t), "scope": scope, "project": project} for t in to]
     params = {"keys": _keys(services, names), "targets": targets, "overwrite": overwrite}
-    _build(services, "mcp_copy", params, yes, dry_run, as_json)
+    build_and_run(services, "mcp_copy", params, yes, dry_run, as_json)
 
 
 @mcp_app.command("delete")
@@ -80,14 +82,14 @@ def delete(
     require_writes(services)
     if not no_scan:
         refresh_index(services)
-    _build(services, "mcp_delete", {"keys": _keys(services, names)}, yes, dry_run, as_json)
+    build_and_run(services, "mcp_delete", {"keys": _keys(services, names)}, yes, dry_run, as_json)
 
 
 def _switch(names: list[str], enabled: bool, yes: bool, dry_run: bool, as_json: bool) -> None:
     services = ready_services()
     require_writes(services)
     refresh_index(services)
-    _build(services, "mcp_enable", {"keys": _keys(services, names), "enabled": enabled}, yes, dry_run, as_json)
+    build_and_run(services, "mcp_enable", {"keys": _keys(services, names), "enabled": enabled}, yes, dry_run, as_json)
 
 
 @mcp_app.command("enable")
@@ -126,7 +128,7 @@ def edit(
     require_writes(services)
     refresh_index(services)
     (key,) = _keys(services, [name])
-    _build(services, "mcp_edit", {"key": key, "server": changes}, yes, dry_run, as_json)
+    build_and_run(services, "mcp_edit", {"key": key, "server": changes}, yes, dry_run, as_json)
 
 
 SkillNames = Annotated[list[str], typer.Argument(help="A skill's name or key (`tether skills list` shows them).")]
@@ -150,14 +152,14 @@ def skills_copy(
     require_writes(services)
     if not no_scan:
         refresh_index(services)
-    targets = [{"profile_id": _profile(services, t), "scope": scope, "project": project} for t in to]
+    targets = [{"profile_id": profile_for(services, t), "scope": scope, "project": project} for t in to]
     params = {
         "keys": _keys(services, names, "skills"),
         "targets": targets,
         "mode": "symlink" if link else "copy",
         "overwrite": overwrite,
     }
-    _build(services, "skill_copy", params, yes, dry_run, as_json)
+    build_and_run(services, "skill_copy", params, yes, dry_run, as_json)
 
 
 @skills_app.command("delete")
@@ -169,7 +171,7 @@ def skills_delete(
     require_writes(services)
     if not no_scan:
         refresh_index(services)
-    _build(services, "skill_delete", {"keys": _keys(services, names, "skills")}, yes, dry_run, as_json)
+    build_and_run(services, "skill_delete", {"keys": _keys(services, names, "skills")}, yes, dry_run, as_json)
 
 
 def _account_plan(kind: str, key: str, to: str, source: str | None, yes: bool, dry_run: bool, as_json: bool) -> None:
@@ -181,7 +183,7 @@ def _account_plan(kind: str, key: str, to: str, source: str | None, yes: bool, d
     params: dict[str, object] = {"session": full, "target": to}
     if source is not None:
         params["from"] = source
-    _build(services, kind, params, yes, dry_run, as_json)
+    build_and_run(services, kind, params, yes, dry_run, as_json)
 
 
 Key = Annotated[str, typer.Argument(help="A session key from `tether list`, or the start of one (6 or more).")]
@@ -224,12 +226,12 @@ def import_package(
     require_writes(services)
     if not no_scan:
         refresh_index(services)
-    params: dict[str, object] = {"package": package, "target": _profile(services, to, "config-dir")}
+    params: dict[str, object] = {"package": package, "target": profile_for(services, to, "config-dir")}
     if cwd:
-        params["cwd"] = cwd
+        params["cwd"] = typed_path(cwd)
     if title:
         params["title"] = title
-    _build(services, "import", params, yes, dry_run, as_json)
+    build_and_run(services, "import", params, yes, dry_run, as_json)
 
 
 def transfer(
@@ -252,9 +254,9 @@ def transfer(
         refresh_index(services)
     with services.index() as conn:
         full = resolve_key(conn, key)
-    params: dict[str, object] = {"session": full, "target": _profile(services, to, "config-dir")}
+    params: dict[str, object] = {"session": full, "target": profile_for(services, to, "config-dir")}
     if cwd:
-        params["cwd"] = cwd
+        params["cwd"] = typed_path(cwd)
     if title:
         params["title"] = title
-    _build(services, "transfer", params, yes, dry_run, as_json)
+    build_and_run(services, "transfer", params, yes, dry_run, as_json)

@@ -10,10 +10,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft, UnknownSelection
+from tether.adapters.sdk.shell import command_line
 from tether.adapters.sdk.sqlite import Statement, insert_row, read_tables, stamp_of
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
 from tether.domain.operations import FileAction
+from tether.domain.paths import PathRewrite
 from tether.domain.session import RowStamp, SessionMeta, SessionSource, fingerprint
 from tether.domain.transfer import Target, Text, turns_of
 from tether.domain.uir import TextBlock, UIRMessage, UIRSession, UIRSource
@@ -46,7 +48,7 @@ def make_database(root: Path, sessions: int = 2, messages: int = 3) -> Path:
             )
             for seq in range(messages):
                 role = "user" if seq % 2 == 0 else "assistant"
-                text = f"message {seq} of session {number}"
+                text = f"message {seq} of session {number}, about /work/demo/file.py"
                 db.execute(
                     "INSERT INTO message VALUES (?, ?, ?, ?, ?)",
                     (f"msg-{number:04d}-{seq:04d}", native, seq, role, json.dumps({"text": text})),
@@ -196,14 +198,23 @@ class DatabaseAdapter:
         return [insert_row("session", session), *(insert_row("message", r) for r in rows)], stamp_of(rows)
 
     def plan_fork(
-        self, meta: SessionMeta, new_id: str, remove: set[str], trim: set[str], title: str | None
+        self,
+        meta: SessionMeta,
+        new_id: str,
+        remove: set[str],
+        trim: set[str],
+        title: str | None,
+        rewrite: PathRewrite | None = None,
     ) -> ForkDraft:
         rows = self._messages(meta.ref.native_id)
         if unknown := sorted((remove | trim) - {m["id"] for m in rows}):
             raise UnknownSelection(unknown)
         kept = [(m["role"], m["data"]) for m in rows if m["id"] not in remove]
+        cwd = str(meta.cwd)
+        if rewrite is not None:
+            cwd, kept = rewrite.new, [(role, json.dumps(rewrite(json.loads(data)))) for role, data in kept]
         native = f"ses-{new_id[:8]}"  # this agent makes its own kind of id
-        statements, _stamp = self._new_session(native, title, str(meta.cwd), kept)
+        statements, _stamp = self._new_session(native, title, cwd, kept)
         return ForkDraft(native, self._change(statements), len(rows) - len(kept), 0, 0, 0)
 
     def _carried(self, session: UIRSession) -> list[tuple[str, str]]:
@@ -242,6 +253,11 @@ class DatabaseAdapter:
 
     def resume_command(self, ref: SessionRef) -> str:
         return f"rowbase resume {ref.native_id}"
+
+    def start_command(
+        self, profile: Profile, folder: str, *, session: str | None = None, prompt: str | None = None
+    ) -> str | None:
+        return command_line(folder, ["rowbase", *(("resume", session) if session else ()), prompt])
 
     def list_skills(self, profile: Profile) -> list[Skill]:
         return []

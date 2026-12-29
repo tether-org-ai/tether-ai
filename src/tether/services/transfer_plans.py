@@ -18,6 +18,7 @@ from tether.adapters.sdk.jsonl import DamagedFile, content_hash
 from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import AGENT_NAMES, SessionRef, session_key
 from tether.domain.operations import GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
+from tether.domain.paths import PathRewrite
 from tether.engine.guards import PlanRefused
 from tether.services import destinations, host_paths, transfers
 from tether.services.reader import SessionUnreadable
@@ -115,17 +116,19 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     except SessionUnreadable as error:
         raise PlanRefused("SESSION_UNREADABLE", str(error)) from error
     own = str(meta.cwd) if meta.cwd else None
-    folder = _text(params, "cwd") or (project_of_worktree(own) if own else None) or own
+    typed = _text(params, "cwd")
+    if typed is not None and typed != own:  # its own folder may be gone, which is a note and not a mistake
+        typed = destinations.typed_folder(context.services.settings, typed)
+    folder = typed or (project_of_worktree(own) if own else None) or own
     if folder is None:
         raise PlanRefused("INVALID_REQUEST", 'The session has no working folder. Say which one: {"cwd": <folder>}.')
     notes: list[str] = []
     closing_note: str | None = None
     if session.cwd and folder != session.cwd:
-        from tether.services.clones import rewrite_paths
-
         was = session.cwd
-        session = rewrite_paths(session, was, folder)
-        notes.append(f"Paths under {was} now point into {folder}.")
+        rewrite = PathRewrite(was, folder)
+        notes.append(rewrite.note(rewrite.mentions(session)))
+        session = rewrite.session(session)
         closing_note = (
             f"This conversation was transferred from {source_name} to {target_name}. "
             f"The working folder changed from {was} to {folder}."
