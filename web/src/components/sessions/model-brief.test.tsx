@@ -39,7 +39,7 @@ function show(over: { model?: object | null; check?: object; answer?: () => Resp
     },
     "POST /api/sessions/abc/handoff/model": async (request) => {
       sent.push(await request.json());
-      return over.answer?.() ?? json({ text: "By the model" });
+      return over.answer?.() ?? json({ text: "By the model", problem: null });
     },
   });
   renderWithProviders(<Field />);
@@ -94,6 +94,17 @@ describe("ModelBrief", () => {
     await userEvent.click(screen.getByRole("button", { name: "Keep the rules" }));
     expect(screen.getByLabelText("Brief")).toHaveValue("By rules");
     expect(sent).toEqual([]);
+  });
+
+  it("keeps the brief with the person's changes when the model writes nothing, and says why", async () => {
+    show({ answer: () => json({ text: "By rules", problem: "The model declined to summarise this session." }) });
+    await userEvent.type(await screen.findByLabelText("Brief"), ", and mine");
+    await userEvent.click(screen.getByRole("button", { name: "Let m-1 write it" }));
+    await userEvent.click(screen.getByRole("button", { name: "See what would be sent" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Send it" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/declined.*still the one from before/);
+    expect(screen.getByLabelText("Brief")).toHaveValue("By rules, and mine");
+    expect(screen.getByText(/made by rules/)).toBeInTheDocument();
   });
 
   it("asks to look again when the session went on since", async () => {

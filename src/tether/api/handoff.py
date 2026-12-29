@@ -61,6 +61,8 @@ class ModelIn(ModelCheckIn):
 
 class ModelBrief(BaseModel):
     text: str
+    problem: str | None
+    """Why the model wrote nothing, or null when it did. Then the text is the brief the rules make."""
 
 
 @router.post("/sessions/{key}/handoff")
@@ -93,7 +95,9 @@ def check_model(key: str, body: ModelCheckIn, services: ServicesDep) -> ModelChe
 
 @sends.post("/sessions/{key}/handoff/model")
 def ask_model(key: str, body: ModelIn, services: ServicesDep) -> ModelBrief:
-    """Send the session to the model that is set up, once, and give back the brief it writes."""
+    """Send the session to the model that is set up, once, and give back the brief it writes. When it writes none, the
+    answer has the brief of the rules and says why."""
     with answered(services.settings):
         meta = WriteContext(services).session(key)
-        return ModelBrief(text=summaries.summarise(services, meta, body.hide_texts, body.confirm))
+        written = summaries.summarise(services, meta, body.hide_texts, body.confirm)
+    return ModelBrief(text=written.text, problem=written.problem)

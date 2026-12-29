@@ -57,6 +57,7 @@ def test_the_check_names_the_destination_and_the_size_and_sends_nothing(both: Ap
     assert server.text in answer.json()["text"]
     assert len(sent(server)) + len(INSTRUCTIONS) == check["characters"]
     assert tree(both.home) == before
+    assert answer.json()["problem"] is None
     assert KEY not in post(both, "/model/check").text + answer.text
 
 
@@ -130,3 +131,31 @@ def test_a_read_only_server_sends_nothing_and_a_missing_key_is_said_early(
     assert "TEST_MODEL_KEY is not set" in post(both).json()["model"]["problem"]
     assert "TEST_MODEL_KEY is not set" in post(both, "/model/check").json()["detail"]
     assert server.requests == []
+
+
+@pytest.mark.parametrize(
+    ("goes_wrong", "said"),
+    [
+        ({"delay_s": 2}, "did not finish within 1 seconds"),
+        ({"stop": "refusal"}, "declined"),
+        ({"status": 401}, "did not accept the key in TEST_MODEL_KEY"),
+        ({"status": 529}, "try again later"),
+        ({"breaks": True}, ""),
+    ],
+)
+def test_a_model_that_writes_nothing_leaves_the_brief_of_the_rules_and_says_so(
+    both: Api, server: ModelServer, goes_wrong: dict[str, Any], said: str
+) -> None:
+    both.services.settings.handoff.timeout_seconds = 1
+    rules = post(both).json()["text"]
+    confirm = post(both, "/model/check").json()["confirm"]
+    for name, value in goes_wrong.items():
+        setattr(server, name, value)
+
+    answer = post(both, "/model", confirm=confirm)
+
+    assert answer.status_code == 200
+    assert answer.json()["text"] == rules
+    assert said in answer.json()["problem"]
+    assert KEY not in answer.text
+    assert len(server.requests) == 1

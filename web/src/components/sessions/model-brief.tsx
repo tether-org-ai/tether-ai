@@ -14,7 +14,8 @@ function focusOnce(node: HTMLElement | null) {
 
 /**
  * Let the model that is set up write the brief (FR-SES-12). The person first types what must not be sent, then sees the
- * address, the size and what was hidden, and only the button there sends it. Each time asks again.
+ * address, the size and what was hidden, and only the button there sends it. Each time asks again. When the model writes
+ * nothing, the brief stays as it is, with the person's own changes, and the reason is shown.
  */
 export function ModelBrief({
   sessionKey,
@@ -62,8 +63,12 @@ export function ModelBrief({
     run(async (signal) => {
       const written = await askModel(sessionKey, texts, confirm, signal);
       setCheck(null);
-      setOpen(false);
-      onWritten(written.text);
+      if (written.problem === null) {
+        setOpen(false);
+        onWritten(written.text);
+      } else {
+        setError(`${written.problem} The brief is still the one from before.`);
+      }
     });
 
   if (offer.problem !== null)

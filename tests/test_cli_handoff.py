@@ -154,3 +154,13 @@ def test_no_model_is_set_up(home: Path) -> None:
     code, output = run(KEY, "--print", "--model")
     assert code != 0
     assert "No model is set up" in output
+
+
+def test_a_model_that_fails_leaves_the_brief_of_the_rules_and_says_so(home: Path, server: ModelServer) -> None:
+    rules = run(KEY, "--print")[1]
+    server.status = 500
+    code, output = run(KEY, "--print", "--model", given="y\n")
+    assert code == 0, output
+    assert "answered with 500" in output
+    assert "This is the brief made by rules on this computer." in output
+    assert output.endswith(rules)

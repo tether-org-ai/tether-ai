@@ -106,7 +106,7 @@ Transfers, worktree sessions and shared sessions already rewrite paths. This add
 |---|---|---|---|
 | 20.3.1 | [x] Providers of D8; the key comes from an environment variable and is never stored or logged | 🤖 | tests against a local fake server; a planted key is in no log |
 | 20.3.2 | [x] Before each call: the destination, the size, the text to hide, and a confirmation | 🤖 | nothing is sent without it, from the CLI too |
-| 20.3.3 | [ ] A failed call falls back to the rules brief and says so | 🤖 | tests for a timeout and a refusal |
+| 20.3.3 | [x] A failed call falls back to the rules brief and says so | 🤖 | tests for a timeout and a refusal |
 
 ### Phase 20.4 · Check
 

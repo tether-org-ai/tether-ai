@@ -47,7 +47,6 @@ CODES: dict[str, tuple[int, str]] = {
     "PACKAGE_TOO_LARGE": (413, "The package is larger than the limit"),
     "FOLDER_NOT_FOUND": (422, "The folder is not on this computer"),
     "INVALID_REQUEST": (422, "The request is not valid"),
-    "MODEL_FAILED": (502, "The model wrote no summary"),
     "HTTP_ERROR": (400, "The request failed"),
     "INDEX_REBUILDING": (503, "The search index was damaged and is being built again; try again in a moment"),
     "INDEX_REBUILD_FAILED": (500, "The search index could not be rebuilt"),

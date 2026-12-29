@@ -1248,13 +1248,25 @@
       },
       "ModelBrief": {
         "properties": {
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
           "text": {
             "title": "Text",
             "type": "string"
           }
         },
         "required": [
-          "text"
+          "text",
+          "problem"
         ],
         "title": "ModelBrief",
         "type": "object"
@@ -4794,7 +4806,7 @@
     },
     "/api/sessions/{key}/handoff/model": {
       "post": {
-        "description": "Send the session to the model that is set up, once, and give back the brief it writes.",
+        "description": "Send the session to the model that is set up, once, and give back the brief it writes. When it writes none, the\nanswer has the brief of the rules and says why.",
         "operationId": "ask_model_api_sessions__key__handoff_model_post",
         "parameters": [
           {

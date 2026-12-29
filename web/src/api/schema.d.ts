@@ -595,7 +595,8 @@ export interface paths {
         put?: never;
         /**
          * Ask Model
-         * @description Send the session to the model that is set up, once, and give back the brief it writes.
+         * @description Send the session to the model that is set up, once, and give back the brief it writes. When it writes none, the
+         *     answer has the brief of the rules and says why.
          */
         post: operations["ask_model_api_sessions__key__handoff_model_post"];
         delete?: never;
@@ -1156,6 +1157,8 @@ export interface components {
         };
         /** ModelBrief */
         ModelBrief: {
+            /** Problem */
+            problem: string | null;
             /** Text */
             text: string;
         };

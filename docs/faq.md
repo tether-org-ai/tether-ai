@@ -2,7 +2,26 @@
 
 ## Does anything leave my machine?
 
-No. Tether.ai runs on your machine and reads files that are already there. It has no telemetry, its web app loads nothing from the internet (fonts and icons are bundled), and its logs never hold message text or secrets.
+Not unless you ask for it. Tether.ai runs on your machine and reads files that are already there. It has no telemetry, its web app loads nothing from the internet (fonts and icons are bundled), and its logs never hold message text or secrets.
+
+There is one exception, and it is off until you set it up: a model can write the short brief of a session. See the next question.
+
+## Can a model write the brief when I hand a session over?
+
+Yes, if you want. By default the brief is made by rules on your machine. To let a model write it, add this to `~/.tether/config.toml` and restart Tether.ai:
+
+```toml
+[handoff]
+summariser = "model"
+provider = "anthropic"              # or "openai-compatible"
+api_key_env = "ANTHROPIC_API_KEY"   # the name of the variable with your key, never the key
+# model = "..."                     # needed for "openai-compatible"
+# base_url = "http://localhost:11434/v1"   # needed for "openai-compatible"; this one is a local model
+```
+
+Each time, Tether.ai first shows the address, the model, how much text it is and what you chose to hide. Only the "Send it" button (or your "y" to `tether handoff <key> --print --model`) sends it, once. Your messages, the tool calls and their output are sent; thinking and pictures are not. When the model writes nothing, you keep the brief made by rules and see why.
+
+The key is read from the variable when it is needed and is never stored or logged. In Docker, pass the variable to the container (`-e ANTHROPIC_API_KEY`), and use `http://host.docker.internal:11434/v1` for a model that runs on your machine (on Linux, also add `--add-host=host.docker.internal:host-gateway`).
 
 ## Can it change or break my agents' files?
 

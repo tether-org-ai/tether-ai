@@ -54,7 +54,10 @@ def _by_model(services: Services, meta: SessionMeta, hide: list[str]) -> str:
     if not typer.confirm("Send it?", default=False, err=True):
         warn("Nothing was sent.")
         raise typer.Exit(EXIT_ERROR)
-    return summaries.summarise(services, meta, hide, request.confirm)
+    written = summaries.summarise(services, meta, hide, request.confirm)
+    if written.problem is not None:
+        warn(f"{written.problem} This is the brief made by rules on this computer.")
+    return written.text
 
 
 def handoff(

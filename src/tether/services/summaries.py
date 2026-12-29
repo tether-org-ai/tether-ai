@@ -54,6 +54,13 @@ class Request:
         return hashlib.sha256(json.dumps(sent).encode()).hexdigest()
 
 
+@dataclass(frozen=True)
+class Summary:
+    text: str
+    problem: str | None = None
+    """Why the model wrote nothing. Then `text` is the brief the rules make, so the work can go on."""
+
+
 def offer(services: "Services") -> Offer | None:
     settings = services.settings.handoff
     if settings.summariser != "model":
@@ -90,8 +97,9 @@ def prepare(services: "Services", meta: SessionMeta, hide: Iterable[str] = ()) -
     return Request(provider=provider, text=text, left_out=left_out, found=hider.counts, session=session)
 
 
-def summarise(services: "Services", meta: SessionMeta, hide: Iterable[str], confirm: str) -> str:
-    """The brief a model writes. `confirm` is the fingerprint of the request the person said yes to."""
+def summarise(services: "Services", meta: SessionMeta, hide: Iterable[str], confirm: str) -> Summary:
+    """The brief a model writes, or the one of the rules when it writes none. `confirm` is the fingerprint of the
+    request the person said yes to."""
     request = prepare(services, meta, hide)
     if request.confirm != confirm:
         raise PlanRefused(
@@ -100,5 +108,5 @@ def summarise(services: "Services", meta: SessionMeta, hide: Iterable[str], conf
     try:
         said = ask(request.provider, handoff.INSTRUCTIONS, request.text)
     except ModelCallFailed as error:
-        raise PlanRefused("MODEL_FAILED", str(error)) from error
-    return handoff.written_by_model(request.session, meta.title, said)
+        return Summary(handoff.brief(request.session, meta.title), str(error))
+    return Summary(handoff.written_by_model(request.session, meta.title, said))
