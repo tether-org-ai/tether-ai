@@ -10,6 +10,7 @@ from contextlib import closing, suppress
 from pathlib import Path
 
 from tether.domain.base import Model
+from tether.infra.sqlite_read import read_database
 
 Statement = tuple[str, tuple[object, ...]]
 
@@ -93,8 +94,7 @@ def conflicts(database: Path, changes: Sequence[RowChange]) -> bool:
     if not changes:
         return False
     try:
-        with closing(_reader(database)) as conn:
-            return any(_differs(change, _now(conn, change)) for change in changes)
+        return read_database(database, lambda conn: any(_differs(change, _now(conn, change)) for change in changes))
     except (sqlite3.Error, UnicodeError):
         return True
 
@@ -118,8 +118,7 @@ def are_back(database: Path, changes: Sequence[RowChange]) -> bool:
     if not changes:
         return True
     try:
-        with closing(_reader(database)) as conn:
-            return all(_is_back(change, _now(conn, change)) for change in changes)
+        return read_database(database, lambda conn: all(_is_back(change, _now(conn, change)) for change in changes))
     except (sqlite3.Error, UnicodeError):
         return False
 
@@ -128,8 +127,9 @@ def undo_statements(database: Path, changes: Sequence[RowChange]) -> list[Statem
     """What puts the rows back as they were, given how they are now. Empty when they already are."""
     if not changes:
         return []
-    with closing(_reader(database)) as conn:
-        return [s for change in reversed(changes) for s in _undo_one(change, _now(conn, change))]
+    return read_database(
+        database, lambda conn: [s for change in reversed(changes) for s in _undo_one(change, _now(conn, change))]
+    )
 
 
 def _undo_one(change: RowChange, now: Row | None) -> Iterator[Statement]:
@@ -171,10 +171,6 @@ def put_back(database: Path, changes: Sequence[RowChange], busy_seconds: float =
             with suppress(sqlite3.Error):
                 conn.execute("ROLLBACK")
             raise
-
-
-def _reader(database: Path) -> sqlite3.Connection:
-    return sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True, timeout=2)
 
 
 def _now(conn: sqlite3.Connection, change: RowChange) -> Row | None:

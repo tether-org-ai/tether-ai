@@ -61,7 +61,7 @@ Goal: a third agent can be added without touching anything outside its adapter, 
 |---|---|---|---|
 | 19.2.1 | [x] No list of two agents in the code: the Send to dialog, the shared session page and `domain/transfer.py` ask for the capability instead | 🤖 | a fake third adapter is offered as a target in the API and web tests |
 | 19.2.2 | [x] Sessions in one database are stamped by their own rows, not by the file | 🤖 | changing one session reads that one again and no other |
-| 19.2.3 | [ ] Reading a WAL database leaves no file behind and works in a read-only folder (SDD 5.7), for Codex's databases too | 🤖 | the folder listing is the same before and after; a read-only folder test |
+| 19.2.3 | [x] Reading a WAL database leaves no file behind and works in a read-only folder (SDD 5.7), for Codex's databases too | 🤖 | the folder listing is the same before and after; a read-only folder test |
 | 19.2.4 | [ ] Snapshots of a database with credentials keep only the changed rows (ADR-19) | 🤖 | a planted token is in no file of the data folder after a write and its undo; the fault suite passes |
 | 19.2.5 | [ ] The contract suite covers stores in a database: list, read, write, undo, transfer | 🤖 | the fake adapter passes it |
 

@@ -8,7 +8,7 @@ from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
-from tether.adapters.sdk.sqlite import open_readonly
+from tether.adapters.sdk.sqlite import read_tables
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
 from tether.domain.session import RowStamp, SessionMeta, SessionSource, fingerprint
@@ -91,11 +91,14 @@ class DatabaseAdapter:
         return None
 
     def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
-        with open_readonly(self.database, TABLES) as db:
-            found = db.execute(
+        found = read_tables(
+            self.database,
+            TABLES,
+            lambda db: db.execute(
                 "SELECT s.*, count(m.id) AS messages, max(m.seq) AS last, sum(length(m.data)) AS size"
                 " FROM session s LEFT JOIN message m ON m.session_id = s.id GROUP BY s.id ORDER BY s.id"
-            ).fetchall()
+            ).fetchall(),
+        )
         for row in found:
             yield SessionMeta(
                 ref=SessionRef(agent=self.id, profile_id=profile.id, native_id=row["id"]),
@@ -115,11 +118,14 @@ class DatabaseAdapter:
 
     def read_session(self, ref: SessionRef) -> UIRSession:
         self.reads.append(ref.native_id)
-        with open_readonly(self.database, TABLES) as db:
-            session = db.execute("SELECT * FROM session WHERE id = ?", (ref.native_id,)).fetchone()
-            messages = db.execute(
-                "SELECT * FROM message WHERE session_id = ? ORDER BY seq", (ref.native_id,)
-            ).fetchall()
+
+        def look(db: sqlite3.Connection) -> tuple[sqlite3.Row | None, list[sqlite3.Row]]:
+            return (
+                db.execute("SELECT * FROM session WHERE id = ?", (ref.native_id,)).fetchone(),
+                db.execute("SELECT * FROM message WHERE session_id = ? ORDER BY seq", (ref.native_id,)).fetchall(),
+            )
+
+        session, messages = read_tables(self.database, TABLES, look)
         if session is None:
             raise KeyError(ref.native_id)
         return UIRSession(

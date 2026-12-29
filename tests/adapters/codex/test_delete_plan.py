@@ -159,3 +159,20 @@ def test_the_name_index_is_marked_as_a_file_codex_adds_lines_to(tmp_path: Path) 
     home_with_two(tmp_path)
 
     assert [(a.path.name, a.log) for a in plan_for(tmp_path) if a.kind == "replace"] == [("session_index.jsonl", True)]
+
+
+def test_planning_leaves_no_file_next_to_codexs_databases(tmp_path: Path) -> None:
+    root = home_with_two(tmp_path)
+    with closing(sqlite3.connect(root / "state_5.sqlite")) as conn:
+        conn.execute("PRAGMA journal_mode = WAL")
+        conn.execute("CREATE TABLE threads (id TEXT PRIMARY KEY, title TEXT, name TEXT)")
+        conn.execute("INSERT INTO threads VALUES (?, 'one', 'First')", (SESSION,))
+        conn.commit()
+    before = sorted(p.name for p in root.iterdir())
+    adapter = adapter_for(tmp_path)
+    meta = next(m for m in adapter.list_sessions(only_profile(adapter)) if m.ref.native_id == SESSION)
+
+    assert "sqlite" in {a.kind for a in adapter.plan_delete(meta)}
+    assert "sqlite" in {a.kind for a in adapter.plan_rename(meta, "New name")}
+
+    assert sorted(p.name for p in root.iterdir()) == before

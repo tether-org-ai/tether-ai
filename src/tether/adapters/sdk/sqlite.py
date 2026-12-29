@@ -1,16 +1,33 @@
-"""Read-only SQLite access for Cursor, OpenCode, Codex and Antigravity (SDD 5.1: mode=ro, never writes)."""
+"""Read-only SQLite access for Cursor, OpenCode, Codex and Antigravity (SDD 5.1 and 5.7): it never writes and leaves no
+file behind."""
 
 import sqlite3
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from tether.adapters.sdk.guard import check_readable
+from tether.infra.sqlite_read import open_database, read_database
+
+T = TypeVar("T")
 
 
 class TableNotAllowedError(PermissionError):
     """A query touched a table that was not on the adapter's allow-list (for example OpenCode's credentials)."""
+
+
+def read_tables(path: Path, allowed_tables: Iterable[str], work: Callable[[sqlite3.Connection], T]) -> T:
+    """What `work` returns for the database, with only the allowed tables readable. `work` runs again when the agent
+    wrote to the file meanwhile, so it must only read, and return everything it needs."""
+    check_readable(path)
+    allowed = frozenset(allowed_tables)
+
+    def limited(conn: sqlite3.Connection) -> T:
+        _limit(conn, allowed)
+        return work(conn)
+
+    return read_database(path, limited)
 
 
 @contextmanager
@@ -19,10 +36,15 @@ def open_readonly(path: Path, allowed_tables: Iterable[str]) -> Iterator[sqlite3
 
     The authorizer is the safety net for databases that mix sessions with secrets in one file (OpenCode keeps its
     credentials next to its sessions): a query that reads any other table or runs anything but SELECT fails.
+    `read_tables` is the safer way while the agent runs: it reads again when the file changed meanwhile.
     """
     check_readable(path)
-    allowed = frozenset(allowed_tables)
-    conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    with open_database(path) as conn:
+        _limit(conn, frozenset(allowed_tables))
+        yield conn
+
+
+def _limit(conn: sqlite3.Connection, allowed: frozenset[str]) -> None:
     conn.row_factory = sqlite3.Row
 
     def authorizer(action: int, arg1: str | None, arg2: str | None, _db: str | None, _source: str | None) -> int:
@@ -37,10 +59,6 @@ def open_readonly(path: Path, allowed_tables: Iterable[str]) -> Iterator[sqlite3
         return sqlite3.SQLITE_DENY
 
     conn.set_authorizer(authorizer)
-    try:
-        yield conn
-    finally:
-        conn.close()
 
 
 def table_names(conn: sqlite3.Connection) -> list[str]:
