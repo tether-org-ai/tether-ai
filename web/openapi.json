@@ -261,6 +261,16 @@
       },
       "Brief": {
         "properties": {
+          "model": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ModelOffer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "text": {
             "title": "Text",
             "type": "string"
@@ -1234,6 +1244,148 @@
           "focus"
         ],
         "title": "MessagePage",
+        "type": "object"
+      },
+      "ModelBrief": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "ModelBrief",
+        "type": "object"
+      },
+      "ModelCheck": {
+        "properties": {
+          "characters": {
+            "title": "Characters",
+            "type": "integer"
+          },
+          "confirm": {
+            "title": "Confirm",
+            "type": "string"
+          },
+          "found": {
+            "items": {
+              "$ref": "#/components/schemas/TextCount"
+            },
+            "title": "Found",
+            "type": "array"
+          },
+          "is_encrypted": {
+            "title": "Is Encrypted",
+            "type": "boolean"
+          },
+          "is_local": {
+            "title": "Is Local",
+            "type": "boolean"
+          },
+          "left_out": {
+            "title": "Left Out",
+            "type": "integer"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "title": "Provider",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "url",
+          "model",
+          "is_local",
+          "is_encrypted",
+          "characters",
+          "left_out",
+          "found",
+          "confirm"
+        ],
+        "title": "ModelCheck",
+        "type": "object"
+      },
+      "ModelCheckIn": {
+        "additionalProperties": false,
+        "properties": {
+          "hide_texts": {
+            "items": {
+              "maxLength": 10000,
+              "minLength": 3,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Hide Texts",
+            "type": "array"
+          }
+        },
+        "title": "ModelCheckIn",
+        "type": "object"
+      },
+      "ModelIn": {
+        "additionalProperties": false,
+        "properties": {
+          "confirm": {
+            "maxLength": 64,
+            "minLength": 64,
+            "title": "Confirm",
+            "type": "string"
+          },
+          "hide_texts": {
+            "items": {
+              "maxLength": 10000,
+              "minLength": 3,
+              "type": "string"
+            },
+            "maxItems": 200,
+            "title": "Hide Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "confirm"
+        ],
+        "title": "ModelIn",
+        "type": "object"
+      },
+      "ModelOffer": {
+        "properties": {
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "model",
+          "problem"
+        ],
+        "title": "ModelOffer",
         "type": "object"
       },
       "OperationList": {
@@ -4635,6 +4787,112 @@
           }
         },
         "summary": "Write Brief",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{key}/handoff/model": {
+      "post": {
+        "description": "Send the session to the model that is set up, once, and give back the brief it writes.",
+        "operationId": "ask_model_api_sessions__key__handoff_model_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelBrief"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask Model",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{key}/handoff/model/check": {
+      "post": {
+        "description": "What would be sent to the model, and where. Nothing is sent.",
+        "operationId": "check_model_api_sessions__key__handoff_model_check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ModelCheckIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ModelCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Check Model",
         "tags": [
           "sessions"
         ]

@@ -9,6 +9,22 @@ export type ShareCheck = components["schemas"]["ShareCheck"];
 export type TextCount = components["schemas"]["TextCount"];
 export type PackageInfo = components["schemas"]["PackageOut"];
 
+const SHORTEST = 3;
+const MOST = 200;
+
+/** One text on each line, as it was typed but for the spaces around it; an empty line or a repeated one is skipped. */
+export function textsOf(typed: string): string[] {
+  return [...new Set(typed.split("\n").map((line) => line.trim()))].filter((line) => line !== "");
+}
+
+/** What is wrong with the texts to hide, or undefined. */
+export function hiddenTextProblem(texts: string[]): string | undefined {
+  const short = texts.find((text) => text.length < SHORTEST);
+  if (short !== undefined) return `“${short}” is too short. Use at least ${String(SHORTEST)} characters.`;
+  if (texts.length > MOST) return `Use at most ${String(MOST)} lines.`;
+  return undefined;
+}
+
 /** What sharing a session would put in the package: who it is shared as, the repository, and the pictures. */
 export const shareCheckQuery = (key: string) =>
   queryOptions({

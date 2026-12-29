@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 import { briefQuery } from "../../lib/handoff";
 import { describeError } from "../../lib/problem";
+import { ModelBrief } from "./model-brief";
 import { Button } from "../ui/button";
 import { CopyButton } from "../ui/copy-button";
 import { AreaField } from "../ui/field";
@@ -20,8 +21,9 @@ export function BriefField({
   onChange: (text: string) => void;
 }) {
   const made = useQuery(briefQuery(sessionKey));
+  const [by, setBy] = useState<"rules" | "model">("rules");
   useEffect(() => {
-    if (text === null && made.data !== undefined) onChange(made.data);
+    if (text === null && made.data !== undefined) onChange(made.data.text);
   }, [text, made.data, onChange]);
 
   if (made.isError)
@@ -50,12 +52,22 @@ export function BriefField({
         rows={10}
         value={text}
         className="font-mono text-meta"
-        hint={`${text.length.toLocaleString("en-US")} characters, made by rules on this computer. Change what you like.`}
+        hint={`${text.length.toLocaleString("en-US")} characters, ${by === "model" ? "written by the model. Check it, and change" : "made by rules on this computer. Change"} what you like.`}
         onChange={(event) => {
           onChange(event.target.value);
         }}
       />
       <CopyButton text={text} label="Copy the brief" />
+      {made.data?.model && (
+        <ModelBrief
+          sessionKey={sessionKey}
+          offer={made.data.model}
+          onWritten={(written) => {
+            setBy("model");
+            onChange(written);
+          }}
+        />
+      )}
     </div>
   );
 }

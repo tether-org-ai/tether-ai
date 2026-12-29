@@ -4,27 +4,20 @@ import { useState, type ReactNode } from "react";
 import { describeError } from "../../lib/problem";
 import { saveFile } from "../../lib/export";
 import { formatCount } from "../../lib/format";
-import { buildPackage, findTexts, shareCheckQuery, type ShareCheck, type TextCount } from "../../lib/sharing";
+import {
+  buildPackage,
+  findTexts,
+  hiddenTextProblem,
+  shareCheckQuery,
+  textsOf,
+  type ShareCheck,
+  type TextCount,
+} from "../../lib/sharing";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { AreaField, Field } from "../ui/field";
 import { Spinner } from "../ui/spinner";
 import { useToast } from "../ui/use-toast";
-
-const SHORTEST = 3;
-const MOST = 200;
-
-/** One text on each line, as it was typed but for the spaces around it; an empty line or a repeated one is skipped. */
-function textsOf(typed: string): string[] {
-  return [...new Set(typed.split("\n").map((line) => line.trim()))].filter((line) => line !== "");
-}
-
-function problemOf(texts: string[]): string | undefined {
-  const short = texts.find((text) => text.length < SHORTEST);
-  if (short !== undefined) return `“${short}” is too short. Use at least ${String(SHORTEST)} characters.`;
-  if (texts.length > MOST) return `Use at most ${String(MOST)} lines.`;
-  return undefined;
-}
 
 /**
  * Share a session as a `.tether` file (FR-SHR-01, FR-SHR-02, FR-SHR-07). The person sees who it is shared as and the
@@ -69,7 +62,7 @@ function ShareDialog({ sessionKey, onClose }: { sessionKey: string; onClose: () 
   const data = check.data;
   const sharedAs = name ?? data?.shared_by ?? "";
   const texts = textsOf(typed);
-  const problem = problemOf(texts);
+  const problem = hiddenTextProblem(texts);
 
   async function run(work: () => Promise<void>) {
     setBusy(true);

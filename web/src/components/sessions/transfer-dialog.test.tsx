@@ -46,7 +46,7 @@ async function open(
   stubApi({
     "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
     "/api/accounts": () => json({ accounts }),
-    "POST /api/sessions/abc123/handoff": () => json({ text: "# Handoff: Fix\n\nThe rules made this." }),
+    "POST /api/sessions/abc123/handoff": () => json({ text: "# Handoff: Fix\n\nThe rules made this.", model: null }),
     "POST /api/plans/handoff": async (request) => {
       asked.push(JSON.stringify(await request.json()));
       return json({

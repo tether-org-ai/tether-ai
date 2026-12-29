@@ -9,8 +9,17 @@ import pytest
 
 from tether.adapters.claude.adapter import Adapter as Claude
 from tether.adapters.codex.adapter import Adapter as Codex
-from tether.domain.handoff import BRIEF_LIMIT, brief
-from tether.domain.uir import Block, TextBlock, ToolCallBlock, ToolResultBlock, UIRMessage, UIRSession, UIRSource
+from tether.domain.handoff import BRIEF_LIMIT, brief, conversation, written_by_model
+from tether.domain.uir import (
+    Block,
+    TextBlock,
+    ThinkingBlock,
+    ToolCallBlock,
+    ToolResultBlock,
+    UIRMessage,
+    UIRSession,
+    UIRSource,
+)
 from tether.domain.uir_rules import active_path
 
 NOW = datetime(2026, 12, 29, tzinfo=UTC)
@@ -208,3 +217,51 @@ def test_the_briefs_of_the_fixtures(
         kept.parent.mkdir(exist_ok=True)
         kept.write_text(text)
     assert text == kept.read_text()
+
+
+def test_a_model_reads_what_was_said_and_done_but_not_the_thinking() -> None:
+    text, left_out = conversation(
+        session(
+            ("user", "Fix the login bug<system-reminder>be nice</system-reminder>"),
+            ("assistant", [ThinkingBlock(text="hm, private"), call(1, "Bash", command="pytest -q")]),
+            ("tool", [result(1, "1 failed", is_error=True)]),
+            ("assistant", "Found it."),
+        ),
+        10_000,
+    )
+    assert left_out == 0
+    assert text == (
+        "The session ran in /work/api\n\nPerson:\nFix the login bug\n\nAgent:\n[Bash] pytest -q\n\n"
+        "Tool:\n[error] 1 failed\n\nAgent:\nFound it."
+    )
+
+
+@pytest.mark.parametrize("limit", [400, 900, 2_000, 5_000])
+def test_what_does_not_fit_is_left_out_of_the_middle(limit: int) -> None:
+    said = session(("user", "The goal"), *[("assistant", f"step {i} " + "x" * (i % 90)) for i in range(200)])
+    text, left_out = conversation(said, limit)
+    assert limit * 0.6 < len(text) <= limit
+    assert "The goal" in text
+    assert "step 199" in text
+    assert f"({left_out} messages are left out here)" in text
+    assert text.count("step ") == 200 - left_out
+
+
+@pytest.mark.parametrize("before", range(985, 1_001, 3))
+def test_a_text_to_hide_is_gone_before_anything_is_cut(before: int) -> None:
+    secret = "correct horse battery"
+    said = session(
+        ("user", "Go"),
+        ("assistant", [call(1, "Bash", command="x" * before + secret + "y" * 2_000)]),
+        ("tool", [result(1, "y" * 2_000 + secret + "x" * (before + 500))]),
+    )
+    text, _ = conversation(said, 10_000, lambda value: value.replace(secret, "#"))
+    assert not any(secret[i : i + 6] in text for i in range(len(secret) - 5))
+
+
+def test_a_brief_a_model_wrote_has_the_same_heading_and_limit() -> None:
+    said = session(("user", "Fix the login bug"))
+    text = written_by_model(said, "Login", "## Goal\n\nShip it.\n")
+    assert text.startswith("# Handoff: Login\n")
+    assert text.endswith("before you change anything.\n\n## Goal\n\nShip it.\n")
+    assert len(written_by_model(said, None, "word " * 5_000)) <= BRIEF_LIMIT

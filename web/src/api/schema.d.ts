@@ -584,6 +584,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sessions/{key}/handoff/model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Model
+         * @description Send the session to the model that is set up, once, and give back the brief it writes.
+         */
+        post: operations["ask_model_api_sessions__key__handoff_model_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/{key}/handoff/model/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check Model
+         * @description What would be sent to the model, and where. Nothing is sent.
+         */
+        post: operations["check_model_api_sessions__key__handoff_model_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sessions/{key}/messages": {
         parameters: {
             query?: never;
@@ -814,6 +854,7 @@ export interface components {
         };
         /** Brief */
         Brief: {
+            model?: components["schemas"]["ModelOffer"] | null;
             /** Text */
             text: string;
         };
@@ -1112,6 +1153,53 @@ export interface components {
             prev_offset: number | null;
             /** Total */
             total: number;
+        };
+        /** ModelBrief */
+        ModelBrief: {
+            /** Text */
+            text: string;
+        };
+        /** ModelCheck */
+        ModelCheck: {
+            /** Characters */
+            characters: number;
+            /** Confirm */
+            confirm: string;
+            /** Found */
+            found: components["schemas"]["TextCount"][];
+            /** Is Encrypted */
+            is_encrypted: boolean;
+            /** Is Local */
+            is_local: boolean;
+            /** Left Out */
+            left_out: number;
+            /** Model */
+            model: string;
+            /** Provider */
+            provider: string;
+            /** Url */
+            url: string;
+        };
+        /** ModelCheckIn */
+        ModelCheckIn: {
+            /** Hide Texts */
+            hide_texts?: string[];
+        };
+        /** ModelIn */
+        ModelIn: {
+            /** Confirm */
+            confirm: string;
+            /** Hide Texts */
+            hide_texts?: string[];
+        };
+        /** ModelOffer */
+        ModelOffer: {
+            /** Model */
+            model: string;
+            /** Problem */
+            problem: string | null;
+            /** Url */
+            url: string;
         };
         /** OperationList */
         OperationList: {
@@ -2713,6 +2801,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Brief"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ask_model_api_sessions__key__handoff_model_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelBrief"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_model_api_sessions__key__handoff_model_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelCheckIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelCheck"];
                 };
             };
             /** @description Validation Error */

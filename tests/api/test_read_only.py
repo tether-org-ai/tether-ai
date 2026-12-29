@@ -75,6 +75,7 @@ def test_every_write_looking_route_in_the_route_table_is_blocked(tmp_path: Path)
         ("POST", "/api/packages"),
         ("POST", "/api/plans/{kind}"),
         ("POST", "/api/plans/{plan_id}/apply"),
+        ("POST", "/api/sessions/{key}/handoff/model"),
         ("POST", "/api/sessions/{key}/share"),
     ]
     assert not_blocked(client) == []

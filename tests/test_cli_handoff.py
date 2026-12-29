@@ -1,13 +1,14 @@
 """`tether handoff`: a short brief instead of the whole conversation (FR-SES-12)."""
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
 from typer.testing import CliRunner
 
 from tests.engine.test_snapshot import tree
+from tests.model_server import ModelServer, model_server
 from tether.cli import app as cli
 from tether.domain.identity import session_key
 
@@ -98,3 +99,58 @@ def test_what_cannot_be_done_says_so(home: Path, words: tuple[str, ...], code: i
     got, output = run(KEY, *words)
     assert (got, said in " ".join(output.split())) == (code, True), output
     assert files(home) == before
+
+
+@pytest.fixture
+def server(home: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[ModelServer]:
+    monkeypatch.setenv("TEST_MODEL_KEY", "planted" * 3)
+    with model_server() as found:
+        for name, value in {
+            "SUMMARISER": "model",
+            "MODEL": "m-1",
+            "API_KEY_ENV": "TEST_MODEL_KEY",
+            "BASE_URL": found.url,
+        }.items():
+            monkeypatch.setenv(f"TETHER_HANDOFF__{name}", value)
+        yield found
+
+
+@pytest.mark.parametrize("answer", ["n\n", "\n", ""])
+@pytest.mark.parametrize("yes", [[], ["--yes"]])
+def test_a_model_is_asked_only_after_a_yes_of_its_own(
+    home: Path, server: ModelServer, answer: str, yes: list[str]
+) -> None:
+    before = files(home)
+    code, output = run(KEY, "--to", "codex", "--model", *yes, given=answer)
+    assert code != 0
+    assert f"This sends the session to {server.url} (model m-1)." in output
+    assert "characters of text" in output
+    assert server.requests == []
+    assert files(home) == before
+
+
+def test_a_model_writes_the_brief_without_the_text_to_hide(home: Path, server: ModelServer) -> None:
+    code, output = run(KEY, "--print", "--model", "--hide", "Ougia bonrnamrnuqn", given="y\n")
+    assert code == 0, output
+    assert "found 1 times" in output
+    assert "Ougia bonrnamrnuqn" not in output
+    assert server.text in output
+    assert "Ougia bonrnamrnuqn" not in str(server.requests[0][2])
+    assert "[hidden by sharer]" in server.requests[0][2]["messages"][0]["content"]
+
+    before = files(home)
+    code, output = run(KEY, "--to", "codex", "--model", "--yes", given="y\n")
+    assert code == 0, output
+    assert files(home) != before
+
+
+def test_words_that_do_not_go_together_send_nothing(home: Path, server: ModelServer) -> None:
+    assert run(KEY, "--print", "--hide", "hello.py")[0] == 2
+    assert run(KEY, "--to", "codex", "--model", "--brief", "-", given="x")[0] == 2
+    assert server.requests == []
+
+
+def test_no_model_is_set_up(home: Path) -> None:
+    code, output = run(KEY, "--print", "--model")
+    assert code != 0
+    assert "No model is set up" in output
