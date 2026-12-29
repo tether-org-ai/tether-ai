@@ -87,7 +87,7 @@ Transfers, worktree sessions and shared sessions already rewrite paths. This add
 |---|---|---|---|
 | 20.1.1 | [x] The preview says how many values were rewritten; the typed folder has to exist | 🤖 | tests for the count, a missing folder and `/api` next to `/api2` |
 | 20.1.2 | [x] Fork into another folder, for Claude Code, Claude Desktop and Codex: `tether fork --cwd` | 🤖 | the fork is listed under the new folder; the original's hash is unchanged |
-| 20.1.3 | [ ] The same in the web app's Fork dialog | 🤖 | web test |
+| 20.1.3 | [x] The same in the web app's Fork dialog | 🤖 | web test |
 
 ### Phase 20.2 · Handoff by rules
 
