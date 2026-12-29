@@ -1,0 +1,53 @@
+{
+  "sessionId": "00000007-0000-4000-8000-000000000007",
+  "updatedAt": "2026-12-29T20:11:37.364951562+00:00",
+  "session": {
+    "inputTokens": 400,
+    "outputTokens": 40,
+    "cachedReadTokens": 0,
+    "cacheCreationTokens": 0,
+    "reasoningTokens": 0,
+    "totalTokens": 440,
+    "modelCalls": 1,
+    "turnCount": 1,
+    "primaryModelId": "scripted",
+    "modelUsage": {
+      "scripted": {
+        "inputTokens": 400,
+        "outputTokens": 40,
+        "cachedReadTokens": 0,
+        "cacheCreationTokens": 0,
+        "reasoningTokens": 0,
+        "totalTokens": 440,
+        "modelCalls": 1
+      }
+    }
+  },
+  "turns": [
+    {
+      "turnNumber": 1,
+      "endedAt": "2026-12-29T20:11:37.364951562+00:00",
+      "turnId": "b8187102-ddeb-4165-a165-24b236709cf8",
+      "inputTokens": 400,
+      "outputTokens": 40,
+      "cachedReadTokens": 0,
+      "cacheCreationTokens": 0,
+      "reasoningTokens": 0,
+      "totalTokens": 440,
+      "modelCalls": 1,
+      "turnCount": 1,
+      "primaryModelId": "scripted",
+      "modelUsage": {
+        "scripted": {
+          "inputTokens": 400,
+          "outputTokens": 40,
+          "cachedReadTokens": 0,
+          "cacheCreationTokens": 0,
+          "reasoningTokens": 0,
+          "totalTokens": 440,
+          "modelCalls": 1
+        }
+      }
+    }
+  ]
+}

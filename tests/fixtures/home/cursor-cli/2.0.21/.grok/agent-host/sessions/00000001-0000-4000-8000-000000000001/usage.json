@@ -1,0 +1,87 @@
+{
+  "sessionId": "00000001-0000-4000-8000-000000000001",
+  "updatedAt": "2026-12-29T20:10:58.203468630+00:00",
+  "session": {
+    "inputTokens": 800,
+    "outputTokens": 80,
+    "cachedReadTokens": 0,
+    "cacheCreationTokens": 0,
+    "reasoningTokens": 0,
+    "totalTokens": 880,
+    "modelCalls": 2,
+    "turnCount": 2,
+    "primaryModelId": "other",
+    "modelUsage": {
+      "scripted": {
+        "inputTokens": 400,
+        "outputTokens": 40,
+        "cachedReadTokens": 0,
+        "cacheCreationTokens": 0,
+        "reasoningTokens": 0,
+        "totalTokens": 440,
+        "modelCalls": 1
+      },
+      "other": {
+        "inputTokens": 400,
+        "outputTokens": 40,
+        "cachedReadTokens": 0,
+        "cacheCreationTokens": 0,
+        "reasoningTokens": 0,
+        "totalTokens": 440,
+        "modelCalls": 1
+      }
+    }
+  },
+  "turns": [
+    {
+      "turnNumber": 1,
+      "endedAt": "2026-12-29T20:10:08.312854147+00:00",
+      "turnId": "f9c2c202-fa6f-4775-a474-528f8975951c",
+      "inputTokens": 400,
+      "outputTokens": 40,
+      "cachedReadTokens": 0,
+      "cacheCreationTokens": 0,
+      "reasoningTokens": 0,
+      "totalTokens": 440,
+      "modelCalls": 1,
+      "turnCount": 1,
+      "primaryModelId": "scripted",
+      "modelUsage": {
+        "scripted": {
+          "inputTokens": 400,
+          "outputTokens": 40,
+          "cachedReadTokens": 0,
+          "cacheCreationTokens": 0,
+          "reasoningTokens": 0,
+          "totalTokens": 440,
+          "modelCalls": 1
+        }
+      }
+    },
+    {
+      "turnNumber": 2,
+      "endedAt": "2026-12-29T20:10:58.203468630+00:00",
+      "turnId": "8db6b3b6-d4a5-4574-acae-9db3496f5cb6",
+      "inputTokens": 400,
+      "outputTokens": 40,
+      "cachedReadTokens": 0,
+      "cacheCreationTokens": 0,
+      "reasoningTokens": 0,
+      "totalTokens": 440,
+      "modelCalls": 1,
+      "turnCount": 1,
+      "primaryModelId": "other",
+      "modelUsage": {
+        "other": {
+          "inputTokens": 400,
+          "outputTokens": 40,
+          "cachedReadTokens": 0,
+          "cacheCreationTokens": 0,
+          "reasoningTokens": 0,
+          "totalTokens": 440,
+          "modelCalls": 1
+        }
+      }
+    }
+  ]
+}

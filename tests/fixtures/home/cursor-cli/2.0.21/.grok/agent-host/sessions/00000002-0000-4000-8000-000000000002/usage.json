@@ -1,0 +1,78 @@
+{
+  "sessionId": "00000002-0000-4000-8000-000000000002",
+  "updatedAt": "2026-12-29T20:10:50.166118229+00:00",
+  "session": {
+    "inputTokens": 2400,
+    "outputTokens": 240,
+    "cachedReadTokens": 0,
+    "cacheCreationTokens": 0,
+    "reasoningTokens": 0,
+    "totalTokens": 2640,
+    "modelCalls": 6,
+    "turnCount": 2,
+    "primaryModelId": "scripted",
+    "modelUsage": {
+      "scripted": {
+        "inputTokens": 2400,
+        "outputTokens": 240,
+        "cachedReadTokens": 0,
+        "cacheCreationTokens": 0,
+        "reasoningTokens": 0,
+        "totalTokens": 2640,
+        "modelCalls": 6
+      }
+    }
+  },
+  "turns": [
+    {
+      "turnNumber": 1,
+      "endedAt": "2026-12-29T20:10:17.699837922+00:00",
+      "turnId": "a3daf32f-2ec7-42d8-9c58-3faf3db97cef",
+      "inputTokens": 2000,
+      "outputTokens": 200,
+      "cachedReadTokens": 0,
+      "cacheCreationTokens": 0,
+      "reasoningTokens": 0,
+      "totalTokens": 2200,
+      "modelCalls": 5,
+      "turnCount": 1,
+      "primaryModelId": "scripted",
+      "modelUsage": {
+        "scripted": {
+          "inputTokens": 2000,
+          "outputTokens": 200,
+          "cachedReadTokens": 0,
+          "cacheCreationTokens": 0,
+          "reasoningTokens": 0,
+          "totalTokens": 2200,
+          "modelCalls": 5
+        }
+      }
+    },
+    {
+      "turnNumber": 2,
+      "endedAt": "2026-12-29T20:10:50.166118229+00:00",
+      "turnId": "84fba360-02ea-4a57-bfdd-3d4854a6146e",
+      "inputTokens": 400,
+      "outputTokens": 40,
+      "cachedReadTokens": 0,
+      "cacheCreationTokens": 0,
+      "reasoningTokens": 0,
+      "totalTokens": 440,
+      "modelCalls": 1,
+      "turnCount": 1,
+      "primaryModelId": "scripted",
+      "modelUsage": {
+        "scripted": {
+          "inputTokens": 400,
+          "outputTokens": 40,
+          "cachedReadTokens": 0,
+          "cacheCreationTokens": 0,
+          "reasoningTokens": 0,
+          "totalTokens": 440,
+          "modelCalls": 1
+        }
+      }
+    }
+  ]
+}

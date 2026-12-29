@@ -1,0 +1,7 @@
+[cli]
+channel = "unified"
+
+[mcp_servers.tracker]
+command = "npx"
+args = ["-y", "tracker-mcp"]
+env = { TRACKER_KEY = "planted-planted-planted-planted" }

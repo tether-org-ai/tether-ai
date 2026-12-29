@@ -9,7 +9,7 @@
 - Desktop and CLI do not share a session store on this machine: different roots, different ids, different login files. They share only the on-disk concepts: `~/.cursor/` rules, skills and `mcp.json` (CLI reads them via compat flags), and a similar `agent-transcripts/<id>/<id>.jsonl` text mirror under `projects/<slug>/` in both trees.
 - Accounts: desktop login lives in `state.vscdb` `cursorAuth/*` keys (email and plan are in `cachedEmail` and `stripeMembershipType`). CLI login lives in `~/.grok/auth.json` (not read). One account per profile; no VS Code profiles exist here.
 - Data here is thin: 3 desktop chats (1 with a folder, 2 in `empty-window`, 1 of those archived) plus a draft, and 1 CLI session whose turn failed. Anything not seen is marked TBV.
-- Biggest risks: the legacy desktop schema (`conversationMap`, `bubbleId` text) was not observed; the protobuf root-blob layout is only partly decoded; tool-call blob shapes were not observed (no tool use in any session).
+- Biggest risks: the legacy desktop schema (`conversationMap`, `bubbleId` text) was not observed; the protobuf layout is read without a `.proto` file; no desktop chat with a tool call has been seen.
 
 ## Environment inspected
 
@@ -351,6 +351,7 @@ CLI 2.0.21 in a container without a network, with an empty home of its own and a
 - A **fork** (`--fork-session`) has `origin: "migrated-from-renderer-cas"`, a new id, and the same blobs.
 - `agent -r <id>` continues a session. When it is reopened, the CLI adds a `<system_reminder>` user message.
 - A session without a system prompt gets one when it is continued.
+- In these runs (`agent -p`) only the sub-agent got a text mirror under `projects/<slug>/agent-transcripts/`. The CLI's mirror is no fallback for reading.
 
 ## Unverified (TBV) and open questions
 

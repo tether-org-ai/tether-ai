@@ -1,0 +1,4 @@
+{"role":"user","message":{"content":[{"type":"text","text":"<user_query>\nchildwork: list the files\n</user_query>"}]}}
+{"role":"assistant","message":{"content":[{"type":"tool_use","name":"Glob","input":{"glob_pattern":"*"}}]}}
+{"role":"assistant","message":{"content":[{"type":"text","text":"There is hello.py."}]}}
+{"type":"turn_ended","status":"success"}
