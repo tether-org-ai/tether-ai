@@ -13,6 +13,7 @@ from tether.api import (
     errors,
     events,
     extensions,
+    handoff,
     launch,
     packages,
     plans,
@@ -116,6 +117,7 @@ def create_app(
     app.include_router(system.router, prefix="/api")
     app.include_router(auth_routes.router, prefix="/api")
     app.include_router(sessions.router, prefix="/api")
+    app.include_router(handoff.router, prefix="/api")
     app.include_router(search.router, prefix="/api")
     app.include_router(extensions.router, prefix="/api")
     app.include_router(accounts.router, prefix="/api")

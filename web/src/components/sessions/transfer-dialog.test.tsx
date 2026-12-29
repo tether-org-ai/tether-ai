@@ -46,6 +46,20 @@ async function open(
   stubApi({
     "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
     "/api/accounts": () => json({ accounts }),
+    "POST /api/sessions/abc123/handoff": () => json({ text: "# Handoff: Fix\n\nThe rules made this." }),
+    "POST /api/plans/handoff": async (request) => {
+      asked.push(JSON.stringify(await request.json()));
+      return json({
+        id: "p2",
+        kind: "handoff",
+        title: "Hand “Fix” over",
+        preview: [],
+        warnings: [],
+        cautions: [],
+        next_command: "cd /home/me/api && codex 'Go on'",
+        expires_at: "2026-12-10T10:10:00Z",
+      });
+    },
     "POST /api/plans/transfer": async (request) => {
       asked.push(JSON.stringify(await request.json()));
       return json({
@@ -127,5 +141,49 @@ describe("TransferButton", () => {
     const { dialog } = await open("/home/me/api");
     expect(within(dialog).getByLabelText("Project folder there")).toHaveValue("/home/me/api");
     expect(within(dialog).queryByRole("button", { name: /worktree|project folder/i })).not.toBeInTheDocument();
+  });
+
+  it("sends a short brief the person can change, to the same agent too, and shows how to go on", async () => {
+    const { asked, dialog } = await open("/home/me/api");
+    expect(within(dialog).queryByLabelText("Brief")).not.toBeInTheDocument();
+
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Short brief" }));
+    const brief = await within(dialog).findByLabelText("Brief");
+    expect(brief).toHaveValue("# Handoff: Fix\n\nThe rules made this.");
+    const options = within(within(dialog).getByLabelText("Send to")).getAllByRole("option");
+    expect(options.map((option) => option.getAttribute("value"))).toEqual([
+      "codex:~/.codex",
+      "claude:~/.claude",
+      "file",
+    ]);
+
+    await userEvent.clear(brief);
+    expect(within(dialog).getByRole("button", { name: "Preview" })).toBeDisabled();
+    await userEvent.type(brief, "My words");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Send to"), "claude:~/.claude");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Preview" }));
+
+    const preview = await screen.findByRole("dialog", { name: "Hand “Fix” over" });
+    expect(within(preview).getByText("cd /home/me/api && codex 'Go on'")).toBeInTheDocument();
+    expect(within(preview).getByRole("button", { name: "Copy the command" })).toBeInTheDocument();
+    expect(asked).toEqual(['{"session":"abc123","target":"claude:~/.claude","cwd":"/home/me/api","text":"My words"}']);
+  });
+
+  it("writes the brief to a file for the agent that goes on", async () => {
+    const { asked, dialog } = await open("/home/me/api");
+    await userEvent.click(within(dialog).getByRole("radio", { name: "Short brief" }));
+    await within(dialog).findByLabelText("Brief");
+    await userEvent.selectOptions(within(dialog).getByLabelText("Send to"), "file");
+    expect(within(dialog).getByLabelText("Go on with")).toHaveValue("codex:~/.codex");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Preview" }));
+
+    await screen.findByRole("dialog", { name: "Hand “Fix” over" });
+    expect(JSON.parse(asked[0] ?? "")).toEqual({
+      session: "abc123",
+      output: "file",
+      target: "codex:~/.codex",
+      cwd: "/home/me/api",
+      text: "# Handoff: Fix\n\nThe rules made this.",
+    });
   });
 });

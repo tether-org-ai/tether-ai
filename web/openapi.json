@@ -259,6 +259,19 @@
         "title": "AuthStatusBody",
         "type": "object"
       },
+      "Brief": {
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "Brief",
+        "type": "object"
+      },
       "CellOut": {
         "properties": {
           "detail": {
@@ -4579,6 +4592,49 @@
           }
         },
         "summary": "Export Session",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/{key}/handoff": {
+      "post": {
+        "description": "The brief the rules make of this session, on this computer.",
+        "operationId": "write_brief_api_sessions__key__handoff_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "title": "Key",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Brief"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Write Brief",
         "tags": [
           "sessions"
         ]

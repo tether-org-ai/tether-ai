@@ -244,3 +244,16 @@ def test_a_desktop_account_has_no_command_and_a_container_shows_the_hosts_paths(
     shown = plan(api, CODEX_SESSION, folder_of(api, "codex"), text="Go on", cwd="/home/me/project").json()
     assert shown["next_command"].startswith("cd /home/me/project && codex resume ")
     assert str(api.home) not in str(shown)
+
+
+def test_the_brief_can_be_read_before_anything_is_planned(both: Api) -> None:
+    api = both
+    key = key_of(api, CLAUDE_SESSIONS[0])
+
+    text = api.client.post(f"/api/sessions/{key}/handoff").json()["text"]
+
+    assert text.startswith("# Handoff")
+    assert words(api, applied(api, plan(api, CLAUDE_SESSIONS[0], folder_of(api, "codex")))) == [("user", text.strip())]
+    api.services.settings.enable_writes = False
+    assert api.client.post(f"/api/sessions/{key}/handoff").json()["text"] == text, "it writes nothing"
+    assert api.client.post("/api/sessions/nope/handoff").status_code == 404
