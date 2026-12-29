@@ -88,9 +88,7 @@ def test_every_message_of_a_claude_session_comes_with_the_events_codex_builds_it
 def test_a_tool_call_and_its_output_are_assistant_messages_the_model_reads_and_no_event_shows() -> None:
     records = records_of(rebuild(claude_session(2), "new-id", cwd="/w", version="0.179.0").content.decode())
     said = {r["payload"]["message"] for r in records if r["type"] == "event_msg" and "message" in r["payload"]}
-    hidden = [
-        r for r in records if r["type"] == "response_item" and "I called Bash" in r["payload"]["content"][0]["text"]
-    ]
+    hidden = [r for r in records if r["type"] == "response_item" and "I ran `" in r["payload"]["content"][0]["text"]]
     assert len(hidden) == 2
     for record in hidden:
         assert record["payload"]["role"] == "assistant"
@@ -103,8 +101,8 @@ def test_a_tool_call_and_its_output_are_assistant_messages_the_model_reads_and_n
     assert all("_hidden" not in r for r in records)
     # the model reads the call before the answer that follows it, inside the same turn
     first_turn = records[: kinds(records).index("task_complete")]
-    order = [r["payload"]["content"][0]["text"][:13] for r in first_turn if r["type"] == "response_item"]
-    assert order == ["question 0", "let me look 0", "I called Bash", "answer 0"]
+    order = [r["payload"]["content"][0]["text"] for r in first_turn if r["type"] == "response_item"]
+    assert [text.split("`")[0] for text in order] == ["question 0", "let me look 0", "I ran ", "answer 0"]
 
 
 def test_a_turn_that_holds_only_hidden_content_still_opens_and_closes_cleanly() -> None:
@@ -250,7 +248,7 @@ def test_a_real_codex_resumes_a_big_transferred_session_with_its_history(tmp_pat
     assert [t for k, t in shown if k == "agentMessage"] == [
         x for n in range(120) for x in (f"let me look {n}", f"answer {n}")
     ]
-    assert not [t for _, t in shown if "Output:" in t or "I called" in t]
+    assert not [t for _, t in shown if "Output:" in t or "I ran" in t]
     # while the model still gets them: the rollout keeps every call and what it printed
     written = (folder / f"rollout-2026-12-19T21-36-04-{thread}.jsonl").read_text()
     assert written.count("Output:\\nfiles") == 120
