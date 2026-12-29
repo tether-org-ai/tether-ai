@@ -79,3 +79,18 @@ def test_long_values_are_cut(log_dir: Path) -> None:
 def test_standard_library_messages_are_cut_too(log_dir: Path) -> None:
     logging.getLogger("third.party").info("y" * 1000)
     assert len(str(lines(log_dir)[-1]["event"])) < 260
+
+
+def test_a_logged_error_says_where_and_not_what_the_variables_held(log_dir: Path) -> None:
+    def fails(words: str) -> None:
+        raise ValueError("it broke")
+
+    try:
+        fails("the words of a session")
+    except ValueError:
+        get_logger().exception("job.failed")
+        logging.getLogger("uvicorn.error").exception("request failed")
+    written = (log_dir / LOG_FILE).read_text()
+    assert written.count("it broke") == 2
+    assert "fails" in written
+    assert "the words of a session" not in written

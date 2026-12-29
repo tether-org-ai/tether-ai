@@ -26,6 +26,11 @@ REDACTED = "[redacted]"
 _TRUSTED = {"level", "logger", "timestamp", "request_id", "operation_id", "exception"}
 
 
+_TRACEBACKS = structlog.processors.ExceptionRenderer(structlog.tracebacks.ExceptionDictTransformer(show_locals=False))
+"""An error with where it happened, and without the values of the variables there: they hold messages, tokens and
+passwords, and the default writes them all."""
+
+
 def _clean(key: str, value: Any) -> Any:
     if SECRET_KEY.search(key):
         return REDACTED
@@ -104,7 +109,7 @@ def configure_logging(level: str = "INFO", log_dir: Path | None = None, console_
                 foreign_pre_chain=chain,
                 processors=[
                     structlog.stdlib.ProcessorFormatter.remove_processors_meta,
-                    structlog.processors.dict_tracebacks,
+                    _TRACEBACKS,
                     structlog.processors.JSONRenderer(),
                 ],
             )
