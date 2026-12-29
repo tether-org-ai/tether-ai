@@ -1,0 +1,19 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  // servers of every project
+  "mcp": {
+    "servers": {
+      "docs": {
+        "type": "local",
+        "command": ["npx", "-y", "@example/docs-mcp"],
+        "environment": { "DOCS_TOKEN": "plantedplantedplanted" }
+      },
+      "tickets": {
+        "type": "remote",
+        "url": "https://tickets.example.com/mcp",
+        "headers": { "Authorization": "Bearer plantedplantedplanted" },
+        "disabled": true
+      }
+    }
+  }
+}

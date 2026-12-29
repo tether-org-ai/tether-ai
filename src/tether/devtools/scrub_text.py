@@ -48,8 +48,10 @@ MODEL_KEYS = {"model", "modelId", "model_id", "requestedModel", "advisorModel"}
 ENUM_VALUE = re.compile(r"[A-Za-z][A-Za-z_-]{0,23}")  # words only: no digits, so no token-like values pass
 MODEL_NAME = re.compile(r"^(claude|gpt|o\d|gemini|grok|codex|opus|sonnet|haiku|composer|auto)[A-Za-z0-9._:/-]{0,40}$")
 API_ID = re.compile(
-    r"^(?P<prefix>(?:srvtoolu|toolu|msg|req|call|resp|fc|rs|chatcmpl|run|thread)[_-])(?P<tail>[A-Za-z0-9]{8,64})$"
+    r"^(?P<prefix>(?:srvtoolu|toolu|msg|req|call|resp|fc|rs|chatcmpl|run|thread|ses)[_-])(?P<tail>[A-Za-z0-9]{8,64})(?P<end>_\d{1,4})?$"
 )
+MIGRATION = re.compile(r"^\d{14}_[a-z0-9_-]{3,80}$")
+"""The name of a database migration (OpenCode's `migration.id`), which adapters read as the version of the schema."""
 PREFIXED_UUID = re.compile(
     r"^(?P<prefix>[A-Za-z]{1,12}[_-])(?P<uuid>[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$"
 )
@@ -58,13 +60,14 @@ ID_VALUE = re.compile(r"^(?P<prefix>[A-Za-z]{2,5}_)(?P<rest>[A-Za-z0-9]{6,40})$"
 STRUCTURAL_KEYS = re.compile(
     r"^(type|role|subtype|kind|status|state|mode|event|level|format|source|originator|entrypoint|stop_reason|"
     r"recordKind|permissionMode|userType|surface|transport|scope|effort|speed|service_tier|object|phase|"
-    r"version|cli_version|app_version|agent_version|uir_version)$"
+    r"outcome|idle_outcome|finish|vcs|version|cli_version|app_version|agent_version|uir_version)$"
 )
 KNOWN_TOOLS = {
     "Bash", "Read", "Write", "Edit", "MultiEdit", "Glob", "Grep", "LS", "Task", "TodoWrite", "WebFetch", "WebSearch",
     "NotebookEdit", "shell", "local_shell", "apply_patch", "read_file", "write_file", "edit_file", "run_terminal_cmd",
     "list_dir", "grep_search", "codebase_search", "update_plan", "view_file", "run_command", "bash", "read", "edit",
     "write", "glob", "grep", "list", "patch", "task", "todowrite", "webfetch",
+    "websearch", "question", "skill", "subagent",
 }  # fmt: skip
 KEEP_SEGMENTS = {
     "home", "Users", "user", "Documents", "Downloads", "Desktop", "Library", "Application Support",
@@ -229,10 +232,12 @@ class TextScrubber:
             return self.path(stripped)
         api = API_ID.match(stripped)
         if api:  # ids an API assigns to messages, requests and tool calls; they pair records up, so they must survive
-            return self.api_id(api.group("prefix"), api.group("tail"))
+            return self.api_id(api.group("prefix"), api.group("tail")) + (api.group("end") or "")
         prefixed = PREFIXED_UUID.match(stripped)
         if prefixed:  # local_<uuid>, agent-<uuid>: the prefix stays and the id is replaced the way a bare id is
             return prefixed.group("prefix") + self.uuid(prefixed.group("uuid"))
+        if MIGRATION.match(stripped) and self.username.lower() not in stripped:
+            return value
         if TOKENISH.match(stripped) and not HEX_HASH.match(stripped) and not UUID.match(stripped):
             classes = sum(bool(re.search(p, stripped)) for p in ("[a-z]", "[A-Z]", "[0-9]", "[+/=_-]"))
             if len(stripped) >= 40 or (classes >= 3 and not self._safe_to_keep(stripped, key)):
