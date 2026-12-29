@@ -129,8 +129,14 @@ export interface Row {
   account: string;
 }
 
+/** Makes the window tall enough for the list to draw every session: it only draws the rows that are in view. */
+export async function showAllRows(page: Page): Promise<void> {
+  await page.setViewportSize({ width: 1280, height: 3000 });
+}
+
 /** Every row of the sessions table on the home page (`/`), read from the screen (columns: conversation, agent, account). */
 export async function listedSessions(page: Page): Promise<Row[]> {
+  await showAllRows(page);
   await page.goto("/");
   const table = page.getByRole("table", { name: "Sessions" });
   const total = Number(await table.getAttribute("aria-rowcount")) - 1;

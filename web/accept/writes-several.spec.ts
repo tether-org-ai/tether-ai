@@ -1,12 +1,13 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { hashTree } from "./hash-tree";
-import { env, finish, post, sessions, signIn } from "./helpers";
+import { env, finish, post, sessions, showAllRows, signIn } from "./helpers";
 
 /** Tick three Claude sessions of the list, with the keyboard, and give the bar with what can be done with them. */
 async function tickThree(page: Page) {
   const keys = (await sessions(page, { agent: "claude" })).slice(0, 3).map((session) => session.key);
   expect(keys).toHaveLength(3);
+  await showAllRows(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Select sessions" }).click();
   const rows = page.getByRole("table", { name: "Sessions" }).getByRole("row");
