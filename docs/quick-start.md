@@ -45,6 +45,7 @@ tether list --limit 10
 tether search "connection refused"
 tether show 3f9a2c
 tether export 3f9a2c --format md --output session.md
+tether export 3f9a2c 81bd07 --output sessions.zip
 tether skills list
 tether mcp list
 tether accounts list

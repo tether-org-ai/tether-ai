@@ -3,7 +3,7 @@
 import os
 import re
 import sys
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Annotated, Literal
 
@@ -25,22 +25,26 @@ from tether.cli.output import (
     EXIT_ERROR,
     EXIT_USAGE,
     JsonOption,
+    Keys,
     clean,
     console,
     fail,
     print_json,
     print_table,
     resolve_key,
+    resolve_keys,
     unique_prefixes,
     warn,
 )
 from tether.cli.world import world
+from tether.domain.session import SessionMeta
 from tether.domain.uir_rules import active_path
 from tether.index import listing
 from tether.index.listing import PAGE_SIZE, BadCursor, SortKey
 from tether.index.query import Query
 from tether.infra.settings import HomeMap
 from tether.services import export
+from tether.services.container import Services
 from tether.services.reader import SessionUnreadable
 
 NoScan = Annotated[bool, typer.Option("--no-scan", help="Use the index as it is; don't look for new sessions first.")]
@@ -265,7 +269,7 @@ def print_detail(detail: SessionDetail) -> None:
 
 
 def export_command(
-    key: Annotated[str, typer.Argument(help="A session key, or its first 6 or more characters.")],
+    keys: Keys,
     format_: Annotated[
         Literal["md", "uir"], typer.Option("--format", "-f", help="md: readable Markdown. uir: JSON.")
     ] = "md",
@@ -276,30 +280,48 @@ def export_command(
     force: Annotated[bool, typer.Option("--force", help="Replace the file if it already exists.")] = False,
     no_scan: NoScan = False,
 ) -> None:
-    """Export a session as Markdown (the active path) or as UIR JSON (everything, forks included)."""
+    """Export a session as Markdown (the active path) or as UIR JSON (everything, forks included). Several sessions
+    make a zip with a file for each."""
     with world(scan=not no_scan) as (services, conn):
-        full = resolve_key(conn, key)
-        item = listing.get_listed(conn, full)
-        if item is None:
+        full = resolve_keys(conn, keys)
+        metas = [item.meta for item in (listing.get_listed(conn, key) for key in full) if item is not None]
+        if len(metas) < len(full):
             fail("That session is gone.")
+        if len(metas) > 1:
+            return _export_zip(services, metas, format_, output, force=force)
         try:
-            session = services.reader.read(item.meta)
+            session = services.reader.read(metas[0])
         except SessionUnreadable as exc:
             fail(f"Cannot read this session: {exc}")
-    named = export.titled(session, item.meta.title)
-    body = export.to_markdown(named) if format_ == "md" else export.to_uir_json(session)
+    body = export.written(session, metas[0].title, format_)
     if output is None or str(output) == "-":
         # A terminal must not be driven by what a session contains; a pipe gets the bytes as they are.
         typer.echo(clean(body, 50_000_000, multiline=True) if sys.stdout.isatty() else body, nl=False)
         return
-    extension = "md" if format_ == "md" else "uir.json"
-    target = output / export.file_name(named, full, extension) if output.is_dir() else output
-    write_private(target, body, force=force)
+    named = export.titled(session, metas[0].title)
+    name = export.file_name(named, full[0], export.EXTENSIONS[format_])
+    target = output / name if output.is_dir() else output
+    write_private(target, body.encode(), force=force)
     warn(f"Wrote {target}")
 
 
-def write_private(path: Path, text: str, *, force: bool) -> None:
-    """Write `text` to `path` readable by the owner only. Exits 4 when the file exists and `force` is not set."""
+def _export_zip(
+    services: Services, metas: list[SessionMeta], kind: export.Format, output: Path | None, *, force: bool
+) -> None:
+    if output is None or (str(output) == "-" and sys.stdout.isatty()):
+        fail("Several sessions are exported as a zip. Say where to write it: -o sessions.zip", EXIT_USAGE)
+    with export.to_zip(metas, services.reader.read, kind) as archive:
+        body = archive.read()
+    if str(output) == "-":
+        sys.stdout.buffer.write(body)
+        return
+    target = output / export.zip_name(datetime.now().astimezone()) if output.is_dir() else output
+    write_private(target, body, force=force)
+    warn(f"Wrote {target}, with {len(metas)} sessions")
+
+
+def write_private(path: Path, body: bytes, *, force: bool) -> None:
+    """Write `body` to `path` readable by the owner only. Exits 4 when the file exists and `force` is not set."""
     flags = os.O_WRONLY | os.O_CREAT | (os.O_TRUNC if force else os.O_EXCL)
     try:
         fd = os.open(path, flags, 0o600)
@@ -307,5 +329,5 @@ def write_private(path: Path, text: str, *, force: bool) -> None:
         fail(f"{path} already exists. Use --force to replace it.", EXIT_CONFLICT)
     except OSError as exc:
         fail(f"Cannot write {path}: {exc.strerror or exc}", EXIT_ERROR)
-    with os.fdopen(fd, "w", encoding="utf-8", newline="") as handle:
-        handle.write(text)
+    with os.fdopen(fd, "wb") as handle:
+        handle.write(body)

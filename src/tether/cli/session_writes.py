@@ -6,25 +6,25 @@ from typing import Annotated
 import typer
 
 from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan, typed_path
-from tether.cli.output import JsonOption, resolve_key
+from tether.cli.output import JsonOption, Keys, resolve_key, resolve_keys
 from tether.cli.world import refresh_index
 from tether.engine.guards import PlanRefused
 
 
 def delete(
-    key: Annotated[str, typer.Argument(help="A session key from `tether list`, or the start of one (6 or more).")],
+    keys: Keys,
     yes: Yes = False,
     dry_run: DryRun = False,
     as_json: JsonOption = False,
 ) -> None:
-    """Move a session to the trash. `tether undo` brings it back for 30 days."""
+    """Move sessions to the trash, as one change. `tether undo` brings them back for 30 days."""
     services = ready_services()
     require_writes(services)
     refresh_index(services)
     with services.index() as conn:
-        full = resolve_key(conn, key)
+        full = resolve_keys(conn, keys)
     try:
-        plan = services.writes.build("delete", {"session": full})
+        plan = services.writes.build("delete", {"session": full[0]} if len(full) == 1 else {"sessions": full})
     except PlanRefused as error:
         refused(error, services)
     run_plan(services, plan, yes=yes, dry_run=dry_run, as_json=as_json)

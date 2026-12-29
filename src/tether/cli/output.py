@@ -107,6 +107,16 @@ def unique_prefixes(keys: Sequence[str], minimum: int = MIN_PREFIX) -> dict[str,
     return out
 
 
+Keys = Annotated[
+    list[str], typer.Argument(help="Session keys from `tether list`, or the start of each (6 or more characters).")
+]
+
+
+def resolve_keys(conn: sqlite3.Connection, texts: list[str]) -> list[str]:
+    """`resolve_key` for several, each session once."""
+    return list(dict.fromkeys(resolve_key(conn, text) for text in texts))
+
+
 def resolve_key(conn: sqlite3.Connection, text: str) -> str:
     """A full session key from a prefix of `MIN_PREFIX` or more characters. Exits 2 when the prefix is too short or
     not hexadecimal, and 1 when it matches no session or more than one."""
