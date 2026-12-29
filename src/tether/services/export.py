@@ -10,6 +10,7 @@ import re
 from datetime import datetime
 
 from tether.domain.identity import AGENT_NAMES
+from tether.domain.markdown import fence
 from tether.domain.uir import (
     Block,
     ImageBlock,
@@ -27,13 +28,6 @@ ROLE_TITLES = {"user": "User", "assistant": "Assistant", "system": "System", "to
 
 def to_uir_json(session: UIRSession) -> str:
     return session.model_dump_json(indent=2) + "\n"
-
-
-def _fence(text: str, language: str = "") -> str:
-    """A code fence longer than any run of backticks inside `text`, so the content cannot close it."""
-    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
-    ticks = "`" * max(3, longest + 1)
-    return f"{ticks}{language}\n{text.rstrip(chr(10))}\n{ticks}"
 
 
 def _when(moment: datetime | None) -> str:
@@ -55,12 +49,12 @@ def _block(block: Block) -> str:
     if isinstance(block, ToolCallBlock):
         body = json.dumps(block.input, indent=2, ensure_ascii=False, default=str)
         summary = f"Tool call: <code>{_escape(block.name)}</code>"
-        return f"<details><summary>{summary}</summary>\n\n{_fence(body, 'json')}\n\n</details>"
+        return f"<details><summary>{summary}</summary>\n\n{fence(body, 'json')}\n\n</details>"
     if isinstance(block, ToolResultBlock):
         label = "Tool error" if block.is_error else "Tool result"
-        return f"<details><summary>{label}</summary>\n\n{_fence(_result_text(block))}\n\n</details>"
+        return f"<details><summary>{label}</summary>\n\n{fence(_result_text(block))}\n\n</details>"
     if isinstance(block, ThinkingBlock):
-        return f"<details><summary>Thinking</summary>\n\n{_fence(block.text)}\n\n</details>"
+        return f"<details><summary>Thinking</summary>\n\n{fence(block.text)}\n\n</details>"
     if isinstance(block, ImageBlock):
         return f"*[image: {block.media_type}]*"
     return ""  # pragma: no cover - the union above is complete

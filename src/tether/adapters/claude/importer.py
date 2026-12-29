@@ -12,7 +12,8 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from tether.domain.transfer import Call, Target, Text, exec_command, turns_of
+from tether.domain.tools import exec_command
+from tether.domain.transfer import Call, Target, Text, turns_of
 from tether.domain.uir import RawRecord, ToolCallBlock, UIRSession
 
 FORMAT = "claude-jsonl"
