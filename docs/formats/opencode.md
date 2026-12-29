@@ -227,6 +227,12 @@ Parse `data` as JSON and dispatch on `type`. Children: `SELECT id FROM session_v
 
 **Checked** in the same container, with the background service running. A session was written as rows of `session_v2`, `session_message` and `event_sequence`, in one transaction, with a tool call and its result and a model of another provider. `opencode session list` showed it at once. `opencode run --session <id>` went on with it, and the model received the whole history, the tool call and its result included. A new title written into `session_v2.title` was shown by the next `session list`. A changed `text` in a `session_message` row was what the model received in the next turn. So the service reads the database for each request and keeps no copy of its own. What an open window of the TUI or of the desktop app shows until it is opened again was not checked: that needs a person (map task 22.3.7).
 
+**The project's id may be wrong (checked).** A session was written for a git folder with commits, but with the id of a folder without git (`sha1("directory:" + path)`). OpenCode listed it, went on with it with its whole history, and moved it to a new project row with the id of the first commit. The first row stayed. So a writer that can't run git, as in Tether.ai's container, may use the folder's id.
+
+**A message that only the model reads (checked).** A `synthetic` message without a `description` is sent to the model as a message of the user's role and is not shown in the conversation. One with a `description` is shown as a line with that text. A transfer uses the first kind for what the other agent's tools did.
+
+**Result of the spike: go.** A written session is listed, opened and continued while the background service runs, so the adapter may declare `sessions.write` once its fault tests pass (ADR-18).
+
 ## Accounts
 
 | Concept | Where | Notes |
