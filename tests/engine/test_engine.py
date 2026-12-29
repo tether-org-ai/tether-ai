@@ -37,6 +37,7 @@ class Rig:
         self.problems: list[str] = []
         self.seen: list[str] = []
         self.now = NOW
+        self.free = 1024**4
         self.engine = Engine(
             journal=self.journal,
             snapshots=self.snapshots,
@@ -44,6 +45,7 @@ class Rig:
             roots=[self.agent],
             live=lambda _guard: self.status,
             verify=self._verify,
+            free=lambda _folder: self.free,
             clock=lambda: self.now,
         )
 
@@ -235,3 +237,44 @@ def test_a_plan_built_just_before_the_engine_clock_stops_expires(rig: Rig) -> No
         rig.engine.apply(plan)
 
     assert caught.value.code == "PLAN_EXPIRED"
+
+
+MB = 1024 * 1024
+
+
+def test_a_plan_says_how_much_its_snapshot_copies(rig: Rig) -> None:
+    folder = rig.agent / "side"
+    folder.mkdir()
+    (folder / "one").write_bytes(b"1" * 3_000)
+    (folder / "link").symlink_to(rig.agent)
+    (rig.agent / "config").write_bytes(b"c" * 500)
+    delete = FileAction(kind="delete", path=folder, expected_hash=state_of(folder))
+    plan = plan_of(delete, replace(rig.agent / "config", b"x" * 9_000), create(rig.agent / "new", b"y" * 9_000))
+
+    needed = rig.engine.check(plan).snapshot_bytes
+
+    assert needed == 3_500
+    done = rig.engine.apply(plan)
+    copies = rig.snapshots.folder(done.id) / "files"
+    assert sum(path.stat().st_size for path in copies.iterdir()) == needed
+
+
+def test_a_disk_without_room_for_the_snapshot_refuses_the_plan_before_anything_is_written(rig: Rig) -> None:
+    big = rig.agent / "big"
+    big.write_bytes(b"b" * 2 * MB)
+    plan = plan_of(FileAction(kind="delete", path=big, expected_hash=state_of(big)))
+    rig.free = 9 * MB
+
+    for attempt in (rig.engine.check, rig.engine.apply):
+        with pytest.raises(PlanRefused, match=r"needs 2\.0 MB, and .* has 9\.0 MB free") as refused:
+            attempt(plan)
+        assert refused.value.code == "NO_SPACE"
+    assert (big.is_file(), rig.snapshots.ids(), rig.journal.history()) == (True, [], [])
+
+    rig.free = 11 * MB
+    assert rig.engine.apply(plan).status == "applied"
+
+
+def test_a_full_disk_does_not_stop_a_change_that_copies_nothing(rig: Rig) -> None:
+    rig.free = 0
+    assert rig.engine.apply(plan_of(create(rig.agent / "new", b"n"))).status == "applied"

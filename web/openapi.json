@@ -1744,6 +1744,11 @@
             "title": "Preview",
             "type": "array"
           },
+          "snapshot_bytes": {
+            "default": 0,
+            "title": "Snapshot Bytes",
+            "type": "integer"
+          },
           "title": {
             "title": "Title",
             "type": "string"

@@ -587,7 +587,7 @@ Up to 100 sessions, one page of the list, can be selected.
 - **Delete** is one plan: one preview, one snapshot, one undo. It is applied whole or not at all. A session written to in the last seconds is left out and named in the preview, so it does not block the others.
 - **Transfer** and **handoff** are one plan per session, run one after the other by one job. A session that fails is reported and does not stop the rest. The operations share a `batch` id in the journal, so `tether undo <batch>` takes back all of them, and each can still be undone alone.
 - **Export** is a zip with one Markdown or UIR file per session. It changes nothing.
-- The preview says how much disk space the snapshot needs, and the plan is refused when there is not enough.
+- The preview says how much disk space the snapshot needs, and the plan is refused (`NO_SPACE`) when there is not enough, with 8 MB to spare. The guards do this for every plan, not only for several sessions.
 
 ## 9. Transfer engine
 
@@ -955,6 +955,7 @@ Errors use RFC 9457 `application/problem+json` with a stable `code`:
 | `WRITES_DISABLED`  | 403  | Writes are switched off (`TETHER_ENABLE_WRITES=0`)                  |
 | `PATH_NOT_ALLOWED` | 403  | The plan touches a file outside the agents' folders and the data folder |
 | `NOT_WRITABLE`     | 403  | A folder the plan writes in is read-only (a mount without write access), found before anything is written |
+| `NO_SPACE`         | 507  | The disk of the data folder has no room for the snapshot, found before anything is written |
 | `WRITE_LOCK_BUSY`  | 409  | Another change is being written (the server's or the CLI's)         |
 | `VERIFY_FAILED`    | 500  | Write rolled back after the verify step                             |
 

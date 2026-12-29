@@ -1322,6 +1322,11 @@ export interface components {
             next_command?: string | null;
             /** Preview */
             preview: components["schemas"]["PreviewOut"][];
+            /**
+             * Snapshot Bytes
+             * @default 0
+             */
+            snapshot_bytes: number;
             /** Title */
             title: string;
             /** Warnings */

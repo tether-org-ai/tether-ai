@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -25,6 +25,7 @@ const PLAN: Plan = {
   ],
   warnings: [],
   cautions: ["Claude Code may have this session open. If you are unsure, close it before you go on."],
+  snapshot_bytes: 0,
   expires_at: "2026-12-17T12:10:00Z",
 };
 
@@ -42,6 +43,14 @@ function show(
 const JOB_DONE = { id: "j1", status: "done", result: { operation_id: "op-9" }, error: null, error_code: null };
 
 describe("the plan preview", () => {
+  it("says how much space the copy for undo takes, and nothing when there is none", () => {
+    show({ ...PLAN, snapshot_bytes: 3 * 1024 * 1024 });
+    expect(screen.getByText("A copy for undo is kept first. It takes 3.0 MB.")).toBeInTheDocument();
+    cleanup();
+    show(PLAN);
+    expect(screen.queryByText(/copy for undo/)).not.toBeInTheDocument();
+  });
+
   it("shows nothing for no plan", () => {
     show(null);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

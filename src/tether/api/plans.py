@@ -42,6 +42,8 @@ class PlanOut(BaseModel):
     """Points that need a look before Apply: an agent that may be using the files, or a change that is blocked."""
     next_command: str | None = None
     """What to run in a shell once the plan is applied, such as the agent with the new session."""
+    snapshot_bytes: int = 0
+    """How much disk space the copy for undo takes."""
     expires_at: datetime
 
 
@@ -93,6 +95,7 @@ def plan_out(plan: WritePlan, settings: Settings) -> PlanOut:
         warnings=plan.warnings,
         cautions=plan.cautions,
         next_command=settings.shown_text(plan.next_command) if plan.next_command else None,
+        snapshot_bytes=plan.snapshot_bytes,
         expires_at=plan.expires_at,
     )
 

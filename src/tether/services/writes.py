@@ -125,6 +125,7 @@ class WriteService:
             with self._engine() as engine:
                 checked = engine.check(plan)
                 plan = plan.with_warnings(*checked.notes).with_cautions(*checked.cautions)
+                plan = plan.model_copy(update={"snapshot_bytes": checked.snapshot_bytes})
         except PlanRefused as refused:
             if refused.code != "LIVE_TARGET":
                 raise

@@ -115,3 +115,9 @@ def test_a_write_that_fails_halfway_leaves_every_session_as_it_was(
     assert (files(both), threads(both)) == (before, rows)
     scan(both)
     assert set(keys) <= all_keys(both)
+
+
+def test_the_preview_says_how_much_the_copy_for_undo_takes(both: Api, keys: list[str]) -> None:
+    plan = plan_of(both, keys).json()
+    going = sum(transcript(both, native).stat().st_size for native in (*CLAUDE_SESSIONS[:2], CODEX_SESSION))
+    assert plan["snapshot_bytes"] > going

@@ -26,7 +26,7 @@ from tether.cli.output import (
 )
 from tether.cli.world import open_services
 from tether.domain.operations import Operation, WritePlan
-from tether.engine.engine import WriteFailed
+from tether.engine.engine import WriteFailed, shown_size
 from tether.engine.guards import PlanRefused
 from tether.infra import history_db
 from tether.services.container import Services
@@ -73,6 +73,8 @@ def show_plan(plan: WritePlan, services: Services) -> None:
     typer.echo(clean(plan.title))
     out = plan_out(plan, services.settings)
     print_table(None, ["Change", "File", "What"], [(i.change, i.path, i.summary) for i in out.preview])
+    if out.snapshot_bytes:
+        typer.echo(f"The copy for undo takes {shown_size(out.snapshot_bytes)}.")
     for caution in out.cautions:
         warn(f"Check first: {caution}")
     for note in out.warnings:
