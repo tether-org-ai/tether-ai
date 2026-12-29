@@ -168,7 +168,7 @@ Goal: two agents with two stores and one message format. The CLI comes first: ea
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 23.1.1 | [ ] Inspect the new sessions and update [cursor.md](formats/cursor.md): tool calls and results, images, the protobuf fields a session needs, what a delete removes | 🤖 | no open item left that blocks reading |
+| 23.1.1 | [x] Inspect the new sessions and update [cursor.md](formats/cursor.md): tool calls and results, images, the protobuf fields a session needs, what a delete removes | 🤖 | no open item left that blocks reading |
 | 23.1.2 | [ ] Scrubbed fixtures for both, without encryption keys or logins | 🤖 | the leftover check passes |
 
 ### Phase 23.2 · Readers
