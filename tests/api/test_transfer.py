@@ -466,7 +466,11 @@ def test_a_running_codex_warns_about_a_send_and_a_delete_and_blocks_neither(
 
     plan = api.client.post(
         "/api/plans/transfer",
-        json={"session": key_of(api, CLAUDE_SESSIONS[0]), "target": profile_of(api, "codex"), "cwd": "/work/here"},
+        json={
+            "session": key_of(api, CLAUDE_SESSIONS[0]),
+            "target": profile_of(api, "codex"),
+            "cwd": folder(api, "here"),
+        },
     )
     assert plan.status_code == 200, plan.text
     assert any("Restart it" in c for c in plan.json()["cautions"])
@@ -496,8 +500,8 @@ def test_a_session_from_a_worktree_goes_to_the_project_with_a_note_at_the_end(bo
 
     (new,) = new_sessions(api, before)
     with api.services.index() as conn:
-        folder = str(conn.execute("SELECT cwd FROM sessions WHERE key = ?", (new,)).fetchone()[0])
-    assert folder == "/work/api"
+        cwd = str(conn.execute("SELECT cwd FROM sessions WHERE key = ?", (new,)).fetchone()[0])
+    assert cwd == "/work/api"
     texts = [
         json.loads(line)["payload"]["message"]
         for p in (api.home / ".codex" / "sessions").rglob("*.jsonl")
@@ -510,9 +514,20 @@ def test_a_session_from_a_worktree_goes_to_the_project_with_a_note_at_the_end(bo
 
     explicit = api.client.post(
         "/api/plans/transfer",
-        json={"session": key_of(api, CLAUDE_SESSIONS[0]), "target": profile_of(api, "codex"), "cwd": "/elsewhere"},
+        json={
+            "session": key_of(api, CLAUDE_SESSIONS[0]),
+            "target": profile_of(api, "codex"),
+            "cwd": folder(api, "elsewhere"),
+        },
     )
     assert any("/elsewhere" in w for w in explicit.json()["warnings"])
+
+
+def folder(api: Api, name: str) -> str:
+    """A project folder that exists: one that is typed has to."""
+    made = api.home / name
+    made.mkdir(exist_ok=True)
+    return api.services.settings.shown(made)
 
 
 def _send(api: Api, native_id: str, **params: str) -> Any:
@@ -532,7 +547,7 @@ def test_sending_the_same_session_again_updates_the_session_it_made_and_undo_bri
     api = both
     before = all_keys(api)
 
-    first = _send(api, CLAUDE_SESSIONS[0], cwd="/first")
+    first = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "first"))
     assert first.json()["title"].startswith("Send ")
     assert wait(api, api.client.post(f"/api/plans/{first.json()['id']}/apply"))["status"] == "done"
     (new,) = new_sessions(api, before)
@@ -541,7 +556,7 @@ def test_sending_the_same_session_again_updates_the_session_it_made_and_undo_bri
     notes_before = text_before.count(b"was transferred from")
     assert notes_before >= 2  # the message, its event and the end of its turn
 
-    again = _send(api, CLAUDE_SESSIONS[0], cwd="/second")
+    again = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "second"))
     assert again.status_code == 200, again.text
     assert again.json()["title"].startswith("Update the Codex session made from")
     assert any("updated, not a second one" in w for w in again.json()["warnings"])
@@ -558,14 +573,14 @@ def test_sending_the_same_session_again_updates_the_session_it_made_and_undo_bri
     operations = api.client.get("/api/operations").json()["operations"]
     assert wait(api, api.client.post(f"/api/operations/{operations[0]['id']}/undo", json={}))["status"] == "done"
     assert rollout.read_bytes() == text_before
-    third = _send(api, CLAUDE_SESSIONS[0], cwd="/second")
+    third = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "second"))
     assert third.json()["title"].startswith("Update the Codex"), "undoing the update leaves the first transfer known"
 
 
 def test_a_session_continued_in_codex_is_a_caution_and_one_written_a_moment_ago_is_refused(both: Api) -> None:
     api = both
     before = all_keys(api)
-    first = _send(api, CLAUDE_SESSIONS[0], cwd="/first")
+    first = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "first"))
     assert wait(api, api.client.post(f"/api/plans/{first.json()['id']}/apply"))["status"] == "done"
     assert new_sessions(api, before)
     rollout = max(_rollouts(api), key=lambda p: p.stat().st_mtime)
@@ -574,14 +589,14 @@ def test_a_session_continued_in_codex_is_a_caution_and_one_written_a_moment_ago_
         handle.write(b'{"type":"event_msg","payload":{"type":"agent_message","message":"continued in Codex"}}\n')
     later = time.time() + 3  # after Tether.ai finished its own write: this one is Codex's
     os.utime(rollout, (later, later))
-    again = _send(api, CLAUDE_SESSIONS[0], cwd="/second")
+    again = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "second"))
     assert any("continued after it was sent" in c for c in again.json()["cautions"])
     # written just now by Codex, not by Tether.ai: wait for it to be quiet
     assert api.client.post(f"/api/plans/{again.json()['id']}/apply").status_code == 409
 
     quiet = time.time() - 120
     os.utime(rollout, (quiet, quiet))
-    again = _send(api, CLAUDE_SESSIONS[0], cwd="/second")
+    again = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "second"))
     assert wait(api, api.client.post(f"/api/plans/{again.json()['id']}/apply"))["status"] == "done"
     assert b"continued in Codex" not in rollout.read_bytes()
 
@@ -615,18 +630,20 @@ def test_a_session_sent_to_codex_gets_the_row_the_clients_list_it_from_and_updat
             return [(str(r[0]), str(r[1])) for r in conn.execute("SELECT id, cwd FROM threads")]
 
     known = {r[0] for r in rows()}
-    first = _send(api, CLAUDE_SESSIONS[0], cwd="/first")
+    first = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "first"))
     assert wait(api, api.client.post(f"/api/plans/{first.json()['id']}/apply"))["status"] == "done"
     (made,) = [r for r in rows() if r[0] not in known]
-    assert made[1] == "/first"
+    assert made[1] == folder(api, "first")
 
-    again = _send(api, CLAUDE_SESSIONS[0], cwd="/second")
+    again = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "second"))
     assert wait(api, api.client.post(f"/api/plans/{again.json()['id']}/apply"))["status"] == "done"
-    assert [r for r in rows() if r[0] not in known] == [(made[0], "/second")], "one row, moved to the new folder"
+    assert [r for r in rows() if r[0] not in known] == [(made[0], folder(api, "second"))], (
+        "one row, moved to the new folder"
+    )
 
     operations = api.client.get("/api/operations").json()["operations"]
     assert wait(api, api.client.post(f"/api/operations/{operations[0]['id']}/undo", json={}))["status"] == "done"
-    assert [r for r in rows() if r[0] not in known] == [(made[0], "/first")]
+    assert [r for r in rows() if r[0] not in known] == [(made[0], folder(api, "first"))]
     assert wait(api, api.client.post(f"/api/operations/{operations[1]['id']}/undo", json={}))["status"] == "done"
     assert {r[0] for r in rows()} == known, "undoing the first send takes its row away"
 
@@ -672,7 +689,7 @@ def test_in_a_container_the_row_names_the_rollout_by_the_host_path(both: Api) ->
         conn.commit()
     api.services.settings.home_map = HomeMap(Path("/home/me"), api.home)
 
-    plan = _send(api, CLAUDE_SESSIONS[0], cwd="/first")
+    plan = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "first"))
     assert wait(api, api.client.post(f"/api/plans/{plan.json()['id']}/apply"))["status"] == "done"
 
     with closing(sqlite3.connect(database)) as conn:
@@ -726,7 +743,7 @@ def test_sending_a_session_again_lists_it_first_and_moves_the_codex_row_up(both:
         return (int(row[0]), int(row[1]), int(row[2]))
 
     before = all_keys(api)
-    first = _send(api, CLAUDE_SESSIONS[0], cwd="/first")
+    first = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "first"))
     assert wait(api, api.client.post(f"/api/plans/{first.json()['id']}/apply"))["status"] == "done"
     (new,) = new_sessions(api, before)
     with api.services.index() as conn:
@@ -735,11 +752,11 @@ def test_sending_a_session_again_lists_it_first_and_moves_the_codex_row_up(both:
     assert updated == recency == created
 
     time.sleep(0.05)
-    other = _send(api, CLAUDE_SESSIONS[1], cwd="/other")  # another session is sent, and is the newest
+    other = _send(api, CLAUDE_SESSIONS[1], cwd=folder(api, "other"))  # another session is sent, and is the newest
     assert wait(api, api.client.post(f"/api/plans/{other.json()['id']}/apply"))["status"] == "done"
     assert _newest_first(api)["key"] != new
     time.sleep(0.05)
-    again = _send(api, CLAUDE_SESSIONS[0], cwd="/third")
+    again = _send(api, CLAUDE_SESSIONS[0], cwd=folder(api, "third"))
     assert wait(api, api.client.post(f"/api/plans/{again.json()['id']}/apply"))["status"] == "done"
 
     later_updated, later_recency, later_created = times(native)
@@ -792,3 +809,18 @@ def test_a_fork_is_not_named_after_a_prompt_that_was_removed(both: Api, native: 
     assert prompt[:40] in kept
     assert pruned.status_code == 200, pruned.text
     assert prompt[:40] not in pruned.json()["preview"][0]["summary"]
+
+
+def test_a_typed_folder_has_to_exist_and_the_sessions_own_may_be_gone(both: Api) -> None:
+    api = both
+    missing = _send(api, CLAUDE_SESSIONS[0], cwd=str(api.home / "not-there"))
+    assert (missing.status_code, missing.json()["code"]) == (422, "FOLDER_NOT_FOUND")
+    assert "is not a folder on this computer" in missing.json()["detail"]
+
+    key = key_of(api, CLAUDE_SESSIONS[0])
+    own = api.client.get(f"/api/sessions/{key}").json()["cwd"]
+    assert not Path(own).is_dir()
+    for params in ({}, {"cwd": own}):
+        plan = _send(api, CLAUDE_SESSIONS[0], **params)
+        assert plan.status_code == 200, plan.text
+        assert any("is not a folder on this computer" in w for w in plan.json()["warnings"])
