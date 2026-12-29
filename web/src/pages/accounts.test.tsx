@@ -21,6 +21,7 @@ const account = (over: Record<string, unknown>) => ({
   org_uuid: null,
   agent_version: "2.1.339",
   writable: false,
+  takes_sessions: false,
   sessions: 1234,
   ...over,
 });

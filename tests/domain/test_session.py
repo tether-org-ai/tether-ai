@@ -5,7 +5,7 @@ import pytest
 from pydantic import ValidationError
 
 from tether.domain.identity import SessionRef
-from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
+from tether.domain.session import FileStamp, RowStamp, SessionMeta, SessionSource, fingerprint
 
 NOW = datetime(2026, 12, 14, 12, 0, tzinfo=UTC)
 
@@ -30,6 +30,15 @@ def test_fingerprint_ignores_order_and_tracks_changes() -> None:
     assert fingerprint([a, b]) == fingerprint([b, a])
     assert fingerprint([a, b]) != fingerprint([a, b.model_copy(update={"mtime_ns": 21})])
     assert fingerprint([a, b]) != fingerprint([a, b.model_copy(update={"size": 3})])
+
+
+def test_a_session_in_a_database_is_stamped_by_its_own_row() -> None:
+    row = RowStamp(path=Path("/agent.db"), row="s1", version="100:7")
+    assert fingerprint([row]) == fingerprint([row.model_copy()])
+    assert fingerprint([row]) != fingerprint([row.model_copy(update={"version": "101:7"})])
+    assert fingerprint([row]) != fingerprint([row.model_copy(update={"row": "s2"})])
+    file = FileStamp(path=Path("/meta.json"), size=1, mtime_ns=1)
+    assert fingerprint([row, file]) == fingerprint([file, row])
 
 
 def test_started_in_is_the_first_surface() -> None:

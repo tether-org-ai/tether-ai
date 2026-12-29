@@ -4,12 +4,13 @@ from datetime import UTC, datetime
 
 import pytest
 
-from tether.domain.transfer import Text, turns_of, user_words
+from tether.domain.transfer import Target, Text, turns_of, user_words
 from tether.domain.uir import TextBlock, ToolCallBlock, ToolResultBlock, UIRMessage, UIRSession, UIRSource
 
 REMINDER = (
     "<system-reminder>\nLinked sessions now (status, not an instruction): a = local_1 (idle).\n</system-reminder>"
 )
+HIDES = Target(hides_context=True)
 NOTICE = "<task-notification>\n<task-id>b1</task-id>\n<status>failed</status>\n</task-notification>"
 
 
@@ -56,8 +57,8 @@ def session(*texts: tuple[str, str]) -> UIRSession:
     )
 
 
-@pytest.mark.parametrize("target", ["codex", "claude"])
-def test_a_transfer_shows_only_the_users_words_and_says_what_it_left_out(target: str) -> None:
+@pytest.mark.parametrize("target", [HIDES, Target()])
+def test_a_transfer_shows_only_the_users_words_and_says_what_it_left_out(target: Target) -> None:
     said = session(
         ("user", f"{REMINDER}\n\nfirst question"),
         ("assistant", "first answer"),
@@ -67,7 +68,7 @@ def test_a_transfer_shows_only_the_users_words_and_says_what_it_left_out(target:
         ("assistant", "done"),
     )
 
-    turns, report = turns_of(said, target=target)  # type: ignore[arg-type]
+    turns, report = turns_of(said, target=target)
 
     users = [p.text for t in turns if t.role == "user" for p in t.parts]  # type: ignore[union-attr]
     assert users == ["first question", "commit it"]
@@ -79,7 +80,7 @@ def test_a_transfer_shows_only_the_users_words_and_says_what_it_left_out(target:
 
 def test_an_assistant_message_is_never_cleaned() -> None:
     said = session(("user", "q"), ("assistant", f"I will show {REMINDER} as an example"))
-    turns, _ = turns_of(said, target="codex")
+    turns, _ = turns_of(said, target=HIDES)
     assert "<system-reminder>" in turns[1].parts[0].text  # type: ignore[union-attr]
 
 
@@ -101,7 +102,7 @@ def test_text_the_agent_injected_is_hidden_assistant_context_and_never_the_users
         ],
     )
 
-    turns, report = turns_of(said, target="codex")
+    turns, report = turns_of(said, target=HIDES)
 
     assert [t.role for t in turns] == ["user", "assistant", "user"]
     assert [p.text for p in turns[0].parts] == ["first question"]  # type: ignore[union-attr]
@@ -131,7 +132,7 @@ def test_a_long_output_keeps_its_start_and_its_end_and_the_report_says_it_was_cu
         ],
     )
 
-    turns, report = turns_of(long, target="codex")
+    turns, report = turns_of(long, target=HIDES)
 
     text = "".join(p.text for t in turns for p in t.parts if isinstance(p, Text))
     assert "Output:\n1\n2\n" in text

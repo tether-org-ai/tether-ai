@@ -22,6 +22,12 @@ def is_in_use(meta: SessionMeta, now: float | None = None) -> bool:
     for source in meta.sources:
         if source.role != "transcript":
             continue
+        if (
+            source.db_row is not None
+        ):  # its file changes with every other session in it, so the session's own time counts
+            if moment - meta.updated_at.timestamp() < IN_USE_SECONDS:
+                return True
+            continue
         try:
             if moment - source.path.stat().st_mtime < IN_USE_SECONDS:
                 return True

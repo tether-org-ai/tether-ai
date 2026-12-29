@@ -14,9 +14,6 @@ import { useToast } from "../ui/use-toast";
 /** A folder Claude Code made for a session: `<project>/.claude/worktrees/<name>`. The project is where it goes. */
 const WORKTREE = /^(.+?)[/\\]\.claude[/\\]worktrees[/\\][^/\\]+[/\\]?$/;
 
-/** The agents that can take a session from another agent. */
-const TARGETS = new Set(["claude", "codex"]);
-
 /**
  * Send the session to another agent as a new session there (FR-SES-11). The preview names what could not be carried over
  * (thinking, pictures, how tool calls were carried), and Undo removes the new session; the original is never changed.
@@ -47,7 +44,7 @@ export function TransferButton({
   const [error, setError] = useState<string | null>(null);
 
   // Every profile of another agent: its own folders, and for Claude each Desktop account, which lists the new session.
-  const choices = (accounts.data ?? []).filter((account) => account.agent !== agent && TARGETS.has(account.agent));
+  const choices = (accounts.data ?? []).filter((account) => account.agent !== agent && account.takes_sessions);
   const chosen = target === "" ? (choices[0]?.id ?? "") : target;
   const project = cwd === null ? null : (WORKTREE.exec(cwd)?.[1] ?? null);
   const where = folder ?? project ?? cwd ?? "";

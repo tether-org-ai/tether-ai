@@ -33,6 +33,9 @@ WRITE_CAPABILITIES: frozenset[str] = frozenset(
     {"sessions.write", "sessions.import-native", "skills.write", "mcp.write"}
 )
 
+SESSION_CHANGES = ("delete", "rename", "edit", "fork")
+"""What a person can do to a session. An adapter has a `plan_<name>` method for each one it supports."""
+
 
 @runtime_checkable
 class AgentAdapter(Protocol):
@@ -145,6 +148,16 @@ class SessionReimporter(Protocol):
     ) -> ImportDraft:
         """`existing` rewritten from `session`: the same session id, so the agent lists one session and not two.
         Raises `ImportRefused` when there is no transcript of it left to replace."""
+        ...
+
+
+@runtime_checkable
+class ConversationStamper(Protocol):
+    """An adapter for an agent that keeps sessions in a database: it can say whether a conversation is still what
+    Tether.ai wrote, which for a file is its hash."""
+
+    def conversation_stamp(self, meta: SessionMeta) -> str | None:
+        """A fingerprint of the session's conversation as it is stored now, or None when it is gone."""
         ...
 
 

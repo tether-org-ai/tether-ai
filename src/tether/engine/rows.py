@@ -10,6 +10,7 @@ from contextlib import closing, suppress
 from pathlib import Path
 
 from tether.domain.base import Model
+from tether.infra.sqlite_read import TRIES, DatabaseChanged, read_database, readable
 
 Statement = tuple[str, tuple[object, ...]]
 
@@ -42,26 +43,38 @@ class RowChange(Model):
 
 def changes_of(database: Path, statements: Sequence[Statement]) -> list[RowChange] | None:
     """The rows the statements change, found by running them on a temporary copy of `database`. None when they cannot be
-    tried, or write to no table: the snapshot then stands for the whole database."""
-    try:
-        with closing(sqlite3.connect("", isolation_level=None, uri=True)) as trial:
-            with closing(sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)) as source:
-                source.backup(trial)
-            written: list[str] = []
+    tried, or write to no table: the snapshot then stands for the whole database.
 
-            def note(action: int, table: str | None, *_: object) -> int:
-                if action in _WRITES and table and not table.startswith("sqlite_") and table not in written:
-                    written.append(table)
-                return sqlite3.SQLITE_OK
+    The copy is a database without a name: SQLite removes its file as soon as it is open, so nothing of it stays even
+    after a crash. That matters for a database that also holds credentials."""
+    for _ in range(TRIES):
+        try:
+            with readable(database) as address:
+                return _try(address, statements)
+        except DatabaseChanged:
+            continue  # the agent wrote to it: what was compared is not one moment
+        except (sqlite3.Error, UnicodeError):
+            return None
+    return None
 
-            trial.set_authorizer(note)
-            for text, parameters in statements:
-                trial.execute(text, parameters)
-            trial.set_authorizer(None)
-            trial.execute("ATTACH ? AS old", (f"{database.as_uri()}?mode=ro",))
-            return [change for table in written for change in _compare(trial, table)] if written else None
-    except (sqlite3.Error, UnicodeError):
-        return None
+
+def _try(address: str, statements: Sequence[Statement]) -> list[RowChange] | None:
+    with closing(sqlite3.connect("", isolation_level=None, uri=True)) as trial:
+        with closing(sqlite3.connect(address, uri=True)) as source:
+            source.backup(trial)
+        written: list[str] = []
+
+        def note(action: int, table: str | None, *_: object) -> int:
+            if action in _WRITES and table and not table.startswith("sqlite_") and table not in written:
+                written.append(table)
+            return sqlite3.SQLITE_OK
+
+        trial.set_authorizer(note)
+        for text, parameters in statements:
+            trial.execute(text, parameters)
+        trial.set_authorizer(None)
+        trial.execute("ATTACH ? AS old", (address,))
+        return [change for table in written for change in _compare(trial, table)] if written else None
 
 
 def _compare(trial: sqlite3.Connection, table: str) -> Iterator[RowChange]:
@@ -93,8 +106,7 @@ def conflicts(database: Path, changes: Sequence[RowChange]) -> bool:
     if not changes:
         return False
     try:
-        with closing(_reader(database)) as conn:
-            return any(_differs(change, _now(conn, change)) for change in changes)
+        return read_database(database, lambda conn: any(_differs(change, _now(conn, change)) for change in changes))
     except (sqlite3.Error, UnicodeError):
         return True
 
@@ -118,8 +130,7 @@ def are_back(database: Path, changes: Sequence[RowChange]) -> bool:
     if not changes:
         return True
     try:
-        with closing(_reader(database)) as conn:
-            return all(_is_back(change, _now(conn, change)) for change in changes)
+        return read_database(database, lambda conn: all(_is_back(change, _now(conn, change)) for change in changes))
     except (sqlite3.Error, UnicodeError):
         return False
 
@@ -128,8 +139,9 @@ def undo_statements(database: Path, changes: Sequence[RowChange]) -> list[Statem
     """What puts the rows back as they were, given how they are now. Empty when they already are."""
     if not changes:
         return []
-    with closing(_reader(database)) as conn:
-        return [s for change in reversed(changes) for s in _undo_one(change, _now(conn, change))]
+    return read_database(
+        database, lambda conn: [s for change in reversed(changes) for s in _undo_one(change, _now(conn, change))]
+    )
 
 
 def _undo_one(change: RowChange, now: Row | None) -> Iterator[Statement]:
@@ -171,10 +183,6 @@ def put_back(database: Path, changes: Sequence[RowChange], busy_seconds: float =
             with suppress(sqlite3.Error):
                 conn.execute("ROLLBACK")
             raise
-
-
-def _reader(database: Path) -> sqlite3.Connection:
-    return sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True, timeout=2)
 
 
 def _now(conn: sqlite3.Connection, change: RowChange) -> Row | None:

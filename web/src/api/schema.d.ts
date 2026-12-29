@@ -757,6 +757,8 @@ export interface components {
             root: string;
             /** Sessions */
             sessions: number;
+            /** Takes Sessions */
+            takes_sessions: boolean;
             /** Title */
             title: string;
             /** Writable */
@@ -1382,6 +1384,8 @@ export interface components {
             agent_name: string;
             /** Archived */
             archived: boolean;
+            /** Changes */
+            changes: string[];
             /**
              * Created At
              * Format: date-time

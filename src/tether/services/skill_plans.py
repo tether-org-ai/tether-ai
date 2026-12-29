@@ -51,7 +51,7 @@ def _skills(context: "WriteContext", params: dict[str, Any]) -> list[_Skill]:
 
 def _writer(context: "WriteContext", agent: str) -> SkillWriter:
     adapter = context.adapter(agent)
-    if not callable(getattr(adapter, "skills_dir", None)):
+    if not context.can(agent, "skills.write"):
         raise PlanRefused("UNSUPPORTED", f"{AGENT_NAMES.get(agent, agent)} skills cannot be changed yet.")
     return cast(SkillWriter, adapter)
 

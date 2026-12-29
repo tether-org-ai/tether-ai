@@ -35,6 +35,8 @@ class AccountOut(BaseModel):
     agent_version: str | None
     writable: bool
     """True when the agent supports changes and the app has writes on."""
+    takes_sessions: bool
+    """Whether a session of another agent, or a shared one, can be added here."""
     sessions: int
 
 
@@ -43,7 +45,11 @@ class AccountList(BaseModel):
 
 
 def accounts_of(
-    conn: Any, only: str | None = None, shown: Callable[[str], str] = str, writes_on: bool = True
+    conn: Any,
+    only: str | None = None,
+    shown: Callable[[str], str] = str,
+    writes_on: bool = True,
+    takes_sessions: Callable[[str], bool] = lambda _agent: False,
 ) -> list[AccountOut]:
     """Every profile (or only one), with `shown` turning a folder into the path the user should see. A profile is
     writable when its agent can make changes and the app lets it (`writes_on`). Its sessions are counted as its agent
@@ -72,6 +78,7 @@ def accounts_of(
             org_uuid=r["org_uuid"],
             agent_version=r["agent_version"],
             writable=bool(r["writable"]) and writes_on,
+            takes_sessions=takes_sessions(r["agent"]),
             sessions=r["sessions"],
         )
         for r in rows
@@ -83,7 +90,12 @@ def accounts_of(
 def accounts(conn: IndexDep, services: ServicesDep) -> AccountList:
     settings = services.settings
     return AccountList(
-        accounts=accounts_of(conn, shown=settings.shown, writes_on=settings.enable_writes and not settings.read_only)
+        accounts=accounts_of(
+            conn,
+            shown=settings.shown,
+            writes_on=settings.enable_writes and not settings.read_only,
+            takes_sessions=services.registry.takes_sessions,
+        )
     )
 
 

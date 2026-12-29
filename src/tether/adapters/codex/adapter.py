@@ -33,6 +33,7 @@ from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
 from tether.domain.uir import UIRSession
 from tether.infra.fingerprint import state_of
+from tether.infra.sqlite_read import read_database
 
 
 def thread_names(root: Path) -> dict[str, str]:
@@ -77,16 +78,13 @@ def _thread_has_name(database: Path, native: str) -> bool:
     """Whether the thread's row has a `name` column to set (read only; anything unexpected says no)."""
     if not database.is_file():
         return False
+
+    def look(conn: sqlite3.Connection) -> bool:
+        columns = {row[1] for row in conn.execute("PRAGMA table_info(threads)")}
+        return "name" in columns and _is_there(conn, THREAD_ROW, native)
+
     try:
-        conn = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
-        try:
-            columns = {row[1] for row in conn.execute("PRAGMA table_info(threads)")}
-            return (
-                "name" in columns
-                and conn.execute("SELECT 1 FROM threads WHERE id = ?", (native,)).fetchone() is not None
-            )
-        finally:
-            conn.close()
+        return read_database(database, look)
     except sqlite3.Error:
         return False
 
@@ -99,11 +97,7 @@ def _thread_row_actions(database: Path, native: str, row: dict[str, object], *, 
     if not database.is_file():
         return []
     try:
-        conn = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
-        try:
-            info = conn.execute("PRAGMA table_info(threads)").fetchall()
-        finally:
-            conn.close()
+        info = read_database(database, lambda conn: conn.execute("PRAGMA table_info(threads)").fetchall())
     except sqlite3.Error:
         return []
     columns = {str(r[1]) for r in info}
@@ -163,16 +157,16 @@ CATALOG_ROW = "FROM local_thread_catalog WHERE host_id = 'local' AND thread_id =
 now and then, so a session deleted elsewhere stays in it; the app itself deletes this row when it deletes one."""
 
 
+def _is_there(conn: sqlite3.Connection, row: str, native: str) -> bool:
+    return conn.execute(f"SELECT 1 {row}", (native,)).fetchone() is not None
+
+
 def _has_row(database: Path, row: str, native: str) -> bool:
     """Whether one of Codex's databases has this row for a session (read only; a missing or odd database says no)."""
     if not database.is_file():
         return False
     try:
-        conn = sqlite3.connect(f"{database.as_uri()}?mode=ro", uri=True)
-        try:
-            return conn.execute(f"SELECT 1 {row}", (native,)).fetchone() is not None
-        finally:
-            conn.close()
+        return read_database(database, lambda conn: _is_there(conn, row, native))
     except sqlite3.Error:
         return False
 

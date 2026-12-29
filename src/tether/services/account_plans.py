@@ -76,7 +76,7 @@ def _guards(meta: SessionMeta, *profiles: Profile, sessions: list[str]) -> list[
 
 
 def plan_move(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
-    meta, adapter = _session_of(context, params, "plan_account_move")
+    meta, adapter = _session_of(context, params, "account_move")
     source, target = _accounts(context, meta, params)
     if target.id in meta.listed_in or target.id == meta.ref.profile_id:
         raise PlanRefused("INVALID_REQUEST", f"{_who(target)} already lists this session.")
@@ -107,7 +107,7 @@ def plan_move(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
 
 
 def plan_copy(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
-    meta, adapter = _session_of(context, params, "plan_account_copy")
+    meta, adapter = _session_of(context, params, "account_copy")
     source, target = _accounts(context, meta, params)
     try:
         draft = adapter.plan_account_copy(meta, source, target)  # type: ignore[attr-defined]

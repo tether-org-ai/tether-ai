@@ -19,6 +19,7 @@ from tether.domain.base import Model
 from tether.domain.credentials import CredentialAccessError, is_denied
 from tether.domain.operations import FileAction
 from tether.engine.files import file_hash, remove, sqlite_state, state_of, sync_folder, walk, write_atomic, written_path
+from tether.engine.guards import PlanRefused
 from tether.engine.rows import RowChange, are_back, changes_of, conflicts, put_back
 
 FORMAT = 1
@@ -49,6 +50,8 @@ class SnapshotEntry(Model):
     log: bool = False
     """The agent adds lines to the end of this file: what was added since the write stays."""
     size_after: int | None = None
+    private: bool = False
+    """A database that also holds credentials: there are only `rows` and no copy (ADR-19)."""
 
 
 class Manifest(Model):
@@ -167,9 +170,13 @@ class SnapshotStore:
                         entries[parent] = SnapshotEntry(path=parent, kind="missing", made="folder")
                 entries[path] = SnapshotEntry(path=path, kind="missing", made=made, log=log)
                 return
+            changes = [a for a in actions if a.kind == "sqlite" and written_path(a) == path]
+            statements = [s for a in changes for s in a.sql or []]
+            if database and path.is_file() and any(a.private for a in changes):
+                entries[path] = _rows_only(path, statements)
+                return
             entry = _copy(path, folder, database)
             if entry.kind == "sqlite" and entry.blob:
-                statements = [s for a in actions if a.kind == "sqlite" and written_path(a) == path for s in a.sql or []]
                 entry = entry.model_copy(update={"rows": changes_of(folder / entry.blob, statements)})
             entries[path] = entry.model_copy(update={"log": log and entry.kind == "file"})
 
@@ -199,6 +206,31 @@ def _refuse_credentials(action: FileAction) -> None:
         for candidate in (path, path.resolve(), *inside, *(inner.resolve() for inner in inside)):
             if is_denied(candidate):
                 raise CredentialAccessError(f"{candidate.name} holds credentials and is never copied or changed")
+
+
+def _rows_only(path: Path, statements: Sequence[tuple[str, tuple[object, ...]]]) -> SnapshotEntry:
+    """The snapshot of a database that is never copied: the rows that change are all there is to go back to, so a change
+    whose rows cannot be worked out is not made."""
+    rows = changes_of(path, statements)
+    if rows is None:
+        raise PlanRefused(
+            "UNSUPPORTED",
+            f"Tether.ai could not work out which rows of {path.name} this changes. That file also holds sign-ins, so "
+            "it is never copied, and without the rows the change could not be undone. If the agent is running, close "
+            "it and try again.",
+            [path],
+        )
+    if not rows:
+        raise PlanRefused(
+            "HASH_CONFLICT",
+            f"Nothing in {path.name} would change: it already is that way, or the agent changed the session since this "
+            "was planned. Look at the session again and retry.",
+            [path],
+        )
+    stat = path.stat()
+    return SnapshotEntry(
+        path=path, kind="sqlite", mode=stat.st_mode & 0o7777, mtime_ns=stat.st_mtime_ns, rows=rows, private=True
+    )
 
 
 def _copy(path: Path, folder: Path, database: bool) -> SnapshotEntry:
@@ -313,6 +345,8 @@ def _put_back(entry: SnapshotEntry, folder: Path) -> None:
         path.chmod(entry.mode or 0o700)
     elif entry.rows is not None and path.is_file():
         put_back(path, entry.rows)
+    elif entry.kind == "sqlite" and entry.blob is None:
+        raise FileNotFoundError(f"{path} is gone, and no copy of it was made")
     elif entry.kind == "sqlite":
         _backup(folder / str(entry.blob), path)
         path.chmod(entry.mode or 0o600)

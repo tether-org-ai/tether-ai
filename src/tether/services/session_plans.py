@@ -26,13 +26,13 @@ if TYPE_CHECKING:
     from tether.services.writes import PlanBuilder, WriteContext
 
 
-def _session_of(context: "WriteContext", params: dict[str, Any], method: str) -> tuple[SessionMeta, SessionWriter]:
+def _session_of(context: "WriteContext", params: dict[str, Any], change: str) -> tuple[SessionMeta, SessionWriter]:
     key = params.get("session")
     if not isinstance(key, str) or not key:
         raise PlanRefused("INVALID_REQUEST", 'Say which session: {"session": <key>}.')
     meta = context.session(key)
     adapter = context.adapter(meta.ref.agent)
-    if not callable(getattr(adapter, method, None)):
+    if not context.plans(meta.ref.agent, change):
         raise PlanRefused(
             "UNSUPPORTED", f"{AGENT_NAMES.get(meta.ref.agent, meta.ref.agent)} sessions cannot be changed yet."
         )
@@ -57,12 +57,18 @@ def _name(meta: SessionMeta) -> str:
     return meta.title or meta.ref.native_id
 
 
-def _preview(action: FileAction, retention_days: int) -> PreviewItem:
+def _preview(action: FileAction, retention_days: int, in_database: bool) -> PreviewItem:
     if action.kind == "delete":
         return PreviewItem(
             path=action.path,
             change="delete",
             summary=f"Moved to the trash, kept for {retention_days} days. `tether undo` brings it back.",
+        )
+    if action.kind == "sqlite" and in_database:
+        return PreviewItem(
+            path=action.path,
+            change="change",
+            summary="Remove this session from the agent's database. `tether undo` brings it back.",
         )
     if action.kind == "sqlite":
         return PreviewItem(path=action.path, change="change", summary="Remove this session's row from the agent's list")
@@ -70,7 +76,7 @@ def _preview(action: FileAction, retention_days: int) -> PreviewItem:
 
 
 def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
-    meta, adapter = _session_of(context, params, "plan_delete")
+    meta, adapter = _session_of(context, params, "delete")
     actions = adapter.plan_delete(meta)
     days = context.services.settings.safety.retention_days
     return WritePlan.model_validate(
@@ -81,14 +87,14 @@ def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "actions": actions,
             "guards": _guards(meta),
             "verify": VerifySpec(sessions=[SessionCheck(ref=meta.ref, exists=False)]),
-            "preview": [_preview(action, days) for action in actions],
+            "preview": [_preview(action, days, meta.in_database) for action in actions],
             "created_at": meta.updated_at,
         }
     )
 
 
 def plan_rename(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
-    meta, adapter = _session_of(context, params, "plan_rename")
+    meta, adapter = _session_of(context, params, "rename")
     wanted = params.get("title")
     title = clean_title(wanted) if isinstance(wanted, str) else ""
     if not title:
@@ -140,7 +146,7 @@ def _first_prompt_left(context: "WriteContext", meta: SessionMeta, remove: set[s
 def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     """A copy of the session as a new one, with messages removed and tool outputs shortened if asked (FR-SES-09,
     FR-SES-10). The original is not in the plan's actions: it is never changed."""
-    meta, adapter = _session_of(context, params, "plan_fork")
+    meta, adapter = _session_of(context, params, "fork")
     remove, trim = _ids(params, "remove"), _ids(params, "trim_outputs")
     wanted = params.get("title")
     title = (
@@ -181,7 +187,7 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             "actions": draft.actions,
             "guards": _guards(meta, changes_it=False),
             "verify": VerifySpec(
-                sessions=[SessionCheck(ref=meta.ref.model_copy(update={"native_id": new_id}), title=title)]
+                sessions=[SessionCheck(ref=meta.ref.model_copy(update={"native_id": draft.native_id}), title=title)]
             ),
             "preview": preview,
             "warnings": draft.notes,
@@ -194,7 +200,7 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
 def plan_edit(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     """Change the words of one message (FR-SES-14). A user message is yours to change; an assistant message can be
     changed too, with a warning, because the agent will read the changed words as its own."""
-    meta, adapter = _session_of(context, params, "plan_edit")
+    meta, adapter = _session_of(context, params, "edit")
     message, text, block = params.get("message"), params.get("text"), params.get("block", 0)
     if not isinstance(message, str) or not message:
         raise PlanRefused("INVALID_REQUEST", 'Say which message: {"message": <id>}.')

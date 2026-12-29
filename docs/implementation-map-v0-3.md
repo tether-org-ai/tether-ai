@@ -1,6 +1,6 @@
 # Implementation map · v0.3
 
-The plan for **v0.3, the other agents, handoff and sync** (release R3 of the [SRS](SRS.md), section 12). It follows on from the [v0.2 map](implementation-map-v0-2.md) and keeps its rules: each task is **one commit** that ticks its own box here, and each phase ends with **one pull request** to `main`, merged with a merge commit once CI is green. Pull request titles are plain text. A release is merged only with the maintainer's go-ahead.
+The plan for **v0.3, the other agents, handoff and sync** (release R3 of the [SRS](SRS.md), section 12). It follows on from the [v0.2 map](implementation-map-v0-2.md) and keeps its rules: each task is **one commit** that ticks its own box here. Each tier ends with the full Python checks and **one pull request** to `main`, merged with a merge commit once CI is green. Pull request titles are plain text. A release is merged only with the maintainer's go-ahead.
 
 - **Owner:** 🤖 Claude (implementation), 🧑 maintainer (accounts, decisions, manual checks).
 - **Detail:** a task ticked here is done on `main`; a box left open says what is missing and who has to do it.
@@ -33,9 +33,9 @@ Tiers 22 to 25 don't depend on each other. If one agent is held up, the others g
 
 ## Decisions
 
-D4 to D9 were proposed with this plan on 29 December 2026. Work starts from the proposal; the maintainer can change any of them before its tier begins.
+D4 to D9 were proposed with this plan and confirmed by the maintainer on 29 December 2026. The maintainer can still change any of them before its tier begins.
 
-| # | Question | Proposal |
+| # | Question | Decision |
 |---|---|---|
 | D4 | Skills and MCP servers are a read-only beta until sessions are complete. Do sync groups end that? | **Only for sync groups.** They come after all session work, and the other buttons on those two screens stay off |
 | D5 | Gemini CLI has accepted only company licences and paid API keys since 18 June 2026. Is its adapter still worth building? | **Yes, last of the agents.** Without a licence or key to make test sessions, it moves out of v0.3 and doesn't hold up the release |
@@ -53,17 +53,17 @@ Goal: a third agent can be added without touching anything outside its adapter, 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 19.1.1 | [x] v0.3 broken down in the SDD (5.7, 8.9, 9.3, 9.4, 10.3, 10.4, 20.3, ADR-17 to 21); SRS 0.30 says the same | 🤖 | the documents agree |
-| 19.1.2 | [ ] Confirm or change D4 to D9 | 🧑 | written in the table above |
+| 19.1.2 | [x] Confirm or change D4 to D9 | 🧑 | written in the table above |
 
 ### Phase 19.2 · Ready for more agents
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 19.2.1 | [ ] No list of two agents in the code: the Send to dialog, the shared session page and `domain/transfer.py` ask for the capability instead | 🤖 | a fake third adapter is offered as a target in the API and web tests |
-| 19.2.2 | [ ] Sessions in one database are stamped by their own rows, not by the file | 🤖 | changing one session reads that one again and no other |
-| 19.2.3 | [ ] Reading a WAL database leaves no file behind and works in a read-only folder (SDD 5.7), for Codex's databases too | 🤖 | the folder listing is the same before and after; a read-only folder test |
-| 19.2.4 | [ ] Snapshots of a database with credentials keep only the changed rows (ADR-19) | 🤖 | a planted token is in no file of the data folder after a write and its undo; the fault suite passes |
-| 19.2.5 | [ ] The contract suite covers stores in a database: list, read, write, undo, transfer | 🤖 | the fake adapter passes it |
+| 19.2.1 | [x] No list of two agents in the code: the Send to dialog, the shared session page and `domain/transfer.py` ask for the capability instead | 🤖 | a fake third adapter is offered as a target in the API and web tests |
+| 19.2.2 | [x] Sessions in one database are stamped by their own rows, not by the file | 🤖 | changing one session reads that one again and no other |
+| 19.2.3 | [x] Reading a WAL database leaves no file behind and works in a read-only folder (SDD 5.7), for Codex's databases too | 🤖 | the folder listing is the same before and after; a read-only folder test |
+| 19.2.4 | [x] Snapshots of a database with credentials keep only the changed rows (ADR-19) | 🤖 | a planted token is in no file of the data folder after a write and its undo; the fault suite passes |
+| 19.2.5 | [x] The contract suite covers stores in a database: list, read, write, undo, transfer | 🤖 | the fake adapter passes it |
 
 ### Phase 19.3 · Test sessions
 
@@ -72,7 +72,7 @@ The sessions on the maintainer's computer hold almost no tool calls for these ag
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 19.3.1 | [ ] The OpenCode, Cursor and Antigravity parts of [test-sessions.md](formats/test-sessions.md), in `~/tether-sandbox` | 🧑 | "sessions are ready" |
-| 19.3.2 | [ ] Add Gemini CLI to test-sessions.md | 🤖 | the checklist has its part |
+| 19.3.2 | [x] Add Gemini CLI to test-sessions.md | 🤖 | the checklist has its part |
 | 19.3.3 | [ ] Install Gemini CLI, sign in with a licence or a paid API key, and run its part (D5) | 🧑 | "sessions are ready", or D5 says it is left out |
 
 ## Tier 20 · Path remap and handoff

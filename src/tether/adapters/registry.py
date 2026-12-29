@@ -10,7 +10,7 @@ from importlib.metadata import EntryPoint, entry_points
 from pathlib import Path
 from typing import Any
 
-from tether.adapters.base import AgentAdapter
+from tether.adapters.base import SESSION_CHANGES, AgentAdapter
 
 ENTRY_POINT_GROUP = "tether.adapters"
 
@@ -34,6 +34,21 @@ class Registry:
     def can(self, adapter_id: str, capability: str) -> bool:
         loaded = self.adapters.get(adapter_id)
         return loaded is not None and capability in loaded.capabilities
+
+    def plans(self, adapter_id: str, change: str) -> bool:
+        """Whether the agent's sessions can be written and its adapter has a `plan_<change>`. An adapter declares
+        `sessions.write` only when its writes are finished (ADR-18), so the method alone does not count."""
+        return self.can(adapter_id, "sessions.write") and callable(
+            getattr(self.adapters[adapter_id].adapter, f"plan_{change}", None)
+        )
+
+    def session_changes(self, adapter_id: str) -> list[str]:
+        """What a person can change in this agent's sessions: `delete`, `rename`, `edit` and `fork`, or none."""
+        return [name for name in SESSION_CHANGES if self.plans(adapter_id, name)]
+
+    def takes_sessions(self, adapter_id: str) -> bool:
+        """Whether a session of another agent, or a shared one, can be written into this agent."""
+        return self.plans(adapter_id, "import")
 
 
 def _factory(entry: EntryPoint) -> Callable[[], Any]:

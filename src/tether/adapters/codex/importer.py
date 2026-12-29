@@ -20,10 +20,12 @@ from typing import Any
 
 from tether.adapters.codex import rollout
 from tether.adapters.sdk.text import parse_time
-from tether.domain.transfer import Text, turns_of
+from tether.domain.transfer import Target, Text, turns_of
 from tether.domain.uir import RawRecord, TextBlock, UIRSession
 
 FORMAT = rollout.FORMAT
+TARGET = Target(hides_context=True)
+"""Codex keeps tool content out of the conversation it shows, and runs none of the other agents' tools."""
 
 
 class CannotImport(ValueError):
@@ -321,7 +323,7 @@ def rebuild(session: UIRSession, new_id: str, *, cwd: str, version: str, closing
             else []
         )
         return Imported(content=_numbered(rolled), records=len(rolled), notes=notes)
-    turns, report = turns_of(session, target="codex", closing_note=closing_note)
+    turns, report = turns_of(session, target=TARGET, closing_note=closing_note)
     if not turns:
         raise CannotImport("The session has no messages to carry over.")
     now = datetime.now(UTC)

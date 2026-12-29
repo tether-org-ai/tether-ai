@@ -9,6 +9,7 @@ from pathlib import Path
 
 from tether.domain.operations import FileAction
 from tether.infra.fingerprint import ABSENT, file_hash, state_of, walk
+from tether.infra.sqlite_read import read_database
 
 
 def written_path(action: FileAction) -> Path:
@@ -22,14 +23,14 @@ def sqlite_state(path: Path) -> str:
     """A fingerprint of a database's content; its bytes on disk change without it (WAL, page counters)."""
     if not path.is_file():
         return ABSENT
-    conn = sqlite3.connect(f"{path.as_uri()}?mode=ro", uri=True)
-    try:
+
+    def digest_of(conn: sqlite3.Connection) -> str:
         digest = hashlib.sha256()
         for line in conn.iterdump():
             digest.update(line.encode("utf-8", "surrogateescape") + b"\n")
         return digest.hexdigest()
-    finally:
-        conn.close()
+
+    return read_database(path, digest_of)
 
 
 def sync_folder(folder: Path) -> None:

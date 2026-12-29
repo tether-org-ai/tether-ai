@@ -182,7 +182,7 @@ class Engine:
         for entry in manifest.entries:
             if entry.kind == "sqlite":
                 if statements := _undo_sql(entry):
-                    actions.append(FileAction(kind="sqlite", path=entry.path, sql=statements))
+                    actions.append(FileAction(kind="sqlite", path=entry.path, sql=statements, private=entry.private))
             elif entry.kind == "folder" or entry.made == "folder":
                 actions.append(FileAction(kind="mkdir", path=entry.path))
             else:
