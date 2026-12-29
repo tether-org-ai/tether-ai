@@ -26,12 +26,26 @@ from tether.engine.files import ABSENT, state_of, written_path
 from tether.engine.guards import PlanRefused, check_plan
 from tether.engine.journal import Journal, JournalError, new_id
 from tether.engine.rows import undo_statements
-from tether.engine.snapshot import Manifest, SnapshotEntry, SnapshotError, SnapshotStore, changed_since
+from tether.engine.snapshot import Manifest, SnapshotEntry, SnapshotError, SnapshotStore, changed_since, free_space
 
 NO_PROCESS_CHECK = (
     "Tether.ai cannot tell from here whether an agent is running, so it looked only at how recently the files "
     "changed and at lock files."
 )
+
+
+SPARE_BYTES = 8 * 1024 * 1024
+"""Left free beside a snapshot, for its manifest, the journal and the files the change writes."""
+
+
+def shown_size(size: int) -> str:
+    """A size as a person reads it, in powers of 1024 like the web app."""
+    if size < 1024:
+        return f"{size} B"
+    value, unit = size / 1024, 0
+    while value >= 1024 and unit < 3:
+        value, unit = value / 1024, unit + 1
+    return f"{value:.1f} {('KB', 'MB', 'GB', 'TB')[unit]}"
 
 
 class Checked(NamedTuple):
@@ -41,6 +55,8 @@ class Checked(NamedTuple):
     """Points to consider that need no action."""
     cautions: list[str]
     """What may be in use and needs a look first (a live-agent warning from the adapter)."""
+    snapshot_bytes: int = 0
+    """How much the copy for undo takes."""
 
 
 class WriteFailed(RuntimeError):
@@ -68,6 +84,7 @@ class Engine:
         live: Callable[[GuardSpec], LiveStatus],
         verify: Callable[[WritePlan], list[str]],
         read_only: bool = False,
+        free: Callable[[Path], int] = free_space,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.journal = journal
@@ -80,6 +97,8 @@ class Engine:
         self.verify = verify
         """Reads the result back through the adapters and returns what does not match the plan."""
         self.read_only = read_only
+        self.free = free
+        """How many bytes are free on the disk of a folder."""
         self.clock = clock
 
     def check(self, plan: WritePlan) -> Checked:
@@ -94,7 +113,19 @@ class Engine:
             if not status.process_check and NO_PROCESS_CHECK not in notes:
                 notes.append(NO_PROCESS_CHECK)
             cautions += [w for w in status.warnings if w not in cautions]
-        return Checked(notes, cautions)
+        return Checked(notes, cautions, self._room_for(plan))
+
+    def _room_for(self, plan: WritePlan) -> int:
+        """How much the snapshot takes. Refused now when the disk has less, and not halfway through the copy."""
+        needed = self.snapshots.size_for(plan.actions)
+        free = self.free(self.snapshots.root) if needed else 0
+        if needed and needed + SPARE_BYTES > free:
+            raise PlanRefused(
+                "NO_SPACE",
+                f"The copy that makes undo possible needs {shown_size(needed)}, and the disk of "
+                f"{self.snapshots.root.parent} has {shown_size(free)} free. Free some space, or change less at once.",
+            )
+        return needed
 
     def apply(self, plan: WritePlan, *, undo_of: str | None = None) -> Operation:
         with WriteLock(self.lock_path):

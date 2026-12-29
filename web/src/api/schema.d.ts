@@ -167,6 +167,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/batches/{batch_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Batch
+         * @description What each session's plan says and, once the batch was applied, how each one went.
+         */
+        get: operations["get_batch_api_batches__batch_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batch_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Apply Batch */
+        post: operations["apply_batch_api_batches__batch_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{batch_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo Batch
+         * @description Take back every change of the batch that is still there. The job's result counts them and names what stays.
+         */
+        post: operations["undo_batch_api_batches__batch_id__undo_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/batches/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Prepare Batch
+         * @description Plan `{"sessions": [<key>, ...], "target": <profile id>}`. The job's result has the `batch_id` to read.
+         */
+        post: operations["prepare_batch_api_batches__kind__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events": {
         parameters: {
             query?: never;
@@ -484,6 +561,27 @@ export interface paths {
         get: operations["list_sessions_api_sessions_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sessions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Sessions
+         * @description Download several sessions as a zip with one file for each. Nothing is changed. A session that cannot be read is
+         *     named in a file of the zip.
+         */
+        post: operations["export_sessions_api_sessions_export_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -853,6 +951,38 @@ export interface components {
             /** Username */
             username: string | null;
         };
+        /** BatchItemOut */
+        BatchItemOut: {
+            /** Cautions */
+            cautions: string[];
+            /** Code */
+            code: string | null;
+            /** Next Command */
+            next_command: string | null;
+            /** Operation Id */
+            operation_id: string | null;
+            /** Problem */
+            problem: string | null;
+            /** Session */
+            session: string;
+            /** Title */
+            title: string;
+            /** Warnings */
+            warnings: string[];
+        };
+        /** BatchOut */
+        BatchOut: {
+            /** Applied */
+            applied: boolean;
+            /** Id */
+            id: string;
+            /** Items */
+            items: components["schemas"]["BatchItemOut"][];
+            /** Kind */
+            kind: string;
+            /** Snapshot Bytes */
+            snapshot_bytes: number;
+        };
         /** Brief */
         Brief: {
             model?: components["schemas"]["ModelOffer"] | null;
@@ -920,6 +1050,17 @@ export interface components {
         EndedBody: {
             /** Ended */
             ended: number;
+        };
+        /** ExportIn */
+        ExportIn: {
+            /**
+             * Format
+             * @default md
+             * @enum {string}
+             */
+            format: "md" | "uir";
+            /** Sessions */
+            sessions: string[];
         };
         /** FacetValue */
         FacetValue: {
@@ -1211,6 +1352,8 @@ export interface components {
         };
         /** OperationOut */
         OperationOut: {
+            /** Batch */
+            batch?: string | null;
             /** Error */
             error: string | null;
             /** Finished At */
@@ -1322,6 +1465,11 @@ export interface components {
             next_command?: string | null;
             /** Preview */
             preview: components["schemas"]["PreviewOut"][];
+            /**
+             * Snapshot Bytes
+             * @default 0
+             */
+            snapshot_bytes: number;
             /** Title */
             title: string;
             /** Warnings */
@@ -2114,6 +2262,136 @@ export interface operations {
             };
         };
     };
+    get_batch_api_batches__batch_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BatchOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_batch_api_batches__batch_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    undo_batch_api_batches__batch_id__undo_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prepare_batch_api_batches__kind__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JobStarted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     events_api_events_get: {
         parameters: {
             query?: never;
@@ -2668,6 +2946,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SessionPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_sessions_api_sessions_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
                 };
             };
             /** @description Validation Error */

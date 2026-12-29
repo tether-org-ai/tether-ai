@@ -31,6 +31,7 @@ CODES: dict[str, tuple[int, str]] = {
     "WRITES_DISABLED": (403, "Changing agent files is switched off on this server"),
     "PATH_NOT_ALLOWED": (403, "The plan touches a file outside the agents' folders"),
     "NOT_WRITABLE": (403, "A folder the plan writes in is read-only"),
+    "NO_SPACE": (507, "The disk has no room for the copy that makes undo possible"),
     "WRITE_LOCK_BUSY": (409, "Another change is being written"),
     "VERIFY_FAILED": (500, "The write was rolled back after the check"),
     "UNAUTHENTICATED": (401, "Sign in first"),

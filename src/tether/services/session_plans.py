@@ -6,8 +6,9 @@ the check that runs after the write.
 """
 
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from tether.adapters.base import SessionWriter
@@ -40,6 +41,21 @@ def _session_of(context: "WriteContext", params: dict[str, Any], change: str) ->
     return meta, cast(SessionWriter, adapter)
 
 
+MOST_AT_ONCE = 100
+"""One page of the list (SDD 8.9)."""
+
+
+def keys_of(params: dict[str, Any]) -> list[str]:
+    """The sessions a request for several names, each once."""
+    keys = params.get("sessions")
+    if not isinstance(keys, list) or not keys or not all(isinstance(key, str) and key for key in keys):
+        raise PlanRefused("INVALID_REQUEST", 'Say which sessions: {"sessions": [<key>, ...]}.')
+    unique = list(dict.fromkeys(keys))
+    if len(unique) > MOST_AT_ONCE:
+        raise PlanRefused("INVALID_REQUEST", f"That is {len(unique)} sessions. Choose {MOST_AT_ONCE} or fewer.")
+    return unique
+
+
 def _guards(meta: SessionMeta, *, changes_it: bool = True) -> list[GuardSpec]:
     """The profile that holds the session, and every Desktop account that lists it. In the profile the plan waits for
     the session's own transcript to be quiet, and for nothing when it only makes a new session, there or in an account:
@@ -58,40 +74,120 @@ def _name(meta: SessionMeta) -> str:
     return meta.title or meta.ref.native_id
 
 
-def _preview(action: FileAction, retention_days: int, in_database: bool) -> PreviewItem:
+def _preview(action: FileAction, retention_days: int, in_database: bool, whose: str | None = None) -> PreviewItem:
+    """`whose`: which session or how many the file is about, when the plan deletes several."""
     if action.kind == "delete":
-        return PreviewItem(
-            path=action.path,
-            change="delete",
-            summary=f"Moved to the trash, kept for {retention_days} days. `tether undo` brings it back.",
-        )
+        kept = f"to the trash, kept for {retention_days} days. `tether undo` brings it back."
+        summary = f"{whose} goes {kept}" if whose else f"Moved {kept}"
+        return PreviewItem(path=action.path, change="delete", summary=summary)
     if action.kind == "sqlite" and in_database:
-        return PreviewItem(
-            path=action.path,
-            change="change",
-            summary="Remove this session from the agent's database. `tether undo` brings it back.",
+        summary = f"Remove {whose or 'this session'} from the agent's database. `tether undo` brings it back."
+    elif action.kind == "sqlite":
+        summary = (
+            f"Remove {whose} from the agent's list" if whose else "Remove this session's row from the agent's list"
         )
-    if action.kind == "sqlite":
-        return PreviewItem(path=action.path, change="change", summary="Remove this session's row from the agent's list")
-    return PreviewItem(path=action.path, change="change", summary="Take this session out of the agent's list")
+    else:
+        summary = f"Take {whose or 'this session'} out of the agent's list"
+    return PreviewItem(path=action.path, change="change", summary=summary)
+
+
+def _delete_plan(
+    metas: Sequence[SessionMeta], title: str, actions: list[FileAction], preview: list[PreviewItem]
+) -> WritePlan:
+    return WritePlan(
+        id="",
+        kind="delete",
+        title=title,
+        actions=actions,
+        guards=_merged(metas),
+        verify=VerifySpec(sessions=[SessionCheck(ref=meta.ref, exists=False) for meta in metas]),
+        preview=preview,
+        created_at=metas[0].updated_at,
+    )
 
 
 def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
+    """One session (`{"session": <key>}`), or several as one change with one undo (`{"sessions": [<key>, ...]}`)."""
+    if "sessions" in params:
+        return _plan_delete_many(context, params)
     meta, adapter = _session_of(context, params, "delete")
     actions = adapter.plan_delete(meta)
     days = context.services.settings.safety.retention_days
-    return WritePlan.model_validate(
-        {
-            "id": "",
-            "kind": "delete",
-            "title": f"Delete “{_name(meta)}”",
-            "actions": actions,
-            "guards": _guards(meta),
-            "verify": VerifySpec(sessions=[SessionCheck(ref=meta.ref, exists=False)]),
-            "preview": [_preview(action, days, meta.in_database) for action in actions],
-            "created_at": meta.updated_at,
-        }
-    )
+    preview = [_preview(action, days, meta.in_database) for action in actions]
+    return _delete_plan([meta], f"Delete “{_name(meta)}”", actions, preview)
+
+
+def _merged(metas: Sequence[SessionMeta]) -> list[GuardSpec]:
+    """The guards of all the sessions, one for each profile: its own sessions in one list, and one more when it is an
+    account that lists some of them."""
+    own: dict[str, GuardSpec] = {}
+    listing: dict[str, GuardSpec] = {}
+    for guard in (guard for meta in metas for guard in _guards(meta)):
+        if guard.sessions is None:
+            listing[guard.profile_id] = guard
+        else:
+            before = own.get(guard.profile_id)
+            ids = [*(before.sessions or [] if before else []), *guard.sessions]
+            own[guard.profile_id] = guard.model_copy(update={"sessions": ids})
+    return [*own.values(), *listing.values()]
+
+
+def _in_use(context: "WriteContext", metas: Sequence[SessionMeta]) -> list[SessionMeta]:
+    """The sessions that cannot be changed now. Each profile is looked at once, and session by session only when
+    something in it is in use."""
+    busy = [guard for guard in _merged(metas) if context.in_use(guard)]
+    listing = {guard.profile_id for guard in busy if guard.sessions is None}
+    own = {guard.profile_id for guard in busy if guard.sessions is not None}
+    return [
+        meta
+        for meta in metas
+        if listing.intersection(meta.listed_in)
+        or (
+            meta.ref.profile_id in own
+            and any(context.in_use(guard) for guard in _guards(meta) if guard.sessions is not None)
+        )
+    ]
+
+
+def _plan_delete_many(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
+    """All of them or none, except those that are in use when the plan is made: they are left out and named, so that
+    one busy session does not hold back the others (FR-SES-16)."""
+    metas = [_session_of(context, {"session": key}, "delete")[0] for key in keys_of(params)]
+    busy = _in_use(context, metas)
+    ready = [meta for meta in metas if meta not in busy]
+    if not ready:
+        raise PlanRefused("LIVE_TARGET", "All of these sessions are in use. Try again when their agents are done.")
+    by_profile: dict[tuple[str, str], list[SessionMeta]] = {}
+    for meta in ready:
+        by_profile.setdefault((meta.ref.agent, meta.ref.profile_id), []).append(meta)
+    days = context.services.settings.safety.retention_days
+    actions: dict[Path, FileAction] = {}
+    preview: list[PreviewItem] = []
+    for (agent, _profile), group in by_profile.items():
+        owner = {path: meta for meta in group for source in meta.sources for path in _beside(source.path)}
+        adapter = cast(SessionWriter, context.adapter(agent))
+        for action in adapter.plan_delete(*group):
+            if action.path in actions:
+                continue  # an account's file that two profiles name
+            actions[action.path] = action
+            mine = owner.get(action.path)
+            whose = f"“{_name(mine)}”" if mine else "One session" if action.kind == "delete" else _several(len(group))
+            preview.append(_preview(action, days, group[0].in_database, whose))
+    title = f"Delete “{_name(ready[0])}”" if len(ready) == 1 else f"Delete {len(ready)} sessions"
+    plan = _delete_plan(ready, title, list(actions.values()), preview)
+    if not busy:
+        return plan
+    names = ", ".join(f"“{_name(meta)}”" for meta in busy)
+    return plan.with_cautions(f"Left out, because {'it is' if len(busy) == 1 else 'they are'} in use: {names}.")
+
+
+def _several(count: int) -> str:
+    return "one session" if count == 1 else f"these {count} sessions"
+
+
+def _beside(path: Path) -> tuple[Path, Path]:
+    """A session's file and the side folder with the same name."""
+    return path, path.with_suffix("")
 
 
 def plan_rename(context: "WriteContext", params: dict[str, Any]) -> WritePlan:

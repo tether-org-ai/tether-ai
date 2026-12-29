@@ -10,7 +10,7 @@ import re
 import threading
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -44,6 +44,10 @@ if TYPE_CHECKING:
 log = get_logger(__name__)
 STALE_AFTER_S = 3600
 """A plan nobody applied is forgotten an hour after it was made (it stops being usable after ten minutes)."""
+
+
+SHORTEST_ID = 6
+"""The fewest characters that stand for a change's id."""
 
 
 class WriteContext:
@@ -87,6 +91,9 @@ class WriteContext:
             raise PlanRefused("NOT_FOUND", "There is no session with this key.")
         return meta
 
+    def in_use(self, guard: GuardSpec) -> bool:
+        return self.services.writes.live(guard).live
+
     def root_of(self, profile_id: str) -> Path:
         return self.profile(profile_id).root
 
@@ -111,8 +118,19 @@ class WriteService:
 
     # --- plans -----------------------------------------------------------------------------------
 
+    def context(self) -> WriteContext:
+        return WriteContext(self.services)
+
     def build(self, kind: str, params: dict[str, Any]) -> WritePlan:
         """A plan for the request, checked and kept for ten minutes. Nothing is written."""
+        plan = self.draft(kind, params)
+        with self._lock:
+            self._forget_stale(plan.created_at)
+            self._plans[plan.id] = plan
+        return plan
+
+    def draft(self, kind: str, params: dict[str, Any]) -> WritePlan:
+        """The same plan for a caller that applies it itself: it is not kept."""
         builder = self.builders.get(kind)
         if builder is None:
             raise PlanRefused("UNSUPPORTED", f"Tether.ai cannot plan a {kind!r} change.")
@@ -122,13 +140,11 @@ class WriteService:
             with self._engine() as engine:
                 checked = engine.check(plan)
                 plan = plan.with_warnings(*checked.notes).with_cautions(*checked.cautions)
+                plan = plan.model_copy(update={"snapshot_bytes": checked.snapshot_bytes})
         except PlanRefused as refused:
             if refused.code != "LIVE_TARGET":
                 raise
             plan = plan.with_cautions(f"{str(refused).rstrip('.')}. Close it before you apply this.")
-        with self._lock:
-            self._forget_stale(now)
-            self._plans[plan.id] = plan
         return plan
 
     def plan(self, plan_id: str) -> WritePlan:
@@ -163,8 +179,9 @@ class WriteService:
         with self._engine() as engine:
             engine.check(plan)
 
-    def apply_now(self, plan: WritePlan) -> Operation:
-        """Write the plan in this thread (the job and the CLI both end up here)."""
+    def apply_now(self, plan: WritePlan, *, refresh: bool = True) -> Operation:
+        """Write the plan in this thread (the job and the CLI both end up here). Without `refresh`, the caller brings
+        the index up to date after the last of several plans."""
         with self._engine() as engine:
             try:
                 operation = engine.apply(plan)
@@ -174,10 +191,11 @@ class WriteService:
             self._plans.pop(plan.id, None)
         self._remember_import(plan, operation)
         self._remember_transfer(operation)
-        self._refresh(plan.guards)
+        if refresh:
+            self.refresh(plan.guards)
         return operation
 
-    def undo_now(self, op_id: str, *, force: bool = False) -> Operation:
+    def undo_now(self, op_id: str, *, force: bool = False, refresh: bool = True) -> Operation:
         with self._engine() as engine:
             try:
                 operation = engine.undo(op_id, force=force)
@@ -186,7 +204,8 @@ class WriteService:
         with self.services.history() as conn:
             imports.forget(conn, op_id)
             transfers.forget(conn, op_id)
-        self._refresh(operation.plan.guards)
+        if refresh:
+            self.refresh(operation.plan.guards)
         return operation
 
     def _remember_transfer(self, operation: Operation) -> None:
@@ -221,6 +240,24 @@ class WriteService:
             raise PlanRefused("UNSUPPORTED", f"{text!r} matches more than one change. Give more characters.")
         return found[0]
 
+    def of_batch(self, batch_id: str) -> list[Operation]:
+        """The changes that were applied together under this id and not undone, newest first."""
+        with self._engine() as engine:
+            return [op for op in engine.journal.of_batch(batch_id) if op.status == "applied"]
+
+    def find_change(self, text: str) -> tuple[Operation | None, str]:
+        """What a person means with an id in `tether undo`: one change, or None and the id of a batch. `last` is all
+        of a batch when the last change was part of one."""
+        with self._engine() as engine:
+            batches = engine.journal.find_batches(text.strip()) if len(text.strip()) >= SHORTEST_ID else []
+            if batches and (len(batches) > 1 or engine.journal.find_ids(text.strip())):
+                raise PlanRefused("UNSUPPORTED", f"{text!r} matches more than one change. Give more characters.")
+            if batches:
+                return None, batches[0]
+            found = engine.journal.get(self.find_operation(text))
+        batch = found.plan.provenance.get("batch")
+        return (None, batch) if batch and text.strip().lower() == "last" else (found, found.id)
+
     def check_undo(self, op_id: str, *, force: bool = False) -> Operation:
         """The operation, if it can be undone now; otherwise PlanRefused says why (and which files changed)."""
         with self._engine() as engine:
@@ -245,7 +282,7 @@ class WriteService:
                 for op in engine.journal.history(limit, offset, kind)
             ]
 
-    def _refresh(self, guards: list[GuardSpec]) -> None:
+    def refresh(self, guards: list[GuardSpec]) -> None:
         """Bring the index up to date for the profiles a change touched, so the screens show it at once."""
         try:
             scanner = self.services.new_scanner()
@@ -275,7 +312,7 @@ class WriteService:
                 lock_path=data.root / "run" / "write.lock",
                 roots=[*roots, data.root],
                 files=self._config_files(context),
-                live=self._live,
+                live=self.live,
                 verify=self._verify,
                 read_only=self.services.settings.read_only,
                 clock=self.clock,
@@ -289,7 +326,8 @@ class WriteService:
             found += [p for p in adapter.config_sources(profile) if p.suffix in {".json", ".toml"}]
         return found
 
-    def _live(self, guard: GuardSpec) -> LiveStatus:
+    def live(self, guard: GuardSpec) -> LiveStatus:
+        """Whether what the guard protects is in use now."""
         context = WriteContext(self.services)
         window = max(float(self.services.settings.safety.live_window_seconds), guard.window_seconds or 0.0)
         return live_status_of(
@@ -307,10 +345,10 @@ class WriteService:
         now = self.clock()
         mine: set[Path] = set()
         with self._engine() as engine:
-            recent = engine.journal.history(10)
+            recent = engine.journal.since(now - timedelta(seconds=window + 5))
         for operation in recent:
             done = operation.finished_at
-            if operation.status != "applied" or done is None or (now - done).total_seconds() > window + 5:
+            if operation.status != "applied" or done is None:
                 continue
             for name in operation.result.get("paths", []):
                 path = Path(name)

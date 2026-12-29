@@ -9,9 +9,10 @@ from typing import Annotated
 
 import typer
 
+from tether.cli.batches import only_for_one, run_batch
 from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan, typed_path
 from tether.cli.extensions import Table, accounts_app, entry_key, mcp_app, skills_app
-from tether.cli.output import EXIT_USAGE, JsonOption, fail, resolve_key
+from tether.cli.output import EXIT_USAGE, JsonOption, Keys, fail, resolve_key, resolve_keys
 from tether.cli.sessions import NoScan
 from tether.cli.world import refresh_index
 from tether.engine.guards import PlanRefused
@@ -235,7 +236,7 @@ def import_package(
 
 
 def transfer(
-    key: Annotated[str, typer.Argument(help="A session key from `tether list`, or the start of one (6 or more).")],
+    keys: Keys,
     to: Annotated[str, typer.Option("--to", help="The other agent, or a profile id from `tether accounts list`.")],
     cwd: Annotated[
         str | None, typer.Option("--cwd", help="The project folder there; the session's own by default.")
@@ -246,15 +247,19 @@ def transfer(
     as_json: JsonOption = False,
     no_scan: NoScan = False,
 ) -> None:
-    """Send a session to another agent as a new session there. The original stays as it is; what could not be carried
+    """Send sessions to another agent as new sessions there. The originals stay as they are; what could not be carried
     over (thinking, images, how tool calls were carried) is listed in the preview."""
+    only_for_one(len(set(keys)), {"--cwd": cwd, "--title": title})
     services = ready_services()
     require_writes(services)
     if not no_scan:
         refresh_index(services)
     with services.index() as conn:
-        full = resolve_key(conn, key)
-    params: dict[str, object] = {"session": full, "target": profile_for(services, to, "config-dir")}
+        full = resolve_keys(conn, keys)
+    target = profile_for(services, to, "config-dir")
+    if len(full) > 1:
+        return run_batch(services, "transfer", full, target, yes=yes, dry_run=dry_run, as_json=as_json)
+    params: dict[str, object] = {"session": full[0], "target": target}
     if cwd:
         params["cwd"] = typed_path(cwd)
     if title:

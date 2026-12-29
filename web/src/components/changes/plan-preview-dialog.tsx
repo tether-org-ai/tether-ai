@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 
 import { finishJob, REBUILDABLE, startApply, type Plan } from "../../lib/changes";
+import { formatBytes } from "../../lib/format";
 import { ApiError, describeError } from "../../lib/problem";
 import { Banner } from "../ui/banner";
 import { Button } from "../ui/button";
@@ -160,6 +161,11 @@ export function PlanPreviewDialog({ plan, onClose, onRebuild, onApplied }: PlanP
           </li>
         ))}
       </ul>
+      {plan.snapshot_bytes > 0 ? (
+        <p className="mt-3 text-meta text-quiet">
+          A copy for undo is kept first. It takes {formatBytes(plan.snapshot_bytes)}.
+        </p>
+      ) : null}
       <PointsToConsider cautions={cautions} notes={plan.warnings} />
       {plan.next_command ? (
         <section aria-label="Go on from here" className="mt-4">

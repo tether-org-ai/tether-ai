@@ -156,6 +156,8 @@ class WritePlan(Model):
     """The few points that need a look before Apply: an agent that may be using the files, a change that is blocked."""
     next_command: str | None = None
     """The shell command that goes on from here once the plan is applied, for the person to copy."""
+    snapshot_bytes: int = 0
+    """How much disk space the copy for undo takes, as the guards found it."""
     projects: list[Path] = Field(default_factory=list)
     """Project folders the plan may write in, besides profile roots and the data folder."""
     provenance: dict[str, str] = Field(default_factory=dict)

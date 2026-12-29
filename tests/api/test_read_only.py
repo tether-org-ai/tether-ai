@@ -70,7 +70,11 @@ def not_blocked(client: TestClient) -> list[str]:
 def test_every_write_looking_route_in_the_route_table_is_blocked(tmp_path: Path) -> None:
     client = make_app(tmp_path, read_only=True)
     assert write_looking_routes(client.app) == [  # type: ignore[arg-type]
+        ("GET", "/api/batches/{batch_id}"),
         ("GET", "/api/plans/{plan_id}"),
+        ("POST", "/api/batches/{batch_id}/apply"),
+        ("POST", "/api/batches/{batch_id}/undo"),
+        ("POST", "/api/batches/{kind}"),
         ("POST", "/api/operations/{operation_id}/undo"),
         ("POST", "/api/packages"),
         ("POST", "/api/plans/{kind}"),

@@ -90,7 +90,7 @@ def test_a_plugin_server_is_copied_under_its_plain_name(api: Api) -> None:
 
 
 def test_a_copied_plugin_server_is_written_and_reads_back(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(api.services.writes, "_live", lambda guard: _quiet())
+    monkeypatch.setattr(api.services.writes, "live", lambda guard: _quiet())
     key = key_of(api, "claude", "plugin:docs:docs")
     made = plan(api, "mcp_copy", {"keys": [key], "targets": [{"profile_id": profile_of(api, "codex")}]}).json()
     job = wait(api, api.client.post(f"/api/plans/{made['id']}/apply"))

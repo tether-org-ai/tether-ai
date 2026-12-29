@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from tether import __version__
 from tether.api import (
     accounts,
+    batches,
     errors,
     events,
     extensions,
@@ -127,6 +128,7 @@ def create_app(
     app.include_router(packages.router, prefix="/api")
     app.include_router(packages.uploads, prefix="/api")
     app.include_router(plans.writes, prefix="/api")
+    app.include_router(batches.router, prefix="/api")
     app.include_router(plans.reads, prefix="/api")
     app.include_router(events.router, prefix="/api")
     if web_dist is not None and (web_dist / "index.html").is_file():

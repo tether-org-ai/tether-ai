@@ -585,9 +585,10 @@ The points, in order: `after_snapshot`, `after_start`, `after_action:N` (after e
 Up to 100 sessions, one page of the list, can be selected.
 
 - **Delete** is one plan: one preview, one snapshot, one undo. It is applied whole or not at all. A session written to in the last seconds is left out and named in the preview, so it does not block the others.
-- **Transfer** and **handoff** are one plan per session, run one after the other by one job. A session that fails is reported and does not stop the rest. The operations share a `batch` id in the journal, so `tether undo <batch>` takes back all of them, and each can still be undone alone.
-- **Export** is a zip with one Markdown or UIR file per session. It changes nothing.
-- The preview says how much disk space the snapshot needs, and the plan is refused when there is not enough.
+- **Transfer** and **handoff** are one plan per session, run one after the other by one job. A session that fails is reported and does not stop the rest. The operations share a `batch` id in the journal (in the plan's `provenance`), so `tether undo <batch>` takes back all of them, and each can still be undone alone. The preview keeps what the plans say, not the plans: a hundred conversations would not fit in memory. Each plan is made again when its turn comes, and only when its session has the same fingerprint as in the preview.
+- **Export** is a zip with one Markdown or UIR file per session. It changes nothing. A session that cannot be read is named in `not-exported.txt` in the zip.
+- In the web app, "Select sessions" puts a checkbox before each row and a bar above the list with Export, Send and Delete. What is ticked counts only while its row is in the list, so a filter never leaves a hidden session in a change. Sending shows a line for each session, before and after. When that dialog closes, a toast offers "Undo" for all of them for 5 seconds, as for any other change (section 13.4).
+- The preview says how much disk space the snapshot needs, and the plan is refused (`NO_SPACE`) when there is not enough, with 8 MB to spare. The guards do this for every plan, not only for several sessions.
 
 ## 9. Transfer engine
 
@@ -924,7 +925,9 @@ These apply to every request, signed in or not:
 | GET         | `/api/packages/{id}`, `/api/packages/{id}/messages` | One opened package; its messages for the viewer                                                                                                                             |
 | GET         | `/api/plans/{id}`                                   | The plan's actions, previews, diffs, `warnings` (points to consider) and `cautions`                                                                                         |
 | POST        | `/api/plans/{id}/apply`                             | Run the plan; returns `202` with a job id                                                                                                                                   |
-| POST | `/api/plans/batch` | R3. One plan per selected session, for `transfer` or `handoff` (section 8.9); applied as one job |
+| POST | `/api/batches/{kind}` | R3. Plan `transfer` or `handoff` for each of `sessions` (section 8.9); `202` with a job whose result has the `batch_id` |
+| GET | `/api/batches/{id}` | R3. What each session's plan says and, once applied, how each one went |
+| POST | `/api/batches/{id}/apply`, `/api/batches/{id}/undo` | R3. Run the plans one after the other as one job; take all of them back |
 | GET         | `/api/operations`                                   | History, including trash (deletes still restorable)                                                                                                                         |
 | POST        | `/api/operations/{id}/undo`                         | Build and run the undo plan                                                                                                                                                 |
 | GET         | `/api/skills`, `/api/skills/{key}`                  | Matrix and one skill with its file tree                                                                                                                                     |
@@ -955,6 +958,7 @@ Errors use RFC 9457 `application/problem+json` with a stable `code`:
 | `WRITES_DISABLED`  | 403  | Writes are switched off (`TETHER_ENABLE_WRITES=0`)                  |
 | `PATH_NOT_ALLOWED` | 403  | The plan touches a file outside the agents' folders and the data folder |
 | `NOT_WRITABLE`     | 403  | A folder the plan writes in is read-only (a mount without write access), found before anything is written |
+| `NO_SPACE`         | 507  | The disk of the data folder has no room for the snapshot, found before anything is written |
 | `WRITE_LOCK_BUSY`  | 409  | Another change is being written (the server's or the CLI's)         |
 | `VERIFY_FAILED`    | 500  | Write rolled back after the verify step                             |
 

@@ -259,6 +259,124 @@
         "title": "AuthStatusBody",
         "type": "object"
       },
+      "BatchItemOut": {
+        "properties": {
+          "cautions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Cautions",
+            "type": "array"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "next_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Command"
+          },
+          "operation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Operation Id"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem"
+          },
+          "session": {
+            "title": "Session",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "session",
+          "title",
+          "warnings",
+          "cautions",
+          "code",
+          "problem",
+          "operation_id",
+          "next_command"
+        ],
+        "title": "BatchItemOut",
+        "type": "object"
+      },
+      "BatchOut": {
+        "properties": {
+          "applied": {
+            "title": "Applied",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/BatchItemOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "snapshot_bytes": {
+            "title": "Snapshot Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "applied",
+          "snapshot_bytes",
+          "items"
+        ],
+        "title": "BatchOut",
+        "type": "object"
+      },
       "Brief": {
         "properties": {
           "model": {
@@ -467,6 +585,33 @@
           "ended"
         ],
         "title": "EndedBody",
+        "type": "object"
+      },
+      "ExportIn": {
+        "properties": {
+          "format": {
+            "default": "md",
+            "enum": [
+              "md",
+              "uir"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "sessions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Sessions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "sessions"
+        ],
+        "title": "ExportIn",
         "type": "object"
       },
       "FacetValue": {
@@ -1418,6 +1563,17 @@
       },
       "OperationOut": {
         "properties": {
+          "batch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Batch"
+          },
           "error": {
             "anyOf": [
               {
@@ -1743,6 +1899,11 @@
             },
             "title": "Preview",
             "type": "array"
+          },
+          "snapshot_bytes": {
+            "default": 0,
+            "title": "Snapshot Bytes",
+            "type": "integer"
           },
           "title": {
             "title": "Title",
@@ -3621,6 +3782,189 @@
         ]
       }
     },
+    "/api/batches/{batch_id}": {
+      "get": {
+        "description": "What each session's plan says and, once the batch was applied, how each one went.",
+        "operationId": "get_batch_api_batches__batch_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BatchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Batch",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/apply": {
+      "post": {
+        "operationId": "apply_batch_api_batches__batch_id__apply_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Apply Batch",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/api/batches/{batch_id}/undo": {
+      "post": {
+        "description": "Take back every change of the batch that is still there. The job's result counts them and names what stays.",
+        "operationId": "undo_batch_api_batches__batch_id__undo_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "batch_id",
+            "required": true,
+            "schema": {
+              "title": "Batch Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Batch",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
+    "/api/batches/{kind}": {
+      "post": {
+        "description": "Plan `{\"sessions\": [<key>, ...], \"target\": <profile id>}`. The job's result has the `batch_id` to read.",
+        "operationId": "prepare_batch_api_batches__kind__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Params",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Prepare Batch",
+        "tags": [
+          "plans"
+        ]
+      }
+    },
     "/api/events": {
       "get": {
         "description": "The live event stream (`text/event-stream`).",
@@ -4617,6 +4961,44 @@
           }
         },
         "summary": "List Sessions",
+        "tags": [
+          "sessions"
+        ]
+      }
+    },
+    "/api/sessions/export": {
+      "post": {
+        "description": "Download several sessions as a zip with one file for each. Nothing is changed. A session that cannot be read is\nnamed in a file of the zip.",
+        "operationId": "export_sessions_api_sessions_export_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExportIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Sessions",
         "tags": [
           "sessions"
         ]

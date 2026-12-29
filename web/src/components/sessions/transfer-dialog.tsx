@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 
-import { accountsQuery, destinationHint, destinationText, type Account } from "../../lib/accounts";
+import { accountsQuery, destinationHint } from "../../lib/accounts";
 import { agentName } from "../../lib/agents";
 import { buildPlan, undoNow, type Plan } from "../../lib/changes";
 import { describeError } from "../../lib/problem";
 import { PlanPreviewDialog } from "../changes/plan-preview-dialog";
 import { BriefField } from "./brief-field";
+import { AccountChoice, AmountChoice, type Amount } from "./send-choices";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field } from "../ui/field";
@@ -17,48 +18,6 @@ const WORKTREE = /^(.+?)[/\\]\.claude[/\\]worktrees[/\\][^/\\]+[/\\]?$/;
 
 /** Where a brief can go besides a session: `HANDOFF.md` in the project folder. */
 const FILE = "file";
-
-type Amount = "conversation" | "brief";
-
-const AMOUNTS: readonly [Amount, string, string][] = [
-  ["conversation", "Whole conversation", "Everything that was said, and what the tools did."],
-  ["brief", "Short brief", "The goal, the last requests, the files and commands. A fresh start for a long session."],
-];
-
-/** A labelled list of accounts. */
-function Choice({
-  label,
-  value,
-  accounts,
-  onChange,
-  children,
-}: {
-  label: string;
-  value: string;
-  accounts: readonly Account[];
-  onChange: (value: string) => void;
-  children?: ReactNode;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-meta font-medium">
-      {label}
-      <select
-        value={value}
-        onChange={(event) => {
-          onChange(event.target.value);
-        }}
-        className="rounded-button border border-control-edge bg-surface p-2 font-normal"
-      >
-        {accounts.map((account) => (
-          <option key={account.id} value={account.id}>
-            {destinationText(account)}
-          </option>
-        ))}
-        {children}
-      </select>
-    </label>
-  );
-}
 
 /**
  * Send the session to another agent as a new session there (FR-SES-11). The preview names what could not be carried over
@@ -196,42 +155,20 @@ export function TransferButton({
           </>
         }
       >
-        <fieldset className="mb-3">
-          <legend className="mb-1 text-meta font-medium">What to send</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {AMOUNTS.map(([value, name, about]) => (
-              <label
-                key={value}
-                className="flex cursor-pointer gap-2 rounded-button border border-control-edge p-3 has-checked:border-ink has-checked:bg-hover"
-              >
-                <input
-                  type="radio"
-                  name="amount"
-                  value={value}
-                  checked={amount === value}
-                  aria-describedby={`amount-${value}`}
-                  onChange={() => {
-                    setAmount(value);
-                    setTarget("");
-                    setError(null);
-                  }}
-                />
-                <span>
-                  <span className="text-meta font-medium">{name}</span>
-                  <span id={`amount-${value}`} aria-hidden="true" className="block text-label text-quiet">
-                    {about}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <Choice label="Send to" value={chosen} accounts={choices} onChange={setTarget}>
+        <AmountChoice
+          value={amount}
+          onChange={(value) => {
+            setAmount(value);
+            setTarget("");
+            setError(null);
+          }}
+        />
+        <AccountChoice label="Send to" value={chosen} accounts={choices} onChange={setTarget}>
           {amount === "brief" && <option value={FILE}>A file: HANDOFF.md in the project folder</option>}
-        </Choice>
+        </AccountChoice>
         {toFile && startWith !== undefined && (
           <div className="mt-3">
-            <Choice label="Go on with" value={startWith} accounts={starters} onChange={setStarter} />
+            <AccountChoice label="Go on with" value={startWith} accounts={starters} onChange={setStarter} />
             <p className="mt-1 text-[13px] text-quiet">The preview shows the command that starts it with the file.</p>
           </div>
         )}

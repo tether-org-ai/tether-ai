@@ -26,7 +26,7 @@ from tether.cli.output import (
 )
 from tether.cli.world import open_services
 from tether.domain.operations import Operation, WritePlan
-from tether.engine.engine import WriteFailed
+from tether.engine.engine import WriteFailed, shown_size
 from tether.engine.guards import PlanRefused
 from tether.infra import history_db
 from tether.services.container import Services
@@ -73,6 +73,8 @@ def show_plan(plan: WritePlan, services: Services) -> None:
     typer.echo(clean(plan.title))
     out = plan_out(plan, services.settings)
     print_table(None, ["Change", "File", "What"], [(i.change, i.path, i.summary) for i in out.preview])
+    if out.snapshot_bytes:
+        typer.echo(f"The copy for undo takes {shown_size(out.snapshot_bytes)}.")
     for caution in out.cautions:
         warn(f"Check first: {caution}")
     for note in out.warnings:
@@ -136,8 +138,39 @@ def history(
     )
 
 
+def _undo_batch(services: Services, batch: str, *, force: bool, yes: bool, dry_run: bool, as_json: bool) -> None:
+    """Undo what one command did to several sessions. What cannot be undone is named, and the rest goes on."""
+    changes = services.batches.changes(batch)
+    if as_json and dry_run:
+        print_json({"undo": [{"id": op_id, "title": title} for op_id, title in changes], "applied": False})
+        return
+    if not as_json:
+        typer.echo(f"Undo {len(changes)} changes that were made together:")
+        print_table(None, ["Id", "Change"], changes)
+    if dry_run:
+        typer.echo("Dry run: nothing was changed.")
+        return
+    if not yes and not typer.confirm("Undo these changes?", default=False):
+        typer.echo("Cancelled. Nothing was changed.")
+        raise typer.Exit(EXIT_ERROR)
+    undone = services.batches.undo_now(batch, force=force)
+    if as_json:
+        print_json({"undone": undone.done, "failed": [{"title": t, "problem": why} for t, why in undone.failed]})
+    else:
+        typer.echo(f"Undone: {undone.done} of {len(changes)}.")
+        for title, why in undone.failed:
+            warn(f"Still there: {clean(title)}. {clean(why)}")
+    if undone.failed:
+        raise typer.Exit(EXIT_ERROR)
+
+
 def undo(
-    change: Annotated[str, typer.Argument(help="A change id from `tether history`, the start of one, or `last`.")],
+    change: Annotated[
+        str,
+        typer.Argument(
+            help="An id from `tether history`, the start of one, or `last`. The id of a batch undoes all of it."
+        ),
+    ],
     force: Annotated[
         bool, typer.Option("--force", help="Undo although files changed since; they are put back.")
     ] = False,
@@ -151,7 +184,9 @@ def undo(
     if as_json and not (yes or dry_run):
         fail("--json needs --yes or --dry-run, because a question cannot be answered in a pipe.", EXIT_USAGE)
     try:
-        op_id = services.writes.find_operation(change)
+        found, op_id = services.writes.find_change(change)
+        if found is None:
+            return _undo_batch(services, op_id, force=force, yes=yes, dry_run=dry_run, as_json=as_json)
         original = services.writes.check_undo(op_id, force=force)
     except PlanRefused as error:
         refused(error, services)

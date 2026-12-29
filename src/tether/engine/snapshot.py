@@ -61,6 +61,13 @@ class Manifest(Model):
     entries: list[SnapshotEntry]
 
 
+def free_space(folder: Path) -> int:
+    """The bytes free on the disk of a folder, which may not have been made yet."""
+    while not folder.exists() and folder != folder.parent:
+        folder = folder.parent
+    return shutil.disk_usage(folder).free
+
+
 class SnapshotStore:
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -85,6 +92,21 @@ class SnapshotStore:
             shutil.rmtree(folder, ignore_errors=True)
             raise
         return manifest
+
+    def size_for(self, actions: Sequence[FileAction]) -> int:
+        """How many bytes `take` would copy for these actions."""
+        sizes: dict[Path, int] = {}
+        for action in actions:
+            path = written_path(action)
+            if action.private or path.is_symlink():
+                continue
+            if path.is_dir():
+                found = list(walk(path)) if action.kind == "delete" else []
+            else:
+                log = path.with_name(f"{path.name}-wal")  # its pages end up in the copy of the database
+                found = [path, log] if action.kind == "sqlite" else [path]
+            sizes.update({p: p.stat().st_size for p in found if p.is_file() and not p.is_symlink()})
+        return sum(sizes.values())
 
     def load(self, op_id: str) -> Manifest:
         try:

@@ -15,13 +15,24 @@ export function ExportMenu({
   /** A package that was opened but not added to an agent is exported from the inbox. */
   source?: "session" | "package";
 }) {
+  return <FormatMenu fetchFile={(format) => fetchExport(sessionKey, format, source)} />;
+}
+
+/** The two formats as a menu; the chosen one is fetched and handed to the browser. */
+export function FormatMenu({
+  fetchFile,
+  size = "viewer",
+}: {
+  fetchFile: (format: ExportFormat) => Promise<{ blob: Blob; name: string }>;
+  size?: "viewer" | "sm";
+}) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
 
   async function save(format: ExportFormat) {
     setBusy(true);
     try {
-      const { blob, name } = await fetchExport(sessionKey, format, source);
+      const { blob, name } = await fetchFile(format);
       saveFile(blob, name);
       toast.show(`Exported ${name}`);
     } catch (error) {
@@ -34,7 +45,7 @@ export function ExportMenu({
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <Button variant="secondary" size="viewer" busy={busy}>
+        <Button variant="secondary" size={size} busy={busy}>
           Export
         </Button>
       </Menu.Trigger>

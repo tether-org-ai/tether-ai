@@ -208,13 +208,15 @@ class Adapter:
         profile, path = self._locate(ref)
         return read_transcript(path, ref.key, ref.native_id, profile.account)
 
-    def plan_delete(self, meta: SessionMeta) -> list[FileAction]:
+    def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
         """The transcript, the earlier ones of the same Desktop session, the sub-agent folder beside each, and the
         Desktop pointers (FR-SES-08)."""
-        paths = [source.path for source in meta.sources]
-        for source in meta.sources:
-            if source.role in ("transcript", "earlier") and (sidecar := source.path.with_suffix("")).is_dir():
-                paths.append(sidecar)
+        paths: dict[Path, None] = {}
+        for meta in metas:
+            paths.update(dict.fromkeys(source.path for source in meta.sources))
+            for source in meta.sources:
+                if source.role in ("transcript", "earlier") and (sidecar := source.path.with_suffix("")).is_dir():
+                    paths[sidecar] = None
         return [FileAction(kind="delete", path=path, expected_hash=state_of(path)) for path in paths]
 
     def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:

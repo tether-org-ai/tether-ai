@@ -9,9 +9,10 @@ from typing import Annotated
 
 import typer
 
+from tether.cli.batches import only_for_one, run_batch
 from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, typed_path
 from tether.cli.extension_writes import build_and_run, profile_for
-from tether.cli.output import EXIT_ERROR, EXIT_USAGE, JsonOption, clean, fail, print_json, resolve_key, warn
+from tether.cli.output import EXIT_ERROR, EXIT_USAGE, JsonOption, Keys, clean, fail, print_json, resolve_keys, warn
 from tether.cli.sessions import NoScan
 from tether.cli.sharing import texts_to_hide
 from tether.cli.world import refresh_index
@@ -61,7 +62,7 @@ def _by_model(services: Services, meta: SessionMeta, hide: list[str]) -> str:
 
 
 def handoff(
-    key: Annotated[str, typer.Argument(help="A session key from `tether list`, or the start of one (6 or more).")],
+    keys: Keys,
     to: Annotated[
         str | None,
         typer.Option("--to", help="Start a new session in this agent, or profile id. The same agent is fine."),
@@ -88,7 +89,7 @@ def handoff(
     as_json: JsonOption = False,
     no_scan: NoScan = False,
 ) -> None:
-    """Hand a session over with a short brief: the goal, the last requests, the files, the commands and the last error.
+    """Hand sessions over with a short brief: the goal, the last requests, the files, the commands and the last error.
 
     The brief is made by rules on this computer, and nothing is sent anywhere unless you use --model and say yes. The
     session stays as it is."""
@@ -100,6 +101,8 @@ def handoff(
         fail("--brief is your own text, so --model has nothing to write. Leave one out.", EXIT_USAGE)
     if (hide or hide_from) and not model:
         fail("--hide is for what --model sends. Without it nothing is sent.", EXIT_USAGE)
+    one = {"--file": file, "--print": show, "--brief": brief, "--model": model, "--cwd": cwd, "--title": title}
+    only_for_one(len(set(keys)), one)
     texts = texts_to_hide(hide or [], hide_from)
     services = ready_services()
     if model and services.settings.read_only:
@@ -109,7 +112,11 @@ def handoff(
     if not no_scan:
         refresh_index(services)
     with services.index() as conn:
-        full = resolve_key(conn, key)
+        every = resolve_keys(conn, keys)
+    if len(every) > 1:
+        target = profile_for(services, to or "", "config-dir")
+        return run_batch(services, "handoff", every, target, yes=yes, dry_run=dry_run, as_json=as_json)
+    full = every[0]
     text = None
     if show or model:
         try:

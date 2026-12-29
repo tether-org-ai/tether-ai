@@ -5,8 +5,9 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
-from fastapi.responses import Response
-from pydantic import BaseModel
+from fastapi.responses import Response, StreamingResponse
+from pydantic import BaseModel, Field
+from starlette.background import BackgroundTask
 
 from tether.api.deps import IndexDep, ServicesDep
 from tether.api.errors import ApiError
@@ -20,8 +21,10 @@ from tether.services import export
 from tether.services.container import Services
 from tether.services.in_use import is_in_use, keys_in_use
 from tether.services.reader import SessionUnreadable
+from tether.services.session_plans import MOST_AT_ONCE
 
 router = APIRouter(tags=["sessions"])
+CHUNK = 256 * 1024
 
 
 class SessionSummary(BaseModel):
@@ -314,10 +317,33 @@ def export_session(key: str, conn: IndexDep, services: ServicesDep, format: Lite
         session = services.reader.read(item.meta)
     except SessionUnreadable as exc:
         raise ApiError("SESSION_UNREADABLE", str(exc)) from None
-    named = export.titled(session, item.meta.title)
-    if format == "md":
-        body, media, extension = export.to_markdown(named), "text/markdown; charset=utf-8", "md"
-    else:
-        body, media, extension = export.to_uir_json(session), "application/json", "uir.json"
-    name = export.file_name(named, key, extension)
-    return Response(body, media_type=media, headers={"Content-Disposition": f'attachment; filename="{name}"'})
+    media = "text/markdown; charset=utf-8" if format == "md" else "application/json"
+    name = export.file_name(export.titled(session, item.meta.title), key, export.EXTENSIONS[format])
+    return Response(
+        export.written(session, item.meta.title, format),
+        media_type=media,
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+class ExportIn(BaseModel):
+    sessions: list[str] = Field(min_length=1, max_length=MOST_AT_ONCE)
+    format: Literal["md", "uir"] = "md"
+
+
+@router.post("/sessions/export", response_class=Response, responses={200: {"content": {"application/zip": {}}}})
+def export_sessions(body: ExportIn, conn: IndexDep, services: ServicesDep) -> StreamingResponse:
+    """Download several sessions as a zip with one file for each. Nothing is changed. A session that cannot be read is
+    named in a file of the zip."""
+    found = [listing.get_listed(conn, key) for key in dict.fromkeys(body.sessions)]
+    metas = [item.meta for item in found if item is not None]
+    if len(metas) < len(found):
+        raise ApiError("NOT_FOUND", "One of these sessions is not there any more. Look at the list again.")
+    archive = export.to_zip(metas, services.reader.read, body.format)
+    name = export.zip_name(datetime.now().astimezone())
+    return StreamingResponse(
+        iter(lambda: archive.read(CHUNK), b""),
+        media_type="application/zip",
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+        background=BackgroundTask(archive.close),
+    )
