@@ -135,7 +135,7 @@ Goal: OpenCode's sessions read, changed and exchanged with the other agents, CLI
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 22.1.1 | [ ] Inspect the new sessions and update [opencode.md](formats/opencode.md): sub-agents, forks, `session_part`, and the import format from OpenCode's public source | 🤖 | no open item left that blocks reading or writing |
+| 22.1.1 | [x] Inspect the new sessions and update [opencode.md](formats/opencode.md): sub-agents, forks, `session_part`, and the import format from OpenCode's public source | 🤖 | no open item left that blocks reading or writing |
 | 22.1.2 | [ ] Scrubbed fixture home, from sandbox sessions only; the credential tables empty | 🤖 | the leftover check passes |
 
 ### Phase 22.2 · Reader

@@ -4,7 +4,7 @@
 
 - OpenCode v2.5.1 keeps everything in one SQLite file, `~/.local/share/opencode/opencode.db` (WAL mode). There are no per-session JSON files.
 - Sessions live in `session_v2`. Messages are in `session_message`, ordered by `seq`. Message content is a JSON blob in `data`.
-- Tool calls, reasoning and text are embedded in the assistant message's `data.content[]`. The `session_part` table exists but was almost unused here (3 rows).
+- Tool calls, reasoning and text are the parts of an assistant message. OpenCode 2.5.1 keeps them as rows of `session_part` and leaves `data.content` empty; older versions, and `session import`, keep them inside `data.content[]`. Read both.
 - Ids are `ses_` / `msg_` plus a 26-character suffix. Projects are 40-hex ids (the git root commit for git repos). Times are epoch milliseconds.
 - Accounts: the `credential` table (integration_id, label, value, active) is the multi-account store. `opencode auth list|login|logout|switch|export|import` manages it. Legacy `account` and `control_account` tables are empty. Never read `value`.
 - CLI and desktop share one background HTTP service (`opencode serve --service`, loopback, password in `service.json`) and therefore one database. The desktop bundles a byte-identical copy of the CLI binary.
@@ -12,6 +12,10 @@
 - Multi-profile is only possible by overriding `XDG_DATA_HOME` / `XDG_CONFIG_HOME` / `XDG_STATE_HOME`, or `OPENCODE_DB`. This is TBV for the desktop.
 - The schema has 75 migrations. Gate the adapter on the latest `migration.id`, the table set, and `session_v2.version`.
 - Reading a copy of the db plus its -wal is safe. Reading the live file read-only is normally safe under WAL, but the report only verified the copy approach.
+
+## What was checked on 29 December 2026
+
+Real OpenCode 2.5.1 sessions were made in a container without a network and with an empty home, against a small scripted model on the loopback address. No login, quota or file of a person was used. The sessions cover: text, reasoning, `read`, `glob`, `edit`, `write` and `shell` calls, a failed call, an image, a sub-agent, a fork, a compaction (completed and failed), a model switch, an archived session, a session in a sub-folder and in a folder without git, a local MCP server and skills. What they showed is marked **Checked** below and replaces what was guessed before.
 
 ## Environment inspected
 
@@ -41,7 +45,7 @@ log    ~/.local/share/opencode/log db    ~/.local/share/opencode/opencode.db
 
 | Path | What | Durable or cache | Read while running? |
 |---|---|---|---|
-| `~/.local/share/opencode/opencode.db` (28 MB) + `-wal` (15 MB) + `-shm` | Main SQLite db: sessions, messages, projects, credentials, automations, kv | Durable | Yes via a copy (db + wal + shm together). Never write. |
+| `~/.local/share/opencode/opencode.db` (28 MB) + `-wal` (15 MB) + `-shm` | Main SQLite db: sessions, messages, projects, credentials, automations, kv | Durable | Yes. Written only by the safe-write engine, row by row |
 | `~/.local/share/opencode/log/opencode.log` (1.5 MB) | Structured text log, `timestamp= level= run= message= role=cli\|server` lines. Records "cli starting version=", "database schema bootstrap ... migrations=N", update checks | Cache or log | Yes. Can contain private paths and content, so do not index. |
 | `~/.local/share/opencode/snapshot/<projectId>/<hash>/` | Shadow bare git repo used for step snapshots and revert (the `git --git-dir ... --work-tree <project>` calls in the log). Assistant messages carry `snapshot.start/end/files` | Durable-ish (revert data) | Yes (git objects) |
 | `~/.local/share/opencode/shell/<projectId>/` | Per-project shell job files, empty or small here | Cache | Yes |
@@ -101,11 +105,11 @@ Note: there is no `~/.config/OpenCode` and no `~/.local/share/opencode/storage/`
 | `id` | text PK | `ses_` + 26 chars (30 total) |
 | `project_id` | text FK to `project.id` (ON DELETE CASCADE) | |
 | `workspace_id` | text null | remote/workspace binding, NULL here |
-| `parent_id` | text null | sub-session (task) parent. NULL for all 4 here, so sub-session behavior is TBV |
-| `fork_session_id`, `fork_boundary` | text null | Fork source. `fork_boundary` is JSON `{"type":"before","messageID":"msg_..."}`. Observed on 1 of 4 sessions |
+| `parent_id` | text null | the session that started this one as a sub-agent. **Checked:** the sub-agent is a whole session of its own, with `agent` set (`general`) and the call's description as its title |
+| `fork_session_id`, `fork_boundary` | text null | Fork source. `fork_boundary` is JSON, `{"type":"before"\|"through","messageID":"msg_..."}`. **Checked:** see "Fork" below |
 | `slug` | text NOT NULL | random two-word name, e.g. `calm-island` |
 | `directory` | text NOT NULL | absolute cwd of the session (the primary project link for display) |
-| `path` | text null | empty string observed |
+| `path` | text null | the session's folder below the project's `worktree`: empty at the root, `sub` in `<worktree>/sub` (**checked**) |
 | `title` | text null | short title, can be NULL while generating |
 | `version` | text NOT NULL | OpenCode version that created the session (`2.2.1`, `2.5.1` seen) |
 | `share_url` | text null | set when shared. NULL here |
@@ -154,7 +158,13 @@ Enums seen:
 | tool `name` | `edit`, `shell`, `read`, `grep`, `write`, `question`, `glob`, `websearch`, `skill`, `webfetch` |
 | `idle.error.type` | `provider.quota` (status 402) |
 
-Part table: the 3 `session_part` rows belong to assistant messages and have shape `{type:"reasoning"|"text", text, native?, time?}`. They are an optional normalized copy that appeared with migration `20261029002625_session_part`. An adapter must read `session_message.data.content` first and merge `session_part` rows by `message_id` + `ordinal` when present (TBV how they relate when both exist).
+**Parts (checked).** A session that 2.5.1 wrote has `"content":[]` in every assistant row, and one `session_part` row for each part: `ordinal` counts from 0 inside the message, `type` is `text`, `reasoning` or `tool`, `call_id` is the tool call's id, and `data` is the same object that `content[]` holds elsewhere. A session made by `session import`, or by an older version, has no part rows and its parts inline; OpenCode reads both, and goes on with an imported session in either form. Rule for a reader: when a message has part rows, they are its content, in the order of `ordinal`; otherwise its `data.content` is.
+
+**Sub-agents (checked).** The call is a `subagent` tool with `{agent, description, prompt}`; its result's `metadata.sessionID` names the child session. The call returns at once. What the sub-agent answered arrives later as a `synthetic` message of the parent, `metadata:{source:"subagent", childID, agent, state}`, with the text between `<background-result ...>` tags. The child's first message is a `user` row that starts with "You are a subagent spawned by another session."
+
+**Compaction (checked).** `{status:"completed", reason:"auto", model, summary, metadata:{keepID}, cost, tokens, time}`. `keepID` is the first message still sent as it is; the ones before it are replaced by the summary for the model and stay in the database. A failed one has `status:"failed"` and `error:{type,message}` and no summary, and the `idle` row after it says `outcome:"failed"`.
+
+**MCP tools (checked).** A call to an MCP server is named `<server>_<tool>`, or goes through the `execute` tool as `tools.<server>.<tool>(input)`.
 
 Tool call and result shape: one tool call is one element of `content[]` with `id` (call id), `name`, `state.input` (tool-specific JSON, e.g. `{path: ...}` for `read`), `state.content[]` (result as text blocks), `state.status`, `state.error` on failure, and `time.created/ran/completed`.
 
@@ -196,8 +206,26 @@ Parse `data` as JSON and dispatch on `type`. Children: `SELECT id FROM session_v
 
 - Delete: `opencode session delete` removes a session and its children (per help). The schema cascades (`ON DELETE CASCADE` from messages, parts, instruction rows to `session_v2`). Archived sessions keep their rows and set `time_archived` (same for `project.time_archived`).
 - Share: `share_url` column, NULL when unshared.
-- Export: `opencode session export [session] [--sanitize]` prints JSON. `session import <file|url> [--directory]` re-creates a session. Export JSON shape not captured because running the command was not verified safe, TBV.
-- Fork: `fork_session_id` + `fork_boundary`.
+- Delete (**checked**): it leaves no row of the session in `session_v2`, `session_message`, `session_part`, `instruction_state` or `event_sequence`. `event_sequence` has no foreign key, so a delete has to name it.
+- Export (**checked**): `opencode session export <id>` prints `{"info": Session, "messages": [...]}`. `info` has `id`, `projectID`, `parentID?`, `title`, `cost`, `tokens`, `outcome`, `time`, `location.directory`. Each message is its `data` with `id` and `type` added, and the parts of an assistant message are always inline in `content`.
+- Import (**checked**): `opencode session import <file|url> [--directory]` keeps the session's id and every message's id, and refuses an id that is there ("Session already exists").
+- Fork (**checked**): `opencode run --session <id> --fork` makes a new session with **new message ids** and the same `seq` numbers, `fork_session_id`, and `fork_boundary` naming the last message taken over, "through" it. The title gets ` (fork #1)`. A `synthetic` message with the text `<fork-notice>` and the description "Fork notice" follows the copied history.
+
+### What an import writes
+
+**Checked** by importing an exported session into an empty home and comparing every row with the original:
+
+| Table | What is written |
+|---|---|
+| `project` | The row of the folder's project, if it is not there yet |
+| `session_v2` | `id`, `project_id`, `directory`, `path`, `title`, `cost`, the token totals, `time_created`, `time_busy`, `time_idle`, `idle_outcome` and `version` as in the file; a new `slug`; `time_updated` is the time of the import |
+| `session_message` | One row for each message, the same `id`, `type` and `time_created`; `seq` counts 1, 2, 3 without gaps; `time_updated` is the time of the import; the parts of assistant messages stay inline in `data.content` |
+| `event_sequence` | `(session id, last seq, NULL)`: the next message takes its number from here |
+| `session_part`, `instruction_state` | Nothing. OpenCode makes the instructions when the session goes on |
+
+### Writing while OpenCode runs
+
+**Checked** in the same container, with the background service running. A session was written as rows of `session_v2`, `session_message` and `event_sequence`, in one transaction, with a tool call and its result and a model of another provider. `opencode session list` showed it at once. `opencode run --session <id>` went on with it, and the model received the whole history, the tool call and its result included. A new title written into `session_v2.title` was shown by the next `session list`. A changed `text` in a `session_message` row was what the model received in the next turn. So the service reads the database for each request and keeps no copy of its own. What an open window of the TUI or of the desktop app shows until it is opened again was not checked: that needs a person (map task 22.3.7).
 
 ## Accounts
 
@@ -231,7 +259,7 @@ Multi-profile: XDG env vars (`XDG_DATA_HOME`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME
 
 ## Config, MCP, agents and skills
 
-Nothing is configured on this machine (no `opencode.json[c]` in `~/.config/opencode`; only `service.json`), so shapes are from help text and binary strings (TBV).
+The inspected machine had no `opencode.json`. The shapes of `mcp` and the skill folders were checked in the container; the rest is from help text and binary strings (TBV).
 
 | Item | Path or mechanism |
 |---|---|
@@ -239,9 +267,9 @@ Nothing is configured on this machine (no `opencode.json[c]` in `~/.config/openc
 | Project config | `opencode.json[c]` in the project (and parents). Disabled by `OPENCODE_DISABLE_PROJECT_CONFIG` / `OPENCODE_CONFIG_PROJECT_DISABLE` |
 | Overrides | `OPENCODE_CONFIG` (file), `OPENCODE_CONFIG_DIR`, `OPENCODE_CONFIG_CONTENT`, `OPENCODE_CLI_CONFIG_CONTENT` |
 | Show sources | `opencode debug config` ("List configuration sources"), `opencode debug agents` |
-| MCP | `opencode mcp list|add|auth|logout`. `mcp add <name> [-- cmd...] [--url U] [--header k=v] [--env k=v] [--global]` writes to the project config or the global config. Key `mcp` in the config (shape TBV, expected map name to local command/env or remote url/headers). Never print env or header values |
+| MCP (**checked**) | `mcp.servers.<name>` in the config file: `{"type":"local","command":[program, args...],"environment":{...}}` or `{"type":"remote","url":...,"headers":{...}}`. `"disabled": true` switches one off; in this shape `enabled` is ignored. The older shape still works and has the servers directly under `mcp`: there `"enabled": false` switches one off. `opencode mcp add` writes the project's `opencode.json`, or the global one with `--global`. The values of `environment` and `headers` are secrets |
 | Agents, commands | Config dirs `agent(s)/`, `command(s)/` under the config dir or project `.opencode/` (TBV, not present) |
-| Skills | The binary references `.claude/skills/`, `.claude/commands/`, `.claude/rules/**`, `.claude/plugins/` and `CLAUDE.md` / `AGENTS.md`. Disable flags: `OPENCODE_DISABLE_CLAUDE_CODE`, `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS`, `OPENCODE_DISABLE_CLAUDE_CODE_PROMPT`. So OpenCode reads Claude Code skills by default (TBV) |
+| Skills (**checked**) | Folders with a `SKILL.md`. Global: `~/.config/opencode/skills/` and `skill/`, `~/.claude/skills/`, `~/.agents/skills/`. Project: `.opencode/skills/` and `skill/`, `.claude/skills/`, `.agents/skills/`. A skill may be in a folder below these (`skills/nested/<name>/`). `~/.opencode/skills/` is not read. `OPENCODE_DISABLE_CLAUDE_CODE` and `OPENCODE_DISABLE_CLAUDE_CODE_SKILLS` turn Claude's folders off (from the binary's strings) |
 | Plugins | `opencode plugin list|add|check|update|remove`. Adds to the global config |
 | Instructions | `session` instruction rows list `instructionSources` (system message metadata) |
 | Secrets | `service.json` (password), `credential.value`, `env_secret.value`, MCP header and env values in config |
@@ -266,25 +294,22 @@ Nothing is configured on this machine (no `opencode.json[c]` in `~/.config/openc
 | Message shapes | `session_message.type` and presence of `compaction`, `model-switched`, `system`, `synthetic` | as above |
 | Update channel | `app-update.yml` channel `latest`, log `channel=latest` | |
 
-## What an adapter should do (read-only v0.1)
+## What an adapter should do
 
-1. Locate the data dir: `$XDG_DATA_HOME/opencode` or `~/.local/share/opencode`, and honor `OPENCODE_DB` if set.
-2. Copy `opencode.db`, `-wal`, `-shm` to a temp dir and open the copy read-only (or open the original with `mode=ro`).
-3. Check `SELECT max(id), count(*) FROM migration` and the presence of `session_v2`. If not found, report "unsupported OpenCode schema" and do nothing else.
-4. List sessions with the join above, newest first. Map `project.worktree` and `session_v2.directory` to the repo. Hide `time_archived` rows by default and nest `parent_id` and forks.
-5. Read messages by `seq`. Render `user.text`, `assistant.content[]` (`text`, `reasoning`, `tool`), and treat `idle`, `system`, `synthetic`, `compaction`, `model-switched` as meta rows. Sum cost and tokens from `session_v2`.
-6. Accounts: from `credential` select only `id, integration_id, label, active, time_updated`. Never select `value`. Do not touch `account`/`control_account` token columns or `env_secret.value`.
-7. Do not read `service.json` passwords, Electron `Cookies`, `Local Storage`, or `prompt-history.jsonl` without consent.
-8. Ignore unknown `type` values and unknown JSON keys (forward compatible). Ignore `event`, `blob*` and `codemode_repl_*` for v0.1.
-9. For CLI vs desktop, show a single OpenCode source (same db). Optionally label desktop presence from `~/.config/ai.opencode.desktop/` and `/opt/OpenCode`.
+1. Find the data folder: `$XDG_DATA_HOME/opencode` or `~/.local/share/opencode`; `OPENCODE_DB` names another database.
+2. Read the database as SDD 5.7 says: nothing is left behind, and only the tables on a list can be read. The list never has `env_secret`, `account` or `control_account`, and of `credential` only `id, integration_id, label, active, time_updated` are selected.
+3. Gate on the latest `migration.id` and on the tables and columns a write needs.
+4. List the sessions without a `parent_id`. Stamp each by its own rows: `time_updated`, the last `seq`, the title and `time_archived`.
+5. Read messages by `seq`, with their parts from `session_part`, or from `data.content` when there are none. `idle`, `model-switched`, `system` and unknown types are kept as they are and shown as no message.
+6. Write what `session import` writes. A new session needs its project's row. The id of a project OpenCode has not seen (**checked**): the first commit of a git repository (`git rev-list --max-parents=0 HEAD`), and `sha1("directory:" + path)` for a folder without git or without a commit. A git project also gets a `worktree` row.
+7. Delete by naming each table: `session_part`, `session_message`, `instruction_state`, `instruction_entry`, `session_inbox`, `blob_ref`, `event`, `event_sequence`, `session_v2`, for the session and its sub-agents.
+8. Never read `service.json`'s password, the Electron `Cookies`, `Local Storage` and `Session Storage`, or `prompt-history.jsonl`.
 
-## Unverified (TBV) and open questions
+## Still open
 
-1. Whether sessions with `parent_id` (sub-agents) and `share_url` look as assumed. No example in this dataset (all 4 sessions top-level, 1 fork).
-2. Whether `session_part` is the future canonical store and how it merges with `session_message.data.content`. Only 3 rows exist and they overlap by design with message content (TBV).
-3. Multi-account semantics of `credential` (what `label` holds, what `active` scopes to, per integration or global) and how `connector_id` / `method_id` are populated (0 rows had them). Also how Zen/console and MCP OAuth tokens are stored. `auth list --format json` was deliberately not run.
-4. Exact JSON shape of `opencode session export`, and the `mcp`, `agent`, `command`, `skill` config sections (no config on this machine).
-5. Whether the XDG and `OPENCODE_DB` overrides give a working second profile for both CLI and desktop. Binary-string evidence only.
-6. Meaning of `~/.opencode/bin/opencode2` (created 2026-12-13 16:09, 47-byte wrapper) and whether the desktop will ever start its own service from the staged `cli/<ver>/opencode-cli` when the CLI service is absent or on a different version.
-7. Whether legacy v1 sessions (JSON storage) were imported or dropped on upgrade. The `session_v2` version values show 2.2.1 sessions are present in v2 form.
-8. Safe-to-read-live behavior: only copy-based reading was tested.
+None of these stops reading or writing.
+
+1. What `credential.label` holds, and what `active` covers, when a provider has several logins. No login was made in the container.
+2. Whether an open TUI or desktop window shows an outside change before it is opened again (22.3.7).
+3. Whether `XDG_DATA_HOME` and `OPENCODE_DB` give the desktop app a second profile. For the CLI, another `HOME` gives one (**checked**).
+4. Whether sessions of the old v1 JSON storage are taken over on upgrade.
