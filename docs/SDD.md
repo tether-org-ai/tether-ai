@@ -586,7 +586,8 @@ Up to 100 sessions, one page of the list, can be selected.
 
 - **Delete** is one plan: one preview, one snapshot, one undo. It is applied whole or not at all. A session written to in the last seconds is left out and named in the preview, so it does not block the others.
 - **Transfer** and **handoff** are one plan per session, run one after the other by one job. A session that fails is reported and does not stop the rest. The operations share a `batch` id in the journal (in the plan's `provenance`), so `tether undo <batch>` takes back all of them, and each can still be undone alone. The preview keeps what the plans say, not the plans: a hundred conversations would not fit in memory. Each plan is made again when its turn comes, and only when its session has the same fingerprint as in the preview.
-- **Export** is a zip with one Markdown or UIR file per session. It changes nothing.
+- **Export** is a zip with one Markdown or UIR file per session. It changes nothing. A session that cannot be read is named in `not-exported.txt` in the zip.
+- In the web app, "Select sessions" puts a checkbox before each row and a bar above the list with Export, Send and Delete. What is ticked counts only while its row is in the list, so a filter never leaves a hidden session in a change. Sending shows a line for each session, before and after. When that dialog closes, a toast offers "Undo" for all of them for 5 seconds, as for any other change (section 13.4).
 - The preview says how much disk space the snapshot needs, and the plan is refused (`NO_SPACE`) when there is not enough, with 8 MB to spare. The guards do this for every plan, not only for several sessions.
 
 ## 9. Transfer engine

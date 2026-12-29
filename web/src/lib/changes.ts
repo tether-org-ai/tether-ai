@@ -24,8 +24,11 @@ export async function startApply(planId: string): Promise<string> {
   return unwrap(await api.POST("/api/plans/{plan_id}/apply", { params: { path: { plan_id: planId } } })).job_id;
 }
 
-/** Wait for a write job. A failure comes back as the `ApiError` its code describes (VERIFY_FAILED, ...). */
-export async function finishJob(jobId: string, intervalMs = 250): Promise<{ operationId: string }> {
+/** How far a job is, from 0 to 1, and what it is doing. */
+export type Report = (progress: number, message: string) => void;
+
+/** Wait for a job and answer with its result. A failure comes back as the `ApiError` its code describes. */
+export async function waitForJob(jobId: string, report?: Report, intervalMs = 250): Promise<unknown> {
   for (;;) {
     const job = unwrap(await api.GET("/api/jobs/{job_id}", { params: { path: { job_id: jobId } } }));
     if (job.status === "failed")
@@ -34,12 +37,16 @@ export async function finishJob(jobId: string, intervalMs = 250): Promise<{ oper
         code: job.error_code ?? "INTERNAL_ERROR",
         message: job.error ?? "The change failed.",
       });
-    if (job.status === "done") {
-      const result = job.result as { operation_id?: string } | null;
-      return { operationId: result?.operation_id ?? "" };
-    }
+    if (job.status === "done") return job.result;
+    report?.(job.progress, job.message);
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
+}
+
+/** Wait for a write job (VERIFY_FAILED, ... when it fails). */
+export async function finishJob(jobId: string, intervalMs = 250): Promise<{ operationId: string }> {
+  const result = (await waitForJob(jobId, undefined, intervalMs)) as { operation_id?: string } | null;
+  return { operationId: result?.operation_id ?? "" };
 }
 
 /** Undo a change that was just made, and wait for it: the toast's "Undo", the only one in the app. */

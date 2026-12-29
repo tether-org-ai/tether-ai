@@ -1,14 +1,16 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 
 import { FilterChips } from "../components/sessions/filter-chips";
 import { OpenPackageButton, PackageDropZone } from "../components/sessions/open-package-button";
+import { SelectionBar } from "../components/sessions/selection-bar";
 import { SessionsTable } from "../components/sessions/sessions-table";
 import { Page } from "../components/shell/page";
 import { Button } from "../components/ui/button";
 import { Panel } from "../components/ui/panel";
 import { Spinner } from "../components/ui/spinner";
 import { systemStatusQuery } from "../lib/auth";
+import { MOST_AT_ONCE } from "../lib/batches";
 import { formatCount } from "../lib/format";
 import { describeError } from "../lib/problem";
 import { activeFilterCount, facetsQuery, inUseQuery, sessionsQuery, type SessionSearch } from "../lib/sessions";
@@ -33,6 +35,26 @@ export function Sessions({ search, onSearch }: SessionsProps) {
 
   const rows = sessions.data?.pages.flatMap((page) => page.items) ?? [];
   const total = sessions.data?.pages[0]?.total ?? 0;
+  // What is ticked counts only while it is in the list: a change never touches a session the person cannot see.
+  const [ticked, setTicked] = useState<ReadonlySet<string> | null>(null);
+  const chosen = ticked === null ? [] : rows.filter((row) => ticked.has(row.key));
+  const chosenKeys = new Set(chosen.map((row) => row.key));
+  const canWrite = status.data?.writes_enabled === true && !status.data.read_only;
+  const selection =
+    ticked === null
+      ? undefined
+      : {
+          keys: chosenKeys,
+          full: chosen.length >= MOST_AT_ONCE,
+          toggle: (key: string) => {
+            const next = new Set(chosenKeys);
+            if (!next.delete(key)) next.add(key);
+            setTicked(next);
+          },
+          toggleAll: () => {
+            setTicked(new Set(chosen.length > 0 ? [] : rows.slice(0, MOST_AT_ONCE).map((row) => row.key)));
+          },
+        };
   const filtered = activeFilterCount(search) > 0;
   const index = status.data?.index;
   const subtitle =
@@ -49,15 +71,28 @@ export function Sessions({ search, onSearch }: SessionsProps) {
         actions={
           <>
             <OpenPackageButton />
-            {/* The only export in this release is one session at a time, in the viewer. */}
-            <Button releaseTwo>Export</Button>
-            <Button variant="primary" releaseTwo>
-              Select sessions
+            <Button
+              variant={ticked === null ? "primary" : "secondary"}
+              disabled={rows.length === 0 && ticked === null}
+              onClick={() => {
+                setTicked(ticked === null ? new Set() : null);
+              }}
+            >
+              {ticked === null ? "Select sessions" : "Stop selecting"}
             </Button>
           </>
         }
       >
         <FilterChips search={search} facets={facets.data} onChange={onSearch} />
+        {ticked !== null && (
+          <SelectionBar
+            chosen={chosen}
+            onClear={() => {
+              setTicked(new Set());
+            }}
+            disabledReason={canWrite ? undefined : "Changing sessions is switched off on this server"}
+          />
+        )}
         <div aria-busy={sessions.isPlaceholderData} className={sessions.isPlaceholderData ? "opacity-60" : undefined}>
           {sessions.isPending && <Spinner label="Loading sessions" />}
           {sessions.isError && (
@@ -90,6 +125,7 @@ export function Sessions({ search, onSearch }: SessionsProps) {
                 }}
                 onNearEnd={loadMore}
                 loadingMore={isFetchingNextPage}
+                selection={selection}
               />
               <p role="status" className="text-[13px] text-quiet">
                 Showing {formatCount(rows.length)} of {formatCount(total)}.{hasNextPage ? " Scroll to load more." : ""}

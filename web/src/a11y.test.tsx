@@ -314,6 +314,15 @@ describe("every screen, checked with axe", () => {
     expect(await violations()).toEqual([]);
   });
 
+  it("the sessions list while some are being picked has no violations", async () => {
+    world();
+    renderApp("/");
+    await userEvent.click(await screen.findByRole("button", { name: "Select sessions" }));
+    await userEvent.click(await screen.findByRole("checkbox", { name: "Select Fix the login bug" }));
+    await screen.findByText("1 session selected");
+    expect(await violations()).toEqual([]);
+  });
+
   it("settings, on its second tab, has no violations", async () => {
     world();
     renderApp("/settings");

@@ -16,6 +16,7 @@ export const ROW_HEIGHT = 62;
 
 // The widths the design's table settles on at 1440 px: Conversation takes 40%, Project the rest.
 const COLUMNS = "grid grid-cols-[minmax(0,40%)_195px_137px_minmax(0,1fr)_70px_114px]";
+const COLUMNS_SELECTING = "grid grid-cols-[44px_minmax(0,38%)_195px_137px_minmax(0,1fr)_70px_114px]";
 
 interface Column {
   label: string;
@@ -34,6 +35,16 @@ const HEADERS: Column[] = [
 
 const SURFACE: Readonly<Record<string, string>> = { cli: "CLI", desktop: "Desktop", vscode: "VS Code" };
 
+/** Which rows are ticked, while the person picks sessions. */
+export interface Selection {
+  keys: ReadonlySet<string>;
+  /** No more can be ticked. */
+  full: boolean;
+  toggle: (key: string) => void;
+  /** Tick every loaded row up to the limit, or none. */
+  toggleAll: () => void;
+}
+
 interface SessionsTableProps {
   rows: readonly SessionSummary[];
   /** The sessions in use now, by key. Until it is known, each row says what was true when the list was loaded. */
@@ -45,13 +56,43 @@ interface SessionsTableProps {
   onSort: (sort: Sort, order: Order) => void;
   onNearEnd: () => void;
   loadingMore: boolean;
+  /** Given while sessions are being picked: each row then starts with a checkbox. */
+  selection?: Selection | undefined;
 }
 
 function accountOf(row: SessionSummary): string {
   return row.account_name ?? row.account_email ?? "";
 }
 
-export function SessionsTable({ rows, inUse, total, sort, order, onSort, onNearEnd, loadingMore }: SessionsTableProps) {
+/** Ticked when every row is, a dash when some are. */
+function SelectAll({ rows, selection }: { rows: readonly SessionSummary[]; selection: Selection }) {
+  const some = selection.keys.size > 0;
+  const all = some && (selection.full || rows.every((row) => selection.keys.has(row.key)));
+  return (
+    <input
+      type="checkbox"
+      aria-label="Select all loaded sessions"
+      checked={all}
+      ref={(box) => {
+        if (box !== null) box.indeterminate = some && !all;
+      }}
+      onChange={selection.toggleAll}
+    />
+  );
+}
+
+export function SessionsTable({
+  rows,
+  inUse,
+  total,
+  sort,
+  order,
+  onSort,
+  onNearEnd,
+  loadingMore,
+  selection,
+}: SessionsTableProps) {
+  const columns = selection === undefined ? COLUMNS : COLUMNS_SELECTING;
   function sortBy(next: Sort) {
     if (next === sort) onSort(sort, order === "asc" ? "desc" : "asc");
     else onSort(next, next === "title" ? "asc" : DEFAULT_SORT.order);
@@ -64,7 +105,12 @@ export function SessionsTable({ rows, inUse, total, sort, order, onSort, onNearE
       aria-rowcount={total + 1}
       className="flex h-[calc(100vh-300px)] min-h-[360px] min-w-[980px] flex-col overflow-hidden rounded-panel border border-line bg-surface"
     >
-      <div role="row" aria-rowindex={1} className={cn(COLUMNS, "border-b border-line py-3 text-[12px] text-quiet")}>
+      <div role="row" aria-rowindex={1} className={cn(columns, "border-b border-line py-3 text-[12px] text-quiet")}>
+        {selection !== undefined && (
+          <div role="columnheader" className="flex items-center pl-4">
+            <SelectAll rows={rows} selection={selection} />
+          </div>
+        )}
         {HEADERS.map(({ label, sort: key, align }) => (
           <div
             key={label}
@@ -109,8 +155,27 @@ export function SessionsTable({ rows, inUse, total, sort, order, onSort, onNearE
             <div
               role="row"
               aria-rowindex={index + 2}
-              className={cn(COLUMNS, "h-full items-center border-b border-rule hover:bg-hover")}
+              className={cn(
+                columns,
+                "h-full items-center border-b border-rule hover:bg-hover",
+                selection?.keys.has(row.key) === true && "bg-hover",
+              )}
             >
+              {selection !== undefined && (
+                <div role="cell" className="h-full">
+                  <label className="flex h-full cursor-pointer items-center pl-4">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${row.title ?? "Untitled session"}`}
+                      checked={selection.keys.has(row.key)}
+                      disabled={selection.full && !selection.keys.has(row.key)}
+                      onChange={() => {
+                        selection.toggle(row.key);
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
               <div role="cell" className="min-w-0 px-4">
                 <div className="flex items-center gap-2 leading-[18px]">
                   <Link

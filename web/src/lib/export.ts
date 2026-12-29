@@ -40,6 +40,13 @@ export async function fetchExport(
   };
 }
 
+/** Several sessions as a zip with a file for each. */
+export async function fetchZip(keys: readonly string[], format: ExportFormat): Promise<{ blob: Blob; name: string }> {
+  const answer = await api.POST("/api/sessions/export", { body: { sessions: [...keys], format }, parseAs: "blob" });
+  const blob = unwrap<Blob>(answer);
+  return { blob, name: exportFileName(answer.response.headers.get("content-disposition"), "sessions.zip") };
+}
+
 /** Hand a file to the browser's download. The object address is dropped right after the click. */
 export function saveFile(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
