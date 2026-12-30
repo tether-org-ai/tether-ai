@@ -185,7 +185,7 @@ Goal: two agents with two stores and one message format. The CLI comes first: ea
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 23.3.1 | [ ] Cursor CLI: write a copied session into a sandbox `GROK_HOME`, list it, open it, continue it | 🤖 🧑 | go or no-go in the report |
+| 23.3.1 | [x] Cursor CLI: write a copied session into a sandbox `GROK_HOME`, list it, open it, continue it | 🤖 🧑 | go or no-go in the report |
 | 23.3.2 | [ ] Cursor: the same in a separate user data folder, with the app open and closed; does it write over the change? | 🤖 🧑 | go or no-go in the report |
 
 ### Phase 23.4 · Writers (only for a "go")

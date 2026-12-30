@@ -353,6 +353,33 @@ CLI 2.0.21 in a container without a network, with an empty home of its own and a
 - A session without a system prompt gets one when it is continued.
 - In these runs (`agent -p`) only the sub-agent got a text mirror under `projects/<slug>/agent-transcripts/`. The CLI's mirror is no fallback for reading.
 
+## Spike: writing a session (23.3)
+
+### Cursor CLI: go (2026-12-30, CLI 2.0.21)
+
+Sessions written by hand into a throwaway `GROK_HOME` in the container, with no network and a scripted model. Each was
+listed by `agent sessions list`, and continued with `agent -r <id>`: the model received exactly the history that root
+field 1 lists, including a tool call under the name of another agent's tool and a picture.
+
+What a written session needs:
+
+| Where | What | Without it |
+|---|---|---|
+| `sessions/<id>/meta.json` | the record described above, `latestRootBlobIdHex` naming the root | the session is not listed |
+| `session.sqlite` `cursorDiskKV` | the message blobs, the root, and for every turn a turn blob with its user and step blobs (root field 8) | it continues, but `agent export` says it has no conversation and the screen shows none |
+| `session.sqlite` `ItemTable` | `agentHost:sessionManifest`, `agentHost:listingProjection`, `agentHost:owningClientInstanceId` (`"grok-tui"`) | |
+| `agent-host/data.sqlite` `ItemTable` | `agentHostDaemon:execConfig:<id>` = `{workspacePaths, projectDir, owningClientInstanceId}` | the CLI says its service has no record that it owns the session, and **denies every tool** |
+
+A step for a tool may be only its call id (field 57) and times: the CLI shows it as a tool without a name. `-s <id>` does
+not open a written session; `-r <id>` does. The screen was opened with `--trust`, the folder having been new.
+
+Not tried: the real CLI signed in (🧑), a newer version.
+
+### Cursor desktop: not run
+
+Writing into the app's database can only be judged in the running app, signed in, with a person looking (open and closed:
+does it write over the change?). Until that is done Tether.ai offers no writes for Cursor's chats; they can be handed off.
+
 ## Unverified (TBV) and open questions
 
 1. Legacy desktop message format (`conversationMap`, `fullConversationHeadersOnly`, `bubbleId` with `text`, `toolFormerData`): not observed; this install only has the new blob format. Older Cursor builds may need a second reader.
