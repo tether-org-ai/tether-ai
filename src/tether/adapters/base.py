@@ -215,6 +215,15 @@ class FileLister(Protocol):
 
 
 @runtime_checkable
+class LinkFollower(Protocol):
+    """An adapter whose profile may keep a folder somewhere else, behind a link (optional): a shared history."""
+
+    def linked_folders(self, profile: Profile) -> list[Path]:
+        """The real folders the profile's links lead to. They are watched, and written like the profile's own."""
+        ...
+
+
+@runtime_checkable
 class McpWriter(Protocol):
     """An adapter that can say which file changes set or delete MCP servers. It writes nothing (ADR-3)."""
 

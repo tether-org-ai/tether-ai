@@ -15,7 +15,7 @@ from typing import Any
 import watchfiles
 from watchfiles import Change
 
-from tether.adapters.base import FileLister
+from tether.adapters.base import FileLister, LinkFollower
 from tether.adapters.registry import LoadedAdapter
 from tether.domain.identity import Profile
 from tether.infra.logs import get_logger
@@ -63,6 +63,8 @@ def targets_of(loaded: Iterable[LoadedAdapter]) -> list[Target]:
                 if isinstance(entry.adapter, FileLister):
                     paths = entry.adapter.watched_files(profile)
                 paths += entry.adapter.config_sources(profile)
+                if isinstance(entry.adapter, LinkFollower):  # watching a folder does not follow the links in it
+                    paths += entry.adapter.linked_folders(profile)
             except Exception as exc:
                 log.warning("watch_sources_failed", profile=profile.id, error=f"{type(exc).__name__}: {exc}")
             found.append(Target(profile, entry.id, tuple(dict.fromkeys(paths))))

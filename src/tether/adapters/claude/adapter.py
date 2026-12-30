@@ -13,7 +13,7 @@ from tether.adapters.claude import accounts, extensions, importer
 from tether.adapters.claude.accounts import CopyDraft
 from tether.adapters.claude.desktop import Pointer, earlier_parts, read_pointers
 from tether.adapters.claude.fork import edit_text, fork_transcript
-from tether.adapters.claude.profiles import AGENT, data_dir_of, find_profiles
+from tether.adapters.claude.profiles import AGENT, data_dir_of, find_profiles, linked_history
 from tether.adapters.claude.reader import read_transcript
 from tether.adapters.claude.sessions import (
     claimed_pids,
@@ -448,6 +448,10 @@ class Adapter:
     def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
         """The file changes that set or delete servers in this profile's config (FR-MCP-04 to 08)."""
         return extensions.plan_mcp(profile, self.home, data_dir_of(profile, self.home, self.platform), changes)
+
+    def linked_folders(self, profile: Profile) -> list[Path]:
+        shared = linked_history(profile.root) if profile.kind == "config-dir" else None
+        return [] if shared is None else [shared]
 
     def config_sources(self, profile: Profile) -> list[Path]:
         return extensions.config_sources(profile, self.home, data_dir_of(profile, self.home, self.platform))

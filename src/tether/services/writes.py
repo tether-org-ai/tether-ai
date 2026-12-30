@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from tether.adapters.base import AgentAdapter, SkillWriter, live_status_of
+from tether.adapters.base import AgentAdapter, LinkFollower, SkillWriter, live_status_of
 from tether.domain.identity import AGENT_NAMES, Profile
 from tether.domain.operations import GuardSpec, LiveStatus, Operation, WritePlan
 from tether.domain.session import SessionMeta
@@ -307,7 +307,11 @@ class WriteService:
         with self.services.history() as conn:
             data = self.services.data
             context = WriteContext(self.services)
-            roots = [*(profile.root for profile in context.profiles()), *self._skill_folders(context)]
+            roots = [
+                *(profile.root for profile in context.profiles()),
+                *self._skill_folders(context),
+                *self._linked_folders(context),
+            ]
             yield Engine(
                 journal=Journal(conn),
                 snapshots=SnapshotStore(data.snapshots),
@@ -326,6 +330,15 @@ class WriteService:
         for profile in context.profiles():
             adapter = context.adapter(profile.agent)
             found += [p for p in adapter.config_sources(profile) if p.suffix in {".json", ".jsonc", ".toml"}]
+        return found
+
+    def _linked_folders(self, context: "WriteContext") -> list[Path]:
+        """Folders the agents' profiles reach through a link, such as a shared history."""
+        found: list[Path] = []
+        for profile in context.profiles():
+            adapter = context.adapter(profile.agent)
+            if isinstance(adapter, LinkFollower):
+                found += adapter.linked_folders(profile)
         return found
 
     def _skill_folders(self, context: "WriteContext") -> list[Path]:
