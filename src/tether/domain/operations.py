@@ -135,6 +135,20 @@ class VerifySpec(Model):
     """Profiles whose MCP servers and skills must still parse."""
 
 
+class Gather(Model):
+    """A folder the change leaves in use, such as a shared history: what is added to it later is in no snapshot, and
+    undo moves it out (SDD 10.4)."""
+
+    folder: Path
+    into: Path
+    """Where an added file goes, at the same place inside."""
+    follow: dict[str, Path] = Field(default_factory=dict)
+    """Folders inside `folder` whose added files go elsewhere: the output of a session goes where the session came
+    from."""
+    keep: list[str] = Field(default_factory=list)
+    """What was in the folder before the change, as paths inside it. It stays."""
+
+
 class PreviewItem(Model):
     """What the plan does to one file, for a person to read before confirming."""
 
@@ -160,6 +174,8 @@ class WritePlan(Model):
     """The shell command that goes on from here once the plan is applied, for the person to copy."""
     snapshot_bytes: int = 0
     """How much disk space the copy for undo takes, as the guards found it."""
+    gather: Gather | None = None
+    """What undo does with files added after the change to a folder the change leaves in use."""
     projects: list[Path] = Field(default_factory=list)
     """Project folders the plan may write in, besides profile roots and the data folder."""
     provenance: dict[str, str] = Field(default_factory=dict)

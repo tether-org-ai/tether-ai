@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from tether.domain.identity import Profile
-from tether.domain.operations import FileAction, SessionCheck
+from tether.domain.operations import FileAction, Gather, SessionCheck
 
 
 class HistoryRefused(ValueError):
@@ -30,5 +30,7 @@ class HistoryDraft:
     joins: list[Join] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     cautions: list[str] = field(default_factory=list)
+    gather: Gather | None = None
+    """Set when the change makes the shared history: undo takes the newer sessions out of it."""
     checks: list[SessionCheck] = field(default_factory=list)
     """A session each joining profile must be able to read through its new link."""

@@ -12,7 +12,7 @@ from pathlib import Path, PurePath
 from tether.adapters.claude.profiles import AGENT, UUID_NAME
 from tether.adapters.sdk.history import HistoryDraft, HistoryRefused, Join
 from tether.domain.identity import Profile, SessionRef
-from tether.domain.operations import FileAction, SessionCheck
+from tether.domain.operations import FileAction, Gather, SessionCheck
 
 DEFAULT_SHARED = (".claude-shared", "projects")
 NAMED_AT_MOST = 5
@@ -96,6 +96,8 @@ class _Merge:
         self.owner: dict[PurePath, Profile] = {}
         self.differing: list[PurePath] = []
         self.used: set[Path] = set()
+        self.follow: dict[str, Path] = {}
+        """The folder of a moved session's own files, and the history the session came from."""
 
     def run(self, joining: list[Profile]) -> None:
         sessions: dict[str, set[str]] = {p.id: set() for p in (*self.sharing, *joining)}
@@ -103,6 +105,7 @@ class _Merge:
         for profile in self.sharing:
             sessions[profile.id].update(everywhere)
         names: set[str] = set()
+        before = [path.relative_to(self.made.shared).as_posix() for path, _ in _walk(self.made.shared)]
         for profile in joining:
             name = profile.root.name
             while name in names:
@@ -112,6 +115,8 @@ class _Merge:
             sessions[profile.id].update(_transcripts(projects))
             everywhere.update(dict.fromkeys(_transcripts(projects)))
             self._join(profile, projects, name)
+        if not self.sharing:  # this change makes the shared history, so undoing it ends it
+            self._gather_on_undo(joining, before)
         for profile in (*self.sharing, *joining):
             missing = next((s for s in everywhere if s not in sessions[profile.id]), None)
             if missing:
@@ -139,6 +144,8 @@ class _Merge:
                 join.set_aside += 1
             else:
                 join.moved += 1
+                if len(rel.parts) == 2 and (session := _session_of(rel)):
+                    self.follow[f"{rel.parts[0]}/{session}"] = projects
             self.made.actions.append(FileAction(kind="move", path=path, target=destination))
         if projects.is_dir():
             deepest_first = sorted(folders, key=lambda p: len(p.parts), reverse=True)
@@ -147,6 +154,12 @@ class _Merge:
         target = Path(os.path.relpath(self.made.shared, projects.parent))
         self.made.actions.append(FileAction(kind="symlink", path=projects, target=target))
         self.made.joins.append(join)
+
+    def _gather_on_undo(self, joining: list[Profile], before: list[str]) -> None:
+        folders = [profile.root / "projects" for profile in joining]
+        into = next((projects for projects in folders if projects.is_dir()), folders[0])
+        self.made.gather = Gather(folder=self.made.shared, into=into, follow=self.follow, keep=before)
+        self.made.warnings.append(f"If you undo this, the sessions made since go to {into.parent}.")
 
     def _place(self, profile: Profile, path: Path, rel: PurePath) -> Path | None:
         """Where in the shared folder the file goes. None: the folder has one of this name, so it is set aside."""

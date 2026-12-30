@@ -793,7 +793,7 @@ People with several Claude Code profiles (`~/.claude`, `~/.claude-work`) can let
 2. **Check.** Claude Code must be closed: this changes whole profiles, so a running agent is a refusal and not a caution. The folders have to be on one file system. A session that two profiles hold with different content is named, and the setup stops there.
 3. **Preview and apply.** The transcripts move into the shared folder (`move`, ADR-21), then each `projects/` becomes a link. Nothing is copied, so the size of the history does not matter.
 4. **Afterwards** a session no longer belongs to one profile. It is listed once and shows every profile that shares it.
-5. **Undo** moves each transcript back to the profile it came from. Sessions made since then go to the first profile chosen, and the preview says so.
+5. **Undo** moves each transcript back to the profile it came from. Sessions made since then go to the first profile chosen (the output of a moved session follows that session), and the preview says so. While a profile that joined later still shares the folder, the first setup cannot be undone.
 
 Two parts of the app have to follow the link: the path check of section 8.1, which would refuse a transcript outside the profile's folder, and the watcher, which does not follow links by itself. From a container the setup is refused with the reason, because the shared folder is not mounted there.
 

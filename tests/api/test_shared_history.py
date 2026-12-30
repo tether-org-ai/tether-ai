@@ -310,3 +310,106 @@ def test_the_key_a_session_had_under_the_other_profile_still_finds_it(api: Api) 
     assert found.status_code == 200, found.text
     assert found.json()["title"] == "Write the report"
     assert api.client.get(f"/api/sessions/{report['key']}/messages").status_code == 200
+
+
+THIRD = "33333333-3333-4333-8333-333333333333"
+C = "claude:~/.claude-old"
+
+
+def tree(home: Path) -> dict[str, str]:
+    """Everything under the profiles and the shared folder: each file's content and each link's target."""
+    found: dict[str, str] = {}
+    for top in sorted(home.glob(".claude*")):
+        for path in sorted(top.rglob("*")):
+            name = str(path.relative_to(home))
+            if path.is_symlink():
+                found[name] = f"-> {path.readlink()}"
+            elif path.is_file():
+                found[name] = path.read_text()
+            elif path.is_dir():
+                found[name] = "/"
+    return found
+
+
+def use_after_sharing(home: Path) -> None:
+    """What Claude Code adds once the history is shared: a new session, output of one that was moved, a memory."""
+    folder = shared_of(home) / PROJECT
+    transcript(folder, THIRD, "Something new")
+    (folder / SECOND / "tool-results").mkdir(parents=True)
+    (folder / SECOND / "tool-results" / "out.txt").write_text("output\n")
+    (folder / "memory").mkdir()
+    (folder / "memory" / "new.md").write_text("learned\n")
+
+
+def test_undo_gives_each_profile_its_own_back_and_the_newer_sessions_to_the_first(api: Api) -> None:
+    before = tree(api.home)
+    done = shared_now(api)
+    use_after_sharing(api.home)
+
+    api.services.writes.undo_now(done.id)
+
+    after = tree(api.home)
+    first, second = f".claude/projects/{PROJECT}", f".claude-work/projects/{PROJECT}"
+    added = {name: after.pop(name) for name in sorted(set(after) - set(before))}
+    assert after == before
+    assert set(added) == {
+        f"{first}/{THIRD}.jsonl",
+        f"{first}/memory",
+        f"{first}/memory/new.md",
+        f"{second}/{SECOND}",
+        f"{second}/{SECOND}/tool-results",
+        f"{second}/{SECOND}/tool-results/out.txt",
+    }
+    assert not (api.home / ".claude-shared").exists()
+
+
+def test_the_preview_says_where_newer_sessions_go_on_undo(api: Api) -> None:
+    plan = built(api)
+
+    assert any("undo" in warning.lower() and ".claude" in warning for warning in plan.warnings), plan.warnings
+
+
+def test_an_undo_of_the_undo_shares_the_history_again_with_the_newer_sessions(api: Api) -> None:
+    done = shared_now(api)
+    use_after_sharing(api.home)
+    shared = tree(api.home)
+    undone = api.services.writes.undo_now(done.id)
+
+    api.services.writes.undo_now(undone.id)
+
+    assert {name: text for name, text in tree(api.home).items() if text != "/"} == {
+        name: text for name, text in shared.items() if text != "/"
+    }
+
+
+def test_profiles_without_a_history_get_the_newer_sessions_on_undo(api: Api) -> None:
+    for name in (".claude-old", ".claude-new"):
+        (api.home / name).mkdir()
+        (api.home / name / "settings.json").write_text("{}\n")
+    done = api.services.writes.apply_now(built(api, profiles=[C, "claude:~/.claude-new"]))
+    assert done.status == "applied", done.error
+    transcript(shared_of(api.home) / PROJECT, THIRD, "Something new")
+
+    api.services.writes.undo_now(done.id)
+
+    assert (api.home / ".claude-old" / "projects" / PROJECT / f"{THIRD}.jsonl").is_file()
+    assert not (api.home / ".claude-old" / "projects").is_symlink()
+    assert not (api.home / ".claude-new" / "projects").exists()
+    assert not (api.home / ".claude-shared").exists()
+
+
+def test_the_first_setup_cannot_be_undone_while_a_later_profile_shares_the_history(api: Api) -> None:
+    first = shared_now(api)
+    transcript(api.home / ".claude-old" / "projects" / PROJECT, THIRD, "Old")
+    (api.home / ".claude-old" / "settings.json").write_text("{}\n")
+    joined = api.services.writes.apply_now(built(api, profiles=[A, B, C]))
+
+    with pytest.raises(PlanRefused, match="claude-old"):
+        api.services.writes.undo_now(first.id)
+
+    transcript(shared_of(api.home) / PROJECT, "44444444-4444-4444-8444-444444444444", "After all three")
+    api.services.writes.undo_now(joined.id)
+    assert len(list((shared_of(api.home) / PROJECT).glob("*.jsonl"))) == 3, "the two that still share keep it"
+    assert [p.stem for p in (api.home / ".claude-old" / "projects" / PROJECT).glob("*.jsonl")] == [THIRD]
+    api.services.writes.undo_now(first.id)
+    assert not (api.home / ".claude-shared").exists()

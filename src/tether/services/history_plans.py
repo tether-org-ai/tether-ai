@@ -56,6 +56,7 @@ def plan_share(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         preview=[_preview(context, draft, join) for join in draft.joins],
         warnings=draft.warnings,
         cautions=draft.cautions,
+        gather=draft.gather,
         projects=[draft.shared, draft.set_aside],
         created_at=context.services.writes.clock(),
     )

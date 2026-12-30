@@ -27,7 +27,15 @@ from tether.engine.files import ABSENT, state_of, written_path
 from tether.engine.guards import PlanRefused, check_plan
 from tether.engine.journal import Journal, JournalError, new_id
 from tether.engine.rows import undo_statements
-from tether.engine.snapshot import Manifest, SnapshotEntry, SnapshotError, SnapshotStore, changed_since, free_space
+from tether.engine.snapshot import (
+    Manifest,
+    SnapshotEntry,
+    SnapshotError,
+    SnapshotStore,
+    changed_since,
+    free_space,
+    gathered,
+)
 
 NO_PROCESS_CHECK = (
     "Tether.ai cannot tell from here whether an agent is running, so it looked only at how recently the files "
@@ -133,7 +141,7 @@ class Engine:
             checked = self.check(plan)  # again, now that no other writer can run
             started = self.clock()
             op_id = new_id(started)
-            self.snapshots.take(op_id, plan.actions, started)
+            self.snapshots.take(op_id, plan.actions, started, plan.gather)
             try:
                 faults.hit("after_snapshot")
                 self.journal.start(plan, started, op_id=op_id, undo_of=undo_of)
@@ -214,6 +222,12 @@ class Engine:
         actions: list[FileAction] = []
         if any(entry.kind == "moved" for entry in entries):
             actions, entries = _moving_back(entries)
+        if manifest.gather and (added := gathered(manifest)):
+            into = manifest.gather.into
+            if into.is_symlink() and not any(a.kind == "delete" and a.path == into for a in actions):
+                actions.append(FileAction(kind="delete", path=into, expected_hash=state_of(into)))
+                entries = [e for e in entries if e.path != into]
+            actions += [FileAction(kind="move", path=source, target=target) for source, target in added]
         for entry in entries:
             if entry.kind == "sqlite":
                 if statements := _undo_sql(entry):

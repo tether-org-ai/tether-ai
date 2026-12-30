@@ -17,7 +17,7 @@ from pydantic import ValidationError
 
 from tether.domain.base import Model
 from tether.domain.credentials import CredentialAccessError, is_denied
-from tether.domain.operations import FileAction
+from tether.domain.operations import FileAction, Gather
 from tether.engine.files import file_hash, remove, sqlite_state, state_of, sync_folder, walk, write_atomic, written_path
 from tether.engine.guards import PlanRefused
 from tether.engine.rows import RowChange, are_back, changes_of, conflicts, put_back
@@ -63,6 +63,7 @@ class Manifest(Model):
     op_id: str
     created_at: datetime
     entries: list[SnapshotEntry]
+    gather: Gather | None = None
 
 
 def free_space(folder: Path) -> int:
@@ -79,7 +80,7 @@ class SnapshotStore:
     def folder(self, op_id: str) -> Path:
         return self.root / op_id
 
-    def take(self, op_id: str, actions: Sequence[FileAction], at: datetime) -> Manifest:
+    def take(self, op_id: str, actions: Sequence[FileAction], at: datetime, gather: Gather | None = None) -> Manifest:
         """Copy what the actions will change. The snapshot is complete and on disk when this returns, or not there."""
         for action in actions:
             _refuse_credentials(action)
@@ -88,7 +89,7 @@ class SnapshotStore:
         folder.mkdir(mode=0o700)
         try:
             (folder / "files").mkdir(mode=0o700)
-            manifest = Manifest(op_id=op_id, created_at=at, entries=self._entries(folder, actions))
+            manifest = Manifest(op_id=op_id, created_at=at, entries=self._entries(folder, actions), gather=gather)
             self._save(manifest)
             sync_folder(folder / "files")
             sync_folder(self.root)
@@ -149,20 +150,25 @@ class SnapshotStore:
         moved = [entry for entry in manifest.entries if entry.kind == "moved"]
         if moved:
             failed += _move_back(manifest, folder)
-        for entry in reversed(manifest.entries):
+        failed += _gather(manifest)
+        keep_files = bool(moved) or manifest.gather is not None
+        # A profile that had no history of its own keeps what was added since: the folder stands where a link was made.
+        kept = manifest.gather.into if manifest.gather and _holds_files(manifest.gather.into) else None
+        entries = [e for e in manifest.entries if not (e.kind == "missing" and e.path == kept)]
+        for entry in reversed(entries):
             if entry.kind == "missing":
                 try:
-                    _unmake(entry, keep_files=bool(moved))
+                    _unmake(entry, keep_files=keep_files)
                 except OSError:
                     failed.append(str(entry.path))
-        for entry in manifest.entries:
+        for entry in entries:
             if entry.kind not in ("missing", "moved"):
                 try:
-                    _put_back(entry, folder, keep_files=bool(moved))
+                    _put_back(entry, folder, keep_files=keep_files)
                 except (OSError, sqlite3.Error):
                     failed.append(str(entry.path))
         failed += _clear_strays(manifest)
-        failed += [str(e.path) for e in manifest.entries if str(e.path) not in failed and not _is_back(e, folder)]
+        failed += [str(e.path) for e in entries if str(e.path) not in failed and not _is_back(e, folder)]
         if failed:
             raise SnapshotError(f"could not restore {', '.join(failed)}")
 
@@ -382,6 +388,59 @@ def _move_back(manifest: Manifest, folder: Path) -> list[str]:
         except OSError:
             failed.append(str(entry.path))
     return failed
+
+
+def gathered(manifest: Manifest) -> list[tuple[Path, Path]]:
+    """The files added to the shared folder since the change, and where each goes. The moved ones are not among them:
+    they are renamed back to where they were."""
+    gather = manifest.gather
+    if gather is None or gather.folder.is_symlink() or not gather.folder.is_dir():
+        return []
+    moved = {entry.moved_to for entry in manifest.entries if entry.moved_to is not None}
+    kept = set(gather.keep)
+    found: list[tuple[Path, Path]] = []
+    for path in sorted(walk(gather.folder)):
+        if (path.is_dir() and not path.is_symlink()) or path in moved:
+            continue
+        rel = path.relative_to(gather.folder)
+        if rel.as_posix() in kept:
+            continue
+        root = next((home for prefix, home in gather.follow.items() if rel.is_relative_to(prefix)), gather.into)
+        found.append((path, root / rel))
+    return found
+
+
+def _gather(manifest: Manifest) -> list[str]:
+    """Move what was added to the shared folder out of it. Returns what could not be moved."""
+    gather = manifest.gather
+    moves = gathered(manifest)
+    if gather is None:
+        return []
+    failed: list[str] = []
+    if moves and gather.into.is_symlink():
+        gather.into.unlink()  # this profile had no history of its own: a folder takes the link's place
+    for source, destination in moves:
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            if os.path.lexists(destination):
+                raise FileExistsError(destination)
+            source.rename(destination)
+        except OSError:
+            failed.append(str(source))
+    _remove_emptied(gather)
+    return failed
+
+
+def _remove_emptied(gather: Gather) -> None:
+    """Remove the folders inside the shared one that are empty now and were not there before the change."""
+    if gather.folder.is_symlink() or not gather.folder.is_dir():
+        return
+    kept = set(gather.keep)
+    folders = [p for p in walk(gather.folder) if p.is_dir() and not p.is_symlink()]
+    for path in sorted(folders, key=lambda p: len(p.parts), reverse=True):
+        if path.relative_to(gather.folder).as_posix() not in kept:
+            with contextlib.suppress(OSError):  # it still holds something
+                path.rmdir()
 
 
 def _holds_files(path: Path) -> bool:
