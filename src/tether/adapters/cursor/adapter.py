@@ -149,6 +149,10 @@ class Adapter:
     ) -> str | None:
         return None
 
+    read_only_why = (
+        "Tether.ai reads Cursor's chats and does not change them: writing into the app's database has not been tested. "
+        "Use Send to another agent to go on elsewhere."
+    )
     mcp_transports = cursor_extensions.TRANSPORTS
     skill_fields = cursor_extensions.SKILL_FIELDS
 

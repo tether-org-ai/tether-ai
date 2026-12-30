@@ -196,7 +196,7 @@ Goal: two agents with two stores and one message format. The CLI comes first: ea
 | 23.4.2 | [x] Fork, prune, edit text | 🤖 | the same |
 | 23.4.3 | [x] Transfer both ways, share and add, with tool maps | 🤖 | AC-8 for each pair |
 | 23.4.4 | [x] `~/.cursor/mcp.json` and the skills folder, one column for both agents | 🤖 | AC-9 for Cursor |
-| 23.4.5 | [ ] For a "no-go": writes aren't offered, the screen says why, and Send to offers the brief | 🤖 | tests; AC-17 in its second form |
+| 23.4.5 | [x] For a "no-go": writes aren't offered, the screen says why, and Send to offers the brief | 🤖 | tests; AC-17 in its second form |
 | 23.4.6 | [ ] The same checks as 22.3.7, in the real Cursor and Cursor CLI | 🧑 | every line ticked |
 
 ## Tier 24 · Antigravity and Antigravity CLI

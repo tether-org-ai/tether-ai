@@ -31,7 +31,7 @@ With Docker, the sample Compose file mounts your home folder read-only and the a
 
 ## Which agents does it read?
 
-Claude Code, Claude Desktop and Codex, and it can change their sessions. Cursor and Cursor CLI, OpenCode, Antigravity and Antigravity CLI, and GitHub Copilot follow in later releases, each as soon as its format is documented and tested. How each agent stores its data is in [the agent formats](formats/README.md).
+Claude Code, Claude Desktop and Codex, and it can change their sessions; from version 0.3 also OpenCode and the Cursor CLI. From that version it reads Cursor's chats, without changing them. Antigravity and Antigravity CLI, and GitHub Copilot, follow in later releases, each as soon as its format is documented and tested. How each agent stores its data is in [the agent formats](formats/README.md).
 
 ## Which systems does it run on?
 

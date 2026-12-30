@@ -1675,6 +1675,8 @@ export interface components {
             preview: string | null;
             /** Profile Id */
             profile_id: string;
+            /** Read Only Why */
+            read_only_why?: string | null;
             /** Resume Command */
             resume_command: string | null;
             /** Shared At */

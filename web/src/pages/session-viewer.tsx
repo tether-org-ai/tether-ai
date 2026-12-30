@@ -65,7 +65,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
   function whyNot(change: "delete" | "rename" | "edit" | "fork"): string | undefined {
     if (!canWrite) return "Changing sessions is switched off on this server";
     if (session.data !== undefined && !session.data.changes.includes(change))
-      return `Tether.ai can only read ${session.data.agent_name} sessions for now`;
+      return session.data.read_only_why ?? `Tether.ai can only read ${session.data.agent_name} sessions for now`;
     return undefined;
   }
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -239,6 +239,7 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
                 </Badge>
               )}
             </div>
+            {s.read_only_why != null && <p className="mt-2 text-[13px] text-quiet">{s.read_only_why}</p>}
           </div>
           <div className="flex flex-wrap gap-2">
             <ExportMenu sessionKey={sessionKey} />

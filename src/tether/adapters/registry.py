@@ -46,6 +46,14 @@ class Registry:
         """What a person can change in this agent's sessions: `delete`, `rename`, `edit` and `fork`, or none."""
         return [name for name in SESSION_CHANGES if self.plans(adapter_id, name)]
 
+    def read_only_why(self, adapter_id: str) -> str | None:
+        """What an agent whose sessions are only read says about it (`read_only_why`, optional)."""
+        loaded = self.adapters.get(adapter_id)
+        if loaded is None or self.can(adapter_id, "sessions.write"):
+            return None
+        why = getattr(loaded.adapter, "read_only_why", None)
+        return why if isinstance(why, str) else None
+
     def takes_sessions(self, adapter_id: str) -> bool:
         """Whether a session of another agent, or a shared one, can be written into this agent."""
         return self.plans(adapter_id, "import")
