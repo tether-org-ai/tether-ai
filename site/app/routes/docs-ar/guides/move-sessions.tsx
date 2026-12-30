@@ -57,8 +57,8 @@ export default function MoveSessions() {
       </Section>
       <Section id="which" title="أي الوكلاء يستقبل محادثة">
         <p>
-          يستقبلها Claude Code وCodex وOpenCode وCursor CLI. ويمكن إرسال محادثة من Cursor أو Antigravity إلى أحدها، ولا يمكن
-          إرسال محادثة إلى Cursor أو Antigravity. لهذين اكتب <Code>HANDOFF.md</Code> واطلب من الوكيل أن يقرأه.
+          يستقبلها Claude Code وCodex وOpenCode وCursor CLI وAntigravity وAntigravity CLI. ويمكن إرسال محادثة من محرر Cursor
+          إلى أحدها، ولا يمكن إرسال محادثة إليه. لأجل Cursor اكتب <Code>HANDOFF.md</Code> واطلب من الوكيل أن يقرأه.
         </p>
       </Section>
       <Section id="accounts" title="بين حسابات Claude Desktop">

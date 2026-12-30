@@ -31,9 +31,6 @@ const writes = [
   skillsAndServers,
 ];
 
-/** Antigravity's own database is only partly understood, so no conversation is written into it. */
-const deleteAndRename = ["Delete and rename conversations, each with a snapshot you can undo", skillsAndServers];
-
 export const agents: readonly Agent[] = [
   {
     slug: "claude",
@@ -143,10 +140,11 @@ export const agents: readonly Agent[] = [
     reads: [
       "Conversations and their transcripts",
       "Skills and MCP servers from .gemini/config",
+      "The signed-in account's email, where the desktop app records it",
     ],
-    changes: deleteAndRename,
+    changes: writes,
     limits: [
-      "A conversation can be sent or handed over to another agent, but none can be sent here",
+      "Restart Antigravity to see a conversation that was added while it was open",
       "A conversation without a transcript is listed, marked as not supported yet",
       "The desktop app and the command line share skills, MCP servers and one Google account",
       "Sessions are reopened inside Antigravity; there is no command to resume them",
@@ -161,11 +159,11 @@ export const agents: readonly Agent[] = [
     reads: [
       "Conversations and their transcripts",
       "Skills and MCP servers from .gemini/config",
+      "The signed-in account's email, where the desktop app records it",
     ],
-    changes: deleteAndRename,
+    changes: writes,
     resume: "agy --conversation <id>",
     limits: [
-      "A conversation can be sent or handed over to another agent, but none can be sent here",
       "A conversation without a transcript is listed, marked as not supported yet",
       "The desktop app and the command line share skills, MCP servers and one Google account",
       "Desktop conversations are a separate store from the command line's",

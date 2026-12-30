@@ -22,17 +22,15 @@ describe("the site describes Tether.ai 0.3", () => {
         expect(cli).toContain(text);
   });
 
-  it("promises no change to Cursor's chats, and only delete and rename for Antigravity's", () => {
+  it("promises no change to Cursor's chats, and every change to the other agents' sessions", () => {
     const [cursor, cursorAr] = changes("cursor");
     expect(cursor.join()).not.toMatch(/prune|fork|receive/i);
     expect(cursorAr.join()).not.toMatch(/فرِّع|استقبل/);
-    for (const slug of ["antigravity", "antigravity-cli"]) {
+    for (const slug of ["claude", "codex", "opencode", "cursor-cli", "antigravity", "antigravity-cli"]) {
       const [en, ar] = changes(slug);
-      expect(en.join()).toMatch(/delete and rename/i);
-      expect(en.join()).not.toMatch(/prune|receive/i);
-      expect(ar.join()).not.toMatch(/فرِّع|استقبل/);
+      expect(en.join()).toMatch(/prune, fork and edit.*receive/i);
+      expect(ar.join()).toMatch(/فرِّع.*استقبل/);
     }
-    for (const slug of ["claude", "codex", "opencode", "cursor-cli"]) expect(changes(slug)[0].join()).toMatch(/prune, fork and edit/i);
   });
 
   it("explains sync groups, shared history and several sessions at once, in both languages", () => {

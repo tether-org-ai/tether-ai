@@ -16,8 +16,6 @@ const writes = [
   skillsAndServers,
 ];
 
-const deleteAndRename = ["احذف المحادثات وأعد تسميتها، ولكل منها لقطة يمكن التراجع إليها", skillsAndServers];
-
 export const agentsAr: Record<string, AgentText> = {
   claude: {
     about: "Claude Code وClaude Desktop، يظهران وكيلًا واحدًا لأنهما يتشاركان مجموعة واحدة من سجلات المحادثات.",
@@ -75,10 +73,10 @@ export const agentsAr: Record<string, AgentText> = {
   },
   antigravity: {
     about: "تطبيق Antigravity لسطح المكتب.",
-    reads: ["المحادثات وسجلاتها", "المهارات وخوادم MCP من .gemini/config"],
-    changes: deleteAndRename,
+    reads: ["المحادثات وسجلاتها", "المهارات وخوادم MCP من .gemini/config", "بريد الحساب المسجَّل دخوله، حيث يدوّنه تطبيق سطح المكتب"],
+    changes: writes,
     limits: [
-      "يمكن إرسال محادثة أو تسليمها إلى وكيل آخر، ولا يمكن إرسال محادثة إلى هنا",
+      "أعد تشغيل Antigravity لترى محادثة أُضيفت وهو مفتوح",
       "المحادثة التي بلا سجل تُعرض مع علامة أنها غير مدعومة بعد",
       "يتشارك تطبيق سطح المكتب وسطر الأوامر المهارات وخوادم MCP وحساب Google واحدًا",
       "تُعاد المحادثات إلى الفتح داخل Antigravity، ولا يوجد أمر لاستئنافها",
@@ -86,10 +84,9 @@ export const agentsAr: Record<string, AgentText> = {
   },
   "antigravity-cli": {
     about: "سطر الأوامر agy.",
-    reads: ["المحادثات وسجلاتها", "المهارات وخوادم MCP من .gemini/config"],
-    changes: deleteAndRename,
+    reads: ["المحادثات وسجلاتها", "المهارات وخوادم MCP من .gemini/config", "بريد الحساب المسجَّل دخوله، حيث يدوّنه تطبيق سطح المكتب"],
+    changes: writes,
     limits: [
-      "يمكن إرسال محادثة أو تسليمها إلى وكيل آخر، ولا يمكن إرسال محادثة إلى هنا",
       "المحادثة التي بلا سجل تُعرض مع علامة أنها غير مدعومة بعد",
       "يتشارك تطبيق سطح المكتب وسطر الأوامر المهارات وخوادم MCP وحساب Google واحدًا",
       "محادثات سطح المكتب مخزن منفصل عن مخزن سطر الأوامر",

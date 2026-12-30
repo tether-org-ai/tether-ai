@@ -58,8 +58,9 @@ export default function MoveSessions() {
       </Section>
       <Section id="which" title="Which agents take a session">
         <p>
-          Claude Code, Codex, OpenCode and Cursor CLI do. A session from Cursor or Antigravity can be sent to one of them, but
-          none can be sent to Cursor or Antigravity. For those, write <Code>HANDOFF.md</Code> and ask the agent to read it.
+          Claude Code, Codex, OpenCode, Cursor CLI, Antigravity and Antigravity CLI do. A chat from the Cursor editor can be
+          sent to one of them, but none can be sent to it. For Cursor, write <Code>HANDOFF.md</Code> and ask the agent to
+          read it.
         </p>
       </Section>
       <Section id="accounts" title="Between Claude Desktop accounts">
