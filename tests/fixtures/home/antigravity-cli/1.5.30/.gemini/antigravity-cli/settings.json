@@ -1,0 +1,6 @@
+{
+  "model": "gemini-4-flash",
+  "trustedWorkspaces": [
+    "/home/user/p"
+  ]
+}

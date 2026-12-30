@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "docs": {
+      "command": "uvx",
+      "args": [
+        "docs-server"
+      ],
+      "env": {
+        "DOCS_TOKEN": "planted-secret-value"
+      }
+    },
+    "remote": {
+      "serverUrl": "https://example.test/mcp",
+      "headers": {
+        "Authorization": "Bearer planted-secret-value"
+      }
+    }
+  }
+}
