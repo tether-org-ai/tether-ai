@@ -165,3 +165,17 @@ def test_a_plan_that_writes_where_nothing_can_be_written_is_refused_before_it_st
 
 def test_a_plan_that_writes_where_it_can_is_not_refused_for_a_folder_that_does_not_exist_yet(root: Path) -> None:
     check(plan_of(create(root / "new" / "deeper" / "a.json")), root)
+
+
+def test_a_folder_on_the_way_to_an_allowed_one_may_be_made_or_unmade_and_nothing_else(tmp_path: Path) -> None:
+    """An agent with no skills folder yet: a copy makes it, and undo takes away what was made (with `rmdir`)."""
+    (tmp_path / "agent").mkdir()
+    root = tmp_path / "agent" / "config" / "skills"
+
+    check(plan_of(FileAction(kind="mkdir", path=root), FileAction(kind="mkdir", path=root.parent)), root)
+
+    assert (
+        refused(plan_of(FileAction(kind="mkdir", path=tmp_path / "agent" / "other")), root).code == "PATH_NOT_ALLOWED"
+    )
+    gone = FileAction(kind="delete", path=root, expected_hash="absent")
+    assert refused(plan_of(gone), root).code == "PATH_NOT_ALLOWED", "an allowed folder itself is never deleted"
