@@ -42,7 +42,7 @@ With Docker, the sample Compose file mounts your home folder read-only and the a
 
 A session of any of them can be sent to one that takes sessions, or handed over as a brief. Where a change is not offered, it has not been shown to work in the real program, and Tether.ai does not guess with your files.
 
-GitHub Copilot and Gemini CLI are not read yet. Each follows once its format is documented and tested. How each agent stores its data is in [the agent formats](formats/README.md).
+GitHub Copilot is not read yet. It follows once its format is documented and tested. How each agent stores its data is in [the agent formats](formats/README.md).
 
 ## How do I go on with a session in another agent?
 

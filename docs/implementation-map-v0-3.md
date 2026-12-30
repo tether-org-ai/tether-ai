@@ -15,12 +15,11 @@ The plan for **v0.3, the other agents, handoff and sync** (release R3 of the [SR
 | 22 | OpenCode | 19 |
 | 23 | Cursor CLI and Cursor | 19 |
 | 24 | Antigravity and Antigravity CLI | 19 |
-| 25 | Gemini CLI | 19, and D5 |
 | 26 | Sync groups | D4; the agents that are ready |
 | 27 | Shared history | nothing |
 | 28 | Release v0.3.0 | all of the above |
 
-Tiers 22 to 25 don't depend on each other. If one agent is held up, the others go on.
+Tiers 22 to 24 don't depend on each other. If one agent is held up, the others go on. Tier 25, decision D5 and tasks 19.3.2 and 19.3.3 were removed on 30 December 2026; their numbers are not used again.
 
 ## Rules for v0.3
 
@@ -38,7 +37,6 @@ D4 to D9 were proposed with this plan and confirmed by the maintainer on 29 Dece
 | # | Question | Decision |
 |---|---|---|
 | D4 | Skills and MCP servers are a read-only beta until sessions are complete. Do sync groups end that? | **Only for sync groups.** They come after all session work, and the other buttons on those two screens stay off |
-| D5 | Gemini CLI has accepted only company licences and paid API keys since 18 June 2026. Is its adapter still worth building? | **Yes, last of the agents.** Without a licence or key to make test sessions, it moves out of v0.3 and doesn't hold up the release |
 | D6 | What if Cursor or Antigravity can't be written to? | **They ship read-only, with handoff.** It is not a reason to delay v0.3 |
 | D7 | One release at the end, or several? | **Any finished tier can go out alone** when the maintainer asks, with the version number they choose. v0.3.0 is the last one |
 | D8 | Which providers can write a handoff summary? | **Anthropic, and any OpenAI-compatible URL**, which covers OpenAI and local models. Off until the person sets one up; the rules summariser needs none |
@@ -72,8 +70,6 @@ The sessions on the maintainer's computer hold almost no tool calls for these ag
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 19.3.1 | [ ] The OpenCode, Cursor and Antigravity parts of [test-sessions.md](formats/test-sessions.md), in `~/tether-sandbox` | 🧑 | "sessions are ready" |
-| 19.3.2 | [x] Add Gemini CLI to test-sessions.md | 🤖 | the checklist has its part |
-| 19.3.3 | [ ] Install Gemini CLI, sign in with a licence or a paid API key, and run its part (D5) | 🧑 | "sessions are ready", or D5 says it is left out |
 
 ## Tier 20 · Path remap and handoff
 
@@ -225,23 +221,6 @@ Goal: two agents that share one reader. Reading is safe to plan; writing is the 
 | 24.2.5 | [x] `~/.gemini/config/mcp_config.json` and its skills folder, one column for both agents | 🤖 | AC-9 for Antigravity |
 | 24.2.6 | [ ] The same checks as 22.3.7, in the real app and `agy` | 🧑 | every line ticked |
 
-## Tier 25 · Gemini CLI
-
-Goal: the adapter from start to finish. Its format is public and close to Claude Code's, one JSONL file per session. Starts only when D5 is settled and 19.3.3 is done.
-
-**Left out of v0.3 (D5):** there were no sessions to build it from (19.3.3 was not done), so these tasks stay open and move to a later release.
-
-| ID | Task | Owner | Done when |
-|---|---|---|---|
-| 25.1 | [ ] Format report `formats/gemini-cli.md` from real sessions and the public source, credentials and automatic clean-up included | 🤖 | no open item left that blocks reading or writing |
-| 25.2 | [ ] Scrubbed fixtures | 🤖 | the leftover check passes |
-| 25.3 | [ ] Reader: `$set`, `$patch` and `$rewindTo` applied, sub-agents, thoughts, tool calls, resume command | 🤖 | expected UIR matches |
-| 25.4 | [ ] Skills, MCP servers, account; register; Compose mount; README | 🤖 | AC-1 to AC-5 pass |
-| 25.5 | [ ] Spike, then delete, rename, edit, prune, fork | 🤖 🧑 | go or no-go in the report; the fault suite passes |
-| 25.6 | [ ] Transfer both ways, share and add | 🤖 | AC-8 for each pair |
-| 25.7 | [ ] `~/.gemini/settings.json` and the skills folder | 🤖 | AC-9 for Gemini CLI |
-| 25.8 | [ ] AC-11 in `make accept`; the same checks as 22.3.7 in the real CLI | 🤖 🧑 | AC-11 passes; every line ticked |
-
 ## Tier 26 · Sync groups
 
 Goal: chosen skills and MCP servers stay the same in chosen places, and nothing changes without a click (FR-SKL-07, FR-MCP-09; SDD 10.3). Starts when D4 is settled.
@@ -274,7 +253,7 @@ Goal: several Claude Code profiles show one history, set up by a guide and undon
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 28.1 | [ ] Run the current version of each agent on the sandbox; raise `tested_versions` and refresh the fixtures that moved. Checked on 2026-12-30 without a sign-in: Claude Code 2.1.358 (sessions read and round-trip, no new record type), Codex 0.180.0, OpenCode 2.5.1 and Cursor CLI 2.0.21 are covered. Still to run, signed in: Antigravity CLI 1.6.1 (tested: 1.5.30) and the two desktop apps | 🤖 🧑 | the contract suites pass |
-| 28.2 | [x] AC-16 and AC-17 in `make accept`, and AC-1 to AC-15 again with all agents. AC-11 leaves with Gemini CLI (D5) | 🤖 | `make accept` passes |
+| 28.2 | [x] AC-16 and AC-17 in `make accept`, and AC-1 to AC-15 again with all agents. | 🤖 | `make accept` passes |
 | 28.3 | [x] A first scan with every agent stays within the limits of SRS section 10 | 🤖 | the benchmarks pass |
 | 28.4 | [x] README, quick start, FAQ, handbook, SDD and SRS say what v0.3 does, and which agents are read-only | 🤖 | `tests/test_docs.py` passes |
 | 28.5 | [ ] The website says the same, in a site-only change | 🤖 | the site's checks pass |
