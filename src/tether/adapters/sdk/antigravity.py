@@ -20,8 +20,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlsplit
 
+from tether.adapters.sdk import antigravity_extensions as extensions
 from tether.adapters.sdk import antigravity_transcript as transcript
 from tether.adapters.sdk import protobuf
 from tether.adapters.sdk.guard import check_readable
@@ -136,13 +136,6 @@ def annotation(app: Path, native_id: str) -> tuple[str | None, bool]:
     return title or None, bool(_ARCHIVED.search(_TITLE.sub("", said)))
 
 
-def _folder_of(uri: object) -> Path | None:
-    if not isinstance(uri, str):
-        return None
-    parts = urlsplit(uri)
-    return Path(unquote(parts.path)) if parts.scheme == "file" and parts.path else None
-
-
 def _project_folder(gemini: Path, project: str | None) -> Path | None:
     """The first folder of the project the conversation belongs to."""
     if not project or Path(project).name != project:
@@ -150,7 +143,7 @@ def _project_folder(gemini: Path, project: str | None) -> Path | None:
     try:
         path = check_readable(gemini / "config" / "projects" / f"{project}.json")
         found = json.loads(path.read_text(encoding="utf-8"))["projectResources"]["resources"]
-        return next((f for r in found if (f := _folder_of(r.get("gitFolder", {}).get("folderUri")))), None)
+        return next((f for r in found if (f := extensions.folder_of(r.get("gitFolder", {}).get("folderUri")))), None)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
 
@@ -169,7 +162,7 @@ def _when(text: object) -> datetime | None:
 def _first_workspace(row: Mapping[str, Any]) -> Path | None:
     try:
         uris = json.loads(row.get("workspace_uris") or "[]")
-        return next((f for uri in uris if (f := _folder_of(uri))), None)
+        return next((f for uri in uris if (f := extensions.folder_of(uri))), None)
     except (ValueError, TypeError):
         return None
 
@@ -335,7 +328,7 @@ class AntigravityAdapter:
         updated = _when(row.get("last_modified_time")) or one.facts.updated or created
         cwd = (
             _first_workspace(row)
-            or _folder_of(one.facts.folder)
+            or extensions.folder_of(one.facts.folder)
             or _project_folder(self.gemini, row.get("project_id") or one.facts.project)
         )
         stamps = [stamp for each in own for stamp in each.stamps]
@@ -387,13 +380,14 @@ class AntigravityAdapter:
         return None
 
     def list_skills(self, profile: Profile) -> list[Skill]:
-        return []
+        return extensions.list_skills(self.id, profile, self.gemini)
 
     def read_mcp(self, profile: Profile) -> list[McpEntry]:
-        return []
+        return extensions.read_mcp(self.id, profile, self.mcp_key, self.gemini)
 
     def config_sources(self, profile: Profile) -> list[Path]:
-        return []
+        """The same two for both programs, so they are one column."""
+        return extensions.config_sources(self.gemini)
 
 
 def resume(native_id: str) -> str:

@@ -290,6 +290,10 @@ Gate the adapter on: summaries `user_version == 3` and the expected column set (
 - **Sub-agents** are conversations of their own, with `parent_conversation_id` set and `source` 16.
 - **A compaction** is a `CHECKPOINT` step carrying `session_summary` and the step range it covers; the steps stay.
 
+**MCP servers, as `agy` 1.6.1 writes them** (seen with `agy mcp add` in an empty home without a network): `{"mcpServers": {name: ...}}` in `~/.gemini/config/mcp_config.json`. A local server has `command`, `args`, `env`; a remote one `serverUrl` and `headers`; either may carry `disabled`. The kinds are `stdio` and `http`: `sse` is refused.
+
+**No account name is shown.** The only files that name the signed-in person are under `~/.config/Antigravity`, in the logs and in the keyring, and Tether.ai opens none of them.
+
 **The transcript pairs results with calls by order.** A tool result (`source: MODEL`, any type that is not `PLANNER_RESPONSE`) answers the oldest call of the planner response before it that has no result yet; 59 calls and 59 results in the 92-step conversation. Error messages can come in between. A step type's transcript name is its enum name without the prefix.
 
 ## Unverified (TBV) and open questions
