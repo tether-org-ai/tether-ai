@@ -2,6 +2,7 @@
 
 import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
 from pathlib import Path
 
 import pytest
@@ -150,3 +151,38 @@ def test_a_database_comes_back_through_sqlite(rig: Rig) -> None:
     rig.engine.undo(op_id)
 
     assert query(path, "SELECT id FROM threads") == [("one",)]
+
+
+def a_database() -> bytes:
+    with closing(sqlite3.connect(":memory:")) as conn:
+        conn.execute("CREATE TABLE said (text TEXT)")
+        conn.execute("INSERT INTO said VALUES ('hello')")
+        conn.commit()
+        return conn.serialize()
+
+
+def test_a_database_a_write_made_is_compared_by_what_it_holds(rig: Rig) -> None:
+    """A later change that was itself undone leaves the same rows in other bytes, and the first change still undoes."""
+    path = rig.agent / "session.sqlite"
+    made = rig.engine.apply(plan_of(create(path, a_database())))
+    original = path.read_bytes()
+    change = FileAction(kind="sqlite", path=path, sql=[("UPDATE said SET text = ?", ("changed",))])
+    rig.engine.undo(rig.engine.apply(plan_of(change)).id)
+    assert path.read_bytes() != original, "the rows are back, the bytes are not"
+
+    rig.engine.undo(made.id)
+
+    assert not path.exists()
+
+
+def test_a_database_a_write_made_and_someone_went_on_with_asks_first(rig: Rig) -> None:
+    path = rig.agent / "session.sqlite"
+    made = rig.engine.apply(plan_of(create(path, a_database())))
+    with closing(sqlite3.connect(path)) as conn:
+        conn.execute("INSERT INTO said VALUES ('and more')")
+        conn.commit()
+
+    with pytest.raises(PlanRefused) as refused:
+        rig.engine.undo(made.id)
+
+    assert refused.value.code == "HASH_CONFLICT"

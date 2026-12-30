@@ -304,7 +304,18 @@ def state_now(entry: SnapshotEntry) -> str | None:
         return None  # its rows say what the write changed; the agent goes on writing to the others
     if entry.made == "folder" or (entry.kind == "folder" and entry.path.is_dir()):
         return None  # other files may come and go in a folder; its contents have entries of their own
-    return sqlite_state(entry.path) if entry.kind == "sqlite" else state_of(entry.path)
+    if entry.kind == "sqlite" or (entry.made == "file" and _is_database(entry.path)):
+        return sqlite_state(entry.path)
+    return state_of(entry.path)
+
+
+def _is_database(path: Path) -> bool:
+    """Whether a file a write made is a database: a later change that was undone leaves it the same rows in other
+    bytes."""
+    if path.is_symlink() or not path.is_file():
+        return False
+    with path.open("rb") as handle:
+        return handle.read(16) == b"SQLite format 3\0"
 
 
 def changed_since(entry: SnapshotEntry) -> bool:

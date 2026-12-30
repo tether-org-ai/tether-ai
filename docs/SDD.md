@@ -534,6 +534,7 @@ Run once when the plan is built, and again just before apply:
 - **Databases with credentials** (R3, ADR-19). The adapter marks the file, and the engine keeps `rows` and no full copy. If the rows cannot be worked out, the change is refused.
 - **Rows that others use** (R3). A session written into a new folder also adds the row of its project. Such a row is added only if it is missing (`INSERT OR IGNORE`), and undo leaves it when other sessions have come to use it. A row the change made itself counts as changed when the agent has added rows to it since: the person went on with the session, so undo asks first, as it does for a transcript.
 - **Moves** (R3, ADR-21). A `move` action renames a file or folder on the same file system. Nothing is copied: the manifest keeps both paths, and undo renames it back.
+- **A database the write made.** A change made to it later, and undone, leaves its rows in other bytes. Undo compares such a file by what it holds, so the change that made it can still be undone.
 - **Logs** (`FileAction.log`). Codex adds lines to the end of `session_index.jsonl`. When such a file still starts with what the write left there, undo puts back the old content and keeps the lines added since.
 - The snapshot folder and its manifest are written and flushed before step 4 starts. `sha256_after` is filled in at commit and used by undo.
 
