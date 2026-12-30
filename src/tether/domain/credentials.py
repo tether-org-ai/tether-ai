@@ -2,7 +2,8 @@
 
 These files hold logins, tokens or private web data. Tether.ai never copies, snapshots, logs, exports or shares them,
 whatever an adapter or a plan asks for. The only reader is account detection, which opens a login file to learn who is
-signed in and keeps nothing but the e-mail, name and ids (`account_from_login` of the Codex and Cursor CLI adapters).
+signed in and keeps nothing but the e-mail, name and ids (`account_from_login` of the Codex, Cursor CLI and Antigravity
+adapters).
 """
 
 from pathlib import Path

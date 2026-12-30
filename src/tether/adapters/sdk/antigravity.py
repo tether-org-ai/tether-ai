@@ -5,8 +5,8 @@ A conversation is a file in `conversations/`. The list takes its titles and time
 and from the conversation's own files where that database has no row or cannot be read. The database also names
 conversations of the other app, and keeps rows of deleted ones, so the files decide what exists. It is never written.
 
-The engine's `daemon/` folder, the Electron folders under `~/.config`, the keyring and `plugin-secrets.json` are never
-opened.
+The login itself is in the OS keyring, which is never opened. Of the desktop app's own folder only its settings file is
+read, for the address that signed in last. The engine's `daemon/` folder and `plugin-secrets.json` are never opened.
 """
 
 import hashlib
@@ -51,6 +51,12 @@ _COLUMNS = (
     "parent_conversation_id",
 )
 _TABLES = {"steps": {"idx", "metadata"}, "trajectory_metadata_blob": {"data"}}
+_SETTINGS = (
+    Path(".config") / "Antigravity" / "app_storage.json",
+    Path("Library") / "Application Support" / "Antigravity" / "app_storage.json",
+    Path("AppData") / "Roaming" / "Antigravity" / "app_storage.json",
+)
+"""The desktop app's settings on Linux, macOS and Windows."""
 _ARCHIVED = re.compile(r"(?:^|\s)archived:\s*true\b")
 
 
@@ -63,6 +69,19 @@ class Facts:
     folder: str | None = None
     project: str | None = None
     parent: str | None = None
+
+
+def account_from_login(home: Path) -> AccountInfo | None:
+    """Who signed in last, from the desktop app's settings. Both programs share that one Google login. This is the one
+    place the file is opened, and nothing but the address is kept."""
+    for path in _SETTINGS:
+        try:
+            address = json.loads((home / path).read_text(encoding="utf-8"))["agy.onboarding.lastLoginUsername"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if isinstance(address, str) and address:
+            return AccountInfo(email=address, display_name=address)
+    return None
 
 
 def conversations(app: Path) -> dict[str, Path]:
@@ -256,14 +275,20 @@ class AntigravityAdapter:
         for app in (self.gemini / self.folder, *(p.expanduser() for p in self.extra_profiles)):
             if (app / "conversations").is_dir() and app.name == self.folder:
                 found.setdefault(app.resolve(), app)
+        account = account_from_login(self.home) if found else None
         return [
-            Profile(id=f"{self.id}:{short_path(app, self.home)}", agent=self.id, kind="config-dir", root=app)
+            Profile(
+                id=f"{self.id}:{short_path(app, self.home)}",
+                agent=self.id,
+                kind="config-dir",
+                root=app,
+                account=account,
+            )
             for app in found.values()
         ]
 
     def account(self, profile: Profile) -> AccountInfo | None:
-        """None: the one Google login is in the OS keyring, which is never opened."""
-        return None
+        return profile.account
 
     def installed_version(self) -> str | None:
         """None: asking either program can start its engine, and the files that name a version hold secrets."""

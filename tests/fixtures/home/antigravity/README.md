@@ -5,5 +5,6 @@
 sub-agent and one archived in the desktop app; one in the CLI without a project. The CLI's summaries database also
 lists a desktop conversation, as the real one does.
 
-The files under `.config/` and `daemon/` must never be opened. Every secret is a planted value. Do not edit the
+Of `.config/Antigravity/app_storage.json` only the address that signed in last is kept, and the files under `daemon/`
+must never be opened. Every secret is a planted value. Do not edit the
 databases by hand.
