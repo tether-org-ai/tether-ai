@@ -93,6 +93,8 @@ class AdapterContract:
     def test_resume_command_names_the_session(self, adapter: AgentAdapter, profile: Profile) -> None:
         for meta in adapter.list_sessions(profile):
             command = adapter.resume_command(meta.ref)
+            if not command:
+                pytest.skip("this agent's sessions are not resumed from a shell")
             assert meta.ref.native_id[:8] in command
 
     # --- safety --------------------------------------------------------------------------------

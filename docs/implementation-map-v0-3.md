@@ -177,7 +177,7 @@ Goal: two agents with two stores and one message format. The CLI comes first: ea
 |---|---|---|---|
 | 23.2.1 | [x] A shared reader for message blobs and their protobuf list; unknown fields are ignored | 🤖 | expected UIR matches; a damaged blob hides only its own message |
 | 23.2.2 | [x] Cursor CLI: list from `meta.json`, read, label, resume command | 🤖 | contract tests pass |
-| 23.2.3 | [ ] Cursor: list from `composerHeaders`, folder from the workspace, archived; the text mirror when the blobs can't be read | 🤖 | contract tests pass |
+| 23.2.3 | [x] Cursor: list from `composerHeaders`, folder from the workspace, archived; the text mirror when the blobs can't be read | 🤖 | contract tests pass |
 | 23.2.4 | [ ] The keys the report forbids can't be read: `cursorAuth/*`, `secret://*`, `mcpOAuth.*`, the encryption keys | 🤖 | planted values are in no output, index or log |
 | 23.2.5 | [ ] Skills, MCP servers and account labels; register both; Compose mounts; README | 🤖 | AC-1 to AC-5 pass |
 

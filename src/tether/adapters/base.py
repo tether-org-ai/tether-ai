@@ -73,7 +73,8 @@ class AgentAdapter(Protocol):
         ...
 
     def resume_command(self, ref: SessionRef) -> str:
-        """A copyable shell command that resumes the session in its agent (FR-SES-06)."""
+        """A copyable shell command that resumes the session in its agent (FR-SES-06), or "" when no command can, as
+        for a chat of a desktop app."""
         ...
 
     def list_skills(self, profile: Profile) -> list[Skill]: ...
