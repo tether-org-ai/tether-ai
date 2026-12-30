@@ -35,8 +35,10 @@ class Place:
     """Where a scope's servers live: a file, its format, and the keys down to the `mcpServers` object."""
 
     path: Path
-    kind: Literal["json", "toml"]
+    kind: Literal["json", "jsonc", "toml"]
     prefix: tuple[str, ...]
+    native: Callable[[McpServer], dict[str, Any]] | None = None
+    """How a server looks here, when that is not the same in every file of the agent."""
 
 
 def secret_values(values: dict[str, Any]) -> dict[str, str]:
@@ -49,12 +51,13 @@ Side = Callable[[McpChange], list[tuple[Path, list[str], Callable[[Any], Any]]]]
 
 def plan_changes(
     changes: list[McpChange],
-    place: Callable[[McpChange], Place],
+    place: Callable[[McpChange], Place | list[Place]],
     native: Callable[[McpServer], dict[str, Any]],
     side: Side | None = None,
 ) -> list[FileAction]:
     """One FileAction per file touched. Changes to one file are applied in turn on its text. `side` names extra JSON
-    edits a change needs (Claude keeps the list of switched-off project servers in `.claude.json`)."""
+    edits a change needs (Claude keeps the list of switched-off project servers in `.claude.json`). `place` gives
+    several places for a server that has to go from more than one file."""
     texts: dict[Path, str] = {}
     start: dict[Path, str] = {}
     first: dict[Path, str] = {}
@@ -66,18 +69,19 @@ def plan_changes(
         return texts[file]
 
     for change in changes:
-        where = place(change)
-        text = load(where.path)
-        if where.kind == "json":
-            keys = [*where.prefix, change.name]
-            if change.server is None:
-                text = json_remove(text, keys) if text.strip() else text
+        places = place(change)
+        for where in places if isinstance(places, list) else [places]:
+            text = load(where.path)
+            value = None if change.server is None else (where.native or native)(change.server)
+            if where.kind == "toml":
+                text = toml_set_table(text, ".".join(where.prefix), change.name, value)
             else:
-                text = json_set(text if text.strip() else "{}\n", keys, native(change.server))
-        else:
-            table = ".".join(where.prefix)
-            text = toml_set_table(text, table, change.name, None if change.server is None else native(change.server))
-        texts[where.path] = text
+                keys, comments = [*where.prefix, change.name], where.kind == "jsonc"
+                if value is not None:
+                    text = json_set(text if text.strip() else "{}\n", keys, value, comments=comments)
+                elif text.strip():
+                    text = json_remove(text, keys, comments=comments)
+            texts[where.path] = text
         for file, keys, update in side(change) if side is not None else []:
             body = load(file)
             current = json_get(body, keys) if body.strip() else None

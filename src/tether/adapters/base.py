@@ -204,6 +204,16 @@ class LiveReporter(Protocol):
 
 
 @runtime_checkable
+class FileLister(Protocol):
+    """An adapter whose sessions are in a few files of a folder that also holds much else, such as logs (optional: by
+    default the whole folder of a profile is watched)."""
+
+    def watched_files(self, profile: Profile) -> list[Path]:
+        """The files that change when a session does. They need not exist yet."""
+        ...
+
+
+@runtime_checkable
 class McpWriter(Protocol):
     """An adapter that can say which file changes set or delete MCP servers. It writes nothing (ADR-3)."""
 

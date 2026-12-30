@@ -13,7 +13,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from tether.domain.tools import exec_command
+from tether.domain.tools import shell_command
 from tether.domain.uir import (
     ImageBlock,
     TextBlock,
@@ -198,9 +198,9 @@ def user_words(text: str) -> tuple[str, int]:
 
 
 def _as_text(call: ToolCallBlock) -> str:
-    shell = exec_command(call)
-    if shell is not None:
-        return f"I ran `{shell['command']}`."
+    command = shell_command(call)
+    if command is not None:
+        return f"I ran `{command if len(command) <= RESULT_LIMIT else _shortened(command)}`."
     detail = json.dumps(call.input, ensure_ascii=False, default=str)
     return f"I called {call.name or 'a tool'} with {detail[:600]}."
 

@@ -9,6 +9,7 @@ import pytest
 from watchfiles import Change
 
 from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
+from tether.adapters.opencode.adapter import Adapter as OpenCodeAdapter
 from tether.adapters.registry import LoadedAdapter, Registry
 from tether.domain.identity import Profile
 from tether.index.db import open_index
@@ -128,6 +129,55 @@ def test_the_loop_handles_each_batch_the_watch_function_yields(world: tuple[Watc
         assert events.get(0.5) is not None
     assert str(home / ".claude") in seen["roots"]
     assert seen["options"]["yield_on_timeout"] is True
+
+
+def test_a_file_that_appears_or_is_replaced_is_watched_anew(world: tuple[Watcher, EventBus, Path, Scanner]) -> None:
+    watcher, _, home, _ = world
+    account = home / ".claude.json"
+    text = account.read_text()
+    account.unlink()
+    watched: list[bool] = []
+    handled: list[set[str]] = []
+
+    def write_anew() -> None:
+        beside = home / "claude.json.new"
+        beside.write_text(text)
+        beside.replace(account)
+
+    def nothing() -> None:
+        pass
+
+    steps = [write_anew, write_anew, nothing]
+
+    def fake_watch(*roots: str, **options: Any) -> Iterator[set[tuple[Any, str]]]:
+        watched.append(str(account) in roots)
+        steps[len(watched) - 1]()
+        yield set()
+
+    real = watcher.handle
+
+    def handle(changes: Any, targets: Any, scanner: Any = None) -> Any:
+        handled.append({path for _, path in changes})
+        return real(changes, targets, scanner)
+
+    watcher.watch_fn = fake_watch
+    watcher.handle = handle  # type: ignore[method-assign]
+    watcher.run(threading.Event())
+
+    assert watched == [False, True, True]
+    assert handled == [{str(account)}, {str(account)}], "what changed before it was watched is read too"
+
+
+def test_only_the_database_of_a_folder_with_much_else_is_watched(fixture_home: Callable[..., Path]) -> None:
+    home = fixture_home("opencode/2.5.1")
+    adapter = OpenCodeAdapter(home=home, env={})
+
+    (target,) = targets_of([LoadedAdapter("opencode", adapter, set(adapter.capabilities))])
+
+    root = home / ".local" / "share" / "opencode"
+    assert target.owns(root / "opencode.db-wal"), "though it is not there now"
+    assert target.owns(home / ".config" / "opencode" / "skills" / "one" / "SKILL.md")
+    assert not target.owns(root / "log" / "opencode.log")
 
 
 def test_a_real_file_change_reaches_the_index_through_the_watcher(isolated_home: Path, tmp_path: Path) -> None:

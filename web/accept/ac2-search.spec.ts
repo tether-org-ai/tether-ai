@@ -45,13 +45,13 @@ test("AC-2: the search box suggests the values of a filter and searches with the
   const box = page.getByRole("combobox", { name: "Search sessions" });
   await box.pressSequentially("agent:");
   const list = page.getByRole("listbox", { name: "Suggestions" });
-  await expect(list.getByRole("option")).toHaveCount(2);
-  await box.pressSequentially("co");
+  await expect(list.getByRole("option")).toHaveCount(3);
+  await box.pressSequentially("cla");
   await expect(list.getByRole("option")).toHaveCount(1);
   await box.press("ArrowDown");
   await box.press("Enter");
-  await expect(page).toHaveURL(/\/search\?q=agent(:|%3A)codex$/);
-  await expect(box).toHaveValue("agent:codex ");
+  await expect(page).toHaveURL(/\/search\?q=agent(:|%3A)claude$/);
+  await expect(box).toHaveValue("agent:claude ");
   await expect(box).toBeFocused();
   await expect(list).toBeHidden();
   await expect(page.getByRole("region", { name: "Results" }).getByRole("article").first()).toBeVisible();

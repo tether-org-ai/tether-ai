@@ -34,6 +34,9 @@ class RowChange(Model):
     """None: the change added the row."""
     after: Row | None
     """None: the change deleted the row."""
+    if_missing: bool = False
+    """The change added the row only because it was not there (`INSERT OR IGNORE`), such as the project of a session.
+    Others may come to use it, and then undo leaves it."""
 
     def columns(self) -> list[str]:
         """The columns the change set, for a row that was there before and after."""
@@ -63,6 +66,7 @@ def _try(address: str, statements: Sequence[Statement]) -> list[RowChange] | Non
         with closing(sqlite3.connect(address, uri=True)) as source:
             source.backup(trial)
         written: list[str] = []
+        shared: set[str] = set()
 
         def note(action: int, table: str | None, *_: object) -> int:
             if action in _WRITES and table and not table.startswith("sqlite_") and table not in written:
@@ -71,10 +75,19 @@ def _try(address: str, statements: Sequence[Statement]) -> list[RowChange] | Non
 
         trial.set_authorizer(note)
         for text, parameters in statements:
+            known = len(written)
             trial.execute(text, parameters)
+            if text.upper().startswith("INSERT OR IGNORE "):
+                shared.update(written[known:])
         trial.set_authorizer(None)
         trial.execute("ATTACH ? AS old", (address,))
-        return [change for table in written for change in _compare(trial, table)] if written else None
+        found = [change for table in written for change in _compare(trial, table)]
+        found = [c.model_copy(update={"if_missing": True}) if _is_new(c) and c.table in shared else c for c in found]
+        return found if written else None
+
+
+def _is_new(change: RowChange) -> bool:
+    return change.before is None and change.after is not None
 
 
 def _compare(trial: sqlite3.Connection, table: str) -> Iterator[RowChange]:
@@ -100,13 +113,52 @@ def _shape(conn: sqlite3.Connection, table: str) -> tuple[list[str], list[str]]:
     return [str(row[1]) for row in info], keys or ["rowid"]
 
 
+def _used_by_others(conn: sqlite3.Connection, changes: Sequence[RowChange], *, shared: bool) -> bool:
+    """Whether a row that this change did not make points to one it added: a message in a session it made, or
+    (`shared`) a session in a project it added for its own."""
+    added = [c for c in changes if _is_new(c) and c.if_missing == shared]
+    if not added:
+        return False
+    ours = {(c.table, *map(repr, c.key.values())) for c in changes}
+    tables = [str(r[0]) for r in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")]
+    links: dict[str, list[tuple[str, str, str | None]]] = {}
+    for table in tables:
+        for link in conn.execute(f"PRAGMA foreign_key_list({_name(table)})").fetchall():
+            links.setdefault(str(link[2]).lower(), []).append((table, link[3], link[4]))
+    keys = {table: _shape(conn, table)[1] for found in links.values() for table, _, _ in found}
+    for change in added:
+        for table, column, target in links.get(change.table.lower(), []):
+            row = {**(change.after or {}), **change.key}
+            value = row.get(target) if target else next(iter(change.key.values()))
+            names = ", ".join(map(_name, keys[table]))
+            query = f"SELECT {names} FROM {_name(table)} WHERE {_name(column)} = ?"  # noqa: S608 - names from the database itself, quoted
+            for found in conn.execute(query, (_plain(value),)):
+                if (table, *(repr(_keep(v)) for v in found)) not in ours:
+                    return True
+    return False
+
+
+def _to_undo(conn: sqlite3.Connection, changes: Sequence[RowChange]) -> list[RowChange]:
+    """The changes without the shared rows, when others use those now."""
+    if _used_by_others(conn, changes, shared=True):
+        return [change for change in changes if not change.if_missing]
+    return list(changes)
+
+
 def conflicts(database: Path, changes: Sequence[RowChange]) -> bool:
     """Whether one of the rows was changed again since. What the agent wrote elsewhere does not count, nor what it
-    added to a row the change made (undo removes that row) or wrote in columns the change left alone."""
+    filled in where the change made a row (undo removes that row) or wrote in columns the change left alone. New rows
+    that belong to a row the change made do count: the person went on with the session."""
     if not changes:
         return False
     try:
-        return read_database(database, lambda conn: any(_differs(change, _now(conn, change)) for change in changes))
+        return read_database(
+            database,
+            lambda conn: (
+                any(_differs(change, _now(conn, change)) for change in changes)
+                or _used_by_others(conn, changes, shared=False)
+            ),
+        )
     except (sqlite3.Error, UnicodeError):
         return True
 
@@ -130,7 +182,7 @@ def are_back(database: Path, changes: Sequence[RowChange]) -> bool:
     if not changes:
         return True
     try:
-        return read_database(database, lambda conn: all(_is_back(change, _now(conn, change)) for change in changes))
+        return read_database(database, lambda conn: all(_is_back(c, _now(conn, c)) for c in _to_undo(conn, changes)))
     except (sqlite3.Error, UnicodeError):
         return False
 
@@ -140,7 +192,7 @@ def undo_statements(database: Path, changes: Sequence[RowChange]) -> list[Statem
     if not changes:
         return []
     return read_database(
-        database, lambda conn: [s for change in reversed(changes) for s in _undo_one(change, _now(conn, change))]
+        database, lambda conn: [s for c in reversed(_to_undo(conn, changes)) for s in _undo_one(c, _now(conn, c))]
     )
 
 
@@ -175,7 +227,7 @@ def put_back(database: Path, changes: Sequence[RowChange], busy_seconds: float =
     with closing(sqlite3.connect(database, timeout=busy_seconds, isolation_level=None)) as conn:
         conn.execute("BEGIN IMMEDIATE")
         try:
-            for change in reversed(changes):
+            for change in reversed(_to_undo(conn, changes)):
                 for text, parameters in _undo_one(change, _now(conn, change)):
                     conn.execute(text, parameters)
             conn.execute("COMMIT")

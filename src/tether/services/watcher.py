@@ -4,6 +4,7 @@ File changes under a profile's folders are debounced, mapped to the profiles the
 rescan of just those profiles. Each rescan that changed something publishes `index.changed`.
 """
 
+import stat
 import threading
 import time
 from collections.abc import Callable, Iterable, Iterator
@@ -12,7 +13,9 @@ from pathlib import Path
 from typing import Any
 
 import watchfiles
+from watchfiles import Change
 
+from tether.adapters.base import FileLister
 from tether.adapters.registry import LoadedAdapter
 from tether.domain.identity import Profile
 from tether.infra.logs import get_logger
@@ -40,6 +43,7 @@ class Target:
     profile: Profile
     agent: str
     paths: tuple[Path, ...]
+    """They need not all exist: a database's write-ahead log comes and goes."""
 
     def owns(self, changed: Path) -> bool:
         return any(changed == p or p in changed.parents for p in self.paths)
@@ -56,10 +60,25 @@ def targets_of(loaded: Iterable[LoadedAdapter]) -> list[Target]:
         for profile in profiles:
             paths = [profile.root]
             try:
-                paths += [s for s in entry.adapter.config_sources(profile) if s.exists()]
+                if isinstance(entry.adapter, FileLister):
+                    paths = entry.adapter.watched_files(profile)
+                paths += entry.adapter.config_sources(profile)
             except Exception as exc:
                 log.warning("watch_sources_failed", profile=profile.id, error=f"{type(exc).__name__}: {exc}")
-            found.append(Target(profile, entry.id, tuple(dict.fromkeys(p for p in paths if p.exists()))))
+            found.append(Target(profile, entry.id, tuple(dict.fromkeys(paths))))
+    return found
+
+
+def present(targets: Iterable[Target]) -> dict[str, int]:
+    """The paths of the targets that exist. A file comes with its inode: a watch stays on the file it was put on, so
+    one that was replaced has to be watched anew."""
+    found: dict[str, int] = {}
+    for path in sorted({p for t in targets for p in t.paths}):
+        try:
+            info = path.stat()
+        except OSError:
+            continue
+        found[str(path)] = 0 if stat.S_ISDIR(info.st_mode) else info.st_ino
     return found
 
 
@@ -219,30 +238,40 @@ class Watcher:
 
     def _loop(self, scanner: Scanner, stop: threading.Event) -> bool:
         """Watch until stopped. False when watching failed and the caller should scan on a timer for a while."""
-        loaded = list(scanner.registry.adapters.values())
-        targets = targets_of(loaded)
-        roots = sorted({str(p) for t in targets for p in t.paths})
+        targets = targets_of(list(scanner.registry.adapters.values()))
+        roots = present(targets)
         if not roots:
             return True
         try:
-            for changes in self.watch_fn(
-                *roots,
-                debounce=self.debounce_ms,
-                rust_timeout=TICK_MS,
-                yield_on_timeout=True,
-                stop_event=stop,
-                raise_interrupt=False,
-            ):
-                self._recover()  # the watch yields: it works
-                if changes:
-                    self.handle(changes, targets, scanner)
-                self.catch_up(scanner)
+            while self._watch(targets, roots, scanner, stop):
+                now = present(targets)
+                moved = {(Change.modified, p) for p in now.keys() | roots.keys() if now.get(p) != roots.get(p)}
+                roots = now
+                self.handle(moved, targets, scanner)
         except Exception as exc:
             self._repaired = self.repair is not None and self.repair(exc)
             if not self._repaired:
                 self._degrade(exc)
             return False
         return True
+
+    def _watch(self, targets: list[Target], roots: dict[str, int], scanner: Scanner, stop: threading.Event) -> bool:
+        """Handle what changes in `roots`, until stopped. True when a path came, went or was replaced since."""
+        for changes in self.watch_fn(
+            *roots,
+            debounce=self.debounce_ms,
+            rust_timeout=TICK_MS,
+            yield_on_timeout=True,
+            stop_event=stop,
+            raise_interrupt=False,
+        ):
+            self._recover()  # the watch yields: it works
+            if changes:
+                self.handle(changes, targets, scanner)
+            self.catch_up(scanner)
+            if present(targets) != roots:
+                return True
+        return False
 
     def start(self) -> None:
         if self._thread and self._thread.is_alive():

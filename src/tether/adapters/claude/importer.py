@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
-from tether.domain.tools import exec_command
+from tether.domain.tools import shell_command
 from tether.domain.transfer import Call, Target, Text, turns_of
 from tether.domain.uir import RawRecord, ToolCallBlock, UIRSession
 
@@ -21,8 +21,8 @@ _UNSAFE = re.compile(r"[^A-Za-z0-9]")
 
 
 def _own_call(call: ToolCallBlock) -> tuple[str, dict[str, Any]] | None:
-    shell = exec_command(call)
-    return None if shell is None else ("Bash", shell)
+    command = shell_command(call)
+    return None if command is None else ("Bash", {"command": command, "description": "Run a shell command"})
 
 
 TARGET = Target(own_call=_own_call)

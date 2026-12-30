@@ -135,29 +135,29 @@ Goal: OpenCode's sessions read, changed and exchanged with the other agents, CLI
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 22.1.1 | [ ] Inspect the new sessions and update [opencode.md](formats/opencode.md): sub-agents, forks, `session_part`, and the import format from OpenCode's public source | 🤖 | no open item left that blocks reading or writing |
-| 22.1.2 | [ ] Scrubbed fixture home, from sandbox sessions only; the credential tables empty | 🤖 | the leftover check passes |
+| 22.1.1 | [x] Inspect the new sessions and update [opencode.md](formats/opencode.md): sub-agents, forks, `session_part`, and the import format from OpenCode's public source | 🤖 | no open item left that blocks reading or writing |
+| 22.1.2 | [x] Scrubbed fixture home, from sandbox sessions only; the credential tables empty | 🤖 | the leftover check passes |
 
 ### Phase 22.2 · Reader
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 22.2.1 | [ ] Profile and account labels; `credential.value`, tokens and `env_secret` can't be selected | 🤖 | a query for them is refused by SQLite |
-| 22.2.2 | [ ] List sessions: title, folder, times, models, archived; sub-agent sessions under their parent | 🤖 | expected metadata matches |
-| 22.2.3 | [ ] Messages into the UIR: text, reasoning, tool pairs, compaction, model switches; unknown types kept | 🤖 | expected UIR matches |
-| 22.2.4 | [ ] CLI or Desktop label, resume command, skills and MCP servers | 🤖 | contract tests pass; no clear secret in any output |
-| 22.2.5 | [ ] Register it; Compose mount; README table and its test; quick start | 🤖 | AC-1 to AC-5 pass with three agents |
+| 22.2.1 | [x] Profile and account labels; `credential.value`, tokens and `env_secret` can't be selected | 🤖 | a query for them is refused by SQLite |
+| 22.2.2 | [x] List sessions: title, folder, times, models, archived; sub-agent sessions under their parent | 🤖 | expected metadata matches |
+| 22.2.3 | [x] Messages into the UIR: text, reasoning, tool pairs, compaction, model switches; unknown types kept | 🤖 | expected UIR matches |
+| 22.2.4 | [x] CLI or Desktop label, resume command, skills and MCP servers | 🤖 | contract tests pass; no clear secret in any output |
+| 22.2.5 | [x] Register it; Compose mount; README table and its test; quick start | 🤖 | AC-1 to AC-5 pass with three agents |
 
 ### Phase 22.3 · Writer
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 22.3.1 | [ ] Spike in a sandbox database: a written session is listed, opened and continued, with the background service running | 🤖 🧑 | the result is in the report; go or no-go |
-| 22.3.2 | [ ] The rows written equal those of `opencode session import` for the same session (ADR-17) | 🤖 | the comparison test passes |
-| 22.3.3 | [ ] Delete, rename, edit text, prune and fork | 🤖 | after undo every row is identical; the fault suite passes |
-| 22.3.4 | [ ] Transfer to and from Claude and Codex, with tool maps; send again updates the same session | 🤖 | AC-8 for each pair |
-| 22.3.5 | [ ] Share and add a shared session | 🤖 | AC-13 with OpenCode as the target |
-| 22.3.6 | [ ] MCP servers and skills: the write side that sync groups need | 🤖 | AC-9 for OpenCode; comments and other keys of the file are kept |
+| 22.3.1 | [x] Spike in a sandbox database: a written session is listed, opened and continued, with the background service running | 🤖 🧑 | the result is in the report; go or no-go |
+| 22.3.2 | [x] The rows written equal those of `opencode session import` for the same session (ADR-17) | 🤖 | the comparison test passes |
+| 22.3.3 | [x] Delete, rename, edit text, prune and fork | 🤖 | after undo every row is identical; the fault suite passes |
+| 22.3.4 | [x] Transfer to and from Claude and Codex, with tool maps; send again updates the same session | 🤖 | AC-8 for each pair |
+| 22.3.5 | [x] Share and add a shared session | 🤖 | AC-13 with OpenCode as the target |
+| 22.3.6 | [x] MCP servers and skills: the write side that sync groups need | 🤖 | AC-9 for OpenCode; comments and other keys of the file are kept |
 | 22.3.7 | [ ] Delete and undo, fork, transfer and handoff in the real CLI and desktop app | 🧑 | every line ticked |
 
 ## Tier 23 · Cursor CLI and Cursor

@@ -14,7 +14,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from tether.adapters.base import AgentAdapter, live_status_of
+from tether.adapters.base import AgentAdapter, SkillWriter, live_status_of
 from tether.domain.identity import AGENT_NAMES, Profile
 from tether.domain.operations import GuardSpec, LiveStatus, Operation, WritePlan
 from tether.domain.session import SessionMeta
@@ -305,7 +305,7 @@ class WriteService:
         with self.services.history() as conn:
             data = self.services.data
             context = WriteContext(self.services)
-            roots = [profile.root for profile in context.profiles()]
+            roots = [*(profile.root for profile in context.profiles()), *self._skill_folders(context)]
             yield Engine(
                 journal=Journal(conn),
                 snapshots=SnapshotStore(data.snapshots),
@@ -319,11 +319,21 @@ class WriteService:
             )
 
     def _config_files(self, context: "WriteContext") -> list[Path]:
-        """The agents' own JSON and TOML config files that sit outside their folders, such as `~/.claude.json`."""
+        """The agents' own JSON and TOML config files that may sit outside their folders, such as `~/.claude.json`."""
         found: list[Path] = []
         for profile in context.profiles():
             adapter = context.adapter(profile.agent)
-            found += [p for p in adapter.config_sources(profile) if p.suffix in {".json", ".toml"}]
+            found += [p for p in adapter.config_sources(profile) if p.suffix in {".json", ".jsonc", ".toml"}]
+        return found
+
+    def _skill_folders(self, context: "WriteContext") -> list[Path]:
+        """Where each agent keeps the user's own skills: OpenCode's are not in the folder of its sessions."""
+        found: list[Path] = []
+        for profile in context.profiles():
+            adapter = context.adapter(profile.agent)
+            if context.can(profile.agent, "skills.write") and isinstance(adapter, SkillWriter):
+                folder = adapter.skills_dir(profile, "global", None)
+                found += [folder] if folder is not None else []
         return found
 
     def live(self, guard: GuardSpec) -> LiveStatus:

@@ -3,6 +3,9 @@
 JSON: the value at a path is found by scanning the text, and only that span is replaced, added or removed, so keys
 elsewhere, their order, their spacing and a final newline stay as the agent wrote them.
 
+JSON with comments (`comments=True`): the same, found in the text with its comments blanked out, so each position is
+one in the file. A value that is an object is changed key by key, so the notes inside it stay as well.
+
 TOML: `tomlkit` keeps comments, order and spacing; a table is changed through it.
 
 Both check their own work: the result is parsed again and must equal the original with exactly that change made.
@@ -14,6 +17,8 @@ from typing import Any
 
 import tomlkit
 from tomlkit.items import Table
+
+from tether.adapters.sdk.jsonc import plain
 
 GAP = " \t\r\n"
 _DECODER = json.JSONDecoder()
@@ -106,8 +111,8 @@ def _nested(missing: list[str], value: Any) -> Any:
     return value
 
 
-def json_get(text: str, path: list[str]) -> Any:
-    data = json.loads(text)
+def json_get(text: str, path: list[str], *, comments: bool = False) -> Any:
+    data = json.loads(plain(text) if comments else text)
     for key in path:
         if not isinstance(data, dict) or key not in data:
             return None
@@ -127,10 +132,12 @@ def _expected(text: str, path: list[str], value: Any, remove: bool) -> Any:
     return data
 
 
-def json_set(text: str, path: list[str], value: Any) -> str:
+def json_set(text: str, path: list[str], value: Any, *, comments: bool = False) -> str:
     """The text with the value at `path` set, creating the objects on the way. Nothing else changes."""
     if not path:
         raise SurgeryError("a path is needed")
+    if comments:
+        return _set_beside_comments(text, path, value)
     open_at, value_at, missing = _walk(text, path)
     assert open_at is not None  # noqa: S101 - the root is checked by _members
     unit = _unit(text)
@@ -172,10 +179,12 @@ def _parent_open(text: str, path: list[str]) -> int:
     return open_at
 
 
-def json_remove(text: str, path: list[str]) -> str:
+def json_remove(text: str, path: list[str], *, comments: bool = False) -> str:
     """The text without the key at `path`. A missing key is not an error: the text comes back unchanged."""
     if not path:
         raise SurgeryError("a path is needed")
+    if comments:
+        return _remove_beside_comments(text, path)
     try:
         parent = _parent_open(text, path[:-1])
     except StopIteration:
@@ -200,6 +209,115 @@ def json_remove(text: str, path: list[str]) -> str:
     if json.loads(out) != _expected(text, path, None, remove=True):
         raise SurgeryError("the change did not come out as planned; the file was left alone")
     return out
+
+
+# --- JSON with comments --------------------------------------------------------------------------
+
+
+def _after(text: str, at: int) -> int:
+    """The end of what follows a value on its line: its comma, and the notes beside it."""
+    end, comma = at, False
+    while True:
+        i = at
+        while text[i : i + 1] in (" ", "\t"):
+            i += 1
+        if text[i : i + 1] == "," and not comma:
+            comma, at = True, i + 1
+        elif text.startswith("//", i):
+            stop = text.find("\n", i)
+            at = len(text) if stop < 0 else stop
+            at -= text[:at].endswith("\r")
+        elif text.startswith("/*", i) and (stop := text.find("*/", i + 2)) >= 0:
+            at = stop + 2
+        else:
+            return end
+        end = at
+
+
+def _checked(out: str, before: str, path: list[str], value: Any, *, remove: bool) -> str:
+    try:
+        right = json.loads(plain(out)) == _expected(plain(before), path, value, remove=remove)
+    except ValueError:
+        right = False
+    if not right:
+        raise SurgeryError("the change did not come out as planned; the file was left alone")
+    return out
+
+
+def _set_beside_comments(text: str, path: list[str], value: Any) -> str:
+    bare = plain(text)
+    open_at, value_at, missing = _walk(bare, path)
+    assert open_at is not None  # noqa: S101 - the root is checked by _members
+    members, close = _members(bare, open_at)
+    if value_at is not None:
+        member = next(m for m in members if m.key == path[-1])
+        current = json.loads(bare[member.value_start : member.end])
+        if current == value:
+            return text
+        if isinstance(current, dict) and isinstance(value, dict) and current and value:
+            out = text
+            for key in [k for k in current if k not in value]:
+                out = _remove_beside_comments(out, [*path, key])
+            for key, item in value.items():
+                out = _set_beside_comments(out, [*path, key], item)
+            return _checked(out, text, path, value, remove=False)
+        indent = _line_indent(text, member.start)
+        rendered = _render(value, indent, _unit(bare), isinstance(value, dict) and bool(indent))
+        out = text[: member.value_start] + rendered + text[member.end :]
+        return _checked(out, text, path, value, remove=False)
+
+    child, name = _nested(missing, value), json.dumps(missing[0], ensure_ascii=False)
+    unit, newline = _unit(bare), "\r\n" if "\r\n" in text else "\n"
+    if "\n" not in text[open_at:close]:
+        at = members[-1].end if members else open_at + 1
+        rest = _after(text, at) if members else at
+        has_comma = "," in _codes(text, at, rest)
+        item = f"{name}: {_render(child, '', unit, False)}"
+        lead = (" " if has_comma else ", ") if members else ""
+        out = text[:rest] + lead + item + text[rest:]
+        return _checked(out, text, path, value, remove=False)
+    outer = _line_indent(text, close)
+    indent = _line_indent(text, members[0].start) if members else outer + unit
+    item = f"{name}: {_render(child, indent, unit, isinstance(child, dict))}".replace("\n", newline)
+    if members:
+        at = members[-1].end
+        rest = _after(text, at)
+        comma = "" if "," in _codes(text, at, rest) else ","
+        out = text[:at] + comma + text[at:rest] + newline + indent + item + text[rest:]
+    else:  # after the notes in it, on a line of its own before the closing brace
+        start = close - len(outer) if text[close - len(outer) : close] == outer else close
+        lead = "" if text[:start].endswith("\n") else newline
+        out = text[:start] + lead + indent + item + newline + outer + text[close:]
+    return _checked(out, text, path, value, remove=False)
+
+
+def _codes(text: str, start: int, end: int) -> str:
+    """What is between two places without its comments, a trailing comma included."""
+    return "".join(c for c in plain('""' + text[start:end] + '""')[2:-2] if not c.isspace())
+
+
+def _remove_beside_comments(text: str, path: list[str]) -> str:
+    bare = plain(text)
+    try:
+        parent = _parent_open(bare, path[:-1])
+    except StopIteration:
+        return text
+    members, _ = _members(bare, parent)
+    index = next((i for i, m in enumerate(members) if m.key == path[-1]), None)
+    if index is None:
+        return text
+    member = members[index]
+    start, end = member.start, _after(text, member.end)
+    line = text.rfind("\n", 0, start) + 1
+    if not text[line:start].strip() and text[end : end + 2].startswith(("\n", "\r\n")):
+        start, end = line, text.index("\n", end) + 1  # the line is its own, so it goes whole
+    out = text[:start] + text[end:]
+    if index and index == len(members) - 1:  # the comma before it has nothing to part any more
+        before = members[index - 1].end
+        comma = next((i for i in range(before, start) if bare[i] == ","), None)
+        if comma is not None:
+            out = out[:comma] + out[comma + 1 :]
+    return _checked(out, text, path, None, remove=True)
 
 
 # --- TOML ----------------------------------------------------------------------------------------
