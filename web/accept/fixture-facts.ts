@@ -1,6 +1,6 @@
 /**
- * Facts about the fixture home (`claude/2.1.339`, `codex/0.177.4`, `opencode/2.5.1`, `cursor/3.35.11` and
- * `cursor-cli/2.0.21` of `tests/fixtures/home` in one folder) and the overlay `scripts/accept.sh` adds to its
+ * Facts about the fixture home (`claude/2.1.339`, `codex/0.177.4`, `opencode/2.5.1`, `cursor/3.35.11`,
+ * `cursor-cli/2.0.21`, `antigravity/2.39.0` and `antigravity-cli/1.5.30` of `tests/fixtures/home` in one folder) and the overlay `scripts/accept.sh` adds to its
  * copy (`fixture-overlay.json`), as the acceptance specs need them. How each was found:
  *
  * - UNIQUE_PHRASE: every word of 11 letters or more across the six transcripts was counted; "ommaldoariu" is the only
@@ -59,3 +59,12 @@ export const CURSOR_CLI_TEXTS = [
 /** In `.cursor/mcp.json`, and the one skill under `.cursor/skills` (named as Codex's is). */
 export const CURSOR_MCP_SERVER = "tracker";
 export const CURSOR_SKILL_NAME = "release-notes";
+
+/** An Antigravity conversation with tool calls and an error, and one it wrote no transcript of. */
+export const ANTIGRAVITY_SESSION = "a1000000-0000-4000-8000-000000000001";
+export const ANTIGRAVITY_NO_TRANSCRIPT = "Explain the build";
+/** The one conversation of the Antigravity CLI. */
+export const ANTIGRAVITY_CLI_SESSION = "c1000000-0000-4000-8000-000000000001";
+/** In `.gemini/config/mcp_config.json`, and the one skill under `.gemini/config/skills` (named as Codex's is). */
+export const ANTIGRAVITY_MCP_SERVER = "remote";
+export const ANTIGRAVITY_SKILL_NAME = "release-notes";

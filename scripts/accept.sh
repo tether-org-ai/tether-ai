@@ -26,6 +26,8 @@ codex_fixture="$root/tests/fixtures/home/codex/0.177.4"
 opencode_fixture="$root/tests/fixtures/home/opencode/2.5.1"
 cursor_fixture="$root/tests/fixtures/home/cursor/3.35.11"
 cursor_cli_fixture="$root/tests/fixtures/home/cursor-cli/2.0.21"
+antigravity_fixture="$root/tests/fixtures/home/antigravity/2.39.0"
+antigravity_cli_fixture="$root/tests/fixtures/home/antigravity-cli/1.5.30"
 mode="${1:-}"
 [ $# -gt 0 ] && shift
 artefact=""
@@ -85,6 +87,8 @@ cp -a "$codex_fixture/." "$home/"
 cp -a "$opencode_fixture/." "$home/"
 cp -a "$cursor_fixture/." "$home/"
 cp -a "$cursor_cli_fixture/." "$home/"
+cp -a "$antigravity_fixture/." "$home/"
+cp -a "$antigravity_cli_fixture/." "$home/"
 # The fixture has no MCP server: add the ones AC-4 looks for (web/accept/fixture-overlay.json) to the copy.
 # The server's secret, made up per run so nothing secret-shaped is committed.
 secret="accept-$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
@@ -172,7 +176,8 @@ case "$mode" in
         -e TETHER_HOME_MAP="$5=/host-home" "${admin[@]}" \
         -v "$5:/host-home:ro" -v "$5/.claude:/host-home/.claude" -v "$5/.codex:/host-home/.codex" \
         -v "$5/.config/Claude:/host-home/.config/Claude" -v "$5/.config/opencode:/host-home/.config/opencode" \
-        -v "$5/.local/share/opencode:/host-home/.local/share/opencode" -v "$2:/data" "$image" >/dev/null
+        -v "$5/.local/share/opencode:/host-home/.local/share/opencode" -v "$5/.grok:/host-home/.grok" \
+        -v "$5/.gemini:/host-home/.gemini" -v "$5/.cursor:/host-home/.cursor" -v "$2:/data" "$image" >/dev/null
       containers+=("$1")
       logs+=("$3")
       for _ in $(seq 1 120); do

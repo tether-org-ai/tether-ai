@@ -229,6 +229,8 @@ Goal: two agents that share one reader. Reading is safe to plan; writing is the 
 
 Goal: the adapter from start to finish. Its format is public and close to Claude Code's, one JSONL file per session. Starts only when D5 is settled and 19.3.3 is done.
 
+**Left out of v0.3 (D5):** there were no sessions to build it from (19.3.3 was not done), so these tasks stay open and move to a later release.
+
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 25.1 | [ ] Format report `formats/gemini-cli.md` from real sessions and the public source, credentials and automatic clean-up included | 🤖 | no open item left that blocks reading or writing |
@@ -272,7 +274,7 @@ Goal: several Claude Code profiles show one history, set up by a guide and undon
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 28.1 | [ ] Run the current version of each agent on the sandbox; raise `tested_versions` and refresh the fixtures that moved | 🤖 🧑 | the contract suites pass |
-| 28.2 | [ ] AC-11, AC-16 and AC-17 in `make accept`, and AC-1 to AC-15 again with all agents | 🤖 | `make accept` passes |
+| 28.2 | [x] AC-16 and AC-17 in `make accept`, and AC-1 to AC-15 again with all agents. AC-11 leaves with Gemini CLI (D5) | 🤖 | `make accept` passes |
 | 28.3 | [ ] A first scan with every agent stays within the limits of SRS section 10 | 🤖 | the benchmarks pass |
 | 28.4 | [ ] README, quick start, FAQ, handbook, SDD and SRS say what v0.3 does, and which agents are read-only | 🤖 | `tests/test_docs.py` passes |
 | 28.5 | [ ] The website says the same, in a site-only change | 🤖 | the site's checks pass |
