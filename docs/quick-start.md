@@ -31,11 +31,11 @@ If the browser does not open, go to `http://127.0.0.1:8765` yourself. Version 0.
 
 ## 4. What you see
 
-- **Sessions**: every Claude Code, Claude Desktop, Codex, OpenCode, Cursor and Cursor CLI session on this machine, newest first, with its project, account, model and where it ran (CLI, Desktop or VS Code). Filter by agent, account, project, date and model.
+- **Sessions**: every session of the agents above on this machine, newest first, with its project, account, model and where it ran (CLI, Desktop or VS Code). Filter by agent, account, project, date and model. Select several to delete, send, hand over or export them together.
 - **A session**: the conversation along its active path, tool calls and thinking folded, the command that resumes it (`claude --resume …`), and Markdown or JSON export.
 - **Search**: full text over every session. Use `"exact phrases"` and the filters `agent:`, `account:`, `project:`, `after:` and `role:`; the box suggests the values of each one as you type it.
-- **Skills** and **MCP servers** (beta, read-only): one matrix each, with a row per skill or server and a column per folder or config file, and per group of plugins, so you can see what is the same, what differs and what is missing. Secrets are masked; you can reveal one value at a time.
-- **Accounts**: each Claude Code config folder and each Claude Desktop account, with the sessions it holds. Give them names such as "Work" or "Personal".
+- **Skills** and **MCP servers** (beta, read-only): one matrix each, with a row per skill or server and a column per folder or config file, and per group of plugins, so you can see what is the same, what differs and what is missing. Secrets are masked; you can reveal one value at a time. A **sync group** is the one thing here that changes files: it keeps the skills or servers you choose the same in several places.
+- **Accounts**: each Claude Code config folder and each Claude Desktop account, with the sessions it holds. Each is shown by the name its agent records. **Share history** lets several Claude Code profiles keep their sessions in one folder.
 
 The same is in the terminal:
 
@@ -46,6 +46,7 @@ tether search "connection refused"
 tether show 3f9a2c
 tether export 3f9a2c --format md --output session.md
 tether export 3f9a2c 81bd07 --output sessions.zip
+tether handoff 3f9a2c --print
 tether skills list
 tether mcp list
 tether accounts list
@@ -63,7 +64,7 @@ TETHER_UID=$(id -u) TETHER_GID=$(id -g) docker compose up -d
 docker compose logs tether
 ```
 
-The container can see your whole home folder (`~/.ssh` too), read-only, so that a switch to another Claude account is noticed without a restart. Tether.ai opens only the agents' own folders and files in it, never the rest; a test checks that. If you would rather not share the home folder, the comments in `compose.yaml` say what to remove and what you lose. To allow no changes, set `TETHER_READ_ONLY` in the file. The last command shows the setup link and code. On macOS, edit `compose.yaml` to mount `~/Library/Application Support/Claude` instead of `~/.config/Claude` (the line is there, commented). To create the admin without the setup link, use the `TETHER_ADMIN_USERNAME` and `TETHER_ADMIN_PASSWORD_FILE` lines of the file, with the password in a Docker secret.
+The container can see your whole home folder (`~/.ssh` too), read-only, so that a switch to another Claude account is noticed without a restart. Tether.ai opens only the agents' own folders and files in it, never the rest; a test checks that. If you would rather not share the home folder, the comments in `compose.yaml` say what to remove and what you lose. To allow no changes, set `TETHER_READ_ONLY` in the file. Open `http://127.0.0.1:8765` to create the admin account; the last command shows the server's output. The mounts of OpenCode, Cursor CLI, Cursor's settings and Antigravity are in the file too, commented: without them Tether.ai still reads those agents and cannot change them. On macOS, edit `compose.yaml` to mount `~/Library/Application Support/Claude` instead of `~/.config/Claude` (the line is there, commented). To create the admin without the setup page, use the `TETHER_ADMIN_USERNAME` and `TETHER_ADMIN_PASSWORD_FILE` lines of the file, with the password in a Docker secret.
 
 ## 6. If something is wrong
 

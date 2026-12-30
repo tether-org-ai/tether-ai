@@ -291,7 +291,7 @@ Claude is **one agent** (`claude`) read from two sources: Claude Code transcript
 
 All findings below come from [`docs/formats/`](formats/README.md), the source of truth for adapters. Read it before changing an adapter.
 
-None of these adapters exists yet: they were planned for R1 and moved when v0.1 shipped with Claude only (section 20.1). So R3 builds each one in the same order: test sessions, format report, reader, then writes.
+They were planned for R1 and moved when v0.1 shipped with Claude only (section 20.1). R3 built each one in the same order: test sessions, format report, reader, then writes. Gemini CLI is the one that does not exist yet.
 
 - **Cursor and Cursor CLI (two adapters, `cursor` and `cursor-cli`).** Desktop: `state.vscdb` in `globalStorage`; the session list is the `composerHeaders` table (its `workspaceId` is the `workspaceStorage/<hash>` folder name, or `empty-window`); messages are JSON blobs addressed by sha256 (`agentKv:blob:<hash>`) and listed in a protobuf field of `composerData.conversationState`. Only partly decoded and no tool calls seen yet, so the reader lists sessions and takes messages from the `agent-transcripts` text mirror when blobs can't be decoded. The `agent` / `cursor-agent` command is the Grok Build CLI and keeps its sessions in `~/.grok/agent-host/sessions/<id>/session.sqlite`; it shares no store, id or login with the desktop app. Never export `blobEncryptionKey` or `speculativeSummarizationEncryptionKey`.
 - **OpenCode.** One SQLite database, `~/.local/share/opencode/opencode.db`: `session_v2` and `session_message` (ordered by `seq`, JSON `data`). The CLI and the desktop app share it through one background service. The same database holds the `credential` table, so the adapter uses an explicit table allow-list and never selects `credential.value`. Gate on the latest `migration.id` (75 seen).
@@ -1364,7 +1364,7 @@ R1 is built in eight milestones, each ending in something that runs and is teste
 
 ### 20.3 R3 — the other agents, handoff and sync (v0.3)
 
-The tasks are in the [v0.3 implementation map](implementation-map-v0-3.md). The scope was set on 29 December 2026: writes for Cursor, OpenCode and Antigravity, the Gemini CLI adapter, handoff, path remap, bulk actions, sync groups and the shared-history wizard. The skill editor (FR-SKL-08) and the MCP health check (FR-MCP-10) are left out for now.
+The tasks are in the [v0.3 implementation map](implementation-map-v0-3.md). Gemini CLI left it on 30 December 2026, because there were no sessions to build it from (item 7). The scope was set on 29 December 2026: writes for Cursor, OpenCode and Antigravity, the Gemini CLI adapter, handoff, path remap, bulk actions, sync groups and the shared-history wizard. The skill editor (FR-SKL-08) and the MCP health check (FR-MCP-10) are left out for now.
 
 **Where it starts from.** Reading Cursor, OpenCode and Antigravity was planned for R1 and never built, so R3 includes it. Path rewriting already works in transfers and shared sessions. The engine, the plans, the preview and undo are used as they are, with two additions (sections 8.2 and 5.7).
 
@@ -1380,13 +1380,13 @@ The tasks are in the [v0.3 implementation map](implementation-map-v0-3.md). The 
     - Done when: AC-1 to AC-4 pass for both, and AC-6 to AC-9 for each that can be written to.
 6. **Antigravity and Antigravity CLI.** The same steps, with one spike.
     - Done when: as for Cursor.
-7. **Gemini CLI.** The same steps. Last of the agents, because only people with a company licence or a paid API key can still use it.
+7. **Gemini CLI (moved to a later release).** The same steps. Last of the agents, because only people with a company licence or a paid API key can still use it.
     - Done when: AC-11 passes.
 8. **Sync groups.** After the agents, so that a group can hold all of them.
     - Done when: drift made by hand in one place is shown, fixed with one plan, and undone.
 9. **Shared history.** The wizard of section 10.4.
     - Done when: two profiles show the same sessions in Claude Code, and undo gives each its own back.
-10. **Release.** AC-11, AC-16 and AC-17 pass, plus the manual checklist with the real agents; tag `v0.3.0`.
+10. **Release.** AC-16 and AC-17 pass, plus the manual checklist with the real agents; tag `v0.3.0`.
 
 Items 2, 3, 8 and 9 don't depend on the new agents, and 4 to 7 don't depend on each other. If one agent is held up, the others go on.
 
@@ -1395,7 +1395,7 @@ Items 2, 3, 8 and 9 don't depend on the new agents, and 4 to 7 don't depend on e
 ### 20.4 After v0.3
 
 - **R4 (v1.0):** Windows support (file locking and path tests), usage stats, git skill import, secret references, full docs.
-- **Later, no release set:** skill editor (FR-SKL-08), MCP health check (FR-MCP-10), sharing a handoff (FR-SHR-08), launch commands (FR-ACC-06), API tokens (FR-AUTH-08), and the two GitHub Copilot adapters (section 5.8).
+- **Later, no release set:** skill editor (FR-SKL-08), MCP health check (FR-MCP-10), sharing a handoff (FR-SHR-08), launch commands (FR-ACC-06), API tokens (FR-AUTH-08), the Gemini CLI adapter (section 5.7), and the two GitHub Copilot adapters (section 5.8).
 
 ## 21. Design decisions and open items
 
@@ -1435,8 +1435,8 @@ The decisions below are binding. ADR-17 to ADR-21 are for R3 and were proposed w
 - [ ] GitHub Copilot app (section 5.8): on a real install, confirm the `client_name` values, the shared MCP and skills files, and whether the app keeps data of its own that the adapter should read or must never read.
 - [x] Package name `tether-hub` on PyPI; repository and image `tether-ai` (decided 14 December 2026).
 - [x] License: MIT (decided 14 December 2026).
-- [ ] Handoff model providers in the first version. Proposed for R3: Anthropic, and any OpenAI-compatible URL.
-- [ ] Writes for Cursor and for Antigravity: possible or not, decided by the spikes of R3 (section 5.7).
+- [x] Handoff model providers in the first version: Anthropic, and any OpenAI-compatible URL (decided 29 December 2026).
+- [ ] Writes for Cursor and for Antigravity: v0.3 ships without a written session in either (Antigravity: delete and rename only). The signed-in half of their spikes is still open (section 5.7).
 - [ ] Gemini CLI: a licence or a paid API key to make test sessions with.
 - [ ] Named API tokens for scripts that call the HTTP API (FR-AUTH-08, later: created in Settings, shown once, stored hashed).
 - [x] SRS: authentication requirements added in SRS 0.3 (section 8.3, FR-AUTH-01 to 08, NFR-SEC-01 to 04, AC-15).

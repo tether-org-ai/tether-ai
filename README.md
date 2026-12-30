@@ -22,18 +22,19 @@
 ---
 
 > [!NOTE]
-> **v0.2 reads and changes the sessions of Claude (Claude Code and Claude Desktop) and Codex (the CLI and the ChatGPT desktop app).** Every change is shown first and can be undone. The other agents follow in later releases.
+> **v0.3 reads the sessions of Claude, Codex, OpenCode, Cursor and Antigravity, on the command line and in their desktop apps.** It changes those of Claude, Codex, OpenCode and the Cursor CLI, deletes and renames Antigravity's, and only reads the Cursor desktop app's. Every change is shown first and can be undone. GitHub Copilot follows in a later release.
 
 ## Why
 
-If you use more than one coding agent, your work is scattered: Claude Code sessions in one folder, Codex rollouts in another, Cursor chats inside a database, MCP servers and skills configured separately in each tool. Tether.ai puts them in one web app that runs locally (Claude, Codex, OpenCode and Cursor so far):
+If you use more than one coding agent, your work is scattered: Claude Code sessions in one folder, Codex rollouts in another, Cursor chats inside a database, MCP servers and skills configured separately in each tool. Tether.ai puts them in one web app that runs locally:
 
 - **Find anything.** Full-text search across every agent's sessions, with filters for agent, project, account and date.
 - **Read sessions the same way.** One viewer for every agent, with tool calls, thinking and images.
-- **See every MCP server and skill** *(beta, read-only)*. A matrix shows what each agent has, plugins included, what differs and what is missing.
+- **See every MCP server and skill** *(beta, read-only)*. A matrix shows what each agent has, plugins included, what differs and what is missing. A sync group keeps the ones you choose the same in several agents: you see the drift and apply the fix.
 - **Know which account owns what.** Claude Desktop accounts, Claude Code profiles, Codex homes, OpenCode credentials and Cursor logins, mapped to their sessions.
-- **Move work between agents.** Send a session from Claude Code to Codex, or back, and resume it there; copy or move a session to another Claude Desktop account; share a session with a teammate as a `.tether` file, with any text you choose hidden everywhere in it.
-- **Tidy up sessions.** Delete, rename or edit one, or fork it with messages left out and long tool outputs shortened.
+- **Move work between agents.** Send a session from Claude Code to Codex, OpenCode or the Cursor CLI, or back, and resume it there; hand it over as a short brief to start fresh; copy or move a session to another Claude Desktop account; share a session with a teammate as a `.tether` file, with any text you choose hidden everywhere in it.
+- **Tidy up sessions.** Delete, rename or edit one, or fork it with messages left out, long tool outputs shortened, or into another project folder. Delete, send, hand over or export up to 100 at once, and undo them together.
+- **Share one history.** Several Claude Code profiles can keep their sessions in one folder, so each sees them all.
 
 Every change is planned, previewed, snapshotted and undoable. Nothing leaves your machine unless you ask a model for a summary and confirm it.
 
@@ -102,7 +103,7 @@ The [quick start](https://github.com/tether-org-ai/tether-ai/blob/main/docs/quic
 |---|---|
 | **v0.1** | Read-only hub, Claude first, Codex in 0.1.2: sessions, search, viewer, export, MCP and skills matrices, accounts, admin sign-in, Docker image |
 | **v0.2** | Safe writes for the sessions of Claude and Codex: delete, rename, edit, prune, fork, transfer between agents, copy between accounts, session sharing |
-| **v0.3** | Sessions first: the other agents, handoff summaries. The Skills and MCP servers screens stay a read-only beta until sessions are complete |
+| **v0.3** | The other agents (OpenCode, Cursor, Cursor CLI, Antigravity, Antigravity CLI), handoff, several sessions at once, forks into another folder, sync groups, shared history. Outside sync groups, the Skills and MCP servers screens stay a read-only beta |
 | **v1.0** | Windows support and complete documentation |
 
 Releases are cut automatically from [Conventional Commits](https://www.conventionalcommits.org/); the changelog (`CHANGELOG.md`) appears with the first release.

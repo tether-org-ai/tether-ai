@@ -31,7 +31,49 @@ With Docker, the sample Compose file mounts your home folder read-only and the a
 
 ## Which agents does it read?
 
-Claude Code, Claude Desktop and Codex, and it can change their sessions; from version 0.3 also OpenCode and the Cursor CLI. From that version it reads Cursor's chats, without changing them, and the conversations of Antigravity and Antigravity CLI, which it can delete and rename. GitHub Copilot follows in a later release, once its format is documented and tested. How each agent stores its data is in [the agent formats](formats/README.md).
+| Agent | Read | Delete, rename | Edit, fork | Take a session from another agent |
+|---|---|---|---|---|
+| Claude Code, Claude Desktop | yes | yes | yes | yes |
+| Codex (CLI and ChatGPT desktop app) | yes | yes | yes | yes |
+| OpenCode (CLI and desktop app), from 0.3 | yes | yes | yes | yes |
+| Cursor CLI, from 0.3 | yes | yes | yes | yes |
+| Antigravity, Antigravity CLI, from 0.3 | yes | yes | no | no |
+| Cursor desktop app, from 0.3 | yes | no | no | no |
+
+A session of any of them can be sent to one that takes sessions, or handed over as a brief. Where a change is not offered, it has not been shown to work in the real program, and Tether.ai does not guess with your files.
+
+GitHub Copilot and Gemini CLI are not read yet. Each follows once its format is documented and tested. How each agent stores its data is in [the agent formats](formats/README.md).
+
+## How do I go on with a session in another agent?
+
+There are two ways, both on the session's page and in the terminal:
+
+```bash
+tether transfer 3f9a2c --to codex
+tether handoff 3f9a2c --to codex
+```
+
+`transfer` sends the whole conversation as a new session. `handoff` starts a new session with a short brief: the goal, the last requests, the files, the commands and the last error. Use it when the conversation is long, or when the other agent takes no sessions: `tether handoff 3f9a2c --file` writes the brief as `HANDOFF.md` in the project folder. The first session stays as it is.
+
+## What is a sync group?
+
+A list of skills, or of MCP servers, that you want to be the same in several places, with one place as the source. Add one with **Sync groups → Add a group** on the Skills or MCP servers screen. Nothing runs by itself: the screen shows what differs, and **Fix drift** shows the change before it is made. The source wins, and nothing is deleted. A fix keeps the secret values a place already has.
+
+```bash
+tether skills sync --dry-run
+tether mcp sync --dry-run
+```
+
+## Can several Claude Code profiles share one history?
+
+Yes, from version 0.3. Close Claude Code in them, then use **Share history** on the Accounts screen, or:
+
+```bash
+tether accounts share-history ~/.claude ~/.claude-work --dry-run
+tether accounts share-history ~/.claude ~/.claude-work
+```
+
+The sessions move into `~/.claude-shared/projects` (`--shared` names another folder), and each profile gets a link to it, so all of them list every session. `tether undo` gives each profile its own back; sessions made in the meantime go to the first profile you named. It needs all the folders on one file system, and it stops when two profiles hold different versions of one session. Tether.ai in Docker cannot do this, because the shared folder is not mounted there.
 
 ## Which systems does it run on?
 
@@ -39,7 +81,7 @@ Linux and macOS, with Python 3.11 or newer (`uvx` brings its own Python). Window
 
 ## Where does Tether.ai keep its own data?
 
-In `~/.tether`, or the folder named by `TETHER_HOME`. It holds `config.toml` (your settings and profile names), `index.db` (a search index that can be deleted at any time: it is rebuilt from your agents' files), `history.db` (the admin account and, from 0.2, the journal of changes) and `logs/`. The folder is private to your user.
+In `~/.tether`, or the folder named by `TETHER_HOME`. It holds `config.toml` (your settings and sync groups), `index.db` (a search index that can be deleted at any time: it is rebuilt from your agents' files), `history.db` (the admin account and, from 0.2, the journal of changes) and `logs/`. The folder is private to your user.
 
 ```bash
 tether doctor
