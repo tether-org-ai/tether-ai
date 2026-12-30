@@ -48,6 +48,7 @@ def test_the_readme_says_which_release_reads_each_agent() -> None:
     for row in agents:
         released = {"**Claude**": ("v0.1", "v0.2"), "**Codex**": ("0.1.2", "v0.2"), "**OpenCode**": ("v0.3", "v0.3")}
         released |= {"**Cursor**": ("v0.3", "Later"), "**Cursor CLI**": ("v0.3", "v0.3")}
+        released |= {"**Antigravity**": ("v0.3", "Later"), "**Antigravity CLI**": ("v0.3", "Later")}
         expected = released.get(row[name], ("Planned", "Later"))
         assert (row[read], row[change]) == expected, row[name]
 

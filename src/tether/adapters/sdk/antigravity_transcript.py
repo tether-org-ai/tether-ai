@@ -120,4 +120,6 @@ def read(app: Path, native_id: str) -> list[UIRMessage] | None:
             messages[planner] = messages[planner].model_copy(update={"blocks": blocks})
         elif content:
             messages.append(UIRMessage(role="system", blocks=[TextBlock(text=content)], **common))
+    for at in range(1, len(messages)):  # one conversation, in order
+        messages[at] = messages[at].model_copy(update={"parent_id": messages[at - 1].id})
     return messages

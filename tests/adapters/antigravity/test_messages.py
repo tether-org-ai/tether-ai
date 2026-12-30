@@ -38,6 +38,7 @@ def test_a_conversation_is_read_with_its_tool_calls_and_their_results(fixture_ho
         40,
     )
     assert [m.id for m in messages] == ["step-0", "step-1", "step-4", "step-5"]
+    assert [m.parent_id for m in messages] == [None, "step-0", "step-1", "step-4"], "one conversation, in order"
 
 
 def test_a_conversation_without_a_transcript_has_none(fixture_home: Callable[..., Path]) -> None:

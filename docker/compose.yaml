@@ -64,7 +64,7 @@ services:
       # - ${HOME}/.config/Claude-3p:/host-home/.config/Claude-3p
       # Codex (the CLI and the ChatGPT desktop app share this folder)
       - ${HOME}/.codex:/host-home/.codex
-      # Cursor's chats are only read, which the home above already allows
+      # Cursor's chats are only read, which the home above already allows, and so are Antigravity's conversations
       # Cursor CLI, if you use it (it can be read without this line, which lets Tether.ai change its sessions):
       # - ${HOME}/.grok:/host-home/.grok
       # OpenCode, if you use it (it can be read without these lines; they let Tether.ai change its sessions and settings):
