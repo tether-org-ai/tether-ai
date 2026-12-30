@@ -139,11 +139,12 @@ def _targets(
     return found
 
 
-def _unread_fields(skill: _Skill, target: SkillWriter) -> list[str]:
+def unread_fields(folder: Path, target: SkillWriter) -> list[str]:
+    """The front-matter fields of the skill in `folder` that the target does not read."""
     from tether.adapters.sdk.frontmatter import parse
 
     try:
-        front, _ = parse((skill.path / "SKILL.md").read_text(encoding="utf-8", errors="replace"))
+        front, _ = parse((folder / "SKILL.md").read_text(encoding="utf-8", errors="replace"))
     except OSError:
         return []
     return sorted(str(k) for k in front if str(k) not in target.skill_fields)
@@ -188,7 +189,7 @@ def plan_copy(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
                     warnings.append(f"“{skill.name}” is already in {where} with other content (use overwrite).")
                     continue
                 actions.append(FileAction(kind="delete", path=destination, expected_hash=present))
-            for field in _unread_fields(skill, writer):
+            for field in unread_fields(skill.path, writer):
                 warnings.append(f"“{skill.name}”: {where} does not read `{field}`.")
             kind: Literal["copytree", "symlink"] = "symlink" if mode == "symlink" else "copytree"
             actions.append(FileAction(kind=kind, path=destination, target=skill.path))
