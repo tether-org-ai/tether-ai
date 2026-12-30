@@ -65,6 +65,9 @@ services:
       # Codex (the CLI and the ChatGPT desktop app share this folder)
       - ${HOME}/.codex:/host-home/.codex
       # Cursor's chats are only read, which the home above already allows
+      # Antigravity and agy, if you use them (they can be read without this line, which lets Tether.ai delete and rename
+      # their conversations and change their MCP servers and skills):
+      # - ${HOME}/.gemini:/host-home/.gemini
       # Cursor CLI, if you use it (it can be read without this line, which lets Tether.ai change its sessions):
       # - ${HOME}/.grok:/host-home/.grok
       # OpenCode, if you use it (it can be read without these lines; they let Tether.ai change its sessions and settings):

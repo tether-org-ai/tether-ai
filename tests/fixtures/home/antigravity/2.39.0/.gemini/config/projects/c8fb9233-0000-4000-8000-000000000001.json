@@ -1,0 +1,15 @@
+{
+  "id": "c8fb9233-0000-4000-8000-000000000001",
+  "name": "demo",
+  "projectResources": {
+    "resources": [
+      {
+        "gitFolder": {
+          "folderUri": "file:///home/user/p",
+          "defaultBranch": "main"
+        }
+      }
+    ]
+  },
+  "settings": {}
+}

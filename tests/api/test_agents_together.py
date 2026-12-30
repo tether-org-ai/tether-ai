@@ -8,6 +8,8 @@ from typing import Any
 import pytest
 
 from tests.api.conftest import Api, signed_in_api
+from tether.adapters.antigravity.adapter import Adapter as AntigravityAdapter
+from tether.adapters.antigravity_cli.adapter import Adapter as AntigravityCliAdapter
 from tether.adapters.base import AgentAdapter
 from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
 from tether.adapters.codex.adapter import Adapter as CodexAdapter
@@ -153,3 +155,48 @@ def test_cursor_and_its_cli_share_the_columns_they_both_read(cursors: Api) -> No
         (column,) = [c for c in get(cursors, matrix)["columns"] if c["path"].endswith(end)]
         assert column["agents"] == both
         assert column["label"].startswith("Cursor + Cursor CLI")
+
+
+@pytest.fixture
+def antigravity(fixture_home: Callable[..., Path], tmp_path: Path) -> Iterator[Api]:
+    home = fixture_home("claude/2.1.339", "antigravity/2.39.0", "antigravity-cli/1.5.30")
+    adapters: list[AgentAdapter] = [
+        ClaudeAdapter(home=home, env={}, platform="linux"),
+        AntigravityAdapter(home=home),
+        AntigravityCliAdapter(home=home),
+    ]
+    registry = Registry(adapters={a.id: LoadedAdapter(a.id, a, set(a.capabilities)) for a in adapters})
+    with signed_in_api(registry, tmp_path, home) as api:
+        yield api
+
+
+def test_antigravity_and_agy_are_read(antigravity: Api) -> None:
+    counts = {f["value"]: f["count"] for f in get(antigravity, "/api/sessions/facets")["agents"]}
+    listed = get(antigravity, "/api/sessions", agent="antigravity")["items"]
+    by_title = {s["title"]: s for s in listed}
+
+    assert counts == {"claude": 5, "antigravity": 2, "antigravity-cli": 1}, "the archived one is left out"
+    detail = get(antigravity, f"/api/sessions/{by_title['Add a greeting']['key']}")
+    assert (detail["agent_name"], detail["cwd"]) == ("Antigravity", "/home/user/p")
+    assert detail["changes"] == ["delete", "rename"]
+    assert detail["resume_command"] is None, "a conversation is opened in the app"
+    said = get(antigravity, f"/api/sessions/{detail['key']}/messages")["items"]
+    assert [m["role"] for m in said] == ["user", "assistant", "system", "assistant"]
+    found = get(antigravity, "/api/search", q="greeting is added")["results"]
+    assert found[0]["session"]["key"] == detail["key"]
+    exported = antigravity.client.get(f"/api/sessions/{detail['key']}/export", params={"format": "md"})
+    assert "The greeting is added and it prints hello." in exported.text
+    bare = get(antigravity, f"/api/sessions/{by_title['Explain the build']['key']}/messages")["items"]
+    assert bare[0]["blocks"][0]["text"].startswith("Content not supported yet")
+
+
+def test_antigravity_and_agy_share_one_column_and_keep_secrets(antigravity: Api) -> None:
+    both = ["antigravity", "antigravity-cli"]
+
+    for matrix, end in (("/api/mcp", "config/mcp_config.json"), ("/api/skills", "config/skills")):
+        answer = get(antigravity, matrix)
+        (column,) = [c for c in answer["columns"] if c["path"].endswith(end)]
+        assert column["agents"] == both
+        assert "planted-secret-value" not in str(answer)
+    accounts = get(antigravity, "/api/accounts")["accounts"]
+    assert {a["agent"] for a in accounts if not a["takes_sessions"]} >= set(both), "nothing is written into them"

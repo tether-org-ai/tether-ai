@@ -54,6 +54,8 @@ codex = "tether.adapters.codex:Adapter"
 opencode = "tether.adapters.opencode:Adapter"
 cursor = "tether.adapters.cursor:Adapter"
 cursor-cli = "tether.adapters.cursor_cli:Adapter"
+antigravity = "tether.adapters.antigravity:Adapter"
+antigravity-cli = "tether.adapters.antigravity_cli:Adapter"
 
 [dependency-groups]
 dev = [

@@ -59,7 +59,7 @@ def test_doctor_json_is_machine_readable_and_complete(fixtures: Path) -> None:
         "watcher",
         "problems",
     }
-    assert body["adapters"][0]["id"] == "claude"
+    assert {"claude", "codex", "antigravity"} <= {a["id"] for a in body["adapters"]}
     assert body["index"] == {"present": False, "sessions": 0, "profiles": 0, "last_full_scan": None}
     assert {p["kind"] for p in body["profiles"]} == {"config-dir", "desktop-account"}
     assert body["server"]["running"] is False
@@ -70,8 +70,9 @@ def test_doctor_shows_an_agent_version_that_was_not_tested_and_does_not_warn(
 ) -> None:
     monkeypatch.setattr("tether.adapters.claude.adapter.run_version_command", lambda command: "9.9.9 (Claude Code)")
     body = json.loads(run("doctor", "--json").output)
-    assert body["adapters"][0]["version"] == "9.9.9 (Claude Code)"
-    assert "version_status" not in body["adapters"][0]
+    claude = next(a for a in body["adapters"] if a["id"] == "claude")
+    assert claude["version"] == "9.9.9 (Claude Code)"
+    assert "version_status" not in claude
     assert body["problems"] == []
     assert "9.9.9" in run("doctor").output
     assert "Warning" not in run("doctor").output

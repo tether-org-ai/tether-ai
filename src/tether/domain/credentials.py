@@ -13,6 +13,7 @@ DENIED_NAMES = frozenset(
         "cookies", "cookies-journal", "network persistent state", "trust tokens", "transportsecurity",
         "ca-bundle.pem", "ant-did", "ant-device-registry.json", "buddy-tokens.json", "installation_id",
         "service.json",  # OpenCode: holds the local service password
+        "plugin-secrets.json",  # Antigravity
     }
 )  # fmt: skip
 DENIED_SUFFIXES = (".pem", ".key", ".p12", ".pfx", ".keystore", ".netrc")
@@ -21,6 +22,15 @@ DENIED_DIRS = frozenset(
 )
 # Files that mix settings with a login: denied by their full tail, since a plain "config.json" is fine elsewhere.
 DENIED_TAILS = (("claude", "config.json"),)
+# Whole folders, named by where they are: Antigravity's Electron data and its keyring scope, and the files its running
+# engine writes, which carry a token.
+DENIED_TREES = (
+    (".config", "antigravity"),
+    ("application support", "antigravity"),
+    ("roaming", "antigravity"),
+    (".gemini", "antigravity", "daemon"),
+    (".gemini", "antigravity-cli", "daemon"),
+)
 
 
 class CredentialAccessError(PermissionError):
@@ -33,5 +43,8 @@ def is_denied(path: Path) -> bool:
     if name in DENIED_NAMES or name.endswith(DENIED_SUFFIXES):
         return True
     if any(part in DENIED_DIRS for part in parts[:-1]):
+        return True
+    folders = parts[:-1]
+    if any(tuple(folders[i : i + len(tree)]) == tree for tree in DENIED_TREES for i in range(len(folders))):
         return True
     return any(len(parts) >= len(tail) and tuple(parts[-len(tail) :]) == tail for tail in DENIED_TAILS)
