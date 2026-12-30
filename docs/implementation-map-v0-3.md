@@ -246,7 +246,7 @@ Goal: chosen skills and MCP servers stay the same in chosen places, and nothing 
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 26.1 | [ ] Groups in `config.toml`: read, save, remove; comments and other settings kept | 🤖 | round-trip tests |
+| 26.1 | [x] Groups in `config.toml`: read, save, remove; comments and other settings kept | 🤖 | round-trip tests |
 | 26.2 | [ ] Drift for each cell: same, differs, missing, not possible with the reason | 🤖 | table-driven tests, a remote server for Codex included |
 | 26.3 | [ ] "Fix drift" as one plan for skills and one for MCP servers; a place keeps the secrets it has | 🤖 | undo restores every file; a planted key is masked in the preview |
 | 26.4 | [ ] `tether skills sync` and `tether mcp sync`: show the drift, fix it | 🤖 | CLI tests, `--dry-run` included |
