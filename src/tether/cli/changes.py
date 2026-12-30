@@ -81,8 +81,17 @@ def show_plan(plan: WritePlan, services: Services) -> None:
         warn(f"Note: {note}")
 
 
-def run_plan(services: Services, plan: WritePlan, *, yes: bool, dry_run: bool, as_json: bool) -> Operation | None:
-    """Show `plan`, then apply it unless `--dry-run` or the person says no. Returns the operation, or None."""
+def run_plan(
+    services: Services,
+    plan: WritePlan,
+    *,
+    yes: bool,
+    dry_run: bool,
+    as_json: bool,
+    extra: dict[str, object] | None = None,
+) -> Operation | None:
+    """Show `plan`, then apply it unless `--dry-run` or the person says no. Returns the operation, or None. `extra` is
+    added to the JSON document."""
     require_writes(services)
     if as_json and not (yes or dry_run):
         fail("--json needs --yes or --dry-run, because a question cannot be answered in a pipe.", EXIT_USAGE)
@@ -92,7 +101,7 @@ def run_plan(services: Services, plan: WritePlan, *, yes: bool, dry_run: bool, a
         refused(error, services)
     if as_json:
         if dry_run:
-            print_json({"plan": plan_out(plan, services.settings), "applied": False})
+            print_json({**(extra or {}), "plan": plan_out(plan, services.settings), "applied": False})
             return None
     else:
         show_plan(plan, services)
@@ -111,7 +120,7 @@ def run_plan(services: Services, plan: WritePlan, *, yes: bool, dry_run: bool, a
     go_on = services.settings.shown_text(plan.next_command) if plan.next_command else None
     if as_json:
         done = {"operation": operation_out(operation, True, services.settings), "applied": True}
-        print_json(done if go_on is None else {**done, "next_command": go_on})
+        print_json({**(extra or {}), **done, **({} if go_on is None else {"next_command": go_on})})
     else:
         typer.echo(f"Done. To undo it: tether undo {operation.id}")
         if go_on is not None:
