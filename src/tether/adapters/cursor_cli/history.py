@@ -61,10 +61,6 @@ def _swapped(message: list[Field], number: int, changes: Mapping[bytes, bytes | 
     return out
 
 
-def _replaced(message: list[Field], number: int, value: bytes) -> list[Field]:
-    return [(found, value if found == number else old) for found, old in message]
-
-
 @dataclass
 class _Turn:
     name: str
@@ -132,7 +128,7 @@ def edit(
                 continue
             if block != 0 or not typed:
                 raise ValueError(f"the message has {int(bool(typed))} text blocks, not {block + 1}")
-            user = put(new, protobuf.encode(_replaced(protobuf.fields(blobs[name]), 1, text.encode())))
+            user = put(new, protobuf.encode(protobuf.replaced(protobuf.fields(blobs[name]), 1, text.encode())))
             later = sum(t == typed for after in turns[turns.index(turn) + 1 :] for _, _, t in after.users)
             inner = _swapped(turn.inner, 1, {bytes.fromhex(name): user})
             return _finish(top, blobs, new, turn, inner, "user", typed, text, later), new, "user"
@@ -168,7 +164,7 @@ def _edit_reply(
     _, name, old = everything[mine[block]]
     later = sum(said == old for _, _, said in everything[mine[block] + 1 :])
     step = [
-        (number, protobuf.encode(_replaced(protobuf.fields(value), 1, text.encode())))
+        (number, protobuf.encode(protobuf.replaced(protobuf.fields(value), 1, text.encode())))
         if number == 1 and isinstance(value, bytes) and protobuf.text(protobuf.fields(value), 1) == old
         else (number, value)
         for number, value in protobuf.fields(blobs[name])
@@ -192,7 +188,7 @@ def _finish(
     """Write the changed turn, change the same words in the model's messages, and give the new root's name. `later`:
     how many times the old words come again after these, which picks the same place among the messages: a compaction
     drops the first ones, never the last."""
-    whole = protobuf.encode(_replaced(protobuf.fields(blobs[turn.name]), 1, protobuf.encode(inner)))
+    whole = protobuf.encode(protobuf.replaced(protobuf.fields(blobs[turn.name]), 1, protobuf.encode(inner)))
     top = _swapped(top, _TURNS, {bytes.fromhex(turn.name): put(new, whole)})
     places = []
     for name, message in _listed(top, blobs):
@@ -237,7 +233,7 @@ class _Copy:
         """A field of a message: the hash of a blob, a message inside it, or text."""
         if len(data) == 32 and data.hex() in self.blobs:
             return self.blob(data.hex())
-        if _message(data) is not None:
+        if protobuf.message(data) is not None:
             return self.message(data)
         try:
             text = data.decode()
@@ -246,7 +242,7 @@ class _Copy:
         return self.word(text).encode()
 
     def message(self, data: bytes) -> bytes:
-        fields = _message(data)
+        fields = protobuf.message(data)
         if fields is None:
             return data
         out = [(n, self.value(v) if isinstance(v, bytes) else v) for n, v in fields]
@@ -260,18 +256,6 @@ class _Copy:
             return put(self.new, self.message(data))
         moved = self.tree(said)
         return put(self.new, data if moved == said else message_bytes(moved))
-
-
-def _message(data: bytes) -> list[Field] | None:
-    """The fields of bytes that are a protobuf message and nothing else. Text that only looks like one does not come
-    out the same when written again."""
-    try:
-        fields = protobuf.fields(data)
-    except ValueError:
-        return None
-    if not fields or any(number > 2000 for number, _ in fields) or protobuf.encode(fields) != data:
-        return None
-    return fields
 
 
 @dataclass(frozen=True)
@@ -327,7 +311,7 @@ def _without_result(step: bytes, trim: set[str], words: set[str]) -> bytes:
 
 def _leaves(data: bytes) -> set[str]:
     """Every text inside a protobuf message."""
-    if (fields := _message(data)) is not None:
+    if (fields := protobuf.message(data)) is not None:
         return {w for _, v in fields if isinstance(v, bytes) for w in _leaves(v)}
     try:
         return words_of(data.decode())
@@ -430,7 +414,7 @@ def fork(
         inner = [(n, v) for n, v in inner if not (n == 2 and turn.reply in remove)]
         if not users:
             inner.insert(0, (1, put(spare, empty_prompt(new_id()))))
-        whole = _replaced(protobuf.fields(blobs[turn.name]), 1, protobuf.encode(inner))
+        whole = protobuf.replaced(protobuf.fields(blobs[turn.name]), 1, protobuf.encode(inner))
         copy.blobs = spare
         named.append(put(copy.new, copy.message(protobuf.encode(whole))))
         after += sum(len(spare.get(n.hex(), b"")) for n in shorter.values())

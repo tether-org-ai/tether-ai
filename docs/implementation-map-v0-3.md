@@ -207,7 +207,7 @@ Goal: two agents that share one reader. Reading is safe to plan; writing is the 
 | 24.1.2 | [x] Scrubbed fixtures for both | 🤖 | the leftover check passes |
 | 24.1.3 | [x] List from the summaries database, each conversation once, under the app that owns it; without that database, from the conversation files | 🤖 | expected metadata matches, both ways |
 | 24.1.4 | [x] Messages from the transcript; without one, "content not supported yet" | 🤖 | expected UIR matches |
-| 24.1.5 | [x] Skills, MCP servers, account label; `~/.config/Antigravity`, the keyring and `plugin-secrets.json` are never opened | 🤖 | reading a denied file raises |
+| 24.1.5 | [x] Skills, MCP servers, account label (the address in `~/.config/Antigravity/app_storage.json`, allowed on 2026-12-30); the keyring and `plugin-secrets.json` are never opened | 🤖 | reading a denied file raises |
 | 24.1.6 | [x] Register both; Compose mounts; README | 🤖 | AC-1 to AC-5 pass |
 
 ### Phase 24.2 · Spike and writers
