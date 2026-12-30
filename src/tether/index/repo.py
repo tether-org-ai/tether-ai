@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from tether.domain.extensions import McpEntry, Skill, mask_args, mask_secret, mask_url
-from tether.domain.identity import Profile, SessionRef, account_titles
+from tether.domain.identity import Profile, SessionRef, account_titles, session_key
 from tether.domain.session import SessionMeta, SessionSource
 
 TIME_FORMAT = "%Y-%m-%dT%H:%M:%S.%fZ"
@@ -125,14 +125,15 @@ class Repo:
         self.conn.execute(
             """INSERT INTO sessions (key, agent, profile_id, native_id, title, cwd, created_at, updated_at,
                  message_count, size_bytes, est_tokens, preview, models, surfaces, account_uuid, archived, listed_in,
-                 sources, fingerprint, indexed_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 history_profiles, sources, fingerprint, indexed_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(key) DO UPDATE SET title=excluded.title, cwd=excluded.cwd, created_at=excluded.created_at,
                  updated_at=excluded.updated_at, message_count=excluded.message_count,
                  size_bytes=excluded.size_bytes, est_tokens=excluded.est_tokens, preview=excluded.preview,
                  models=excluded.models,
                  surfaces=excluded.surfaces, account_uuid=excluded.account_uuid, archived=excluded.archived,
-                 listed_in=excluded.listed_in, sources=excluded.sources, fingerprint=excluded.fingerprint,
+                 listed_in=excluded.listed_in, history_profiles=excluded.history_profiles, sources=excluded.sources,
+                 fingerprint=excluded.fingerprint,
                  indexed_at=excluded.indexed_at""",
             (
                 meta.key,
@@ -152,6 +153,7 @@ class Repo:
                 meta.account_uuid,
                 int(meta.archived),
                 json.dumps(meta.listed_in),
+                json.dumps(meta.history_profiles),
                 json.dumps([s.model_dump(mode="json") for s in meta.sources]),
                 meta.fingerprint,
                 iso(now or datetime.now(UTC)),
@@ -176,8 +178,28 @@ class Repo:
             self.conn.execute("DELETE FROM messages_fts WHERE session_key = ?", (key,))
             self.conn.execute("DELETE FROM sessions WHERE key = ?", (key,))
 
+    def current_key(self, key: str) -> str:
+        """The key a session is under now. One of a shared history had another key under each profile that shares it,
+        and whoever holds such a key still finds the session."""
+        if self.conn.execute("SELECT 1 FROM sessions WHERE key = ?", (key,)).fetchone():
+            return key
+        shared = "SELECT key, agent, native_id, history_profiles FROM sessions WHERE history_profiles != '[]'"
+        for row in self.conn.execute(shared):
+            for profile_id in json.loads(row["history_profiles"]):
+                if session_key(row["agent"], profile_id, row["native_id"]) == key:
+                    return str(row["key"])
+        return key
+
+    def history_of(self, profile_id: str) -> dict[str, list[str]]:
+        """The `history_profiles` of each session a profile lists."""
+        rows = self.conn.execute("SELECT key, history_profiles FROM sessions WHERE profile_id = ?", (profile_id,))
+        return {row["key"]: json.loads(row["history_profiles"]) for row in rows}
+
+    def set_history(self, key: str, profiles: Sequence[str]) -> None:
+        self.conn.execute("UPDATE sessions SET history_profiles = ? WHERE key = ?", (json.dumps(list(profiles)), key))
+
     def get_session(self, key: str) -> SessionMeta | None:
-        row = self.conn.execute("SELECT * FROM sessions WHERE key = ?", (key,)).fetchone()
+        row = self.conn.execute("SELECT * FROM sessions WHERE key = ?", (self.current_key(key),)).fetchone()
         return self._meta(row) if row else None
 
     def archived_keys(self, profile_id: str) -> set[str]:
@@ -202,6 +224,7 @@ class Repo:
             account_uuid=row["account_uuid"],
             archived=bool(row["archived"]),
             listed_in=json.loads(row["listed_in"]),
+            history_profiles=json.loads(row["history_profiles"]),
             sources=[SessionSource.model_validate(s) for s in json.loads(row["sources"])],
             fingerprint=row["fingerprint"],
         )

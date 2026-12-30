@@ -124,6 +124,7 @@ def meta_for(
     pointers: Sequence[Pointer] = (),
     earlier: Sequence[Path] = (),
     account_uuid: str | None = None,
+    history_profiles: Sequence[str] = (),
 ) -> SessionMeta | None:
     """The listing entry for one transcript, or None when it holds no conversation.
 
@@ -158,6 +159,7 @@ def meta_for(
         account_uuid=scan.owner or account_uuid,
         archived=bool(pointers) and all(p.archived for p in pointers),
         listed_in=sorted({p.profile_id for p in pointers}),
+        history_profiles=list(history_profiles),
         sources=[
             SessionSource(role="transcript", path=path),
             *(SessionSource(role="pointer", path=p.path) for p in pointers),
@@ -177,7 +179,11 @@ def recently_written(
     """Any transcript changed within the last few seconds: something is probably writing to it. Transcripts in
     `ignore` were last written by Tether.ai, so they do not count. With `only`, just the transcripts of those sessions
     are looked at."""
-    found = (p for p in transcripts(root) if p not in ignore and (only is None or p.stem in only))
+    # compared as files, not as paths: a profile of a shared history reaches the same transcript through its own link
+    written = {p.resolve() for p in ignore}
+    found = (
+        p for p in transcripts(root) if (only is None or p.stem in only) and not (written and p.resolve() in written)
+    )
     return any_written_recently(found, now, window)
 
 

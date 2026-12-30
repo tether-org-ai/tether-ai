@@ -5,6 +5,7 @@ import json
 import os
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -264,3 +265,48 @@ def test_a_profile_linked_somewhere_else_is_refused(api: Api, tmp_path: Path) ->
     (api.home / ".claude-work" / "projects").symlink_to(elsewhere)
 
     assert "already a link" in refusal(api)
+
+
+def listed(api: Api, **params: str) -> list[dict[str, Any]]:
+    items: list[dict[str, Any]] = api.client.get("/api/sessions", params=params).json()["items"]
+    return items
+
+
+def test_a_shared_session_is_listed_once_with_every_profile_that_shares_it(api: Api) -> None:
+    before = sorted(session["title"] for session in listed(api))
+    assert all(session["history_profiles"] == [] for session in listed(api))
+
+    shared_now(api)
+
+    after = listed(api)
+    assert sorted(session["title"] for session in after) == before, "the same sessions, each once"
+    assert all(session["history_profiles"] == [A, B] for session in after)
+    assert {session["profile_id"] for session in after} == {A}
+
+
+def test_every_profile_that_shares_the_history_counts_and_filters_its_sessions(api: Api) -> None:
+    shared_now(api)
+
+    accounts = {a["id"]: a["sessions"] for a in api.client.get("/api/accounts").json()["accounts"]}
+
+    assert accounts == {A: 2, B: 2}
+    for profile in (A, B):
+        assert len(listed(api, account=profile)) == 2, profile
+    offered = api.client.get("/api/sessions/facets").json()["accounts"]
+    assert {facet["value"]: facet["count"] for facet in offered} == {A: 2, B: 2}
+
+
+def test_a_link_made_by_hand_is_listed_the_same_way(linked: Api) -> None:
+    assert len(listed(linked)) == 2
+    assert {session["profile_id"] for session in listed(linked)} == {A}
+
+
+def test_the_key_a_session_had_under_the_other_profile_still_finds_it(api: Api) -> None:
+    [report] = [s for s in listed(api) if s["profile_id"] == B]
+    shared_now(api)
+
+    found = api.client.get(f"/api/sessions/{report['key']}")
+
+    assert found.status_code == 200, found.text
+    assert found.json()["title"] == "Write the report"
+    assert api.client.get(f"/api/sessions/{report['key']}/messages").status_code == 200

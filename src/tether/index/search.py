@@ -187,10 +187,12 @@ def session_filters(query: Query) -> tuple[str, list[object]]:
         per = []
         for account in query.accounts:
             # The names are read once per search, not once per message: the inner query does not look at `s`.
-            named = f"{RESOLVED_PROFILE} IN (SELECT ap.id FROM profiles ap WHERE {match})"  # noqa: S608 - fixed fragments; input reaches only the `?` parameters
-            per.append(f"{named} OR {HELD_BY}")
+            matching = f"SELECT ap.id FROM profiles ap WHERE {match}"  # noqa: S608 - fixed fragments; input reaches only the `?` parameters
+            named = f"{RESOLVED_PROFILE} IN ({matching})"
+            shared = f"EXISTS (SELECT 1 FROM json_each(s.history_profiles) h WHERE h.value IN ({matching}))"  # noqa: S608 - fixed
+            per.append(f"{named} OR {shared} OR {HELD_BY}")
             like = _like(account)
-            params += [like, like, like, account, account, account]
+            params += [like, like, like, account] * 2 + [account, account]
         where.append("(" + " OR ".join(per) + ")")
     if query.after:
         where.append("s.updated_at >= ?")

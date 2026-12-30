@@ -28,6 +28,7 @@ const row = (index: number, agent = "claude") => ({
   started_in: "cli",
   archived: false,
   listed_in: [],
+  history_profiles: [],
   live: false,
   preview: null,
 });

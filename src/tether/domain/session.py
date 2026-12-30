@@ -72,6 +72,9 @@ class SessionMeta(Model):
     archived: bool = False
     """Archived in its agent: in Claude Desktop by every account that lists it, or in Codex's `archived_sessions`."""
     listed_in: list[str] = Field(default_factory=list)
+    history_profiles: list[str] = Field(default_factory=list)
+    """Every profile that shares the history this session is in (SDD 10.4), the one that lists it first. Empty when the
+    history is the profile's own."""
     """Profile ids that also list this session: the Claude Desktop accounts whose pointers name it (FR-SES-18)."""
     sources: list[SessionSource]
     fingerprint: str

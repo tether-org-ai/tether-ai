@@ -50,6 +50,8 @@ class SessionSummary(BaseModel):
     started_in: str
     archived: bool
     listed_in: list[str]
+    history_profiles: list[str]
+    """The profiles that share the history this session is in; empty when it is not shared."""
     live: bool
     """In use: its file changed in the last 20 seconds, looked at when this is asked for."""
     shared_by: str | None = None
@@ -102,6 +104,7 @@ def summary_of(item: Listed) -> SessionSummary:
         started_in=meta.started_in,
         archived=meta.archived,
         listed_in=meta.listed_in,
+        history_profiles=meta.history_profiles,
         live=is_in_use(meta),
         shared_by=item.shared_by,
         shared_at=datetime.fromisoformat(item.shared_at) if item.shared_at else None,

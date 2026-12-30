@@ -262,7 +262,7 @@ Goal: several Claude Code profiles show one history, set up by a guide and undon
 | 27.1 | [x] The `move` action in the engine: rename, undo, crash recovery (ADR-21) | 🤖 | the fault suite passes with it |
 | 27.2 | [x] The path check and the watcher follow a linked `projects/` folder | 🤖 | a session in the shared folder can be renamed and is noticed when it changes |
 | 27.3 | [x] The plan: checks, moves, links; refused when Claude Code is running, on two file systems, in a container, or when two profiles hold different versions of one session | 🤖 | a test for each refusal |
-| 27.4 | [ ] A shared session is listed once and shows every profile | 🤖 | counts match before and after |
+| 27.4 | [x] A shared session is listed once and shows every profile | 🤖 | counts match before and after |
 | 27.5 | [ ] Undo gives each profile its own back; newer sessions go to the first profile | 🤖 | after undo the folders are identical, plus the newer sessions |
 | 27.6 | [ ] `tether accounts share-history`, and the guide on the Accounts screen | 🤖 | CLI and web tests; a flow in `make accept` |
 | 27.7 | [ ] Two real profiles: both list and resume the same sessions, and Claude Desktop still opens its own | 🧑 | every line ticked |

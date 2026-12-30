@@ -26,6 +26,17 @@ OWN = (
 )
 
 
+def sharing(profile: Profile, everyone: Sequence[Profile]) -> list[str]:
+    """The profiles whose `projects/` is the same folder as this one's, in the order they are found. Empty when the
+    profile's history is its own."""
+    projects = profile.root / "projects"
+    if profile.kind != "config-dir" or not projects.is_dir():
+        return []
+    real = projects.resolve()
+    found = [p.id for p in everyone if p.kind == "config-dir" and (p.root / "projects").resolve() == real]
+    return found if len(found) > 1 else []
+
+
 def shared_folder(home: Path, wanted: str | None) -> Path:
     if not wanted:
         return home.joinpath(*DEFAULT_SHARED)

@@ -24,7 +24,7 @@ import { agentName } from "../lib/agents";
 import { systemStatusQuery } from "../lib/auth";
 import { AccountActions } from "../components/sessions/account-actions";
 import { buildPlan, undoNow, type Plan } from "../lib/changes";
-import { formatCount, formatStarted, shortPath } from "../lib/format";
+import { folderOf, formatCount, formatStarted, shortPath } from "../lib/format";
 import { sessionQuery, useDeepLink, useMessages, type Message } from "../lib/messages";
 import { ApiError, describeError } from "../lib/problem";
 import { inUseQuery } from "../lib/sessions";
@@ -377,6 +377,13 @@ export function SessionViewer({ sessionKey, messageId }: { sessionKey: string; m
                       <span className="text-quiet">{s.account_email}</span>
                     </>
                   )}
+                </Detail>
+              )}
+              {s.history_profiles.length > 0 && (
+                <Detail label="Profiles">
+                  {s.history_profiles.map(folderOf).join(", ")}
+                  <br />
+                  <span className="text-quiet">One shared history</span>
                 </Detail>
               )}
               {s.models.length > 0 && <Detail label="Model">{s.models.join(", ")}</Detail>}

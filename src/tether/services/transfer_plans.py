@@ -70,14 +70,15 @@ def project_of_worktree(folder: str) -> str | None:
 
 
 def _earlier(
-    context: "WriteContext", source_key: str, target_profile: str, adapter: object
+    context: "WriteContext", source_keys: list[str], target_profile: str, adapter: object
 ) -> "tuple[SessionMeta, bool] | None":
     """The session an earlier transfer of this session made in this profile, if the adapter can write over it and it is
     still there, and whether it was continued since (its transcript is not what Tether.ai wrote)."""
     if not isinstance(adapter, SessionReimporter):
         return None
     with context.services.history() as conn:
-        found = transfers.previous(conn, source_key, target_profile)
+        earlier = (transfers.previous(conn, key, target_profile) for key in source_keys)
+        found = next((e for e in earlier if e is not None), None)
     if found is None:
         return None
     try:
@@ -139,7 +140,9 @@ def plan_transfer(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         *destinations.shows_in(context, target),
     ]
     title = clean_title(_text(params, "title") or f"{meta.title or meta.ref.native_id} (from {source_name})")
-    earlier = _earlier(context, meta.key, target.id, adapter)
+    # a session of a shared history was sent from one of the profiles that share it
+    keys = [session_key(meta.ref.agent, p, meta.ref.native_id) for p in meta.history_profiles]
+    earlier = _earlier(context, [meta.key, *keys], target.id, adapter)
     cautions: list[str] = []
     try:
         if earlier is None:

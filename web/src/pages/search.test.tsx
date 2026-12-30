@@ -28,6 +28,7 @@ const session = (key: string, title: string) => ({
   started_in: "cli",
   archived: false,
   listed_in: [],
+  history_profiles: [],
   live: false,
 });
 

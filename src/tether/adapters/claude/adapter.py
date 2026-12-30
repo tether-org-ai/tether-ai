@@ -146,6 +146,9 @@ class Adapter:
         """
         profiles = self.detect()
         pointers = self._pointers(profiles)
+        shared_by = history.sharing(profile, profiles)
+        if shared_by and shared_by[0] != profile.id:
+            return  # a shared session is listed once, by the first profile that shares it
         if profile.kind == "config-dir":
             paths = list(transcripts(profile.root))
         else:
@@ -171,6 +174,7 @@ class Adapter:
                     self.id,
                     pointers=by_transcript.get(path.stem, ()),
                     earlier=parts.get(path.stem, ()),
+                    history_profiles=shared_by,
                 )
                 if meta is not None:
                     shown.add(path.stem)

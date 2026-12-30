@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 from tether.adapters.registry import LoadedAdapter, Registry
-from tether.domain.identity import Profile
+from tether.domain.identity import Profile, session_key
 from tether.domain.session import SessionMeta
 from tether.index.db import says_damaged
 from tether.index.diff import plan
@@ -193,7 +193,7 @@ class Scanner:
             for key in work.gone:
                 self._put_off.pop(key, None)
             report.removed += len(work.gone)
-        self._update_archived(profile, work.unchanged, report)
+        self._update_listed(profile, work.unchanged, report)
         report.unchanged += len(work.unchanged)
         now_due = [m for m in work.unchanged if m.key in waiting and not self._resting(m.key)]
         report.unchanged -= len(now_due)
@@ -217,16 +217,23 @@ class Scanner:
             if self.on_progress is not None:
                 self.on_progress(report)
 
-    def _update_archived(self, profile: Profile, unchanged: list[SessionMeta], report: ScanReport) -> None:
-        """The archived flag can change without a session's own files: Claude Desktop keeps it in an index file too,
-        written apart from the session's pointer. It decides whether the list shows the session, so it counts as a
-        change."""
-        was = self.repo.archived_keys(profile.id)
-        flipped = [meta for meta in unchanged if meta.archived != (meta.key in was)]
+    def _update_listed(self, profile: Profile, unchanged: list[SessionMeta], report: ScanReport) -> None:
+        """The archived flag and the profiles that share the history can change without a session's own files: Claude
+        Desktop keeps the flag in an index file too, written apart from the session's pointer, and a link to a shared
+        folder changes no transcript. The list shows both, so either counts as a change."""
+        archived = self.repo.archived_keys(profile.id)
+        history = self.repo.history_of(profile.id)
+        flipped = [
+            meta
+            for meta in unchanged
+            if meta.archived != (meta.key in archived)
+            or meta.history_profiles != history.get(meta.key, meta.history_profiles)
+        ]
         if flipped:
             with self._transaction():
                 for meta in flipped:
                     self.repo.set_archived(meta.key, meta.archived)
+                    self.repo.set_history(meta.key, meta.history_profiles)
         report.unchanged -= len(flipped)
         report.changed += len(flipped)
 
@@ -246,8 +253,10 @@ class Scanner:
             return
         with self._transaction():
             self.repo.upsert_session(meta, est_tokens=extracted.est_tokens, preview=extracted.preview, now=self.clock())
-            if meta.key in self.shared:
-                self.repo.set_shared(meta.key, *self.shared[meta.key])
+            for profile_id in (meta.ref.profile_id, *meta.history_profiles):
+                was = session_key(meta.ref.agent, profile_id, meta.ref.native_id)
+                if was in self.shared:  # where it was imported to, before its history was shared
+                    self.repo.set_shared(meta.key, *self.shared[was])
             self.repo.replace_messages(meta.key, extracted.rows)
         ended = self.timer()
         self._reads[meta.key] = (ended, ended - began)
