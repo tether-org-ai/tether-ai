@@ -2066,7 +2066,7 @@ export interface components {
         /** UIRSource */
         UIRSource: {
             /** Agent */
-            agent: ("claude" | "codex" | "opencode" | "cursor" | "cursor-cli" | "antigravity" | "antigravity-cli" | "copilot-cli" | "copilot" | "gemini-cli") | string;
+            agent: ("claude" | "codex" | "opencode" | "cursor" | "cursor-cli" | "antigravity" | "antigravity-cli" | "copilot-cli" | "copilot") | string;
             /** Agent Version */
             agent_version?: string | null;
             /** Native Id */

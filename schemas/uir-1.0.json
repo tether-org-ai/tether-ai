@@ -466,8 +466,7 @@
                 "antigravity",
                 "antigravity-cli",
                 "copilot-cli",
-                "copilot",
-                "gemini-cli"
+                "copilot"
               ],
               "type": "string"
             },

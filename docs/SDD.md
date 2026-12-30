@@ -84,8 +84,7 @@ tether-ai/
 │   │   ├── registry.py         # entry-point loading, version gating
 │   │   ├── sdk/                # shared helpers: jsonl, paths, frontmatter, toml/json patch
 │   │   ├── claude/  codex/                    # R1 read, R2 write
-│   │   ├── opencode/  cursor/  cursor_cli/  antigravity/  antigravity_cli/   # R3: read, then write
-│   │   └── gemini_cli/                        # R3: read, then write
+│   │   └── opencode/  cursor/  cursor_cli/  antigravity/  antigravity_cli/   # R3: read, then write
 │   ├── index/                  # index.db schema, scanner, watcher, search
 │   ├── engine/                 # executor, snapshots, journal, guards, recovery, gc
 │   ├── services/               # sessions, transfer, handoff, sharing, skills, mcp, accounts, history
@@ -129,8 +128,7 @@ All entities are Pydantic v2 models in `tether.domain`. They are immutable (`fro
 
 ```python
 AgentId = Literal["claude", "codex", "opencode", "cursor", "cursor-cli",
-                  "antigravity", "antigravity-cli", "copilot-cli", "copilot",
-                  "gemini-cli"] | str   # plug-ins may add ids
+                  "antigravity", "antigravity-cli", "copilot-cli", "copilot"] | str   # plug-ins may add ids
 Surface = Literal["desktop", "cli", "vscode", "unknown"] | str   # where a session ran (FR-SES-18)
 
 class AccountInfo(Model):
@@ -287,17 +285,16 @@ Claude is **one agent** (`claude`) read from two sources: Claude Code transcript
 
 **Compressed rollouts.** Codex can turn a rollout nobody touched for 7 days into `<name>.jsonl.zst`. It is the same session, with the same id: it is listed, searched, archived or not, forked and sent like any other. The rules are Codex's own: the plain file counts when both are there, a change writes the plain file and removes the compressed one, and a delete takes both. One that is damaged is listed by its id and reported, and hides no other session.
 
-### 5.7 OpenCode, Cursor, Antigravity and Gemini CLI (R3)
+### 5.7 OpenCode, Cursor and Antigravity (R3)
 
 All findings below come from [`docs/formats/`](formats/README.md), the source of truth for adapters. Read it before changing an adapter.
 
-They were planned for R1 and moved when v0.1 shipped with Claude only (section 20.1). R3 built each one in the same order: test sessions, format report, reader, then writes. Gemini CLI is the one that does not exist yet.
+They were planned for R1 and moved when v0.1 shipped with Claude only (section 20.1). R3 built each one in the same order: test sessions, format report, reader, then writes.
 
 - **Cursor and Cursor CLI (two adapters, `cursor` and `cursor-cli`).** Desktop: `state.vscdb` in `globalStorage`; the session list is the `composerHeaders` table (its `workspaceId` is the `workspaceStorage/<hash>` folder name, or `empty-window`); messages are JSON blobs addressed by sha256 (`agentKv:blob:<hash>`) and listed in a protobuf field of `composerData.conversationState`. Only partly decoded and no tool calls seen yet, so the reader lists sessions and takes messages from the `agent-transcripts` text mirror when blobs can't be decoded. The `agent` / `cursor-agent` command is the Grok Build CLI and keeps its sessions in `~/.grok/agent-host/sessions/<id>/session.sqlite`; it shares no store, id or login with the desktop app. Never export `blobEncryptionKey` or `speculativeSummarizationEncryptionKey`.
 - **OpenCode.** One SQLite database, `~/.local/share/opencode/opencode.db`: `session_v2` and `session_message` (ordered by `seq`, JSON `data`). The CLI and the desktop app share it through one background service. The same database holds the `credential` table, so the adapter uses an explicit table allow-list and never selects `credential.value`. Gate on the latest `migration.id` (75 seen).
 - **Antigravity and Antigravity CLI (two adapters, `antigravity` and `antigravity-cli`, sharing one reader module).** Sending a session to Antigravity writes it into one of the two folders only; the user picks the target. Antigravity 2.x is not a VS Code fork. Each conversation is a SQLite file `conversations/<id>.db` with protobuf blobs; the plain-JSON transcript `brain/<id>/.system_generated/logs/transcript.jsonl` is the practical way to read messages, and `conversation_summaries.db` (FTS5) gives the list. Desktop uses `~/.gemini/antigravity`, the `agy` CLI uses `~/.gemini/antigravity-cli`; both share `~/.gemini/config` (projects, MCP, skills, workflows) and one Google login in the OS keyring. A conversation without a transcript is listed as "content not supported yet". The Electron folder `~/.config/Antigravity` is never read.
 - **Codex accounts and surfaces.** One `~/.codex` serves the CLI and the ChatGPT desktop app (which runs a bundled copy of the same Codex as an `app-server`). Each `CODEX_HOME` folder is one profile (default `~/.codex`, plus `~/.codex-*` and user-added folders). The login in `auth.json` names the account (e-mail and name from its ID token, id from `tokens.account_id`, the same id every session's `session_meta.creator_account_id` records); without a usable login, `creator_account_id` is shown as an id. The desktop's `sqlite/codex.db` also lists ChatGPT cloud threads that have no local file; they are ignored. M2 still has to check what a desktop-created session looks like (none existed when inspected).
-- **Gemini CLI (`gemini-cli`).** JSONL chats under `~/.gemini/tmp/<project>/chats/session-*.jsonl`; MCP in `~/.gemini/settings.json`; skills in `~/.gemini/skills/`. The program is open source (Apache-2.0), and its record types are in `packages/core/src/services/chatRecordingTypes.ts`: a first record with `sessionId` and `projectHash`, messages of type `user`, `gemini`, `info`, `error` and `warning` (tool calls sit inside the `gemini` message), and three records that change earlier ones, `$set`, `$patch` and `$rewindTo`. There is no format report yet. Since 18 June 2026 it only accepts Gemini Code Assist Standard or Enterprise licences and paid API keys; personal accounts moved to Antigravity CLI ([its README](https://github.com/google-gemini/gemini-cli)).
 - **Third-party adapters:** `tether dev new-adapter <name>` creates a package from a template with the contract tests wired in.
 
 **How each one can be written**
@@ -308,7 +305,6 @@ They were planned for R1 and moved when v0.1 shipped with Claude only (section 2
 | Cursor CLI | The session's folder; the title in `meta.json` and in `agentHost:listingProjection` | A new folder with sha256 message blobs and a protobuf root that lists them | Medium: the format is read, but no tool call has been seen |
 | Cursor | The `composerHeaders` row and the `composerData:<id>` keys | The same blobs, plus `conversationState` and the headers, in a database the app writes all the time | Unknown: decided by a spike |
 | Antigravity, Antigravity CLI | The conversation's database, its `brain/<id>/` folder and its annotation, which holds the title. Never the summaries database: Antigravity rebuilds it | Protobuf `steps`, of which 4 types are known and the names are guesses | Low: decided by a spike |
-| Gemini CLI | The session's JSONL file; a `$set` record | A new JSONL file with the public record types | High, once a real session has been inspected |
 
 A **spike** writes a copied session into a sandbox profile, starts the agent, and checks three things: the agent lists the session, opens it, and answers a new message using what was said before. If one fails, the adapter does not declare `sessions.write`, the agent stays readable, and a handoff (section 9.3) is how a conversation continues there (ADR-18).
 
@@ -1364,7 +1360,7 @@ R1 is built in eight milestones, each ending in something that runs and is teste
 
 ### 20.3 R3 — the other agents, handoff and sync (v0.3)
 
-The tasks are in the [v0.3 implementation map](implementation-map-v0-3.md). Gemini CLI left it on 30 December 2026, because there were no sessions to build it from (item 7). The scope was set on 29 December 2026: writes for Cursor, OpenCode and Antigravity, the Gemini CLI adapter, handoff, path remap, bulk actions, sync groups and the shared-history wizard. The skill editor (FR-SKL-08) and the MCP health check (FR-MCP-10) are left out for now.
+The tasks are in the [v0.3 implementation map](implementation-map-v0-3.md). The scope was set on 29 December 2026: writes for Cursor, OpenCode and Antigravity, handoff, path remap, bulk actions, sync groups and the shared-history wizard. The skill editor (FR-SKL-08) and the MCP health check (FR-MCP-10) are left out for now.
 
 **Where it starts from.** Reading Cursor, OpenCode and Antigravity was planned for R1 and never built, so R3 includes it. Path rewriting already works in transfers and shared sessions. The engine, the plans, the preview and undo are used as they are, with two additions (sections 8.2 and 5.7).
 
@@ -1380,22 +1376,20 @@ The tasks are in the [v0.3 implementation map](implementation-map-v0-3.md). Gemi
     - Done when: AC-1 to AC-4 pass for both, and AC-6 to AC-9 for each that can be written to.
 6. **Antigravity and Antigravity CLI.** The same steps, with one spike.
     - Done when: as for Cursor.
-7. **Gemini CLI (moved to a later release).** The same steps. Last of the agents, because only people with a company licence or a paid API key can still use it.
-    - Done when: AC-11 passes.
-8. **Sync groups.** After the agents, so that a group can hold all of them.
+7. **Sync groups.** After the agents, so that a group can hold all of them.
     - Done when: drift made by hand in one place is shown, fixed with one plan, and undone.
-9. **Shared history.** The wizard of section 10.4.
+8. **Shared history.** The wizard of section 10.4.
     - Done when: two profiles show the same sessions in Claude Code, and undo gives each its own back.
-10. **Release.** AC-16 and AC-17 pass, plus the manual checklist with the real agents; tag `v0.3.0`.
+9. **Release.** AC-16 and AC-17 pass, plus the manual checklist with the real agents; tag `v0.3.0`.
 
-Items 2, 3, 8 and 9 don't depend on the new agents, and 4 to 7 don't depend on each other. If one agent is held up, the others go on.
+Items 2, 3, 7 and 8 don't depend on the new agents, and 4 to 6 don't depend on each other. If one agent is held up, the others go on.
 
 **How it reaches `main`.** An adapter declares a write capability only when its fault tests pass (ADR-18). Half-built writes are therefore never offered, no switch is needed, and any finished step can go out in a release of its own when the maintainer wants one.
 
 ### 20.4 After v0.3
 
 - **R4 (v1.0):** Windows support (file locking and path tests), usage stats, git skill import, secret references, full docs.
-- **Later, no release set:** skill editor (FR-SKL-08), MCP health check (FR-MCP-10), sharing a handoff (FR-SHR-08), launch commands (FR-ACC-06), API tokens (FR-AUTH-08), the Gemini CLI adapter (section 5.7), and the two GitHub Copilot adapters (section 5.8).
+- **Later, no release set:** skill editor (FR-SKL-08), MCP health check (FR-MCP-10), sharing a handoff (FR-SHR-08), launch commands (FR-ACC-06), API tokens (FR-AUTH-08), and the two GitHub Copilot adapters (section 5.8).
 
 ## 21. Design decisions and open items
 
@@ -1437,7 +1431,6 @@ The decisions below are binding. ADR-17 to ADR-21 are for R3 and were proposed w
 - [x] License: MIT (decided 14 December 2026).
 - [x] Handoff model providers in the first version: Anthropic, and any OpenAI-compatible URL (decided 29 December 2026).
 - [ ] Writes for Cursor and for Antigravity: v0.3 ships without a written session in either (Antigravity: delete and rename only). The signed-in half of their spikes is still open (section 5.7).
-- [ ] Gemini CLI: a licence or a paid API key to make test sessions with.
 - [ ] Named API tokens for scripts that call the HTTP API (FR-AUTH-08, later: created in Settings, shown once, stored hashed).
 - [x] SRS: authentication requirements added in SRS 0.3 (section 8.3, FR-AUTH-01 to 08, NFR-SEC-01 to 04, AC-15).
 - [ ] UI design: add the `/setup` and `/login` screens and the Settings → Account tab.

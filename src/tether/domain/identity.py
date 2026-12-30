@@ -17,7 +17,6 @@ KnownAgent = Literal[
     "antigravity-cli",
     "copilot-cli",
     "copilot",
-    "gemini-cli",
 ]
 AgentId = KnownAgent | str
 """An agent's id. The nine built-in agents are listed; plug-in adapters may add their own."""
@@ -36,7 +35,6 @@ AGENT_NAMES: dict[str, str] = {
     "antigravity-cli": "Antigravity CLI",
     "copilot-cli": "Copilot CLI",
     "copilot": "Copilot",
-    "gemini-cli": "Gemini CLI",
 }
 
 

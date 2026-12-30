@@ -1174,7 +1174,7 @@ Tether.ai manages MCP servers and skills for *users*. We should use them well ou
 | File | Read by | Contains |
 |---|---|---|
 | `CLAUDE.md` | Claude Code | Commands (`make test`…), layer rules, "never touch real agent folders in tests", where docs live |
-| `AGENTS.md` | Codex, Cursor, Copilot, Gemini CLI and others | Same content: one file can import or link the other so they don't drift |
+| `AGENTS.md` | Codex, Cursor, Copilot and others | Same content: one file can import or link the other so they don't drift |
 
 ### 15.3 Project skills (`.claude/skills/<name>/SKILL.md`)
 
@@ -1195,7 +1195,7 @@ Skills are reusable, step-by-step playbooks for jobs this project repeats:
 - Before the agent runs a shell command that touches `~/.claude`, `~/.codex`… outside `tests/fixtures` → block it.
 
 > [!TIP]
-> **🎓 Lesson: treat your AI tools like teammates.** Give them the same onboarding a human gets (CLAUDE.md / AGENTS.md), the same guard rails (hooks, CI), and the same review. And once Tether.ai's skills and MCP sync works, use it to keep these servers and skills identical across Claude Code, Codex and Gemini.
+> **🎓 Lesson: treat your AI tools like teammates.** Give them the same onboarding a human gets (CLAUDE.md / AGENTS.md), the same guard rails (hooks, CI), and the same review. And once Tether.ai's skills and MCP sync works, use it to keep these servers and skills identical across Claude Code, Codex and Cursor.
 
 ---
 

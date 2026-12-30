@@ -1,9 +1,10 @@
 from pathlib import Path
+from typing import get_args
 
 import pytest
 from pydantic import ValidationError
 
-from tether.domain.identity import AGENT_NAMES, Profile, SessionRef, account_titles, session_key
+from tether.domain.identity import AGENT_NAMES, KnownAgent, Profile, SessionRef, account_titles, session_key
 
 
 def test_session_key_is_stable_and_short() -> None:
@@ -34,7 +35,7 @@ def test_plugin_agents_are_allowed() -> None:
 
 def test_every_built_in_agent_has_a_display_name() -> None:
     assert AGENT_NAMES["antigravity-cli"] == "Antigravity CLI"
-    assert len(AGENT_NAMES) == 10
+    assert set(AGENT_NAMES) == set(get_args(KnownAgent))
 
 
 def test_an_account_is_titled_with_its_own_name() -> None:
