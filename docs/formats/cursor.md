@@ -388,10 +388,13 @@ not open a written session; `-r <id>` does. The screen was opened with `--trust`
 
 Not tried: the real CLI signed in (🧑), a newer version.
 
-### Cursor desktop: not run
+### Cursor desktop: stopped at the login
 
-Writing into the app's database can only be judged in the running app, signed in, with a person looking (open and closed:
-does it write over the change?). Until that is done Tether.ai offers no writes for Cursor's chats; they can be handed off.
+Tried on 2026-12-30 with 3.35.11 in a separate, empty data folder. The app opens on a "Log In / Sign Up" screen and shows
+no chat before a sign-in, so nothing could be judged. Copying the login of the real folder was not done: it is a token.
+
+Still to do, with a person signed in to that folder: is a written chat listed, opened and continued, and does the open app
+write over the change? Until then Tether.ai offers no writes for Cursor's chats; they can be handed off.
 
 ## Unverified (TBV) and open questions
 

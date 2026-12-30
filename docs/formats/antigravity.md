@@ -68,7 +68,7 @@ Sizes are from this machine. "Live read" = safe to read while the app runs (stil
 | `~/.gemini/config/{plugins,sidecars,node_modules,.migrated}` | Plugins, sidecars, SDK, migration marker | Durable | Yes |
 | `~/.config/Antigravity/` | Electron user data (Chromium boilerplate): `Cache`, `Code Cache`, `GPUCache`, `Dawn*`, `Crashpad`, `DIPS`, `Network Persistent State`, `TransportSecurity`, `Trust Tokens`, `Shared Dictionary`, `blob_storage`, `Dictionaries`, `Partitions/hub-browser-anonymous` | Cache | Do not read |
 | `~/.config/Antigravity/{Cookies, Local Storage, Session Storage}` | Chromium web storage (may hold auth/web state) | Sensitive | Never read |
-| `~/.config/Antigravity/app_storage.json` | Antigravity-specific UI state (1 KB JSON). Key names seen: `projectsOrder`, `projectsGroupBy`, `lastCreatedProjectId`, `new-convo-last-selected-project`, `aux-pane-session`, `onboardingPersonaId`, `agy.onboarding.lastLoginUsername`, `agy.onboarding.lastLoginIsGcpTos`, many `enable-*` flags | Durable-ish | Yes (mask `lastLoginUsername`) |
+| `~/.config/Antigravity/app_storage.json` | Antigravity-specific UI state (1 KB JSON). Key names seen: `projectsOrder`, `projectsGroupBy`, `lastCreatedProjectId`, `new-convo-last-selected-project`, `aux-pane-session`, `onboardingPersonaId`, `agy.onboarding.lastLoginUsername`, `agy.onboarding.lastLoginIsGcpTos`, many `enable-*` flags | Durable-ish | Yes: only `agy.onboarding.lastLoginUsername` is read |
 | `~/.config/Antigravity/{window_state.json, Preferences, Local State}` | Window geometry; Electron prefs | Cache | Yes |
 | `~/.config/Antigravity/logs/{main.log,language_server.log}` | Electron and engine logs (versions, spawn args, auth events) | Cache | Yes, but may contain paths/emails |
 | `~/.config/Antigravity/bin/agy-node` | Shell shim: `ELECTRON_RUN_AS_NODE=1 exec <app>/antigravity "$@"` | Boilerplate | Yes |
@@ -206,7 +206,7 @@ User text location was confirmed by length (a known 7-char test prompt matched `
 | Multiple accounts | CLI binary contains env `AGY_ACCOUNT` with messages `matches no signed-in account; available accounts: ...`, implying several signed-in accounts and selection by env. TBV (not exercised). No Chromium profile switching, no VS Code profiles, no `--user-data-dir` was observed in the desktop spawn args. `agy login` / `agy logout` / `agy login --status` exist; `--status` was not run. |
 | What changes on a switch | Unknown (TBV). Sessions are not tagged with an account: `conversation_summaries` has no account/email column and `trajectory_*` blobs carry none that was visible. Conversation data is global per `~/.gemini/<app_dir>`, not per account. Quota is per account (`agy usage`, network). |
 | Desktop vs CLI login | Shared token via the same keyring and `~/.config/antigravity/`; the CLI authenticated at first start with no login step after the desktop had logged in. |
-| Signed-out signal | Engine log "You are not logged into Antigravity" while no token exists. Adapters should not depend on logs; v0.1 can report account as "unknown/see keyring". |
+| Signed-out signal | Engine log "You are not logged into Antigravity" while no token exists. Adapters should not depend on logs; the account is the one that signed in last, signed in or not. |
 
 ## CLI and desktop
 
@@ -292,13 +292,13 @@ Gate the adapter on: summaries `user_version == 3` and the expected column set (
 
 **MCP servers, as `agy` 1.6.1 writes them** (seen with `agy mcp add` in an empty home without a network): `{"mcpServers": {name: ...}}` in `~/.gemini/config/mcp_config.json`. A local server has `command`, `args`, `env`; a remote one `serverUrl` and `headers`; either may carry `disabled`. The kinds are `stdio` and `http`: `sse` is refused.
 
-**No account name is shown.** The only files that name the signed-in person are under `~/.config/Antigravity`, in the logs and in the keyring, and Tether.ai opens none of them.
+**The account name** is `agy.onboarding.lastLoginUsername` in the desktop app's `app_storage.json`, a plain string with the address that signed in last. Tether.ai reads that one key, for both agents, because they share the login (decided on 2026-12-30; before that the file was not opened). A machine that only ever ran `agy` has no such file, and its account has no name. The keyring, the cookies and web storage, and the logs are not opened.
 
 **The transcript pairs results with calls by order.** A tool result (`source: MODEL`, any type that is not `PLANNER_RESPONSE`) answers the oldest call of the planner response before it that has no result yet; 59 calls and 59 results in the 92-step conversation. Error messages can come in between. A step type's transcript name is its enum name without the prefix.
 
 ## What Tether.ai changes, and what `agy` then lists (2026-12-30)
 
-Tried with `agy` 1.6.1 in a container without a network or a sign-in, on copies of the fixtures.
+The delete and rename below were tried with `agy` 1.6.1 in a container without a network or a sign-in, on copies of the fixtures.
 
 - **Delete** removes `conversations/<id>.db` with its `-wal`, `brain/<id>/`, `annotations/<id>.pbtxt` and `presence/<id>.lock`, and the same for its sub-agents. **Rename** sets `title` in `annotations/<id>.pbtxt`. Neither writes the summaries database.
 - `agy conversations list` does not start the engine. It leaves out a conversation whose file is gone at once, and shows a new name only later: it reads the title from the summaries database.
@@ -306,9 +306,35 @@ Tried with `agy` 1.6.1 in a container without a network or a sign-in, on copies 
 - Whether the desktop app does the same after a restart has not been tried (24.2.6).
 - **MCP servers:** `agy mcp list` reads a `mcp_config.json` Tether.ai wrote, with a stdio server, an http one (`serverUrl`, `headers`) and a switched-off one (`disabled`).
 
-### The write spike (24.2.1): not run, so no-go for now
+### The write spike (24.2.1): go, for both programs
 
-Whether a conversation written by Tether.ai can be opened and continued needs a signed-in program, and a continued turn spends the account's quota. That was not done. Until it is, a conversation is not edited, copied or added to Antigravity or `agy` (D6). One part is known: the engine lists a conversation database copied under a new id (it restored two such copies in the trial above). Opening one is untried.
+Run on 2026-12-30 with a signed-in account: `agy` 1.6.6 with a `--gemini_dir` of its own, and the desktop app 2.39.0 with a throwaway home. The real conversations were not touched.
+
+| Question | `agy` 1.6.6 | Desktop 2.39.0 |
+|---|---|---|
+| A conversation copied under a new id is listed, opened and continued | yes | not tried apart from the next row |
+| One built from nothing, or from another agent's session | yes | yes, listed under its folder's project |
+| The answer uses what was said before | yes, also for an edited reply, a shortened output and a removed turn | yes |
+| Written while the program is open | the next start reads it | listed only after a restart |
+
+**What a written conversation needs.** The database with its seven tables (`PRAGMA user_version` 1, page size 32768), one `trajectory_meta` row (type 4, source 1 for the desktop app and 17 for `agy`), the `main` row of `trajectory_metadata_blob`, and the steps. `gen_metadata`, `executor_metadata` and the summaries can be left out. The program makes its other files when it opens the conversation. A transcript written beforehand is kept and added to.
+
+| Step | Header (`metadata`: 1 created, 3 source, 8 done, 20 place) | Content |
+|---|---|---|
+| Prompt, 14 | source 4 | 19: text in 2 and in 3.1 |
+| Reply, 15 | source 2 | 20: text in 1 and 8, thinking in 3, calls in 7 (1 id, 2 name, 3 arguments as JSON), 12 is 2 |
+| Tool result, 132 | source 2, the call in 4 (1 id, 2 name, 3 arguments) | 140: arguments in 1 (name, value), output in 2.1 |
+| System message, 101 | source 5 | 114: text in 1, title in 2.1, text again in 2.10.1 |
+
+Field 20 of the header is the step's place: the trajectory id (1), its number (2, left out for 0) and the conversation id (4). The content holds a copy of the header in field 5.
+
+- **A system message (101) is read by the model and not shown on the screen.** Notes of another agent travel this way.
+- A call keeps a tool name Antigravity does not have (`Bash`), and the model goes on from it.
+- **Locked thoughts** (20.14, and field 7 of a call) can be left out. Nobody can read what is in them, so Tether.ai drops them from an edited reply and from a copy with something removed. In a trial that kept a reply's thoughts, the model still mentioned the word that had been edited out of the reply.
+- **Two copies of the words.** The program and the model use the database; the transcript is only written to. An edit changes both, and the parts under `logs/chunks/`.
+- **A compacted conversation** (a `CHECKPOINT` step, 23) names the steps its summary covers and repeats what was in them. Tether.ai copies it whole or with shorter outputs, and removes no message from it.
+
+Not tried: pictures (they arrive as a note), a real compaction, very long conversations.
 
 ## Unverified (TBV) and open questions
 

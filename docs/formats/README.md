@@ -64,7 +64,7 @@ Session lists come from: the folder walk (Claude, Codex), the `threads` table (C
 | Cursor desktop | One | `cursorAuth/*` keys in `state.vscdb` | `cachedEmail` and `stripeMembershipType` in the same keys (plan and email only) | VS Code profiles or `--user-data-dir` (none exist here) |
 | Cursor CLI (Grok Build) | One | `~/.grok/auth.json` | Not read (TBV) | Unknown |
 | OpenCode | Several per provider | `credential` table (secret column never read) | `credential.label` and `active` (TBV) | Built in: `opencode auth login/switch/list`; or separate XDG folders |
-| Antigravity | One Google account | OS keyring (shared by desktop and CLI) | `lastLoginUsername` in `app_storage.json` | `AGY_ACCOUNT` in the CLI suggests several (TBV) |
+| Antigravity | One Google account | OS keyring (shared by desktop and CLI) | `lastLoginUsername` in `app_storage.json`, which Tether.ai reads | `AGY_ACCOUNT` in the CLI suggests several (TBV) |
 
 **Consequence for Tether.ai.** Only Claude Desktop and OpenCode have accounts *inside* the app. For Claude Code and Codex an "account" is a data folder, so the profile is the folder. For Cursor, Antigravity and the Cursor CLI there is one account per machine, so the profile is just the agent. Sessions carry an account hint only in newer Claude transcripts (`session-owner`) and in Codex (`creator_*` ids); everywhere else the account is implied by which folder or file the session is in.
 
