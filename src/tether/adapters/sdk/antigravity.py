@@ -23,6 +23,7 @@ from typing import Any
 
 from tether.adapters.sdk import antigravity_extensions as extensions
 from tether.adapters.sdk import antigravity_transcript as transcript
+from tether.adapters.sdk import antigravity_writes as writes
 from tether.adapters.sdk import protobuf
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.shell import command_line
@@ -30,7 +31,7 @@ from tether.adapters.sdk.sqlite import read_tables, rows
 from tether.adapters.sdk.text import any_written_recently, clean_title, short_path
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, AgentId, Profile, SessionRef, Surface
-from tether.domain.operations import LiveStatus
+from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
 from tether.domain.uir import TextBlock, UIRMessage, UIRSession, UIRSource
 
@@ -49,7 +50,6 @@ _COLUMNS = (
     "parent_conversation_id",
 )
 _TABLES = {"steps": {"idx", "metadata"}, "trajectory_metadata_blob": {"data"}}
-_TITLE = re.compile(r'(?:^|\s)title:\s*("(?:[^"\\\n]|\\.)*")')
 _ARCHIVED = re.compile(r"(?:^|\s)archived:\s*true\b")
 
 
@@ -124,16 +124,16 @@ def facts(path: Path) -> Facts:
 def annotation(app: Path, native_id: str) -> tuple[str | None, bool]:
     """The name the person gave the conversation, and whether they archived it, from its annotation."""
     try:
-        said = check_readable(app / "annotations" / f"{native_id}.pbtxt").read_text(encoding="utf-8")
+        said = check_readable(writes.annotation_file(app, native_id)).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return None, False
     title = None
-    if found := _TITLE.search(said):
+    if found := writes.TITLE.search(said):
         try:
             title = json.loads(found[1])
         except ValueError:
             title = found[1][1:-1]
-    return title or None, bool(_ARCHIVED.search(_TITLE.sub("", said)))
+    return title or None, bool(_ARCHIVED.search(writes.TITLE.sub("", said)))
 
 
 def _project_folder(gemini: Path, project: str | None) -> Path | None:
@@ -169,7 +169,7 @@ def _first_workspace(row: Mapping[str, Any]) -> Path | None:
 
 def _files(app: Path, native_id: str, database: Path) -> list[Path]:
     """The files of one conversation that change while it is used or renamed."""
-    found = [database, database.with_name(f"{database.name}-wal"), app / "annotations" / f"{native_id}.pbtxt"]
+    found = [database, database.with_name(f"{database.name}-wal"), writes.annotation_file(app, native_id)]
     if said := transcript.path_of(app, native_id):
         found.append(said)
     return [path for path in found if path.is_file()]
@@ -209,6 +209,27 @@ class _Read:
     stamps: list[FileStamp]
     facts: Facts
     details: _Details
+
+
+@dataclass(frozen=True)
+class _Family:
+    """The conversations of one folder and who started whom."""
+
+    found: dict[str, Path]
+    summaries: dict[str, dict[str, Any]]
+    read: dict[str, _Read]
+    parents: dict[str, str | None]
+
+    def with_helpers(self, natives: list[str]) -> list[str]:
+        """These, and every sub-agent below them."""
+        children: dict[str, list[str]] = defaultdict(list)
+        for child, parent in self.parents.items():
+            if parent:
+                children[parent].append(child)
+        all_of = list(natives)
+        for native in all_of:  # grows as helpers of helpers are found
+            all_of.extend(child for child in children.get(native, []) if child not in all_of)
+        return all_of
 
 
 @dataclass
@@ -293,30 +314,32 @@ class AntigravityAdapter:
             self._known[app, native_id] = before
         return before
 
-    def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
-        app = profile.root
+    def _family(self, app: Path) -> "_Family":
         found, summaries = conversations(app), _summaries(app)
         read = {native: self._read(app, native, database) for native, database in found.items()}
         parents = {
             native: summaries.get(native, {}).get("parent_conversation_id") or one.facts.parent
             for native, one in read.items()
         }
-        children: dict[str, list[str]] = defaultdict(list)
-        for child, parent in parents.items():
-            if parent:
-                children[parent].append(child)
+        return _Family(found, summaries, read, parents)
 
-        def started_by(native: str, seen: frozenset[str]) -> Iterator[str]:
-            for child in children.get(native, []):
-                if child not in seen:
-                    yield child
-                    yield from started_by(child, seen | {child})
-
-        for native, database in found.items():
-            if parents[native] in found:  # a sub-agent is part of what started it
+    def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
+        family = self._family(profile.root)
+        for native, database in family.found.items():
+            if family.parents[native] in family.found:  # a sub-agent is part of what started it
                 continue
-            own = [native, *started_by(native, frozenset({native}))]
-            yield self._meta(profile, database, read[native], summaries.get(native, {}), [read[n] for n in own])
+            own = [family.read[n] for n in family.with_helpers([native])]
+            yield self._meta(profile, database, family.read[native], family.summaries.get(native, {}), own)
+
+    def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
+        """The conversations and their sub-agents."""
+        if not metas:
+            return []
+        app = self._profile(metas[0].ref).root
+        return writes.delete(app, self._family(app).with_helpers([m.ref.native_id for m in metas]))
+
+    def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
+        return writes.rename(self._profile(meta.ref).root, meta.ref.native_id, title)
 
     def _meta(
         self, profile: Profile, database: Path, one: _Read, row: Mapping[str, Any], own: list[_Read]

@@ -12,7 +12,7 @@ class Adapter(antigravity.AntigravityAdapter):
     folder: str = "antigravity-cli"
     surface: Surface = "cli"
     tested_versions = ["1.5.30"]  # noqa: RUF012 - the protocol declares a plain list attribute
-    capabilities = {"sessions.read", "skills.read", "mcp.read"}  # noqa: RUF012
+    capabilities = {"sessions.read", "sessions.write", "skills.read", "mcp.read"}  # noqa: RUF012
 
     def resume_command(self, ref: SessionRef) -> str:
         self._profile(ref)

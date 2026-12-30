@@ -170,14 +170,15 @@ def antigravity(fixture_home: Callable[..., Path], tmp_path: Path) -> Iterator[A
         yield api
 
 
-def test_antigravity_and_agy_are_read_and_not_changed(antigravity: Api) -> None:
+def test_antigravity_and_agy_are_read(antigravity: Api) -> None:
     counts = {f["value"]: f["count"] for f in get(antigravity, "/api/sessions/facets")["agents"]}
     listed = get(antigravity, "/api/sessions", agent="antigravity")["items"]
     by_title = {s["title"]: s for s in listed}
 
     assert counts == {"claude": 5, "antigravity": 2, "antigravity-cli": 1}, "the archived one is left out"
     detail = get(antigravity, f"/api/sessions/{by_title['Add a greeting']['key']}")
-    assert (detail["agent_name"], detail["cwd"], detail["changes"]) == ("Antigravity", "/home/user/p", [])
+    assert (detail["agent_name"], detail["cwd"]) == ("Antigravity", "/home/user/p")
+    assert detail["changes"] == ["delete", "rename"]
     assert detail["resume_command"] is None, "a conversation is opened in the app"
     said = get(antigravity, f"/api/sessions/{detail['key']}/messages")["items"]
     assert [m["role"] for m in said] == ["user", "assistant", "system", "assistant"]
@@ -198,4 +199,4 @@ def test_antigravity_and_agy_share_one_column_and_keep_secrets(antigravity: Api)
         assert column["agents"] == both
         assert "planted-secret-value" not in str(answer)
     accounts = get(antigravity, "/api/accounts")["accounts"]
-    assert {a["agent"] for a in accounts if not a["writable"]} >= set(both)
+    assert {a["agent"] for a in accounts if not a["takes_sessions"]} >= set(both), "nothing is written into them"

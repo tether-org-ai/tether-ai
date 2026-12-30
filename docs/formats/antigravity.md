@@ -296,6 +296,15 @@ Gate the adapter on: summaries `user_version == 3` and the expected column set (
 
 **The transcript pairs results with calls by order.** A tool result (`source: MODEL`, any type that is not `PLANNER_RESPONSE`) answers the oldest call of the planner response before it that has no result yet; 59 calls and 59 results in the 92-step conversation. Error messages can come in between. A step type's transcript name is its enum name without the prefix.
 
+## What Tether.ai changes, and what `agy` then lists (2026-12-30)
+
+Tried with `agy` 1.6.1 in a container without a network or a sign-in, on copies of the fixtures.
+
+- **Delete** removes `conversations/<id>.db` with its `-wal`, `brain/<id>/`, `annotations/<id>.pbtxt` and `presence/<id>.lock`, and the same for its sub-agents. **Rename** sets `title` in `annotations/<id>.pbtxt`. Neither writes the summaries database.
+- `agy conversations list` does not start the engine. It leaves out a conversation whose file is gone at once, and shows a new name only later: it reads the title from the summaries database.
+- When the engine starts it reconciles the summaries with the conversation files (`[Summaries] reconcile checked 2 conversations, restored 2`). After that the list shows the names from the annotations, one with non-ASCII letters included, and not the deleted conversation. So a change shows in `agy` after its next start.
+- Whether the desktop app does the same after a restart has not been tried (24.2.6).
+
 ## Unverified (TBV) and open questions
 
 1. **Account switching and multi-account**: `AGY_ACCOUNT` implies multiple signed-in accounts, but where accounts are stored (keyring item names, file fallback path) and what a switch changes was not observed. Only one account was involved.

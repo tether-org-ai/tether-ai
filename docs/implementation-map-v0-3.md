@@ -219,7 +219,7 @@ Goal: two agents that share one reader. Reading is safe to plan; writing is the 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
 | 24.2.1 | [ ] Spike: a conversation copied under a new id, then one built from another agent's session, in a sandbox `--gemini-dir` | 🤖 🧑 | go or no-go in the report, one answer for each |
-| 24.2.2 | [ ] Delete and rename; the summaries database is never written | 🤖 | undo restores every file; the app's list is right after a restart |
+| 24.2.2 | [x] Delete and rename; the summaries database is never written | 🤖 | undo restores every file; the app's list is right after a restart |
 | 24.2.3 | [ ] For a "go": fork, transfer both ways, share and add | 🤖 | AC-7 and AC-8 |
 | 24.2.4 | [ ] For a "no-go": as 23.4.5 | 🤖 | AC-17 in its second form |
 | 24.2.5 | [ ] `~/.gemini/config/mcp_config.json` and its skills folder, one column for both agents | 🤖 | AC-9 for Antigravity |
