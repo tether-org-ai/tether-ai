@@ -32,7 +32,7 @@ class SnapshotError(RuntimeError):
 
 class SnapshotEntry(Model):
     path: Path
-    kind: Literal["missing", "file", "folder", "symlink", "sqlite"]
+    kind: Literal["missing", "file", "folder", "symlink", "sqlite", "moved"]
     made: Literal["file", "folder", "tree", "link"] | None = None
     """For a missing path: what the write puts there."""
     sha256_before: str | None = None
@@ -52,6 +52,10 @@ class SnapshotEntry(Model):
     size_after: int | None = None
     private: bool = False
     """A database that also holds credentials: there are only `rows` and no copy (ADR-19)."""
+    moved_to: Path | None = None
+    """Where the write renamed this path to. Undo renames it back (ADR-21)."""
+    emptied: bool = False
+    """A folder the write removes once it is empty. Nothing in it is copied."""
 
 
 class Manifest(Model):
@@ -98,7 +102,7 @@ class SnapshotStore:
         sizes: dict[Path, int] = {}
         for action in actions:
             path = written_path(action)
-            if action.private or path.is_symlink():
+            if action.private or action.kind in ("move", "rmdir") or path.is_symlink():
                 continue
             if path.is_dir():
                 found = list(walk(path)) if action.kind == "delete" else []
@@ -142,16 +146,19 @@ class SnapshotStore:
         if damaged:
             raise SnapshotError(f"the snapshot of {op_id} is damaged for {', '.join(damaged)}")
         failed: list[str] = []
+        moved = [entry for entry in manifest.entries if entry.kind == "moved"]
+        if moved:
+            failed += _move_back(manifest, folder)
         for entry in reversed(manifest.entries):
             if entry.kind == "missing":
                 try:
-                    _unmake(entry)
+                    _unmake(entry, keep_files=bool(moved))
                 except OSError:
                     failed.append(str(entry.path))
         for entry in manifest.entries:
-            if entry.kind != "missing":
+            if entry.kind not in ("missing", "moved"):
                 try:
-                    _put_back(entry, folder)
+                    _put_back(entry, folder, keep_files=bool(moved))
                 except (OSError, sqlite3.Error):
                     failed.append(str(entry.path))
         failed += _clear_strays(manifest)
@@ -181,15 +188,24 @@ class SnapshotStore:
     def _entries(self, folder: Path, actions: Sequence[FileAction]) -> list[SnapshotEntry]:
         entries: dict[Path, SnapshotEntry] = {}
 
+        unlinked = {a.path for a in actions if a.kind == "delete" and a.path.is_symlink()}
+
+        def there(path: Path) -> bool:
+            """Not a path that is only seen through a link the plan removes first."""
+            return path.exists() and not any(parent in unlinked for parent in path.parents)
+
+        def add_parents(path: Path) -> None:
+            for parent in reversed(path.parents):
+                if not there(parent) and parent not in unlinked and parent not in entries:
+                    entries[parent] = SnapshotEntry(path=parent, kind="missing", made="folder")
+
         def add(
             path: Path, made: Literal["file", "folder", "tree", "link"], database: bool = False, log: bool = False
         ) -> None:
             if path in entries:
                 return
-            if not path.is_symlink() and not path.exists():
-                for parent in reversed(path.parents):
-                    if not parent.exists() and parent not in entries:
-                        entries[parent] = SnapshotEntry(path=parent, kind="missing", made="folder")
+            if not path.is_symlink() and not there(path):
+                add_parents(path)
                 entries[path] = SnapshotEntry(path=path, kind="missing", made=made, log=log)
                 return
             changes = [a for a in actions if a.kind == "sqlite" and written_path(a) == path]
@@ -204,7 +220,13 @@ class SnapshotStore:
 
         for action in actions:
             path = written_path(action)
-            if action.kind == "delete" and path.is_dir() and not path.is_symlink():
+            if action.kind == "move" and action.target is not None:
+                entries.setdefault(path, SnapshotEntry(path=path, kind="moved", moved_to=action.target))
+                add_parents(action.target)
+            elif action.kind == "rmdir":
+                mode = path.stat().st_mode & 0o7777
+                entries.setdefault(path, SnapshotEntry(path=path, kind="folder", mode=mode, emptied=True))
+            elif action.kind == "delete" and path.is_dir() and not path.is_symlink():
                 add(path, "folder")
                 entries[path] = entries[path].model_copy(update={"whole": True})
                 for inner in walk(path):
@@ -300,6 +322,8 @@ def _blob_is_whole(blob: Path, entry: SnapshotEntry) -> bool:
 
 def state_now(entry: SnapshotEntry) -> str | None:
     """How the entry's path is now, as `sha256_after` records it. None for folders: they hold other files too."""
+    if entry.kind == "moved" or entry.emptied:
+        return None  # a moved file may go on growing; where it went is what counts
     if entry.rows is not None:
         return None  # its rows say what the write changed; the agent goes on writing to the others
     if entry.made == "folder" or (entry.kind == "folder" and entry.path.is_dir()):
@@ -320,6 +344,8 @@ def _is_database(path: Path) -> bool:
 
 def changed_since(entry: SnapshotEntry) -> bool:
     """Whether something else changed what the write changed, so that undoing it would lose that."""
+    if entry.moved_to is not None:
+        return not os.path.lexists(entry.moved_to)
     if entry.rows is not None:
         return conflicts(entry.path, entry.rows)
     if entry.sha256_after is None or state_now(entry) == entry.sha256_after:
@@ -337,7 +363,38 @@ def _added_since(entry: SnapshotEntry) -> bytes | None:
     return body[entry.size_after :] if left == entry.sha256_after else None
 
 
-def _unmake(entry: SnapshotEntry) -> None:
+def _move_back(manifest: Manifest, folder: Path) -> list[str]:
+    """Bring back the folders the files were in, then the files. A folder that became a link is unlinked first, so
+    nothing is renamed through it. Returns what could not be done."""
+    failed: list[str] = []
+    for entry in sorted((e for e in manifest.entries if e.kind == "folder"), key=lambda e: len(e.path.parts)):
+        try:
+            _put_back(entry, folder, keep_files=True)
+        except OSError:
+            failed.append(str(entry.path))
+    for entry in reversed(manifest.entries):
+        destination = entry.moved_to
+        if destination is None or not os.path.lexists(destination) or os.path.lexists(entry.path):
+            continue  # not moved yet, already back, or removed since by someone else
+        try:
+            entry.path.parent.mkdir(parents=True, exist_ok=True)
+            destination.rename(entry.path)
+        except OSError:
+            failed.append(str(entry.path))
+    return failed
+
+
+def _holds_files(path: Path) -> bool:
+    if path.is_symlink() or not path.is_dir():
+        return False
+    return any(inner.is_symlink() or not inner.is_dir() for inner in walk(path))
+
+
+def _unmake(entry: SnapshotEntry, *, keep_files: bool = False) -> None:
+    """`keep_files`: the write only moved files, so a folder where it made a link must not be removed with what is in
+    it."""
+    if entry.made != "folder" and keep_files and _holds_files(entry.path):
+        raise OSError(f"{entry.path} holds files")
     if entry.made != "folder":
         if added := _added_since(entry):
             write_atomic(entry.path, added)
@@ -366,9 +423,11 @@ def _clear_strays(manifest: Manifest) -> list[str]:
     return failed
 
 
-def _put_back(entry: SnapshotEntry, folder: Path) -> None:
+def _put_back(entry: SnapshotEntry, folder: Path, *, keep_files: bool = False) -> None:
     path = entry.path
     if entry.kind == "symlink":
+        if keep_files and _holds_files(path):
+            raise OSError(f"{path} holds files")
         remove(path)
         path.symlink_to(str(entry.link_target))
     elif entry.kind == "folder":
@@ -392,6 +451,9 @@ def _put_back(entry: SnapshotEntry, folder: Path) -> None:
 
 
 def _is_back(entry: SnapshotEntry, folder: Path) -> bool:
+    if entry.moved_to is not None:  # seen through a link that was put back, both names are the one file
+        there = os.path.lexists(entry.moved_to)
+        return not there or (entry.path.exists() and entry.path.samefile(entry.moved_to))
     if entry.kind == "missing":
         return entry.made == "folder" or entry.log or state_of(entry.path) == "absent"
     if entry.rows is not None:

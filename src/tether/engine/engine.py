@@ -5,6 +5,7 @@ while applying or checking restores every file from the snapshot. A crash is rec
 """
 
 import contextlib
+import os
 import sqlite3
 from collections.abc import Callable, Sequence
 from datetime import UTC, datetime
@@ -209,8 +210,11 @@ class Engine:
 
     def _undo_plan(self, original: Operation, manifest: Manifest) -> WritePlan:
         """A plan that touches every path the undo will change, so that they are guarded and snapshotted."""
+        entries = manifest.entries
         actions: list[FileAction] = []
-        for entry in manifest.entries:
+        if any(entry.kind == "moved" for entry in entries):
+            actions, entries = _moving_back(entries)
+        for entry in entries:
             if entry.kind == "sqlite":
                 if statements := _undo_sql(entry):
                     actions.append(FileAction(kind="sqlite", path=entry.path, sql=statements, private=entry.private))
@@ -267,6 +271,22 @@ class Engine:
         return error
 
 
+def _moving_back(entries: Sequence[SnapshotEntry]) -> tuple[list[FileAction], list[SnapshotEntry]]:
+    """The first actions of undoing a move: unlink the folders that became links, make them folders again, rename the
+    files back. Also returns the entries those do not cover."""
+    folders = sorted((e for e in entries if e.kind == "folder"), key=lambda e: len(e.path.parts))
+    actions = [
+        FileAction(kind="delete", path=e.path, expected_hash=state_of(e.path)) for e in folders if e.path.is_symlink()
+    ]
+    actions += [FileAction(kind="mkdir", path=e.path) for e in folders]
+    actions += [
+        FileAction(kind="move", path=e.moved_to, target=e.path)
+        for e in reversed(entries)
+        if e.moved_to is not None and os.path.lexists(e.moved_to)
+    ]
+    return actions, [e for e in entries if e.kind not in ("folder", "moved")]
+
+
 def _undo_sql(entry: SnapshotEntry) -> list[tuple[str, tuple[object, ...]]]:
     """What undoing does to a database: the statements for its rows, or one that only names the database when the
     whole of it goes back."""
@@ -293,6 +313,11 @@ def _not_as_planned(actions: Sequence[FileAction]) -> list[str]:
                 ok = path.is_symlink() and path.readlink() == action.target
             case "sqlite":
                 ok = path.is_file()
+            case "move":
+                ok = action.target is not None and os.path.lexists(action.target)
+            case "rmdir":  # gone, or a link now stands there or above
+                later = [a.path for a in actions[index + 1 :] if a.kind == "symlink"]
+                ok = path.is_symlink() or not path.exists() or any(path.is_relative_to(link) for link in later)
         if not ok:
             problems.append(f"{action.path} is not as planned")
     return problems

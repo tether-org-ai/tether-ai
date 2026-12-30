@@ -16,12 +16,12 @@ from tether.domain.identity import AgentId, SessionRef
 
 PLAN_LIFETIME = timedelta(minutes=10)
 
-ActionKind = Literal["create", "replace", "delete", "mkdir", "symlink", "copytree", "sqlite"]
+ActionKind = Literal["create", "replace", "delete", "mkdir", "symlink", "copytree", "sqlite", "move", "rmdir"]
 OperationStatus = Literal["applying", "applied", "failed", "rolled_back", "undone"]
 
 _NEEDS_CONTENT = ("create", "replace")
 _NEEDS_EXPECTED_HASH = ("replace", "delete")  # nothing is overwritten or removed without saying what was there
-_NEEDS_TARGET = ("symlink", "copytree")
+_NEEDS_TARGET = ("symlink", "copytree", "move")
 
 
 class FileAction(Model):
@@ -38,7 +38,7 @@ class FileAction(Model):
     expected_hash: str | None = None
     """SHA-256 the file had when the plan was built (replace and delete)."""
     target: Path | None = None
-    """What a symlink points at, or the folder a copytree copies."""
+    """What a symlink points at, the folder a copytree copies, or where a move puts `path` (ADR-21)."""
     sql: list[tuple[str, tuple[Any, ...]]] | None = None
     """Statements for one SQLite database, run in one transaction."""
     log: bool = False

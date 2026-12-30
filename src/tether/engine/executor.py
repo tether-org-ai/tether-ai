@@ -76,6 +76,11 @@ def execute(action: FileAction, *, busy_seconds: float = SQLITE_BUSY_SECONDS) ->
             _copytree(_target(action), path)
         case "sqlite":
             _run_sql(path, action.sql or [], busy_seconds)
+        case "move":
+            _move(path, _target(action))
+        case "rmdir":
+            path.rmdir()  # only ever an empty folder
+            sync_folder(path.parent)
 
 
 def _content(action: FileAction) -> bytes:
@@ -88,6 +93,16 @@ def _target(action: FileAction) -> Path:
     if action.target is None:
         raise ValueError(f"{action.path} has no target")
     return action.target
+
+
+def _move(source: Path, destination: Path) -> None:
+    """A rename on one file system (ADR-21). A rename would replace a file that is there, so that is checked first."""
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    if os.path.lexists(destination):
+        raise FileExistsError(f"{destination} is already there")
+    source.rename(destination)
+    sync_folder(destination.parent)
+    sync_folder(source.parent)
 
 
 def _copytree(source: Path, destination: Path) -> None:
