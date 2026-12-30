@@ -278,7 +278,7 @@ Goal: several Claude Code profiles show one history, set up by a guide and undon
 | 28.3 | [x] A first scan with every agent stays within the limits of SRS section 10 | 🤖 | the benchmarks pass |
 | 28.4 | [ ] README, quick start, FAQ, handbook, SDD and SRS say what v0.3 does, and which agents are read-only | 🤖 | `tests/test_docs.py` passes |
 | 28.5 | [ ] The website says the same, in a site-only change | 🤖 | the site's checks pass |
-| 28.6 | [ ] An upgrade from the last 0.2 release keeps the sign-in, the history and the undo | 🤖 | the upgrade test passes |
+| 28.6 | [x] An upgrade from the last 0.2 release keeps the sign-in, the history and the undo | 🤖 | the upgrade test passes |
 | 28.7 | [ ] Release: merge the release pull request, approve the PyPI step | 🧑 | 0.3.0 on PyPI and GHCR |
 
 ## Not in v0.3
