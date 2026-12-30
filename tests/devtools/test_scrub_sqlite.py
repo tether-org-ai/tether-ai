@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 
 from tests.sqlite_helpers import query
@@ -182,7 +183,7 @@ def test_an_opencode_database_keeps_what_its_reader_looks_for(tmp_path: Path) ->
     source, target = tmp_path / "opencode.db", tmp_path / "out.db"
     first, second = "ses_d3ceabd52ffeJz1UhUTcuB6CdC", "ses_d3cea5289ffe0ImRjtscaWPaJY"
     part = {"type": "tool", "id": "call_1798569308746_0", "name": "subagent", "state": {"status": "completed"}}
-    with sqlite3.connect(source) as db:
+    with closing(sqlite3.connect(source)) as db:
         db.execute("CREATE TABLE migration (id text PRIMARY KEY)")
         db.execute("CREATE TABLE event_sequence (aggregate_id text PRIMARY KEY, seq integer)")
         db.execute("CREATE TABLE session_v2 (id text PRIMARY KEY, title text, idle_outcome text)")
@@ -194,8 +195,9 @@ def test_an_opencode_database_keeps_what_its_reader_looks_for(tmp_path: Path) ->
         db.executemany("INSERT INTO event_sequence VALUES (?, 4)", [(first,), (second,)])
         db.executemany("INSERT INTO session_v2 VALUES (?, 'A private title', 'succeeded')", [(first,), (second,)])
         db.execute("INSERT INTO session_part VALUES (?, ?, ?)", (first, "call_1798569308746_0", json.dumps(part)))
+        db.commit()
     scrub_sqlite(source, target, TextScrubber(home="/home/alice", salt=b"fixed"))
-    with sqlite3.connect(target) as db:
+    with closing(sqlite3.connect(target)) as db:
         ids = [r[0] for r in db.execute("SELECT id FROM session_v2 ORDER BY rowid")]
         assert len(set(ids)) == 2
         assert all(i.startswith("ses_") and len(i) == len(first) and i not in {first, second} for i in ids)

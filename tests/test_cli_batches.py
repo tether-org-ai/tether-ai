@@ -1,6 +1,7 @@
 """The CLI with several sessions at once (FR-SES-16, SDD 8.9)."""
 
 import json
+import sys
 import zipfile
 from collections.abc import Callable
 from pathlib import Path
@@ -84,7 +85,10 @@ def test_delete_takes_several_keys_as_one_change(home: Path) -> None:
     code, output = run("delete", *(key[:10] for key in KEYS), "--yes")
     assert code == 0, output
     assert len(json.loads(run("history", "--json")[1])["operations"]) == 1
-    assert not any(native in str(path) for path in files(home) for native in NATIVE)
+    # On macOS the fixtures keep the Linux Desktop folder too (conftest), and no adapter running there reads it.
+    unread = ".config/Claude/" if sys.platform == "darwin" else None
+    left = [str(path) for path in files(home) if unread is None or not str(path).startswith(unread)]
+    assert not [path for path in left if any(native in path for native in NATIVE)]
     assert run("undo", "last", "--yes")[0] == 0
     assert files(home) == before
 
