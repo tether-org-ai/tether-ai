@@ -1,7 +1,7 @@
 """index.db schema (SDD 7.1). It is a cache: a version mismatch deletes the file and rebuilds it, so there are
 no migrations."""
 
-SCHEMA_VERSION = 11  # 11: shared history; 10: the preview is the latest message; 9: no live flag; 8: skills of plugins
+SCHEMA_VERSION = 12  # 12: where a session's text is; 11: shared history; 10: the preview is the latest message
 
 PRAGMAS = (
     "PRAGMA busy_timeout = 30000",  # the scan, the watcher and requests share the file; wait for each other. First,
@@ -37,6 +37,11 @@ TABLES = (
     """CREATE VIRTUAL TABLE messages_fts USING fts5(
       text, session_key UNINDEXED, message_id UNINDEXED, role UNINDEXED, ts UNINDEXED,
       tokenize = 'unicode61 remove_diacritics 2')""",
+    # Which rows of messages_fts are a session's. That table can only be searched by its text, so finding them by
+    # session_key would read all of it, and a scan has to for every session.
+    """CREATE TABLE message_rows (
+      session_key TEXT PRIMARY KEY, first_row INTEGER NOT NULL, last_row INTEGER NOT NULL)""",
+    "CREATE INDEX message_rows_by_last ON message_rows(last_row)",
     """CREATE TABLE skills (
       key TEXT PRIMARY KEY, agent TEXT NOT NULL, profile_id TEXT NOT NULL, scope TEXT NOT NULL, project TEXT,
       name TEXT NOT NULL, description TEXT, path TEXT NOT NULL, content_hash TEXT NOT NULL,

@@ -442,6 +442,9 @@ CREATE INDEX sessions_by_cwd ON sessions(cwd);
 CREATE VIRTUAL TABLE messages_fts USING fts5(
   text, session_key UNINDEXED, message_id UNINDEXED, role UNINDEXED, ts UNINDEXED,
   tokenize = 'unicode61 remove_diacritics 2');
+-- which rows of messages_fts are a session's: that table can only be searched by its text
+CREATE TABLE message_rows (session_key TEXT PRIMARY KEY, first_row INTEGER, last_row INTEGER);
+CREATE INDEX message_rows_by_last ON message_rows(last_row);
 
 CREATE TABLE skills (key TEXT PRIMARY KEY, agent TEXT, profile_id TEXT, scope TEXT,
   project TEXT, name TEXT, description TEXT, path TEXT, content_hash TEXT, indexed_at TEXT);
@@ -455,9 +458,9 @@ If `meta.schema_version` does not match the code, the app deletes `index.db` and
 
 1. For each profile, the adapter's `list_sessions` yields `SessionMeta` with a fingerprint. What each session file and Desktop pointer said is remembered in memory by inode, size and time (`adapters/sdk/file_scans.py`): an unchanged file is not opened, and of a transcript that grew only the new lines are parsed, provided the 4 KB before them are still the same.
 2. The scanner compares fingerprints with the `sessions` table. It deletes rows whose sources are gone, and reads only new or changed sessions, newest first.
-3. A session is read by the adapter's `read_session`, on the thread that scans.
+3. A session is read by the adapter's `read_session`, on the thread that scans. An adapter that would have to search for the session by its id also has `read_listed`, which takes what `list_sessions` just gave. Without it, each read would take longer the more sessions there are.
 4. Text extraction for FTS: user and assistant text in full; tool call names and inputs capped at 2,000 characters; tool results capped at 4,000 characters (`[index] tool_output_max_chars`).
-5. Each session is written in its own short transaction, after it was read. Nothing holds the database while a file is read, so the list fills as the first scan goes (`index.changed` at most every 2 seconds) and the watcher and requests can write.
+5. What was read is written every half second, or every 8 million characters, in one short transaction: with one for each session, storing takes most of a first scan. Nothing holds the database while a file is read, so the list fills as the first scan goes (`index.changed` at most every 2 seconds) and the watcher and requests can write.
 6. A session that takes more than half a second to read, and that its agent keeps writing to, is read again only after ten times as long as the last read took. Meanwhile its list entry (title, times, counts) is brought up to date on every scan, and its fingerprint is stored with the prefix `later:`. The watcher reads the text once the time has come, and so does the first scan after a start. Search can lag behind such a session for that long; the session's own page reads the file and does not.
 7. Skills and MCP entries are rescanned every time: they are small.
 8. The `archived` flag of sessions left alone is brought up to date on every scan. Claude Desktop records an archive in the session's pointer and in `archived-sessions.idx`, one after the other, so a scan can fall between the two; a flag that flipped counts as a change, so the UI refreshes.

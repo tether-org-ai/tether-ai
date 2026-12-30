@@ -23,6 +23,7 @@ An adapter is a class that satisfies the `AgentAdapter` protocol in `src/tether/
 | `account(profile)` | Who owns a profile, from non-secret metadata only |
 | `list_sessions(profile)` | One `SessionMeta` per session: title, project, times, counts, models, surfaces, and the files behind it |
 | `read_session(ref)` | One session as a `UIRSession` |
+| `read_listed(profile, meta)` | Optional: the same, for a session `list_sessions` has just given. Add it when `read_session` has to search for the session, because a scan reads thousands in a row |
 | `resume_command(ref)` | The shell command that resumes the session in its agent |
 | `list_skills(profile)`, `read_mcp(profile)`, `config_sources(profile)` | Skills, MCP servers (secrets as `SecretStr`) and the config files they come from |
 | `is_live(profile)` | Whether the agent is running on this profile (used by the writes of version 0.2) |

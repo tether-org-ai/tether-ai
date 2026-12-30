@@ -528,6 +528,12 @@ class Adapter:
         name = thread_names(profile.root).get(ref.native_id)
         return read_rollout(path, ref.key, clean_title(name) if name else None)
 
+    def read_listed(self, profile: Profile, meta: SessionMeta) -> UIRSession:
+        path = meta.sources[0].path
+        if not path.is_file():  # archived, or compressed, since it was listed
+            return self.read_session(meta.ref)
+        return read_rollout(path, meta.key, meta.title)
+
     def resume_command(self, ref: SessionRef) -> str:
         profile, _ = self._locate(ref)
         base = f"codex resume {ref.native_id}"

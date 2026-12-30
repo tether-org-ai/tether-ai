@@ -100,9 +100,8 @@ class Repo:
     def delete_profile(self, profile_id: str) -> None:
         """Remove a profile and, through the cascade, its sessions. Their message text and the profile's skills and
         MCP entries go too."""
-        self.conn.execute(
-            "DELETE FROM messages_fts WHERE session_key IN (SELECT key FROM sessions WHERE profile_id=?)", (profile_id,)
-        )
+        for row in self.conn.execute("SELECT key FROM sessions WHERE profile_id = ?", (profile_id,)).fetchall():
+            self._delete_messages(row["key"])
         self.conn.execute("DELETE FROM skills WHERE profile_id = ?", (profile_id,))
         self.conn.execute("DELETE FROM mcp_entries WHERE profile_id = ?", (profile_id,))
         self.conn.execute("DELETE FROM profiles WHERE id = ?", (profile_id,))
@@ -175,7 +174,7 @@ class Repo:
 
     def delete_sessions(self, keys: Iterable[str]) -> None:
         for key in keys:
-            self.conn.execute("DELETE FROM messages_fts WHERE session_key = ?", (key,))
+            self._delete_messages(key)
             self.conn.execute("DELETE FROM sessions WHERE key = ?", (key,))
 
     def current_key(self, key: str) -> str:
@@ -233,11 +232,26 @@ class Repo:
 
     def replace_messages(self, session_key: str, rows: Sequence[tuple[str, str, str, str]]) -> None:
         """Replace a session's searchable text. Rows are (message_id, role, timestamp, text)."""
-        self.conn.execute("DELETE FROM messages_fts WHERE session_key = ?", (session_key,))
+        self._delete_messages(session_key)
+        if not rows:
+            return
+        first = self.conn.execute("SELECT coalesce(max(last_row), 0) + 1 FROM message_rows").fetchone()[0]
         self.conn.executemany(
-            "INSERT INTO messages_fts (text, session_key, message_id, role, ts) VALUES (?, ?, ?, ?, ?)",
-            [(text, session_key, message_id, role, ts) for message_id, role, ts, text in rows],
+            "INSERT INTO messages_fts (rowid, text, session_key, message_id, role, ts) VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                (n, text, session_key, message_id, role, ts)
+                for n, (message_id, role, ts, text) in enumerate(rows, first)
+            ],
         )
+        self.conn.execute("INSERT INTO message_rows VALUES (?, ?, ?)", (session_key, first, first + len(rows) - 1))
+
+    def _delete_messages(self, session_key: str) -> None:
+        """Remove a session's text by its rows (see `message_rows` in the schema)."""
+        found = self.conn.execute(
+            "DELETE FROM message_rows WHERE session_key = ? RETURNING first_row, last_row", (session_key,)
+        ).fetchone()
+        if found:
+            self.conn.execute("DELETE FROM messages_fts WHERE rowid BETWEEN ? AND ?", tuple(found))
 
     # --- skills and MCP --------------------------------------------------------------------------
 

@@ -90,6 +90,16 @@ class AgentAdapter(Protocol):
 
 
 @runtime_checkable
+class ListedReader(Protocol):
+    """An adapter that has to search for a session to read it by its id, and can skip that for one it has just listed.
+    A scan reads thousands in a row, and a search for each would make it slower the more there are."""
+
+    def read_listed(self, profile: Profile, meta: SessionMeta) -> UIRSession:
+        """What `read_session` gives, for a session `list_sessions` gave. One that has moved since is searched for."""
+        ...
+
+
+@runtime_checkable
 class SessionWriter(Protocol):
     """An adapter that can say which files a session write touches. It returns actions and never writes (ADR-3);
     the engine snapshots, applies, checks and journals them."""

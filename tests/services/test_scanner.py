@@ -43,6 +43,9 @@ class Spy:
             raise RuntimeError("cannot read this one")
         return self.inner.read_session(ref)
 
+    def read_listed(self, profile: Profile, meta: SessionMeta) -> UIRSession:
+        return self.read_session(meta.ref)
+
     def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
         if "list_sessions" in self.fail:
             raise RuntimeError("list_sessions blew up")
@@ -224,7 +227,7 @@ def seven_sessions(home: Path) -> Registry:
     return registry_of(Spy(ClaudeAdapter(home=home, env={}, platform="linux")))
 
 
-def test_a_first_scan_shows_each_session_as_it_is_read_newest_first(isolated_home: Path, tmp_path: Path) -> None:
+def test_a_first_scan_shows_sessions_as_they_are_read_newest_first(isolated_home: Path, tmp_path: Path) -> None:
     """Nothing holds the database while a session is read, so other connections can read and write meanwhile."""
     registry = seven_sessions(isolated_home)
     spy: Any = registry.adapters["claude"].adapter
@@ -239,8 +242,10 @@ def test_a_first_scan_shows_each_session_as_it_is_read_newest_first(isolated_hom
         return read(ref)  # type: ignore[no-any-return]
 
     spy.read_session = watched
+    scanner = Scanner(conn, registry)
+    scanner.timer = lambda: float(len(listed))  # each read takes a second
     try:
-        report = Scanner(conn, registry).scan_all()
+        report = scanner.scan_all()
         assert (report.new, report.failures) == (7, [])
         assert listed == [0, 1, 2, 3, 4, 5, 6]
         assert [ref[:8] for ref in spy.reads] == [f"{i:08d}" for i in reversed(range(7))]
@@ -248,6 +253,24 @@ def test_a_first_scan_shows_each_session_as_it_is_read_newest_first(isolated_hom
     finally:
         conn.close()
         other.close()
+
+
+def test_sessions_that_are_quick_to_read_are_stored_together(isolated_home: Path, tmp_path: Path) -> None:
+    """Storing is most of a first scan's time when each session is a transaction of its own."""
+    conn = open_index(tmp_path / "index.db")
+    scanner = Scanner(conn, seven_sessions(isolated_home))
+    scanner.timer = lambda: 1000.0
+    said: list[str] = []
+    conn.set_trace_callback(said.append)
+    try:
+        scanner.scan_all()
+        text_of = conn.execute("SELECT count(DISTINCT session_key) FROM messages_fts").fetchone()[0]
+    finally:
+        conn.close()
+    commits = [n for n, statement in enumerate(said) if statement == "COMMIT"]
+    first, last = (f(n for n, s in enumerate(said) if s.startswith("INSERT INTO message_rows")) for f in (min, max))
+    assert text_of == 7
+    assert not [n for n in commits if first < n < last]
 
 
 def test_a_scan_tells_how_far_it_is(isolated_home: Path, tmp_path: Path) -> None:

@@ -213,6 +213,12 @@ class Adapter:
         profile, path = self._locate(ref)
         return read_transcript(path, ref.key, ref.native_id, profile.account)
 
+    def read_listed(self, profile: Profile, meta: SessionMeta) -> UIRSession:
+        path = next(source.path for source in meta.sources if source.role == "transcript")
+        if not path.is_file():
+            return self.read_session(meta.ref)
+        return read_transcript(path, meta.key, meta.ref.native_id, profile.account)
+
     def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
         """The transcript, the earlier ones of the same Desktop session, the sub-agent folder beside each, and the
         Desktop pointers (FR-SES-08)."""

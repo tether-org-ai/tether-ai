@@ -1,5 +1,5 @@
 import json
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -104,6 +104,72 @@ def test_deleting_a_profile_removes_everything_that_belongs_to_it(repo: Repo) ->
     repo.delete_profile(PROFILE.id)
     for table in ("profiles", "sessions", "messages_fts", "skills", "mcp_entries"):
         assert repo.conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0  # noqa: S608 - fixed names
+
+
+def work_of(repo: Repo, act: Callable[[], None]) -> int:
+    """How many steps SQLite takes for something, which unlike time is the same on every machine."""
+    steps = 0
+
+    def count() -> int:
+        nonlocal steps
+        steps += 1
+        return 0
+
+    repo.conn.set_progress_handler(count, 10)
+    try:
+        act()
+    finally:
+        repo.conn.set_progress_handler(None, 0)
+    return steps
+
+
+def test_replacing_a_text_takes_no_longer_when_the_index_is_full(repo: Repo) -> None:
+    """A first scan does it once for each session: reading all the text each time made 10,000 sessions take an hour."""
+    rows = [(f"m{n}", "user", "2026-12-01T10:00:00Z", f"word{n}") for n in range(20)]
+    repo.upsert_profile(PROFILE)
+    repo.upsert_session(meta("first"))
+    repo.replace_messages(meta("first").key, rows)
+    small = work_of(repo, lambda: repo.replace_messages(meta("first").key, rows))
+    for number in range(200):
+        repo.upsert_session(meta(f"s{number}"))
+        repo.replace_messages(meta(f"s{number}").key, rows)
+
+    full = work_of(repo, lambda: repo.replace_messages(meta("first").key, rows))
+    removing = work_of(repo, lambda: repo.delete_sessions([meta("s7").key]))
+
+    assert full < small * 3
+    assert removing < small * 3
+
+
+def test_each_session_keeps_its_own_text_when_others_change(repo: Repo) -> None:
+    def texts() -> dict[str, list[str]]:
+        found: dict[str, list[str]] = {}
+        for row in repo.conn.execute("SELECT session_key, text FROM messages_fts ORDER BY rowid"):
+            found.setdefault(row["session_key"], []).append(row["text"])
+        return found
+
+    def rows(*said: str) -> list[tuple[str, str, str, str]]:
+        return [(f"m{n}", "user", "2026-12-01T10:00:00Z", text) for n, text in enumerate(said)]
+
+    a, b, c = (meta(name).key for name in "abc")
+    repo.upsert_profile(PROFILE)
+    for name in "abc":
+        repo.upsert_session(meta(name))
+    repo.replace_messages(a, rows("a one", "a two"))
+    repo.replace_messages(b, rows("b one"))
+    repo.replace_messages(c, rows("c one", "c two"))
+
+    repo.replace_messages(c, rows("c three"))  # the last rows are taken away: their numbers may be used again
+    repo.replace_messages(a, rows("a three", "a four", "a five"))
+    repo.replace_messages(b, [])
+    assert texts() == {c: ["c three"], a: ["a three", "a four", "a five"]}
+
+    repo.replace_messages(b, rows("b two"))
+    repo.delete_sessions([a])
+    assert texts() == {c: ["c three"], b: ["b two"]}
+
+    repo.delete_profile(PROFILE.id)
+    assert texts() == {}
 
 
 def skill(name: str = "review") -> Skill:
