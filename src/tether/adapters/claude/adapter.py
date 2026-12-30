@@ -45,7 +45,7 @@ def _latest(pointer: Pointer) -> float:
 
 class Adapter:
     id = AGENT
-    tested_versions = ["2.1.339", "2.1.354"]  # noqa: RUF012 - the protocol declares a plain list attribute
+    tested_versions = ["2.1.339", "2.1.354", "2.1.358"]  # noqa: RUF012 - the protocol declares a plain list attribute
     capabilities = {  # noqa: RUF012
         "sessions.read", "skills.read", "mcp.read", "accounts", "sessions.write", "skills.write", "mcp.write",
     }  # fmt: skip
@@ -212,6 +212,12 @@ class Adapter:
     def read_session(self, ref: SessionRef) -> UIRSession:
         profile, path = self._locate(ref)
         return read_transcript(path, ref.key, ref.native_id, profile.account)
+
+    def read_listed(self, profile: Profile, meta: SessionMeta) -> UIRSession:
+        path = next(source.path for source in meta.sources if source.role == "transcript")
+        if not path.is_file():
+            return self.read_session(meta.ref)
+        return read_transcript(path, meta.key, meta.ref.native_id, profile.account)
 
     def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
         """The transcript, the earlier ones of the same Desktop session, the sub-agent folder beside each, and the

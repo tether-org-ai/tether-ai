@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 import {
+  ANTIGRAVITY_NO_TRANSCRIPT,
+  ANTIGRAVITY_SESSION,
   CODEX_SESSION,
   CURSOR_CHAT,
   CURSOR_CHAT_TITLE,
@@ -194,4 +196,47 @@ test("AC-3: a Cursor chat and a Cursor CLI session export with their prompts and
       from = at + text.length;
     }
   }
+});
+
+/** What was said in an Antigravity conversation, from the transcript it writes (docs/formats/antigravity.md). */
+function expectedAntigravityTexts(home: string, conversation: string): string[] {
+  const transcript = join(home, ".gemini", "antigravity", "brain", conversation, ".system_generated", "logs");
+  return readFileSync(join(transcript, "transcript_full.jsonl"), "utf8")
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => JSON.parse(line) as { type: string; content?: string })
+    .filter(({ type }) => type === "USER_INPUT" || type === "PLANNER_RESPONSE")
+    .map(({ type, content = "" }) =>
+      (type === "USER_INPUT"
+        ? (/<USER_REQUEST>([^]*?)<\/USER_REQUEST>/.exec(content)?.[1] ?? content)
+        : content
+      ).trim(),
+    )
+    .filter(Boolean);
+}
+
+test("AC-16: an Antigravity conversation exports with its prompts and replies, in order", async ({ page }) => {
+  await signIn(page);
+  const expected = expectedAntigravityTexts(env("TETHER_E2E_HOME"), ANTIGRAVITY_SESSION);
+  expect(expected.length, "the conversation has text to export").toBeGreaterThan(1);
+  const markdown = await exportMarkdown(page, await sessionKeyOf(page, ANTIGRAVITY_SESSION));
+  let from = 0;
+  for (const text of expected) {
+    const at = markdown.indexOf(text, from);
+    expect(at, `"${text}" is there, after the one before`).toBeGreaterThanOrEqual(0);
+    from = at + text.length;
+  }
+});
+
+test("AC-16: a conversation whose content cannot be read says so, and keeps its title and date", async ({ page }) => {
+  await signIn(page);
+  const found = (await sessions(page, { agent: "antigravity" })).find((s) => s.title === ANTIGRAVITY_NO_TRANSCRIPT);
+  expect(found, "it is listed by its title").toBeDefined();
+  await page.goto(`/sessions/${found?.key ?? ""}`);
+  await expect(page.getByText("Content not supported yet", { exact: false }).first()).toBeVisible();
+  const detail = (await (await page.request.get(`/api/sessions/${found?.key ?? ""}`)).json()) as {
+    project: string | null;
+    updated_at: string | null;
+  };
+  expect([detail.project, detail.updated_at]).not.toContain(null);
 });

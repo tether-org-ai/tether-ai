@@ -61,6 +61,8 @@ jobs:
         run: uv run --frozen mypy
       - name: Import layers
         run: uv run --frozen lint-imports
+      - name: Fetch the release the upgrade test starts from
+        run: git fetch --no-tags --depth=1 origin refs/tags/v0.2.1:refs/tags/v0.2.1
       - name: Tests
         run: uv run --frozen pytest
 
@@ -87,6 +89,8 @@ jobs:
         run: uv run --frozen mypy
       - name: Import layers
         run: uv run --frozen lint-imports
+      - name: Fetch the release the upgrade test starts from
+        run: git fetch --no-tags --depth=1 origin refs/tags/v0.2.1:refs/tags/v0.2.1
       - name: Tests
         run: uv run --frozen pytest
 

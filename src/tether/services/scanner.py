@@ -1,8 +1,8 @@
 """Fill the index from the adapters (SDD 7.2).
 
 For each profile: list its sessions, compare fingerprints with the index, read only the new and changed ones, newest
-first, and write each as soon as it is read. Nothing holds the database while a file is read, so the screens fill as the
-scan goes and other connections can write. Skills and MCP servers are small, so they are re-read every time.
+first, and write what was read every half second. Nothing holds the database while a file is read, so the screens fill
+as the scan goes and other connections can write. Skills and MCP servers are small, so they are re-read every time.
 A failure in one adapter, profile or session is reported and skipped; it never stops the scan.
 
 A profile of kind `desktop-account` is a view over another profile's transcript store (Claude Desktop pointers,
@@ -17,13 +17,14 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
+from tether.adapters.base import ListedReader
 from tether.adapters.registry import LoadedAdapter, Registry
 from tether.domain.identity import Profile, session_key
 from tether.domain.session import SessionMeta
 from tether.index.db import says_damaged
 from tether.index.diff import plan
 from tether.index.repo import Repo, iso
-from tether.index.text import DEFAULT_TOOL_OUTPUT_MAX_CHARS, extract
+from tether.index.text import DEFAULT_TOOL_OUTPUT_MAX_CHARS, Extracted, extract
 
 UNREAD = "unread:"
 """Fingerprint prefix for a session that was listed but could not be read: it stays listed and is retried."""
@@ -33,6 +34,9 @@ SLOW_READ_S = 0.5
 REST = 10
 """An agent writes to its session every few seconds. When reading it takes longer than `SLOW_READ_S`, it is read again
 only after `REST` times as long as the last read took, so a long session costs a tenth of the time and not all of it."""
+STORE_EVERY_S = 0.5
+STORE_EVERY_CHARS = 8_000_000
+"""Sessions that were read are stored together: after this long, or when they hold this much text."""
 
 
 @dataclass
@@ -57,6 +61,19 @@ class ScanReport:
     @property
     def read(self) -> int:
         return self.new + self.changed
+
+
+@dataclass
+class _Read:
+    """A session that was read and is still to be stored."""
+
+    meta: SessionMeta
+    text: Extracted | None
+    """None when it could not be read."""
+
+    @property
+    def chars(self) -> int:
+        return sum(len(row[3]) for row in self.text.rows) if self.text else 0
 
 
 def _describe(exc: Exception) -> str:
@@ -198,6 +215,8 @@ class Scanner:
         now_due = [m for m in work.unchanged if m.key in waiting and not self._resting(m.key)]
         report.unchanged -= len(now_due)
         new = {m.key for m in work.new}
+        waiting_to_store: list[_Read] = []
+        chars, stored_at = 0, self.timer()
         for meta in sorted([*work.to_read, *now_due], key=lambda m: m.updated_at, reverse=True):
             if meta.key not in new and self._resting(meta.key):
                 with self._transaction():
@@ -209,13 +228,19 @@ class Scanner:
                 report.unchanged += 1  # another scan has read it since this one began
                 continue
             else:
-                self._index_session(loaded, meta, report)
+                read = self._read_session(loaded, profile, meta, report)
+                waiting_to_store.append(read)
+                chars += read.chars
+                if chars >= STORE_EVERY_CHARS or self.timer() - stored_at >= STORE_EVERY_S:
+                    self._store(waiting_to_store)
+                    waiting_to_store, chars, stored_at = [], 0, self.timer()
             if meta.key in new:
                 report.new += 1
             else:
                 report.changed += 1
             if self.on_progress is not None:
                 self.on_progress(report)
+        self._store(waiting_to_store)
 
     def _update_listed(self, profile: Profile, unchanged: list[SessionMeta], report: ScanReport) -> None:
         """The archived flag and the profiles that share the history can change without a session's own files: Claude
@@ -237,29 +262,43 @@ class Scanner:
         report.unchanged -= len(flipped)
         report.changed += len(flipped)
 
-    def _index_session(self, loaded: LoadedAdapter, meta: SessionMeta, report: ScanReport) -> None:
+    def _read_session(self, loaded: LoadedAdapter, profile: Profile, meta: SessionMeta, report: ScanReport) -> _Read:
         began = self.timer()
         self._put_off.pop(meta.key, None)
         try:
-            session = loaded.adapter.read_session(meta.ref)
-            extracted = extract(session, self.tool_output_max_chars)
+            adapter = loaded.adapter
+            if isinstance(adapter, ListedReader):
+                session = adapter.read_listed(profile, meta)
+            else:
+                session = adapter.read_session(meta.ref)
+            text = extract(session, self.tool_output_max_chars)
         except Exception as exc:
             report.failures.append(Failure(meta.key, f"reading the session failed: {_describe(exc)}"))
-            with self._transaction():
-                self.repo.upsert_session(
-                    meta.model_copy(update={"fingerprint": UNREAD + meta.fingerprint}), now=self.clock()
-                )
-                self.repo.replace_messages(meta.key, [])
-            return
-        with self._transaction():
-            self.repo.upsert_session(meta, est_tokens=extracted.est_tokens, preview=extracted.preview, now=self.clock())
-            for profile_id in (meta.ref.profile_id, *meta.history_profiles):
-                was = session_key(meta.ref.agent, profile_id, meta.ref.native_id)
-                if was in self.shared:  # where it was imported to, before its history was shared
-                    self.repo.set_shared(meta.key, *self.shared[was])
-            self.repo.replace_messages(meta.key, extracted.rows)
+            return _Read(meta, None)
         ended = self.timer()
         self._reads[meta.key] = (ended, ended - began)
+        return _Read(meta, text)
+
+    def _store(self, sessions: list[_Read]) -> None:
+        if not sessions:
+            return
+        with self._transaction():
+            for read in sessions:
+                self._store_session(read.meta, read.text)
+
+    def _store_session(self, meta: SessionMeta, text: Extracted | None) -> None:
+        if text is None:
+            self.repo.upsert_session(
+                meta.model_copy(update={"fingerprint": UNREAD + meta.fingerprint}), now=self.clock()
+            )
+            self.repo.replace_messages(meta.key, [])
+            return
+        self.repo.upsert_session(meta, est_tokens=text.est_tokens, preview=text.preview, now=self.clock())
+        for profile_id in (meta.ref.profile_id, *meta.history_profiles):
+            was = session_key(meta.ref.agent, profile_id, meta.ref.native_id)
+            if was in self.shared:  # where it was imported to, before its history was shared
+                self.repo.set_shared(meta.key, *self.shared[was])
+        self.repo.replace_messages(meta.key, text.rows)
 
     def _scan_extensions(self, loaded: LoadedAdapter, profile: Profile, report: ScanReport) -> None:
         adapter = loaded.adapter

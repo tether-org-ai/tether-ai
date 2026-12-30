@@ -291,7 +291,7 @@ Claude is **one agent** (`claude`) read from two sources: Claude Code transcript
 
 All findings below come from [`docs/formats/`](formats/README.md), the source of truth for adapters. Read it before changing an adapter.
 
-None of these adapters exists yet: they were planned for R1 and moved when v0.1 shipped with Claude only (section 20.1). So R3 builds each one in the same order: test sessions, format report, reader, then writes.
+They were planned for R1 and moved when v0.1 shipped with Claude only (section 20.1). R3 built each one in the same order: test sessions, format report, reader, then writes. Gemini CLI is the one that does not exist yet.
 
 - **Cursor and Cursor CLI (two adapters, `cursor` and `cursor-cli`).** Desktop: `state.vscdb` in `globalStorage`; the session list is the `composerHeaders` table (its `workspaceId` is the `workspaceStorage/<hash>` folder name, or `empty-window`); messages are JSON blobs addressed by sha256 (`agentKv:blob:<hash>`) and listed in a protobuf field of `composerData.conversationState`. Only partly decoded and no tool calls seen yet, so the reader lists sessions and takes messages from the `agent-transcripts` text mirror when blobs can't be decoded. The `agent` / `cursor-agent` command is the Grok Build CLI and keeps its sessions in `~/.grok/agent-host/sessions/<id>/session.sqlite`; it shares no store, id or login with the desktop app. Never export `blobEncryptionKey` or `speculativeSummarizationEncryptionKey`.
 - **OpenCode.** One SQLite database, `~/.local/share/opencode/opencode.db`: `session_v2` and `session_message` (ordered by `seq`, JSON `data`). The CLI and the desktop app share it through one background service. The same database holds the `credential` table, so the adapter uses an explicit table allow-list and never selects `credential.value`. Gate on the latest `migration.id` (75 seen).
@@ -442,6 +442,9 @@ CREATE INDEX sessions_by_cwd ON sessions(cwd);
 CREATE VIRTUAL TABLE messages_fts USING fts5(
   text, session_key UNINDEXED, message_id UNINDEXED, role UNINDEXED, ts UNINDEXED,
   tokenize = 'unicode61 remove_diacritics 2');
+-- which rows of messages_fts are a session's: that table can only be searched by its text
+CREATE TABLE message_rows (session_key TEXT PRIMARY KEY, first_row INTEGER, last_row INTEGER);
+CREATE INDEX message_rows_by_last ON message_rows(last_row);
 
 CREATE TABLE skills (key TEXT PRIMARY KEY, agent TEXT, profile_id TEXT, scope TEXT,
   project TEXT, name TEXT, description TEXT, path TEXT, content_hash TEXT, indexed_at TEXT);
@@ -455,9 +458,9 @@ If `meta.schema_version` does not match the code, the app deletes `index.db` and
 
 1. For each profile, the adapter's `list_sessions` yields `SessionMeta` with a fingerprint. What each session file and Desktop pointer said is remembered in memory by inode, size and time (`adapters/sdk/file_scans.py`): an unchanged file is not opened, and of a transcript that grew only the new lines are parsed, provided the 4 KB before them are still the same.
 2. The scanner compares fingerprints with the `sessions` table. It deletes rows whose sources are gone, and reads only new or changed sessions, newest first.
-3. A session is read by the adapter's `read_session`, on the thread that scans.
+3. A session is read by the adapter's `read_session`, on the thread that scans. An adapter that would have to search for the session by its id also has `read_listed`, which takes what `list_sessions` just gave. Without it, each read would take longer the more sessions there are.
 4. Text extraction for FTS: user and assistant text in full; tool call names and inputs capped at 2,000 characters; tool results capped at 4,000 characters (`[index] tool_output_max_chars`).
-5. Each session is written in its own short transaction, after it was read. Nothing holds the database while a file is read, so the list fills as the first scan goes (`index.changed` at most every 2 seconds) and the watcher and requests can write.
+5. What was read is written every half second, or every 8 million characters, in one short transaction: with one for each session, storing takes most of a first scan. Nothing holds the database while a file is read, so the list fills as the first scan goes (`index.changed` at most every 2 seconds) and the watcher and requests can write.
 6. A session that takes more than half a second to read, and that its agent keeps writing to, is read again only after ten times as long as the last read took. Meanwhile its list entry (title, times, counts) is brought up to date on every scan, and its fingerprint is stored with the prefix `later:`. The watcher reads the text once the time has come, and so does the first scan after a start. Search can lag behind such a session for that long; the session's own page reads the file and does not.
 7. Skills and MCP entries are rescanned every time: they are small.
 8. The `archived` flag of sessions left alone is brought up to date on every scan. Claude Desktop records an archive in the session's pointer and in `archived-sessions.idx`, one after the other, so a scan can fall between the two; a flag that flipped counts as a change, so the UI refreshes.
@@ -1361,7 +1364,7 @@ R1 is built in eight milestones, each ending in something that runs and is teste
 
 ### 20.3 R3 — the other agents, handoff and sync (v0.3)
 
-The tasks are in the [v0.3 implementation map](implementation-map-v0-3.md). The scope was set on 29 December 2026: writes for Cursor, OpenCode and Antigravity, the Gemini CLI adapter, handoff, path remap, bulk actions, sync groups and the shared-history wizard. The skill editor (FR-SKL-08) and the MCP health check (FR-MCP-10) are left out for now.
+The tasks are in the [v0.3 implementation map](implementation-map-v0-3.md). Gemini CLI left it on 30 December 2026, because there were no sessions to build it from (item 7). The scope was set on 29 December 2026: writes for Cursor, OpenCode and Antigravity, the Gemini CLI adapter, handoff, path remap, bulk actions, sync groups and the shared-history wizard. The skill editor (FR-SKL-08) and the MCP health check (FR-MCP-10) are left out for now.
 
 **Where it starts from.** Reading Cursor, OpenCode and Antigravity was planned for R1 and never built, so R3 includes it. Path rewriting already works in transfers and shared sessions. The engine, the plans, the preview and undo are used as they are, with two additions (sections 8.2 and 5.7).
 
@@ -1377,13 +1380,13 @@ The tasks are in the [v0.3 implementation map](implementation-map-v0-3.md). The 
     - Done when: AC-1 to AC-4 pass for both, and AC-6 to AC-9 for each that can be written to.
 6. **Antigravity and Antigravity CLI.** The same steps, with one spike.
     - Done when: as for Cursor.
-7. **Gemini CLI.** The same steps. Last of the agents, because only people with a company licence or a paid API key can still use it.
+7. **Gemini CLI (moved to a later release).** The same steps. Last of the agents, because only people with a company licence or a paid API key can still use it.
     - Done when: AC-11 passes.
 8. **Sync groups.** After the agents, so that a group can hold all of them.
     - Done when: drift made by hand in one place is shown, fixed with one plan, and undone.
 9. **Shared history.** The wizard of section 10.4.
     - Done when: two profiles show the same sessions in Claude Code, and undo gives each its own back.
-10. **Release.** AC-11, AC-16 and AC-17 pass, plus the manual checklist with the real agents; tag `v0.3.0`.
+10. **Release.** AC-16 and AC-17 pass, plus the manual checklist with the real agents; tag `v0.3.0`.
 
 Items 2, 3, 8 and 9 don't depend on the new agents, and 4 to 7 don't depend on each other. If one agent is held up, the others go on.
 
@@ -1392,7 +1395,7 @@ Items 2, 3, 8 and 9 don't depend on the new agents, and 4 to 7 don't depend on e
 ### 20.4 After v0.3
 
 - **R4 (v1.0):** Windows support (file locking and path tests), usage stats, git skill import, secret references, full docs.
-- **Later, no release set:** skill editor (FR-SKL-08), MCP health check (FR-MCP-10), sharing a handoff (FR-SHR-08), launch commands (FR-ACC-06), API tokens (FR-AUTH-08), and the two GitHub Copilot adapters (section 5.8).
+- **Later, no release set:** skill editor (FR-SKL-08), MCP health check (FR-MCP-10), sharing a handoff (FR-SHR-08), launch commands (FR-ACC-06), API tokens (FR-AUTH-08), the Gemini CLI adapter (section 5.7), and the two GitHub Copilot adapters (section 5.8).
 
 ## 21. Design decisions and open items
 
@@ -1432,8 +1435,8 @@ The decisions below are binding. ADR-17 to ADR-21 are for R3 and were proposed w
 - [ ] GitHub Copilot app (section 5.8): on a real install, confirm the `client_name` values, the shared MCP and skills files, and whether the app keeps data of its own that the adapter should read or must never read.
 - [x] Package name `tether-hub` on PyPI; repository and image `tether-ai` (decided 14 December 2026).
 - [x] License: MIT (decided 14 December 2026).
-- [ ] Handoff model providers in the first version. Proposed for R3: Anthropic, and any OpenAI-compatible URL.
-- [ ] Writes for Cursor and for Antigravity: possible or not, decided by the spikes of R3 (section 5.7).
+- [x] Handoff model providers in the first version: Anthropic, and any OpenAI-compatible URL (decided 29 December 2026).
+- [ ] Writes for Cursor and for Antigravity: v0.3 ships without a written session in either (Antigravity: delete and rename only). The signed-in half of their spikes is still open (section 5.7).
 - [ ] Gemini CLI: a licence or a paid API key to make test sessions with.
 - [ ] Named API tokens for scripts that call the HTTP API (FR-AUTH-08, later: created in Settings, shown once, stored hashed).
 - [x] SRS: authentication requirements added in SRS 0.3 (section 8.3, FR-AUTH-01 to 08, NFR-SEC-01 to 04, AC-15).

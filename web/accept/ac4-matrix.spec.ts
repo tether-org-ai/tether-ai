@@ -1,6 +1,8 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
 import {
+  ANTIGRAVITY_MCP_SERVER,
+  ANTIGRAVITY_SKILL_NAME,
   CODEX_MCP_SERVER,
   CODEX_SKILL_NAME,
   CURSOR_MCP_SERVER,
@@ -45,6 +47,7 @@ test("AC-4: skills and MCP servers sit in the right cells, and secrets stay mask
   await expect(await cell(page, CODEX_SKILL_NAME, "/.codex/skills")).toHaveText("Installed");
   await expect(await cell(page, OPENCODE_SKILL_NAME, "/.config/opencode/skills")).toHaveText("Installed");
   await expect(await cell(page, CURSOR_SKILL_NAME, "/.cursor/skills")).not.toHaveText("Not installed");
+  await expect(await cell(page, ANTIGRAVITY_SKILL_NAME, "/.gemini/config/skills")).not.toHaveText("Not installed");
   await expectNoSecret(page);
 
   await page.goto("/mcp");
@@ -60,6 +63,8 @@ test("AC-4: skills and MCP servers sit in the right cells, and secrets stay mask
   await expect(await cell(page, OPENCODE_MCP_SERVER, "/opencode/opencode.jsonc")).not.toHaveText("Not set up");
   await expect(await cell(page, CURSOR_MCP_SERVER, "/.cursor/mcp.json")).toHaveText("Set up");
   await expect(await cell(page, MCP_SERVER, "/.cursor/mcp.json")).toHaveText("Not set up");
+  await expect(await cell(page, ANTIGRAVITY_MCP_SERVER, "/.gemini/config/mcp_config.json")).toHaveText("Set up");
+  await expect(await cell(page, MCP_SERVER, "/.gemini/config/mcp_config.json")).toHaveText("Not set up");
   await expect(page.getByRole("table")).not.toContainText("planted");
   await expectNoSecret(page);
 

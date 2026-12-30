@@ -396,6 +396,10 @@ class AntigravityAdapter:
         meta = next((m for m in self.list_sessions(profile) if m.ref.native_id == ref.native_id), None)
         if meta is None:
             raise FileNotFoundError(f"no {self.name} conversation {ref.native_id}")
+        return self.read_listed(profile, meta)
+
+    def read_listed(self, profile: Profile, meta: SessionMeta) -> UIRSession:
+        ref = meta.ref
         messages = transcript.read(profile.root, ref.native_id)
         if messages is None:
             note = UIRMessage(id="no-transcript", role="system", blocks=[TextBlock(text=NO_TRANSCRIPT)])

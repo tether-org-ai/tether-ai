@@ -809,7 +809,7 @@ timeline
   title Release plan (SRS section 12)
   R1 · v0.1 : Read-only hub : Claude Code, Claude Desktop, Codex (0.1.2) : search, view, export : admin login : Docker image
   R2 · v0.2 : Safe writes : snapshots and undo : delete, prune, fork, transfer : sharing (.tether)
-  R3 · v0.3 : More agents : OpenCode, Cursor, Antigravity, Gemini CLI : handoff, path remap, bulk actions : sync groups, shared history
+  R3 · v0.3 : More agents : OpenCode, Cursor, Antigravity : handoff, path remap, bulk actions : sync groups, shared history
   R4 · v1.0 : Stable : Windows : full docs
 ```
 

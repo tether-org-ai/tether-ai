@@ -1,8 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { CODEX_SESSION, EXPORT_SESSIONS } from "./fixture-facts";
-import { hashTree } from "./hash-tree";
-import { change, env, messages, sessionKeyOf, sessions, signIn, undo } from "./helpers";
+import { CODEX_SESSION, CURSOR_CLI_SESSION, EXPORT_SESSIONS, OPENCODE_SESSION } from "./fixture-facts";
+import { change, env, homeState, messages, sessionKeyOf, sessions, signIn, undo } from "./helpers";
 
 const SHORTENED = "[Output removed with Tether.ai to make this session smaller.]";
 
@@ -14,18 +13,18 @@ async function forkAndUndo(
   look: (fork: string) => Promise<void>,
 ): Promise<void> {
   const home = env("TETHER_E2E_HOME");
-  const before = await hashTree(home);
+  const before = await homeState(home);
   const known = new Set((await sessions(page)).map((session) => session.key));
 
   const operation = await change(page, "fork", { ...params, title: "Accepted fork" });
 
-  const after = await hashTree(home);
+  const after = await homeState(home);
   expect([...before].filter(([path, hash]) => after.get(path) !== hash).map(([path]) => path)).toEqual(mayChange);
   const fork = (await sessions(page)).find((session) => !known.has(session.key));
   expect(fork?.title).toBe("Accepted fork");
   await look(fork?.key ?? "");
   await undo(page, operation);
-  expect(await hashTree(home)).toEqual(before);
+  expect(await homeState(home)).toEqual(before);
 }
 
 /**
@@ -62,3 +61,22 @@ test("AC-7: a Codex fork leaves out a message", async ({ page }) => {
     expect(left).toHaveLength(spoken.length - 1);
   });
 });
+
+/** OpenCode keeps sessions in a database and Cursor CLI each in its own: the fork has one message less. */
+for (const [name, id, mayChange] of [
+  ["OpenCode", OPENCODE_SESSION, [".local/share/opencode/opencode.db"]],
+  ["Cursor CLI", CURSOR_CLI_SESSION, [".grok/agent-host/data.sqlite"]],
+] as const) {
+  test(`AC-17: a ${name} fork leaves out a message`, async ({ page }) => {
+    await signIn(page);
+    const key = await sessionKeyOf(page, id);
+    const spoken = (await messages(page, key)).filter((m) => m.blocks.some((b) => b.type === "text"));
+    const last = spoken.at(-1);
+    expect(spoken.length, "the session has more than one message").toBeGreaterThan(1);
+
+    await forkAndUndo(page, { session: key, remove: [last?.id ?? ""] }, [...mayChange], async (fork) => {
+      const left = (await messages(page, fork)).filter((m) => m.blocks.some((b) => b.type === "text"));
+      expect(left).toHaveLength(spoken.length - 1);
+    });
+  });
+}

@@ -5,6 +5,8 @@ import { DatabaseSync } from "node:sqlite";
 
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { hashTree } from "./hash-tree";
+
 /** A variable `scripts/accept.sh` exports. Missing means the suite was started without the harness. */
 export function env(name: string): string {
   const value = process.env[name];
@@ -44,7 +46,8 @@ export async function waitForScan(page: Page): Promise<void> {
  * `.claude/projects/<project>/<session>.jsonl` (subagent transcripts sit deeper and are not sessions), and one Codex
  * rollout per session under `.codex/sessions`. OpenCode's are rows of its database: those with a message that no other
  * session started. Cursor's chats are rows of its database that have a name and are no helper's, and the CLI's are its
- * session folders whose `meta.json` has a title, which a helper's has not.
+ * session folders whose `meta.json` has a title, which a helper's has not. Antigravity's are the conversations of its
+ * summaries databases that no other one started.
  */
 export function diskSessionCount(home: string): number {
   const projects = join(home, ".claude", "projects");
@@ -52,9 +55,8 @@ export function diskSessionCount(home: string): number {
     .map((name) => join(projects, name))
     .filter((path) => statSync(path).isDirectory())
     .flatMap((path) => readdirSync(path).filter((name) => name.endsWith(".jsonl")));
-  return (
-    claude.length + rollouts(home).length + openCodeSessionCount(home) + cursorChats(home) + cursorCliSessions(home)
-  );
+  const others = openCodeSessionCount(home) + cursorChats(home) + cursorCliSessions(home) + antigravitySessions(home);
+  return claude.length + rollouts(home).length + others;
 }
 
 /** The rows a query finds in a database, read from a copy so that nothing is left beside it. */
@@ -73,6 +75,30 @@ function rowsOf(database: string, query: string, values: string[]): Record<strin
   } finally {
     rmSync(folder, { recursive: true });
   }
+}
+
+/** The databases many sessions share, which also hold credentials: undo puts their rows back, and never a copy of the
+ * file (ADR-19), so it is their rows that are the same afterwards. */
+const SHARED_DATABASES = [".local/share/opencode/opencode.db", ".grok/agent-host/data.sqlite"];
+
+/** Every row of every table of a database, in an order that does not depend on where a row is stored. */
+function everyRow(database: string): string {
+  const tables = rowsOf(database, "SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name", []);
+  return JSON.stringify(
+    tables.map(({ name }) => [
+      name,
+      rowsOf(database, `SELECT * FROM "${String(name)}"`, [])
+        .map((row) => JSON.stringify(row))
+        .sort(),
+    ]),
+  );
+}
+
+/** A home folder as `hashTree` sees it, with the shared databases taken by their rows. */
+export async function homeState(home: string): Promise<Map<string, string>> {
+  const state = await hashTree(home);
+  for (const path of SHARED_DATABASES) if (state.has(path)) state.set(path, everyRow(join(home, path)));
+  return state;
 }
 
 /** The rows a query finds in a home folder's OpenCode database. */
@@ -94,6 +120,16 @@ export function cursorCliSessions(home: string): number {
     const meta = JSON.parse(readFileSync(join(folder, name, "meta.json"), "utf8")) as { title?: string };
     return Boolean(meta.title);
   }).length;
+}
+
+/** The CLI's database lists conversations of the desktop app too, so each id counts once. */
+export function antigravitySessions(home: string): number {
+  const own =
+    "SELECT conversation_id AS id FROM conversation_summaries WHERE coalesce(parent_conversation_id, '') = ''";
+  const found = ["antigravity", "antigravity-cli"].flatMap((app) =>
+    rowsOf(join(home, ".gemini", app, "conversation_summaries.db"), own, []).map((row) => String(row.id)),
+  );
+  return new Set(found).size;
 }
 
 export function openCodeSessionCount(home: string): number {
@@ -143,7 +179,8 @@ export async function sessionKeyOf(page: Page, sessionId: string): Promise<strin
     const named = (path: string) =>
       path.endsWith(`/${sessionId}.jsonl`) ||
       path.endsWith(`-${sessionId}.jsonl`) ||
-      path.endsWith(`/${sessionId}/session.sqlite`);
+      path.endsWith(`/${sessionId}/session.sqlite`) ||
+      path.includes(`/brain/${sessionId}/`);
     if (detail.sources.some((source) => named(source.path))) return key;
   }
   throw new Error(`no session is ${sessionId}`);
@@ -229,8 +266,14 @@ export async function expectFixtureSessionsListed(page: Page): Promise<void> {
   // one chat and one CLI session of the Cursor fixtures are archived
   expect(rows.filter((row) => row.agent === "Cursor")).toHaveLength(cursorChats(env("TETHER_E2E_HOME")) - 1);
   expect(rows.filter((row) => row.agent === "Cursor CLI")).toHaveLength(cursorCliSessions(env("TETHER_E2E_HOME")) - 1);
+  // one desktop conversation of Antigravity's is archived; a sub-agent is not a session
+  expect(rows.filter((row) => row.agent === "Antigravity")).toHaveLength(2);
+  expect(rows.filter((row) => row.agent === "Antigravity CLI")).toHaveLength(1);
   for (const row of rows) {
-    expect(["Claude", "Codex", "OpenCode", "Cursor", "Cursor CLI"], `agent of "${row.title}"`).toContain(row.agent);
+    expect(
+      ["Claude", "Codex", "OpenCode", "Cursor", "Cursor CLI", "Antigravity", "Antigravity CLI"],
+      `agent of "${row.title}"`,
+    ).toContain(row.agent);
     expect(labels, `account "${row.account}" of "${row.title}" is on /accounts`).toContain(row.account);
   }
 }

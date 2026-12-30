@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 
-from tether.adapters.base import AgentAdapter, SessionStarter
+from tether.adapters.base import AgentAdapter, ListedReader, SessionStarter
 from tether.domain.identity import Profile
 from tether.domain.uir import UIRSession
 from tether.domain.uir_rules import problems
@@ -73,6 +73,26 @@ class AdapterContract:
             assert UIRSession.model_validate_json(session.model_dump_json()) == session
             found = problems(session)
             assert not found, f"{meta.key}: {found}"
+
+    def test_a_listed_session_reads_the_same_without_being_looked_up(
+        self, adapter: AgentAdapter, profile: Profile, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        """The scan reads every session it has listed. Looking each one up again would take longer the more there
+        are."""
+        if not isinstance(adapter, ListedReader):
+            pytest.skip("this adapter finds a session by its id without searching")
+        listed = list(adapter.list_sessions(profile))
+        looked_up = [adapter.read_session(meta.ref) for meta in listed]
+
+        def search(*_: object) -> None:
+            raise AssertionError("it searched for a session it was given")
+
+        monkeypatch.setattr(adapter, "detect", search)
+        monkeypatch.setattr(adapter, "list_sessions", search)
+        for meta, expected in zip(listed, looked_up, strict=True):
+            read = adapter.read_listed(profile, meta)
+            assert read.model_copy(update={"title": expected.title}) == expected
+            assert expected.title is None or read.title == expected.title
 
     def test_start_command_goes_to_the_folder_and_survives_a_shell(
         self, adapter: AgentAdapter, profile: Profile, tmp_path: Path
