@@ -1,0 +1,24 @@
+"""The Antigravity CLI adapter: the conversations of `agy`, in `~/.gemini/antigravity-cli`."""
+
+from dataclasses import dataclass
+
+from tether.adapters.sdk import antigravity
+from tether.domain.identity import AgentId, Profile, SessionRef, Surface
+
+
+@dataclass
+class Adapter(antigravity.AntigravityAdapter):
+    id: AgentId = "antigravity-cli"
+    folder: str = "antigravity-cli"
+    surface: Surface = "cli"
+    tested_versions = ["1.5.30"]  # noqa: RUF012 - the protocol declares a plain list attribute
+    capabilities = {"sessions.read"}  # noqa: RUF012
+
+    def resume_command(self, ref: SessionRef) -> str:
+        self._profile(ref)
+        return antigravity.resume(ref.native_id)
+
+    def start_command(
+        self, profile: Profile, folder: str, *, session: str | None = None, prompt: str | None = None
+    ) -> str | None:
+        return antigravity.start(folder, session, prompt)

@@ -1,0 +1,407 @@
+"""What the Antigravity desktop app and the `agy` CLI have in common (docs/formats/antigravity.md). They run the same
+engine on two folders, `~/.gemini/antigravity` and `~/.gemini/antigravity-cli`, so they are two agents with one reader.
+
+A conversation is a file in `conversations/`. The list takes its titles and times from the folder's summaries database,
+and from the conversation's own files where that database has no row or cannot be read. The database also names
+conversations of the other app, and keeps rows of deleted ones, so the files decide what exists. It is never written.
+
+The engine's `daemon/` folder, the Electron folders under `~/.config`, the keyring and `plugin-secrets.json` are never
+opened.
+"""
+
+import hashlib
+import json
+import re
+import shlex
+import sqlite3
+from collections import defaultdict
+from collections.abc import Collection, Iterator, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+from urllib.parse import unquote, urlsplit
+
+from tether.adapters.sdk import antigravity_transcript as transcript
+from tether.adapters.sdk import protobuf
+from tether.adapters.sdk.guard import check_readable
+from tether.adapters.sdk.shell import command_line
+from tether.adapters.sdk.sqlite import read_tables, rows
+from tether.adapters.sdk.text import any_written_recently, clean_title, short_path
+from tether.domain.extensions import McpEntry, Skill
+from tether.domain.identity import AccountInfo, AgentId, Profile, SessionRef, Surface
+from tether.domain.operations import LiveStatus
+from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
+from tether.domain.uir import TextBlock, UIRMessage, UIRSession, UIRSource
+
+UNKNOWN_TIME = datetime.fromtimestamp(0, tz=UTC)
+SUMMARIES = "conversation_summaries.db"
+NO_TRANSCRIPT = (
+    "Content not supported yet: Antigravity wrote no transcript for this conversation, and Tether.ai reads its "
+    "messages from that."
+)
+_COLUMNS = (
+    "conversation_id",
+    "title",
+    "last_modified_time",
+    "workspace_uris",
+    "project_id",
+    "parent_conversation_id",
+)
+_TABLES = {"steps": {"idx", "metadata"}, "trajectory_metadata_blob": {"data"}}
+_TITLE = re.compile(r'(?:^|\s)title:\s*("(?:[^"\\\n]|\\.)*")')
+_ARCHIVED = re.compile(r"(?:^|\s)archived:\s*true\b")
+
+
+@dataclass(frozen=True)
+class Facts:
+    """What a conversation's own database says about it."""
+
+    created: datetime | None = None
+    updated: datetime | None = None
+    folder: str | None = None
+    project: str | None = None
+    parent: str | None = None
+
+
+def conversations(app: Path) -> dict[str, Path]:
+    return {path.stem: path for path in sorted((app / "conversations").glob("*.db")) if path.is_file()}
+
+
+def _summaries(app: Path) -> dict[str, dict[str, Any]]:
+    """The rows of the summaries database by conversation, empty when it cannot be read or has another shape."""
+    path = app / SUMMARIES
+
+    def work(db: sqlite3.Connection) -> dict[str, dict[str, Any]]:
+        columns = {r["name"] for r in db.execute("PRAGMA table_info(conversation_summaries)")}
+        if not columns >= set(_COLUMNS):
+            return {}
+        query = f"SELECT {', '.join(_COLUMNS)} FROM conversation_summaries"  # noqa: S608 - fixed names
+        return {r["conversation_id"]: dict(r) for r in rows(db, query)}
+
+    if not path.is_file():
+        return {}
+    try:
+        return read_tables(path, {"conversation_summaries": set(_COLUMNS)}, work)
+    except (sqlite3.Error, OSError):
+        return {}
+
+
+def _seconds(metadata: object, number: int) -> datetime | None:
+    """A protobuf timestamp inside a message."""
+    if not isinstance(metadata, bytes):
+        return None
+    try:
+        seconds = protobuf.whole(protobuf.sub(protobuf.fields(metadata), number), 1)
+        return None if seconds is None else datetime.fromtimestamp(seconds, tz=UTC)
+    except (ValueError, OverflowError, OSError):
+        return None
+
+
+def facts(path: Path) -> Facts:
+    """Read from the conversation's database. Nothing when it cannot be read."""
+
+    def work(db: sqlite3.Connection) -> tuple[list[Any], list[Any]]:
+        ends = "SELECT metadata FROM steps ORDER BY idx {} LIMIT 1"
+        steps = [r["metadata"] for order in ("", "DESC") for r in rows(db, ends.format(order))]
+        return steps, [r["data"] for r in rows(db, "SELECT data FROM trajectory_metadata_blob")]
+
+    try:
+        steps, blobs = read_tables(path, _TABLES, work)
+        about = protobuf.fields(blobs[0]) if blobs and isinstance(blobs[0], bytes) else []
+        workspace = protobuf.text(protobuf.sub(about, 1), 1) or protobuf.text(about, 7)
+    except (sqlite3.Error, OSError, ValueError):
+        return Facts()
+    return Facts(
+        created=_seconds(steps[0], 1) if steps else None,
+        updated=_seconds(steps[-1], 1) if steps else None,
+        folder=workspace or None,
+        project=protobuf.text(about, 18) or None,
+        parent=protobuf.text(about, 5) or None,
+    )
+
+
+def annotation(app: Path, native_id: str) -> tuple[str | None, bool]:
+    """The name the person gave the conversation, and whether they archived it, from its annotation."""
+    try:
+        said = check_readable(app / "annotations" / f"{native_id}.pbtxt").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None, False
+    title = None
+    if found := _TITLE.search(said):
+        try:
+            title = json.loads(found[1])
+        except ValueError:
+            title = found[1][1:-1]
+    return title or None, bool(_ARCHIVED.search(_TITLE.sub("", said)))
+
+
+def _folder_of(uri: object) -> Path | None:
+    if not isinstance(uri, str):
+        return None
+    parts = urlsplit(uri)
+    return Path(unquote(parts.path)) if parts.scheme == "file" and parts.path else None
+
+
+def _project_folder(gemini: Path, project: str | None) -> Path | None:
+    """The first folder of the project the conversation belongs to."""
+    if not project or Path(project).name != project:
+        return None
+    try:
+        path = check_readable(gemini / "config" / "projects" / f"{project}.json")
+        found = json.loads(path.read_text(encoding="utf-8"))["projectResources"]["resources"]
+        return next((f for r in found if (f := _folder_of(r.get("gitFolder", {}).get("folderUri")))), None)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return None
+
+
+def _when(text: object) -> datetime | None:
+    """A time of the summaries database: Go's, to the nanosecond."""
+    if not isinstance(text, str):
+        return None
+    try:
+        found = datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", text))
+    except ValueError:
+        return None
+    return found if found.tzinfo and found.year > 1 else None
+
+
+def _first_workspace(row: Mapping[str, Any]) -> Path | None:
+    try:
+        uris = json.loads(row.get("workspace_uris") or "[]")
+        return next((f for uri in uris if (f := _folder_of(uri))), None)
+    except (ValueError, TypeError):
+        return None
+
+
+def _files(app: Path, native_id: str, database: Path) -> list[Path]:
+    """The files of one conversation that change while it is used or renamed."""
+    found = [database, database.with_name(f"{database.name}-wal"), app / "annotations" / f"{native_id}.pbtxt"]
+    if said := transcript.path_of(app, native_id):
+        found.append(said)
+    return [path for path in found if path.is_file()]
+
+
+def _stamps(paths: list[Path]) -> list[FileStamp]:
+    found = []
+    for path in paths:
+        stat = path.stat()
+        found.append(FileStamp(path=path, size=stat.st_size, mtime_ns=stat.st_mtime_ns))
+    return found
+
+
+@dataclass(frozen=True)
+class _Details:
+    """What only the messages say."""
+
+    messages: int = 0
+    models: tuple[str, ...] = ()
+    first_prompt: str | None = None
+
+
+def _details(app: Path, native_id: str) -> _Details:
+    try:
+        messages = transcript.read(app, native_id) or []
+    except (OSError, ValueError):
+        return _Details()
+    typed = (b.text for m in messages if m.role == "user" for b in m.blocks if isinstance(b, TextBlock))
+    return _Details(len(messages), tuple(dict.fromkeys(m.model for m in messages if m.model)), next(typed, None))
+
+
+@dataclass(frozen=True)
+class _Read:
+    """What was read of one conversation, kept until its files change."""
+
+    version: str
+    stamps: list[FileStamp]
+    facts: Facts
+    details: _Details
+
+
+@dataclass
+class AntigravityAdapter:
+    """One of the two agents. A subclass says which: its id, its folder under `~/.gemini` and how it is started."""
+
+    home: Path = field(default_factory=Path.home)
+    env: Mapping[str, str] = field(default_factory=dict)
+    extra_profiles: list[Path] = field(default_factory=list)
+    mcp_key: bytes = b""
+    _known: dict[tuple[Path, str], _Read] = field(default_factory=dict)
+
+    id: AgentId = "antigravity"
+    folder: str = "antigravity"
+    surface: Surface = "desktop"
+
+    @property
+    def gemini(self) -> Path:
+        return self.home / ".gemini"
+
+    def detect(self) -> list[Profile]:
+        found: dict[Path, Path] = {}
+        for app in (self.gemini / self.folder, *(p.expanduser() for p in self.extra_profiles)):
+            if (app / "conversations").is_dir() and app.name == self.folder:
+                found.setdefault(app.resolve(), app)
+        return [
+            Profile(id=f"{self.id}:{short_path(app, self.home)}", agent=self.id, kind="config-dir", root=app)
+            for app in found.values()
+        ]
+
+    def account(self, profile: Profile) -> AccountInfo | None:
+        """None: the one Google login is in the OS keyring, which is never opened."""
+        return None
+
+    def installed_version(self) -> str | None:
+        """None: asking either program can start its engine, and the files that name a version hold secrets."""
+        return None
+
+    def is_live(self, profile: Profile) -> bool:
+        return self.live_status(profile).live
+
+    def live_status(
+        self,
+        profile: Profile,
+        *,
+        in_container: bool = False,
+        window: float = 10.0,
+        ignore: Collection[Path] = (),
+        sessions: Collection[str] | None = None,
+    ) -> LiveStatus:
+        """Whether a conversation was written to a moment ago. The presence locks stay after a program ends, so they
+        say nothing."""
+        app = profile.root
+        chosen = conversations(app)
+        wanted = chosen if sessions is None else [native for native in sessions if native in chosen]
+        changed = [p for native in wanted for p in _files(app, native, chosen[native]) if p not in ignore]
+        reasons = []
+        if any_written_recently(changed, window=window):
+            reasons.append(f"an {self.name} conversation changed in the last {window:g} seconds")
+        return LiveStatus(live=bool(reasons), reasons=reasons, process_check=not in_container)
+
+    @property
+    def name(self) -> str:
+        return "Antigravity" if self.surface == "desktop" else "Antigravity CLI"
+
+    def watched_files(self, profile: Profile) -> list[Path]:
+        root = profile.root
+        return [root / "conversations", root / SUMMARIES, root / "annotations", root / "brain"]
+
+    def _profile(self, ref: SessionRef) -> Profile:
+        profile = next((p for p in self.detect() if p.id == ref.profile_id), None)
+        if profile is None:
+            raise KeyError(f"unknown profile {ref.profile_id}")
+        return profile
+
+    def _read(self, app: Path, native_id: str, database: Path) -> _Read:
+        stamps = _stamps(_files(app, native_id, database))
+        version = fingerprint(stamps)
+        before = self._known.get((app, native_id))
+        if before is None or before.version != version:
+            before = _Read(version, stamps, facts(database), _details(app, native_id))
+            self._known[app, native_id] = before
+        return before
+
+    def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
+        app = profile.root
+        found, summaries = conversations(app), _summaries(app)
+        read = {native: self._read(app, native, database) for native, database in found.items()}
+        parents = {
+            native: summaries.get(native, {}).get("parent_conversation_id") or one.facts.parent
+            for native, one in read.items()
+        }
+        children: dict[str, list[str]] = defaultdict(list)
+        for child, parent in parents.items():
+            if parent:
+                children[parent].append(child)
+
+        def started_by(native: str, seen: frozenset[str]) -> Iterator[str]:
+            for child in children.get(native, []):
+                if child not in seen:
+                    yield child
+                    yield from started_by(child, seen | {child})
+
+        for native, database in found.items():
+            if parents[native] in found:  # a sub-agent is part of what started it
+                continue
+            own = [native, *started_by(native, frozenset({native}))]
+            yield self._meta(profile, database, read[native], summaries.get(native, {}), [read[n] for n in own])
+
+    def _meta(
+        self, profile: Profile, database: Path, one: _Read, row: Mapping[str, Any], own: list[_Read]
+    ) -> SessionMeta:
+        app, native = profile.root, database.stem
+        named, archived = annotation(app, native)
+        title = named or row.get("title") or one.details.first_prompt
+        created = one.facts.created or UNKNOWN_TIME
+        updated = _when(row.get("last_modified_time")) or one.facts.updated or created
+        cwd = (
+            _first_workspace(row)
+            or _folder_of(one.facts.folder)
+            or _project_folder(self.gemini, row.get("project_id") or one.facts.project)
+        )
+        stamps = [stamp for each in own for stamp in each.stamps]
+        said = json.dumps(dict(sorted(row.items())), default=str)
+        mark = hashlib.sha256(said.encode()).hexdigest()[:16]
+        path = transcript.path_of(app, native)
+        return SessionMeta(
+            ref=SessionRef(agent=profile.agent, profile_id=profile.id, native_id=native),
+            title=clean_title(str(title)) if title else None,
+            cwd=cwd,
+            created_at=created,
+            updated_at=max(updated, created),
+            message_count=one.details.messages,
+            size_bytes=sum(stamp.size for stamp in stamps),
+            models=list(one.details.models),
+            surfaces=[self.surface],
+            archived=archived,
+            sources=[SessionSource(role="transcript", path=path or database)],
+            fingerprint=f"{fingerprint(stamps)}:{mark}",
+        )
+
+    def read_session(self, ref: SessionRef) -> UIRSession:
+        profile = self._profile(ref)
+        meta = next((m for m in self.list_sessions(profile) if m.ref.native_id == ref.native_id), None)
+        if meta is None:
+            raise FileNotFoundError(f"no {self.name} conversation {ref.native_id}")
+        messages = transcript.read(profile.root, ref.native_id)
+        if messages is None:
+            note = UIRMessage(id="no-transcript", role="system", blocks=[TextBlock(text=NO_TRANSCRIPT)])
+            messages = [note]
+        return UIRSession(
+            id=ref.key,
+            source=UIRSource(agent=self.id, native_id=ref.native_id, paths=[s.path for s in meta.sources]),
+            title=meta.title,
+            cwd=str(meta.cwd) if meta.cwd else None,
+            created_at=meta.created_at,
+            updated_at=meta.updated_at,
+            messages=messages,
+        )
+
+    def resume_command(self, ref: SessionRef) -> str:
+        """None for the desktop app: a conversation is opened in it, and no command opens one."""
+        self._profile(ref)
+        return ""
+
+    def start_command(
+        self, profile: Profile, folder: str, *, session: str | None = None, prompt: str | None = None
+    ) -> str | None:
+        return None
+
+    def list_skills(self, profile: Profile) -> list[Skill]:
+        return []
+
+    def read_mcp(self, profile: Profile) -> list[McpEntry]:
+        return []
+
+    def config_sources(self, profile: Profile) -> list[Path]:
+        return []
+
+
+def resume(native_id: str) -> str:
+    return f"agy --conversation {shlex.quote(native_id)}"
+
+
+def start(folder: str, session: str | None, prompt: str | None) -> str:
+    words = ["agy", *(("--conversation", session) if session else ())]
+    if prompt:
+        words += ["--prompt-interactive", prompt]
+    return command_line(folder, words, {})
