@@ -271,12 +271,33 @@ Gate the adapter on: summaries `user_version == 3` and the expected column set (
 8. Be defensive: skip a conversation whose db cannot be opened; tolerate absent transcripts; never mutate anything; stay tolerant of a missing `brain/`.
 9. Not in scope for v0.1: resume/delete/compact, writing MCP config, decoding `implicit/*.pb`.
 
+## Message definitions, from the program itself (2026-12-30)
+
+`agy` is a Go program that carries the protobuf descriptors it was built from (372 files, 6344 messages), so the names below are Antigravity's own and no longer guesses. They were read from `agy` 1.6.1; the two conversations on this machine were written by 2.39.0 and 1.5.30.
+
+**The database is one `Trajectory`, split into tables.** `gemini_coder.Trajectory` has `trajectory_id` (1), `steps` (2), `generator_metadata` (3), `trajectory_type` (4), `parent_references` (5), `cascade_id` (6), `metadata` (7), `source` (8), `executor_metadatas` (9), `battle_mode_infos` (10). A `steps.step_payload` blob is a whole `gemini_coder.Step`: `type` (1), `status` (4), `metadata` (5), `subtrajectory` (6), and one of the step's own messages, such as `user_input` (19), `planner_response` (20), `error_message` (24), `shell_exec` (127), `generic` (140).
+
+| Enum | Values that matter |
+|---|---|
+| `CortexStepType` | 14 `USER_INPUT`, 15 `PLANNER_RESPONSE`, 17 `ERROR_MESSAGE`, 132 `GENERIC`, 23 `CHECKPOINT` (compaction), 101 `SYSTEM_MESSAGE`, 90 `EPHEMERAL_MESSAGE`, 98 `CONVERSATION_HISTORY`, 127 `INVOKE_SUBAGENT`, 138 `ASK_QUESTION`, 8 `VIEW_FILE`, 9 `LIST_DIRECTORY`, 21 `RUN_COMMAND`, 5 `CODE_ACTION`, 38 `MCP_TOOL`, over 130 in all |
+| `CortexStepStatus` | 3 `DONE`, 2 `RUNNING`, 9 `WAITING`, 6 `CANCELED`, 7 `ERROR`, 12 `INTERRUPTED` |
+| `CortexTrajectorySource` | 1 `CASCADE_CLIENT` (the desktop app), 17 `CLI`, 16 `SUBAGENT`, 15 `SDK` |
+| `CortexTrajectoryType` | 4 `CASCADE` (both samples), 17 `INTERACTIVE_CASCADE`, 6 `CHECKPOINT`, 22 `SIDE_QUESTION` |
+
+- `CortexTrajectoryMetadata` (`trajectory_metadata_blob`): `workspaces[].workspace_folder_absolute_uri` (1.1), `created_at` (2), `parent_conversation_id` (5), `root_conversation_id` (6), `workspace_uris` (7), `nesting_depth` (17), `project_id` (18).
+- `ConversationAnnotations` (`annotations/<id>.pbtxt`): `title` (1), `tags` (3), `archived` (4), `starred` (6), `last_user_view_time` (7), `pinned` (12).
+- `CascadeTrajectorySummary` (`raw_summary`): also `source` (20), `trajectory_type` (22), `fork_parent_conversation_id` (24), `killed` (23).
+- **Sub-agents** are conversations of their own, with `parent_conversation_id` set and `source` 16.
+- **A compaction** is a `CHECKPOINT` step carrying `session_summary` and the step range it covers; the steps stay.
+
+**The transcript pairs results with calls by order.** A tool result (`source: MODEL`, any type that is not `PLANNER_RESPONSE`) answers the oldest call of the planner response before it that has no result yet; 59 calls and 59 results in the 92-step conversation. Error messages can come in between. A step type's transcript name is its enum name without the prefix.
+
 ## Unverified (TBV) and open questions
 
 1. **Account switching and multi-account**: `AGY_ACCOUNT` implies multiple signed-in accounts, but where accounts are stored (keyring item names, file fallback path) and what a switch changes was not observed. Only one account was involved.
-2. **Does the transcript always exist and stay in sync?** Both samples have it; unknown if older, imported, compacted or crashed conversations lack it, or if it is written per step or on idle. Need more conversations (long, multi-turn, with sub-agents, artifacts, images).
-3. **Desktop and CLI cross-resume and ownership**: the CLI lists desktop conversations, but resume across apps, who writes `app_data_dir`-mismatched rows, and the exact `source` enum (1 vs 17) are unverified.
-4. **Step protobuf meanings**: only 4 step types (14, 15, 17, 132) were seen; sub-agent (`parent_references`, `nesting_depth`), artifact, image and permission-prompt steps remain unmapped. Enum names for `status`, `source`, `trajectory_type` are guesses.
-5. **Artifacts**: no plan/walkthrough/screenshot examples; location and naming under `brain/<id>/` unproven here.
-6. **Compaction backups and desktop-side deletion** behavior unknown; `implicit/*.pb` format (likely encrypted) unknown.
+2. **Does the transcript always exist and stay in sync?** Both samples have it. A conversation without one is listed, and its messages say they are not supported yet, so this blocks nothing.
+3. **Desktop and CLI cross-resume**: the CLI lists desktop conversations, but resume across the two apps is unverified. Reading takes each conversation from the app that owns it (`app_data_dir`).
+4. **Step protobuf**: the field names are known (above), and only 4 step types have been seen in a real conversation. The reader takes messages from the transcript, so an unseen type is shown as a tool result.
+5. **Artifacts**: no plan, walkthrough or screenshot has been seen. They are files under `brain/<id>/` and are not read as messages.
+6. **Compaction backups and desktop-side deletion** behaviour is unknown; `implicit/*.pb` (likely encrypted) is never read.
 7. Sample size is two conversations on one machine, one OS, one model; a migrated-from-IDE install (with `antigravity-ide`, `.pb` conversations or VS Code `state.vscdb`) may differ.
