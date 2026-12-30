@@ -222,7 +222,7 @@ Goal: two agents that share one reader. Reading is safe to plan; writing is the 
 | 24.2.2 | [x] Delete and rename; the summaries database is never written | 🤖 | undo restores every file; the app's list is right after a restart |
 | 24.2.3 | [ ] For a "go": fork, transfer both ways, share and add | 🤖 | AC-7 and AC-8 |
 | 24.2.4 | [x] For a "no-go": as 23.4.5 | 🤖 | AC-17 in its second form |
-| 24.2.5 | [ ] `~/.gemini/config/mcp_config.json` and its skills folder, one column for both agents | 🤖 | AC-9 for Antigravity |
+| 24.2.5 | [x] `~/.gemini/config/mcp_config.json` and its skills folder, one column for both agents | 🤖 | AC-9 for Antigravity |
 | 24.2.6 | [ ] The same checks as 22.3.7, in the real app and `agy` | 🧑 | every line ticked |
 
 ## Tier 25 · Gemini CLI

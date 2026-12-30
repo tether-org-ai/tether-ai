@@ -12,4 +12,4 @@ class Adapter(AntigravityAdapter):
     folder: str = "antigravity"
     surface: Surface = "desktop"
     tested_versions = ["2.39.0"]  # noqa: RUF012 - the protocol declares a plain list attribute
-    capabilities = {"sessions.read", "sessions.write", "skills.read", "mcp.read"}  # noqa: RUF012
+    capabilities = {"sessions.read", "sessions.write", "skills.read", "mcp.read", "skills.write", "mcp.write"}  # noqa: RUF012

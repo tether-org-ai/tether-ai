@@ -7,12 +7,18 @@ from urllib.parse import unquote, urlsplit
 
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.mcp import entries, secrets
+from tether.adapters.sdk.mcp_write import McpChange, Place, UnsupportedChange, plan_changes, secret_values
 from tether.adapters.sdk.skills import skills_in
 from tether.domain.extensions import McpEntry, McpServer, Skill
 from tether.domain.identity import AgentId, Profile
+from tether.domain.operations import FileAction
 
 KNOWN_KEYS = {"command", "args", "env", "serverUrl", "headers", "disabled"}
 PROJECT_SKILLS = Path(".agents") / "skills"
+TRANSPORTS = frozenset({"stdio", "http"})
+"""`agy mcp add` takes these two and refuses `sse`."""
+SKILL_FIELDS = frozenset({"name", "description", "license", "metadata"})
+"""Front-matter fields both programs read."""
 
 
 def mcp_file(gemini: Path) -> Path:
@@ -91,3 +97,38 @@ def list_skills(agent: AgentId, profile: Profile, gemini: Path) -> list[Skill]:
     for project in project_folders(gemini):
         found += skills_in(project / PROJECT_SKILLS, agent, profile.id, "project", project)
     return found
+
+
+def skills_dir(gemini: Path, scope: str, project: Path | None) -> Path | None:
+    if scope == "global":
+        return skills_folder(gemini)
+    return None if project is None else project / PROJECT_SKILLS
+
+
+def native_server(server: McpServer) -> dict[str, Any]:
+    """A server as `agy mcp add` writes it: a remote one is told apart by `serverUrl`."""
+    out: dict[str, Any] = {}
+    if server.transport == "stdio":
+        out = {"command": server.command}
+        if server.args:
+            out["args"] = list(server.args)
+        if server.env:
+            out["env"] = secret_values(server.env)
+    else:
+        out = {"serverUrl": server.url}
+        if server.headers:
+            out["headers"] = secret_values(server.headers)
+    if not server.enabled:
+        out["disabled"] = True
+    return out | server.extra
+
+
+def plan_mcp(gemini: Path, changes: list[McpChange]) -> list[FileAction]:
+    path = mcp_file(gemini)
+
+    def place(change: McpChange) -> Place:
+        if change.scope != "user":
+            raise UnsupportedChange("Antigravity and agy have one mcp_config.json for the person, none for a project.")
+        return Place(path, "json", ("mcpServers",))
+
+    return plan_changes(changes, place, native_server)

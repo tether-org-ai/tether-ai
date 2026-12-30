@@ -26,6 +26,7 @@ from tether.adapters.sdk import antigravity_transcript as transcript
 from tether.adapters.sdk import antigravity_writes as writes
 from tether.adapters.sdk import protobuf
 from tether.adapters.sdk.guard import check_readable
+from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.sdk.shell import command_line
 from tether.adapters.sdk.sqlite import read_tables, rows
 from tether.adapters.sdk.text import any_written_recently, clean_title, short_path
@@ -337,6 +338,16 @@ class AntigravityAdapter:
             f"Tether.ai deletes and renames {self.name} conversations. It does not edit, copy or add them: "
             "that has not been tried with a signed-in program. Use Send to another agent to go on elsewhere."
         )
+
+    mcp_transports = extensions.TRANSPORTS
+    skill_fields = extensions.SKILL_FIELDS
+
+    def skills_dir(self, profile: Profile, scope: str, project: Path | None) -> Path | None:
+        return extensions.skills_dir(self.gemini, scope, project)
+
+    def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
+        """The file changes that set or delete servers in `~/.gemini/config/mcp_config.json` (FR-MCP-04 to 08)."""
+        return extensions.plan_mcp(self.gemini, changes)
 
     def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
         """The conversations and their sub-agents."""

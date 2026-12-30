@@ -304,6 +304,11 @@ Tried with `agy` 1.6.1 in a container without a network or a sign-in, on copies 
 - `agy conversations list` does not start the engine. It leaves out a conversation whose file is gone at once, and shows a new name only later: it reads the title from the summaries database.
 - When the engine starts it reconciles the summaries with the conversation files (`[Summaries] reconcile checked 2 conversations, restored 2`). After that the list shows the names from the annotations, one with non-ASCII letters included, and not the deleted conversation. So a change shows in `agy` after its next start.
 - Whether the desktop app does the same after a restart has not been tried (24.2.6).
+- **MCP servers:** `agy mcp list` reads a `mcp_config.json` Tether.ai wrote, with a stdio server, an http one (`serverUrl`, `headers`) and a switched-off one (`disabled`).
+
+### The write spike (24.2.1): not run, so no-go for now
+
+Whether a conversation written by Tether.ai can be opened and continued needs a signed-in program, and a continued turn spends the account's quota. That was not done. Until it is, a conversation is not edited, copied or added to Antigravity or `agy` (D6). One part is known: the engine lists a conversation database copied under a new id (it restored two such copies in the trial above). Opening one is untried.
 
 ## Unverified (TBV) and open questions
 
