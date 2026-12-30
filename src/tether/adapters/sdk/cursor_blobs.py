@@ -9,7 +9,8 @@ the call failed is in the step.
 
 import base64
 import json
-from collections.abc import Callable, Iterable
+import sqlite3
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any, Literal
@@ -43,6 +44,23 @@ class Blobs:
     """The blob with this sha256, in hex."""
     every: Callable[[], Iterable[bytes]]
     """All blobs that may hold a message of this conversation. Only used for a call of before a compaction."""
+
+
+def stored_blobs(db: sqlite3.Connection) -> Blobs:
+    """The blobs of a `cursorDiskKV` table, where both apps keep them."""
+
+    def as_bytes(value: object) -> bytes:
+        return value.encode() if isinstance(value, str) else bytes(value) if isinstance(value, bytes) else b""
+
+    def get(name: str) -> bytes | None:
+        row = db.execute("SELECT value FROM cursorDiskKV WHERE key = ?", (f"agentKv:blob:{name}",)).fetchone()
+        return None if row is None else as_bytes(row[0])
+
+    def every() -> Iterator[bytes]:
+        for row in db.execute("SELECT value FROM cursorDiskKV WHERE key >= 'agentKv:blob:' AND key < 'agentKv:blob;'"):
+            yield as_bytes(row[0])
+
+    return Blobs(get, every)
 
 
 @dataclass
