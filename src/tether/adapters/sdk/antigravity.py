@@ -331,6 +331,13 @@ class AntigravityAdapter:
             own = [family.read[n] for n in family.with_helpers([native])]
             yield self._meta(profile, database, family.read[native], family.summaries.get(native, {}), own)
 
+    @property
+    def read_only_why(self) -> str:
+        return (
+            f"Tether.ai deletes and renames {self.name} conversations. It does not edit, copy or add them: "
+            "that has not been tried with a signed-in program. Use Send to another agent to go on elsewhere."
+        )
+
     def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
         """The conversations and their sub-agents."""
         if not metas:

@@ -47,9 +47,9 @@ class Registry:
         return [name for name in SESSION_CHANGES if self.plans(adapter_id, name)]
 
     def read_only_why(self, adapter_id: str) -> str | None:
-        """What an agent whose sessions are only read says about it (`read_only_why`, optional)."""
+        """What an agent says about the changes to its sessions that are not offered (`read_only_why`, optional)."""
         loaded = self.adapters.get(adapter_id)
-        if loaded is None or self.can(adapter_id, "sessions.write"):
+        if loaded is None or len(self.session_changes(adapter_id)) == len(SESSION_CHANGES):
             return None
         why = getattr(loaded.adapter, "read_only_why", None)
         return why if isinstance(why, str) else None
