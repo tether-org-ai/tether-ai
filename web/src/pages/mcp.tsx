@@ -6,6 +6,7 @@ import { Aside } from "../components/extensions/aside";
 import { MatrixTable } from "../components/extensions/matrix-table";
 import { PluginNote, ReadOnlyButton } from "../components/extensions/read-only";
 import { MCP_WORDS } from "../components/extensions/state-cell";
+import { SyncGroups } from "../components/extensions/sync-groups";
 import { SecretValue, type SecretState } from "../components/extensions/secret-value";
 import { Page } from "../components/shell/page";
 import { Badge } from "../components/ui/badge";
@@ -317,6 +318,7 @@ export function McpPage({ name, place }: { name?: string; place?: string }) {
             {name !== undefined && <McpAside matrix={data} name={name} place={chosenId ?? place ?? ""} />}
           </div>
         ))}
+      <SyncGroups kind="mcp" />
     </Page>
   );
 }

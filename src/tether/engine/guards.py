@@ -43,7 +43,11 @@ def check_plan(
         )
     allowed = [root.resolve() for root in (*roots, *plan.projects)]
     single = {f.resolve() for f in files}
-    outside = [a.path for a in plan.actions if not (_inside(_real_path(a), allowed) or _real_path(a) in single)]
+    outside = [
+        a.path
+        for a in plan.actions
+        if not (_inside(_real_path(a), allowed) or _real_path(a) in single or _on_the_way(a, allowed))
+    ]
     if outside:
         raise PlanRefused("PATH_NOT_ALLOWED", "The plan writes outside the folders Tether.ai may change.", outside)
     unwritable = _unwritable(plan.actions)
@@ -88,6 +92,15 @@ def _real_path(action: FileAction) -> Path:
 
 def _inside(path: Path, roots: Sequence[Path]) -> bool:
     return path.name not in ("", "..", ".") and any(path != root and path.is_relative_to(root) for root in roots)
+
+
+def _on_the_way(action: FileAction, roots: Sequence[Path]) -> bool:
+    """Making an allowed folder that is not there, or one above it. Undo names the same folders, and takes away only
+    those the change made, and only empty (`rmdir`)."""
+    if action.kind != "mkdir":
+        return False
+    path = _real_path(action)
+    return any(root.is_relative_to(path) for root in roots)
 
 
 def _changed_since_planned(action: FileAction, cleared: set[Path]) -> bool:

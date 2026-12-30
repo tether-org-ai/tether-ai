@@ -138,7 +138,7 @@ def _masked(server: McpServer | None) -> str:
     return json.dumps(shown, indent=2, ensure_ascii=False) + "\n"
 
 
-def _diff(name: str, before: McpServer | None, after: McpServer | None) -> str:
+def diff_of(name: str, before: McpServer | None, after: McpServer | None) -> str:
     lines = difflib.unified_diff(
         _masked(before).splitlines(),
         _masked(after).splitlines(),
@@ -180,7 +180,7 @@ def _file_changes(context: "WriteContext", profile: Profile, changes: list[McpCh
         raise PlanRefused("UNSUPPORTED", str(error)) from error
 
 
-def _plan(
+def assemble(
     kind: str,
     title: str,
     context: "WriteContext",
@@ -285,8 +285,8 @@ def plan_edit(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     if server.name != entry.server.name:
         changes.append(McpChange(scope, entry.project, entry.server.name, None, entry.source))
     changes.append(McpChange(scope, entry.project, server.name, server, entry.source))
-    diffs = {entry.source: [_diff(server.name, entry.server, server)]}
-    return _plan(
+    diffs = {entry.source: [diff_of(server.name, entry.server, server)]}
+    return assemble(
         "mcp_edit",
         f"Edit “{entry.server.name}” in {AGENT_NAMES.get(profile.agent, profile.agent)}",
         context,
@@ -308,10 +308,10 @@ def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         by_profile.setdefault(profile.id, (profile, []))[1].append(
             McpChange(_own_scope(entry), entry.project, entry.server.name, None, entry.source)
         )
-        diffs.setdefault(entry.source, []).append(_diff(entry.server.name, entry.server, None))
+        diffs.setdefault(entry.source, []).append(diff_of(entry.server.name, entry.server, None))
         names.append(f"{entry.server.name} ({AGENT_NAMES.get(profile.agent, profile.agent)})")
         servers.append(entry.server)
-    return _plan("mcp_delete", f"Delete {', '.join(names)}", context, by_profile, diffs, [], [])
+    return assemble("mcp_delete", f"Delete {', '.join(names)}", context, by_profile, diffs, [], [])
 
 
 def plan_enable(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
@@ -328,10 +328,10 @@ def plan_enable(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         by_profile.setdefault(profile.id, (profile, []))[1].append(
             McpChange(_own_scope(entry), entry.project, server.name, server, entry.source)
         )
-        diffs.setdefault(entry.source, []).append(_diff(server.name, entry.server, server))
+        diffs.setdefault(entry.source, []).append(diff_of(server.name, entry.server, server))
         names.append(server.name)
     verb = "Switch on" if enabled else "Switch off"
-    return _plan("mcp_enable", f"{verb} {', '.join(names)}", context, by_profile, diffs, [], [])
+    return assemble("mcp_enable", f"{verb} {', '.join(names)}", context, by_profile, diffs, [], [])
 
 
 def _in_its_own_file(writer: McpWriter, profile: Profile, removal: McpChange) -> bool:
@@ -406,12 +406,12 @@ def plan_copy(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             by_profile.setdefault(target.id, (target, []))[1].append(change)
             copied.append(server)
             diffs.setdefault(_source_of(target, context, change), []).append(
-                _diff(server.name, found.server if found else None, server)
+                diff_of(server.name, found.server if found else None, server)
             )
     if not by_profile:
         raise PlanRefused("UNSUPPORTED", " ".join(warnings) or "Nothing could be copied.")
     names = ", ".join(sorted({s.name for s in copied}))
-    return _plan("mcp_copy", f"Copy {names}", context, by_profile, diffs, copied, warnings)
+    return assemble("mcp_copy", f"Copy {names}", context, by_profile, diffs, copied, warnings)
 
 
 def register(builders: "dict[str, PlanBuilder]") -> None:

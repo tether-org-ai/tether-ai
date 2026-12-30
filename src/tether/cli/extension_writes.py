@@ -12,10 +12,23 @@ import typer
 from tether.cli.batches import only_for_one, run_batch
 from tether.cli.changes import DryRun, Yes, ready_services, refused, require_writes, run_plan, typed_path
 from tether.cli.extensions import Table, accounts_app, entry_key, mcp_app, skills_app
-from tether.cli.output import EXIT_USAGE, JsonOption, Keys, fail, resolve_key, resolve_keys
+from tether.cli.output import (
+    EXIT_USAGE,
+    JsonOption,
+    Keys,
+    clean,
+    fail,
+    print_json,
+    print_table,
+    resolve_key,
+    resolve_keys,
+)
 from tether.cli.sessions import NoScan
 from tether.cli.world import refresh_index
+from tether.domain.sync import SyncKind
 from tether.engine.guards import PlanRefused
+from tether.infra import sync_store
+from tether.services import sync_plans
 from tether.services.container import Services
 
 Names = Annotated[list[str], typer.Argument(help="A server's name or key (`tether mcp list` shows them).")]
@@ -265,3 +278,78 @@ def transfer(
     if title:
         params["title"] = title
     build_and_run(services, "transfer", params, yes, dry_run, as_json)
+
+
+GroupName = Annotated[str | None, typer.Argument(help="The sync group; all of this kind when not given.")]
+_STATE = {"impossible": "not possible"}
+
+
+def _drift_of(services: Services, kind: SyncKind, name: str | None) -> list[sync_plans.GroupDrift]:
+    noun = "skill" if kind == "skills" else "MCP server"
+    try:
+        groups = [g for g in sync_store.load(services.data.config_file) if g.kind == kind]
+    except sync_store.SyncConfigError as error:
+        fail(str(error))
+    wanted = [g for g in groups if name is None or g.name == name]
+    if not wanted:
+        which = f" called {name!r}" if name is not None else ""
+        fail(f"There is no {noun} group{which}. Add a [[sync.{kind}]] entry to {services.data.config_file}.")
+    return [sync_plans.drift(services.writes.context(), group) for group in wanted]
+
+
+def _as_json(found: sync_plans.GroupDrift) -> dict[str, object]:
+    return {
+        "name": found.group.name,
+        "source": found.group.source,
+        "places": [place.profile_id for place in found.places],
+        "items": {
+            item: {place: {"state": cell.state, "reason": cell.reason} for place, cell in row.items()}
+            for item, row in found.rows.items()
+        },
+    }
+
+
+def _show(found: sync_plans.GroupDrift) -> None:
+    typer.echo(clean(f"{found.group.name}, made like {found.group.source}"))
+    places = [place.profile_id for place in found.places]
+    rows = [[item, *(_STATE.get(row[p].state, row[p].state) for p in places)] for item, row in found.rows.items()]
+    print_table(None, ["Item", *places], rows)
+    reasons = [f"  {item}, {p}: {row[p].reason}" for item, row in found.rows.items() for p in places if row[p].reason]
+    for line in dict.fromkeys(reasons):
+        typer.echo(clean(line))
+
+
+def _sync(kind: SyncKind, name: str | None, yes: bool, dry_run: bool, as_json: bool) -> None:
+    services = ready_services()
+    drifts = _drift_of(services, kind, name)
+    groups: dict[str, object] = {"groups": [_as_json(found) for found in drifts]}
+    if not as_json:
+        for found in drifts:
+            _show(found)
+    if not any(found.off for found in drifts):
+        if as_json:
+            print_json({**groups, "plan": None, "applied": False})
+        else:
+            typer.echo("In sync: there is nothing to fix.")
+        return
+    require_writes(services)
+    refresh_index(services)
+    try:
+        plan = services.writes.build("skill_sync" if kind == "skills" else "mcp_sync", {"group": name})
+    except PlanRefused as error:
+        refused(error, services)
+    run_plan(services, plan, yes=yes, dry_run=dry_run, as_json=as_json, extra=groups)
+
+
+@mcp_app.command("sync")
+def mcp_sync(group: GroupName = None, yes: Yes = False, dry_run: DryRun = False, as_json: JsonOption = False) -> None:
+    """Show what differs from each sync group's source, and make the other places like it."""
+    _sync("mcp", group, yes, dry_run, as_json)
+
+
+@skills_app.command("sync")
+def skills_sync(
+    group: GroupName = None, yes: Yes = False, dry_run: DryRun = False, as_json: JsonOption = False
+) -> None:
+    """Show what differs from each sync group's source, and make the other places like it."""
+    _sync("skills", group, yes, dry_run, as_json)

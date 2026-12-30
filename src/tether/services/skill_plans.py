@@ -56,7 +56,7 @@ def _writer(context: "WriteContext", agent: str) -> SkillWriter:
     return cast(SkillWriter, adapter)
 
 
-def _plan(
+def assemble(
     kind: str,
     title: str,
     context: "WriteContext",
@@ -108,7 +108,7 @@ def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         profiles.append(profile)
     names = ", ".join(sorted({s.name for s in skills}))
     projects = [s.project for s in skills if s.project is not None]
-    return _plan("skill_delete", f"Delete {names}", context, actions, preview, profiles, warnings, projects)
+    return assemble("skill_delete", f"Delete {names}", context, actions, preview, profiles, warnings, projects)
 
 
 def _also_read_by(context: "WriteContext", skill: _Skill) -> dict[str, Profile]:
@@ -139,11 +139,12 @@ def _targets(
     return found
 
 
-def _unread_fields(skill: _Skill, target: SkillWriter) -> list[str]:
+def unread_fields(folder: Path, target: SkillWriter) -> list[str]:
+    """The front-matter fields of the skill in `folder` that the target does not read."""
     from tether.adapters.sdk.frontmatter import parse
 
     try:
-        front, _ = parse((skill.path / "SKILL.md").read_text(encoding="utf-8", errors="replace"))
+        front, _ = parse((folder / "SKILL.md").read_text(encoding="utf-8", errors="replace"))
     except OSError:
         return []
     return sorted(str(k) for k in front if str(k) not in target.skill_fields)
@@ -188,7 +189,7 @@ def plan_copy(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
                     warnings.append(f"“{skill.name}” is already in {where} with other content (use overwrite).")
                     continue
                 actions.append(FileAction(kind="delete", path=destination, expected_hash=present))
-            for field in _unread_fields(skill, writer):
+            for field in unread_fields(skill.path, writer):
                 warnings.append(f"“{skill.name}”: {where} does not read `{field}`.")
             kind: Literal["copytree", "symlink"] = "symlink" if mode == "symlink" else "copytree"
             actions.append(FileAction(kind=kind, path=destination, target=skill.path))
@@ -202,7 +203,7 @@ def plan_copy(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     if not preview:
         raise PlanRefused("UNSUPPORTED", " ".join(warnings) or "Nothing could be copied.")
     names = ", ".join(sorted({s.name for s in skills}))
-    return _plan("skill_copy", f"Copy {names}", context, actions, preview, profiles, warnings, projects)
+    return assemble("skill_copy", f"Copy {names}", context, actions, preview, profiles, warnings, projects)
 
 
 def register(builders: "dict[str, PlanBuilder]") -> None:

@@ -75,6 +75,7 @@ function server(routes: Record<string, (request: Request) => Response | Promise<
     "/api/auth/status": () => authStatus(false, "yasser"),
     "/api/system/status": () => json(STATUS),
     ...EMPTY_SESSIONS,
+    "/api/sync": () => json({ places: [], groups: [] }),
     "/api/skills": () => json(MATRIX),
     "/api/skills/k-review-1": () => {
       asked.push("k-review-1");
@@ -309,6 +310,7 @@ describe("the page of a skill", () => {
   it("says when the skills or this one cannot be read, and tries again", async () => {
     let broken = true;
     server({
+      "/api/sync": () => json({ places: [], groups: [] }),
       "/api/skills": () =>
         broken ? json({ code: "INTERNAL_ERROR", detail: "The index is busy." }, 500) : json(MATRIX),
       "/api/skills/k-review-1": () => json({ code: "INTERNAL_ERROR", detail: "The folder is locked." }, 500),

@@ -179,6 +179,7 @@ function world(signedIn = true, setupRequired = false, extra: Record<string, () 
         ],
         problems: [],
       }),
+    "/api/sync": () => json({ places: [], groups: [] }),
     "/api/skills": () =>
       json({
         columns: [
