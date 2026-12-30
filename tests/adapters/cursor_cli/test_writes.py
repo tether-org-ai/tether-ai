@@ -21,6 +21,7 @@ from tether.adapters.sdk.forking import PLACEHOLDER
 from tether.domain.identity import Profile
 from tether.domain.session import SessionMeta
 from tether.domain.uir import TextBlock, ToolResultBlock
+from tether.engine.executor import execute
 from tether.engine.guards import PlanRefused
 
 FIXTURE = "cursor-cli/2.0.21"
@@ -46,6 +47,16 @@ def items(database: Path) -> dict[str, str]:
         }
 
 
+def prompts_missing(folder: Path) -> int:
+    """How many turns of a session have no prompt."""
+    with closing(sqlite3.connect(folder / "session.sqlite")) as db:
+        blobs = {str(k).removeprefix("agentKv:blob:"): v for k, v in db.execute("SELECT key, value FROM cursorDiskKV")}
+    root = blobs[json.loads((folder / "meta.json").read_text())["latestRootBlobIdHex"]]
+    named = [t for t in protobuf.repeated(protobuf.fields(root), 8) if isinstance(t, bytes)]
+    turns = [protobuf.sub(protobuf.fields(blobs[t.hex()]), 1) for t in named]
+    return sum(not protobuf.repeated(turn, 1) for turn in turns)
+
+
 def everything(folder: Path) -> str:
     """All that a session folder holds, its database as text."""
     found = []
@@ -63,11 +74,6 @@ def everything(folder: Path) -> str:
 
 class TestWrites(WriteContract):
     SECRETS = (SECRET,)
-    # the contract's tests of what comes with a later task
-    test_a_brief_starts_a_fresh_session_in_the_same_agent = None  # type: ignore[assignment]
-    test_a_claude_session_arrives_and_is_updated_when_it_is_sent_again = None  # type: ignore[assignment]
-    test_a_sent_session_leaves_nothing_after_undo = None  # type: ignore[assignment]
-    test_a_session_goes_to_claude = None  # type: ignore[assignment]
 
     @pytest.fixture
     def adapter(self, fixture_home: Callable[..., Path]) -> AgentAdapter:
@@ -186,3 +192,29 @@ class TestWrites(WriteContract):
             api.services.writes.apply_now(plan)
 
         assert refused.value.code == "HASH_CONFLICT"
+
+    def test_every_turn_of_a_new_session_has_a_prompt(self, api: Api, profile: Profile) -> None:
+        """The CLI loads no session with a turn that has none: a reply kept without its prompt gets an empty one, and
+        so does the note at the end of a transfer. An empty prompt is no message."""
+        was = self.read(api, self.one(api, TOOLS))
+        last = [m for m in was.messages if m.role == "user"][-1]
+
+        new = self.forked(api, TOOLS, remove=[last.id])
+        claude = next(m for m in self.listed(api, "claude") if m.cwd is not None)
+        _plan, sent = self.send(api, claude, profile)
+        adapter = api.services.registry.get("cursor-cli")
+        assert adapter is not None
+        noted = adapter.adapter.plan_import(  # type: ignore[attr-defined]
+            self.read(api, claude),
+            profile,
+            "/home/user/p",
+            str(uuid.uuid4()),
+            "Noted",
+            closing_note="The plan is next.",
+        )
+        for action in noted.actions:
+            execute(action)
+
+        for native in (new.ref.native_id, sent.ref.native_id, noted.native_id):
+            assert prompts_missing(session_dir(profile.root, native)) == 0
+        assert all(m.blocks for m in self.read(api, new).messages)

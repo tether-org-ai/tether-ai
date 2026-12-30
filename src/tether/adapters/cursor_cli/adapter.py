@@ -8,11 +8,11 @@ import time
 from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 
-from tether.adapters.cursor_cli import extensions, history, store, writing
+from tether.adapters.cursor_cli import extensions, history, importer, store, writing
 from tether.adapters.cursor_cli.profiles import AGENT, find_profiles, usual_folder
 from tether.adapters.cursor_cli.sessions import UNKNOWN_TIME, SessionList
 from tether.adapters.sdk.cursor_blobs import when
-from tether.adapters.sdk.forking import ForkDraft, ImportRefused
+from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.shell import command_line
 from tether.adapters.sdk.sqlite import read_tables
@@ -202,6 +202,57 @@ class Adapter:
             forked.tokens_after,
             forked.words,
         )
+
+    def conversation_stamp(self, meta: SessionMeta) -> str | None:
+        """The name of the root, which changes with every message."""
+        folder = store.folder_of(self._profile(meta.ref).root, meta.ref.native_id)
+        return None if folder is None else str(folder.meta.get("latestRootBlobIdHex") or "") or None
+
+    def _rebuilt(self, session: UIRSession, now: int, cwd: str, closing_note: str | None) -> importer.Imported:
+        try:
+            return importer.rebuild(session, now, cwd, closing_note)
+        except importer.CannotImport as error:
+            raise ImportRefused(str(error)) from error
+
+    def plan_import(
+        self,
+        session: UIRSession,
+        profile: Profile,
+        cwd: str,
+        new_id: str,
+        title: str | None,
+        closing_note: str | None = None,
+    ) -> ImportDraft:
+        if not writing.daemon(profile.root).is_file():
+            raise ImportRefused("The Cursor CLI has not run here yet. Start it once, then try again.")
+        now = time.time_ns() // 1_000_000
+        built = self._rebuilt(session, now, cwd, closing_note)
+        created = int(session.created_at.timestamp() * 1000) if session.created_at else now
+        actions = writing.new_session(
+            profile.root,
+            new_id,
+            built.root,
+            built.blobs,
+            cwd=cwd,
+            title=title or session.title,
+            created=created,
+            now=now,
+        )
+        return ImportDraft(new_id, actions, built.notes, built.root)
+
+    def plan_reimport(
+        self,
+        session: UIRSession,
+        profile: Profile,
+        existing: SessionMeta,
+        cwd: str,
+        closing_note: str | None = None,
+    ) -> ImportDraft:
+        """The conversation written again into the same session."""
+        folder, now = self._folder(existing), time.time_ns() // 1_000_000
+        built = self._rebuilt(session, now, cwd, closing_note)
+        actions = writing.rewritten(folder, built.root, built.blobs, now, only=True)
+        return ImportDraft(existing.ref.native_id, actions, built.notes, built.root)
 
     def _env(self, profile: Profile) -> dict[str, Path | str]:
         return {} if profile.root == self.home / ".grok" else {"GROK_HOME": profile.root}

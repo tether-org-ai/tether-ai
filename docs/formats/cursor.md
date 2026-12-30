@@ -370,6 +370,13 @@ What a written session needs:
 | `session.sqlite` `ItemTable` | `agentHost:sessionManifest`, `agentHost:listingProjection`, `agentHost:owningClientInstanceId` (`"grok-tui"`) | |
 | `agent-host/data.sqlite` `ItemTable` | `agentHostDaemon:execConfig:<id>` = `{workspacePaths, projectDir, owningClientInstanceId}` | the CLI says its service has no record that it owns the session, and **denies every tool** |
 
+Every turn needs a user blob. With one turn that has none, the CLI loads nothing of the session ("the session
+checkpoint contains an empty reference to a required user message record"), so a reply that was kept or carried over
+without its prompt gets an empty one (an id and `4: 1`). Tether.ai shows no message for it.
+
+The sessions its writer makes (a transfer, a fork with a trimmed output and a removed turn, a pruned fork, a rename, a
+delete) were then read by the CLI in the same way: listed, exported, continued with tools, and opened on the screen.
+
 A step for a tool may be only its call id (field 57) and times: the CLI shows it as a tool without a name. `-s <id>` does
 not open a written session; `-r <id>` does. The screen was opened with `--trust`, the folder having been new.
 
