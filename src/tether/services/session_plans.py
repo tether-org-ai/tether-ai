@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from tether.adapters.base import SessionWriter
-from tether.adapters.sdk.forking import UnknownSelection, repeats
+from tether.adapters.sdk.forking import ImportRefused, UnknownSelection, repeats
 from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import AGENT_NAMES
 from tether.domain.operations import FileAction, GuardSpec, PreviewItem, SessionCheck, VerifySpec, WritePlan
@@ -278,6 +278,8 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         draft = adapter.plan_fork(meta, new_id, remove, trim, title, **rewrite)
     except UnknownSelection as error:
         raise PlanRefused("INVALID_REQUEST", f"Not in this session: {', '.join(error.ids)}.") from error
+    except ImportRefused as error:  # the adapter says why it can't make this copy
+        raise PlanRefused("UNSUPPORTED", str(error)) from error
     named = isinstance(wanted, str) and bool(wanted.strip())
     if not named and repeats(meta.title or "", draft.words):  # the title was a prompt that is now removed
         title = f"{_first_prompt_left(context, meta, remove, draft.words) or 'Pruned session'} (fork)"

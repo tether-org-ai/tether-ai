@@ -37,7 +37,7 @@ With Docker, the sample Compose file mounts your home folder read-only and the a
 | Codex (CLI and ChatGPT desktop app) | yes | yes | yes | yes |
 | OpenCode (CLI and desktop app), from 0.3 | yes | yes | yes | yes |
 | Cursor CLI, from 0.3 | yes | yes | yes | yes |
-| Antigravity, Antigravity CLI, from 0.3 | yes | yes | no | no |
+| Antigravity, Antigravity CLI, from 0.3 | yes | yes | yes | yes |
 | Cursor desktop app, from 0.3 | yes | no | no | no |
 
 A session of any of them can be sent to one that takes sessions, or handed over as a brief. Where a change is not offered, it has not been shown to work in the real program, and Tether.ai does not guess with your files.

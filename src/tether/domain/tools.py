@@ -44,7 +44,7 @@ _WRITERS = frozenset(
         "writetofile",
     }
 )
-_PATH_KEYS = ("file_path", "filePath", "path", "notebook_path", "target_file", "TargetFile")
+_PATH_KEYS = ("file_path", "filePath", "path", "notebook_path", "target_file", "TargetFile", "Path")
 
 
 def _plain(name: str) -> str:

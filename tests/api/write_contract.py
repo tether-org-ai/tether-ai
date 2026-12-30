@@ -64,6 +64,8 @@ def typed(session: UIRSession) -> list[str]:
 class WriteContract:
     SECRETS: tuple[str, ...] = ()
     """Credentials planted in the agent's folder. They must reach no file of Tether.ai's."""
+    NUMBERED_MESSAGES = False
+    """The agent numbers the messages of each session from 0 and gives them no id of their own."""
 
     @pytest.fixture
     def adapter(self) -> AgentAdapter:  # pragma: no cover - overridden
@@ -196,7 +198,8 @@ class WriteContract:
         assert (new.title, said(fork)) == ("The fork", said(was))
         assert problems(fork) == []
         assert self.read(api, session) == was, "the original is never touched"
-        assert not {m.id for m in fork.messages} & {m.id for m in was.messages}, "a message belongs to one session"
+        if not self.NUMBERED_MESSAGES:
+            assert not {m.id for m in fork.messages} & {m.id for m in was.messages}, "a message belongs to one session"
         api.services.writes.undo_now(done.id)
         assert held_in(profile.root) == before
 

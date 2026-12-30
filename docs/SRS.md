@@ -220,7 +220,7 @@ What Tether.ai can show depends on how the agent stores who is signed in. Tether
 | Codex | One signed-in account per `CODEX_HOME` (shared by the CLI and the ChatGPT desktop app, which runs the same Codex on `~/.codex`). The login is the `auth.json` file inside it (its ID token carries the e-mail, name and account id), and there is no account list in `config.toml`. Several accounts mean several folders (for example `~/.codex` and `~/.codex-work`), switched with the `CODEX_HOME` variable or by a switcher tool. The CLI and the desktop app share the same folder | One profile per `CODEX_HOME` folder. The name and e-mail come from the login's ID token; the user may add a label |
 | Cursor | Desktop: one account, kept in `cursorAuth/*` keys of `state.vscdb` (email and plan are readable). The `agent` CLI (Grok Build) has its own login in `~/.grok/auth.json` | One profile per surface |
 | OpenCode | Several accounts per provider in the `credential` table (`opencode auth list/login/switch`); the secret column is never read | One profile; shows the credential labels, not the secrets |
-| Antigravity and Antigravity CLI | One Google account, token in the OS keyring, shared by desktop and CLI. The CLI has an `AGY_ACCOUNT` variable that suggests several (TBV). Conversations are global to the `~/.gemini` folder, not per account | One profile; sessions are not split by account |
+| Antigravity and Antigravity CLI | One Google account, token in the OS keyring, shared by desktop and CLI. The CLI has an `AGY_ACCOUNT` variable that suggests several (TBV). Conversations are global to the `~/.gemini` folder, not per account | One profile for each, named by the address that signed in last (`app_storage.json` of the desktop app); sessions are not split by account |
 
 ## 8. Data safety
 
@@ -425,7 +425,7 @@ The MVP is R1: a read-only hub for nine agents, with the Docker image. Each rele
    - Skills: FR-SKL-04 to 06. MCP: FR-MCP-04 to 08. Accounts: FR-ACC-04 and 07.
    - Sharing: FR-SHR-01 to 07. Path rewriting for FR-SHR-05 ships here, ahead of the general path remap (FR-SES-13).
    - Gate: AC-6 to AC-10, AC-13 and AC-14 pass.
-3. **R3 — More agents and sync.** Adds Cursor, Cursor CLI, OpenCode, Antigravity and Antigravity CLI: reading first, then writes, each after its format spike and fault tests. An agent whose spike shows that a written session can't be continued stays read-only, and a handoff is offered for it: Cursor's chats are read-only in v0.3, and Antigravity's conversations can be deleted and renamed. The breakdown is in the [SDD](SDD.md), section 20.3, and the tasks in the [v0.3 map](implementation-map-v0-3.md).
+3. **R3 — More agents and sync.** Adds Cursor, Cursor CLI, OpenCode, Antigravity and Antigravity CLI: reading first, then writes, each after its format spike and fault tests. An agent whose spike shows that a written session can't be continued stays read-only, and a handoff is offered for it: the Cursor desktop app's chats are read-only in v0.3. The breakdown is in the [SDD](SDD.md), section 20.3, and the tasks in the [v0.3 map](implementation-map-v0-3.md).
    - Sessions: FR-SES-01 to 11, 14 and 15 for the new agents, plus 12, 13 and 16 for all.
    - Skills: FR-SKL-07. MCP: FR-MCP-09. Accounts: FR-ACC-05.
    - Not in R3: FR-SKL-08, FR-MCP-10, FR-ACC-06, FR-SHR-08, FR-AUTH-08 and the Copilot agents.
@@ -485,7 +485,8 @@ The biggest risk is that agents change their internal formats without notice. Ve
 
 ### 14.3 Change control
 
-- This SRS is version **0.32 (draft)**, dated 30 December 2026.
+- This SRS is version **0.33 (draft)**, dated 30 December 2026.
+- 0.33: Antigravity's and Antigravity CLI's conversations can be edited, forked and received in v0.3, and their account shows its address, read from the desktop app's settings file. No requirement ID changes. Reason: the write spike passed in both programs with a signed-in account, and the maintainer allowed the file. Release impact: v0.3.
 - 0.32: Gemini CLI is removed from the project, and AC-11 with it; the number AC-11 is not used again. Reason: the maintainer decided it is not needed. Antigravity and Antigravity CLI, which also keep their data under `~/.gemini`, are not affected. Release impact: v0.3.
 - 0.31: Gemini CLI leaves R3 and has no release; AC-11 goes with it. Cursor's chats are read-only in v0.3, and Antigravity's conversations can be deleted and renamed but not forked, edited or received. No requirement ID changes. Reason: there were no Gemini CLI sessions to build the adapter from, and a written session was not shown to continue in Cursor or Antigravity. Release impact: v0.3.
 - 0.30: R3 is broken down. Gemini CLI is scheduled for it; Cursor, OpenCode and Antigravity move from R1 to R3 for reading, which was never built, and may stay read-only if their write spike fails (AC-16, AC-17). FR-SKL-08, FR-MCP-10, FR-ACC-06, FR-SHR-08 and FR-AUTH-08 leave R3 and have no release. FR-SES-13 also covers a fork. No requirement ID changes. Reason: the maintainer set the scope of v0.3. Release impact: v0.3.

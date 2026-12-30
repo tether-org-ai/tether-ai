@@ -178,7 +178,7 @@ def test_antigravity_and_agy_are_read(antigravity: Api) -> None:
     assert counts == {"claude": 5, "antigravity": 2, "antigravity-cli": 1}, "the archived one is left out"
     detail = get(antigravity, f"/api/sessions/{by_title['Add a greeting']['key']}")
     assert (detail["agent_name"], detail["cwd"]) == ("Antigravity", "/home/user/p")
-    assert detail["changes"] == ["delete", "rename"]
+    assert detail["changes"] == ["delete", "rename", "edit", "fork"]
     assert detail["resume_command"] is None, "a conversation is opened in the app"
     said = get(antigravity, f"/api/sessions/{detail['key']}/messages")["items"]
     assert [m["role"] for m in said] == ["user", "assistant", "system", "assistant"]
@@ -198,5 +198,7 @@ def test_antigravity_and_agy_share_one_column_and_keep_secrets(antigravity: Api)
         (column,) = [c for c in answer["columns"] if c["path"].endswith(end)]
         assert column["agents"] == both
         assert "planted-secret-value" not in str(answer)
-    accounts = get(antigravity, "/api/accounts")["accounts"]
-    assert {a["agent"] for a in accounts if not a["takes_sessions"]} >= set(both), "nothing is written into them"
+    accounts = [a for a in get(antigravity, "/api/accounts")["accounts"] if a["agent"] in both]
+    assert all(a["takes_sessions"] for a in accounts)
+    assert [a["email"] for a in accounts] == ["dana@example.com"] * 2, "one login for both"
+    assert "planted-secret-value" not in str(accounts)

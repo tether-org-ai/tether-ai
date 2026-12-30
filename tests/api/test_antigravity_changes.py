@@ -1,6 +1,5 @@
-"""Antigravity's and agy's conversations are deleted and renamed, and nothing else until the write spike has been run
-with a signed-in program (D6): the screen is told why, and the work goes on elsewhere through Send to (AC-17, second
-form)."""
+"""Antigravity's and agy's conversations change like those of any agent, and one goes to another agent and comes back
+(AC-7, AC-8, AC-17)."""
 
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -42,11 +41,25 @@ def profile_of(api: Api, agent: str) -> str:
 
 
 @pytest.mark.parametrize("agent", ["antigravity", "antigravity-cli"])
-def test_the_screen_is_told_why_some_changes_are_missing(api: Api, agent: str) -> None:
+def test_every_change_is_offered(api: Api, agent: str) -> None:
     detail = api.client.get(f"/api/sessions/{conversation(api, agent)}").json()
 
-    assert detail["changes"] == ["delete", "rename"]
-    assert "Send to another agent" in detail["read_only_why"]
+    assert detail["changes"] == ["delete", "rename", "edit", "fork"]
+    assert detail["read_only_why"] is None
+
+
+def test_a_conversation_goes_from_the_app_to_agy_with_its_calls(api: Api) -> None:
+    params = {"session": conversation(api, "antigravity"), "target": profile_of(api, "antigravity-cli")}
+    before = {s["key"] for s in api.client.get("/api/sessions", params={"agent": "antigravity-cli"}).json()["items"]}
+
+    plan = api.services.writes.build("transfer", {**params, "cwd": local_folder(api)})
+    assert api.services.writes.apply_now(plan).status == "applied"
+
+    items = api.client.get("/api/sessions", params={"agent": "antigravity-cli"}).json()["items"]
+    (new,) = [s for s in items if s["key"] not in before]
+    said = api.client.get(f"/api/sessions/{new['key']}/messages").json()["items"]
+    calls = [b["name"] for m in said for b in m["blocks"] if b["type"] == "tool_call"]
+    assert calls == ["read_file", "run_command"]
 
 
 @pytest.mark.parametrize("kind", ["transfer", "handoff"])
