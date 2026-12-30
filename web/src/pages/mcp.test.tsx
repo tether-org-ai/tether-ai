@@ -93,6 +93,7 @@ const PLUGIN_MATRIX = {
 };
 const PLUGIN_ROUTES = {
   "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+  "/api/sync": () => json({ places: [], groups: [] }),
   "/api/mcp": () => json(PLUGIN_MATRIX),
   "/api/mcp/s-figma": () =>
     json({ ...SERVER, key: "s-figma", name: PLUGIN_NAME, scope: "plugin", transport: "http", plugin: "design" }),
@@ -103,6 +104,7 @@ function server(routes: Record<string, (request: Request) => Response | Promise<
     "/api/auth/status": () => authStatus(false, "yasser"),
     "/api/system/status": () => json(STATUS),
     ...EMPTY_SESSIONS,
+    "/api/sync": () => json({ places: [], groups: [] }),
     "/api/mcp": () => json(MATRIX),
     "/api/mcp/s-github-1": () => json(SERVER),
     "/api/mcp/s-github-2": () =>

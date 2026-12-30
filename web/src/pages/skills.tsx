@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { MatrixTable } from "../components/extensions/matrix-table";
 import { ReadOnlyButton } from "../components/extensions/read-only";
 import { Legend, SKILL_WORDS } from "../components/extensions/state-cell";
+import { SyncGroups } from "../components/extensions/sync-groups";
 import { Page } from "../components/shell/page";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
@@ -73,6 +74,7 @@ export function SkillsPage() {
             </div>
           </>
         ))}
+      <SyncGroups kind="skills" />
     </Page>
   );
 }

@@ -49,6 +49,7 @@ CHANGING_METHOD = (
     re.compile(r"^/api/packages$"),
     re.compile(r"^/api/sessions/\{[^/}]+\}/share$"),
     re.compile(r"/handoff/model$"),
+    re.compile(r"^/api/sync/"),
 )
 HTTP_METHODS = ("get", "put", "post", "delete", "patch")
 

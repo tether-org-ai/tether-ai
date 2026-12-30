@@ -104,6 +104,8 @@ def test_a_broken_entry_is_said_and_nothing_is_written(tmp_path: Path, text: str
     [
         {"name": " "},
         {"name": "a\nb"},
+        {"name": "a/b"},
+        {"name": ".."},
         {"items": []},
         {"profiles": ["claude:~/.claude"]},
         {"source": "codex:~/elsewhere"},

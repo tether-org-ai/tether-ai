@@ -36,6 +36,17 @@ class Place:
 
 
 @dataclass(frozen=True)
+class Candidate:
+    """A profile that can be in a group of one kind."""
+
+    profile_id: str
+    agent: str
+    root: Path
+    items: list[str]
+    """What it can give as the source of a group: the person's own, not a plugin's or a built-in one."""
+
+
+@dataclass(frozen=True)
 class SyncCell:
     state: CellState
     reason: str | None = None
@@ -302,6 +313,23 @@ def _mcp_drift(context: "WriteContext", group: SyncGroup) -> tuple[GroupDrift, l
                     fixes.append(fix)
         rows[name] = {ref: row[ref] for ref in group.profiles}
     return GroupDrift(group, places.listed, rows), fixes
+
+
+# --- places ----------------------------------------------------------------------------------------
+
+
+def candidates(context: "WriteContext", kind: SyncKind) -> list[Candidate]:
+    """The profiles whose skills, or MCP servers, can be read here."""
+    found = []
+    for profile in context.profiles():
+        if not context.can(profile.agent, f"{kind}.read"):
+            continue
+        if kind == "skills":
+            names = {skill.name for skill in _skills_of(context, profile) if skill.scope == "global"}
+        else:
+            names = {entry.server.name for entry in _servers_of(context, profile) if entry.scope == "user"}
+        found.append(Candidate(profile.id, profile.agent, profile.root, sorted(names)))
+    return found
 
 
 # --- drift and plans -------------------------------------------------------------------------------

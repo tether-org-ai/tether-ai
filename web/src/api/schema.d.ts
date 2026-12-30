@@ -831,6 +831,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sync Groups */
+        get: operations["sync_groups_api_sync_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sync/{kind}/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Group */
+        put: operations["save_group_api_sync__kind___name__put"];
+        post?: never;
+        /** Remove Group */
+        delete: operations["remove_group_api_sync__kind___name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/system/index/rebuild": {
         parameters: {
             query?: never;
@@ -1117,6 +1152,30 @@ export interface components {
         FindRequest: {
             /** Texts */
             texts: string[];
+        };
+        /** GroupIn */
+        GroupIn: {
+            /** Items */
+            items: string[];
+            /** Profiles */
+            profiles: string[];
+            /** Source */
+            source: string;
+        };
+        /** GroupOut */
+        GroupOut: {
+            /** Items */
+            items: string[];
+            /** Name */
+            name: string;
+            /** Off */
+            off: number;
+            /** Profiles */
+            profiles: string[];
+            /** Rows */
+            rows: components["schemas"]["SyncRowOut"][];
+            /** Source */
+            source: string;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1444,6 +1503,19 @@ export interface components {
             roles: string[];
             /** Terms */
             terms: components["schemas"]["QueryTerm"][];
+        };
+        /** PlaceOut */
+        PlaceOut: {
+            /** Agent */
+            agent: string;
+            /** Agent Name */
+            agent_name: string;
+            /** Items */
+            items: string[];
+            /** Path */
+            path: string;
+            /** Profile Id */
+            profile_id: string;
         };
         /** PlanOut */
         PlanOut: {
@@ -1852,6 +1924,32 @@ export interface components {
             code: "adapter_failed" | "unreadable_sessions" | "scan_failures" | "scan_crashed" | "index_damaged" | "watcher_degraded";
             /** Message */
             message: string;
+        };
+        /** SyncCellOut */
+        SyncCellOut: {
+            /** Reason */
+            reason: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "source" | "same" | "differs" | "missing" | "impossible";
+        };
+        /** SyncOut */
+        SyncOut: {
+            /** Groups */
+            groups: components["schemas"]["GroupOut"][];
+            /** Places */
+            places: components["schemas"]["PlaceOut"][];
+        };
+        /** SyncRowOut */
+        SyncRowOut: {
+            /** Cells */
+            cells: {
+                [key: string]: components["schemas"]["SyncCellOut"];
+            };
+            /** Item */
+            item: string;
         };
         /** SystemStatus */
         SystemStatus: {
@@ -3376,6 +3474,103 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SkillDetail"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sync_groups_api_sync_get: {
+        parameters: {
+            query: {
+                kind: "skills" | "mcp";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_group_api_sync__kind___name__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "skills" | "mcp";
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_group_api_sync__kind___name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "skills" | "mcp";
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

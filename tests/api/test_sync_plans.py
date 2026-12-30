@@ -207,3 +207,81 @@ def test_a_skill_that_comes_with_an_agent_cannot_be_synced(api: Api) -> None:
 
     assert states(api, group)["built"] == {CODEX: "impossible", CLAUDE: "impossible"}
     assert "built in" in reason(api, group, "built", CLAUDE)
+
+
+def listed(api: Api, kind: str) -> dict[str, Any]:
+    answer = api.client.get("/api/sync", params={"kind": kind})
+    assert answer.status_code == 200, answer.text
+    return dict(answer.json())
+
+
+def test_the_places_of_a_kind_are_listed_with_what_each_can_give(api: Api) -> None:
+    write_skill(api.home / ".codex" / "skills" / ".system" / "built", SKILL.replace("review", "built"))
+
+    skills = {place["profile_id"]: place for place in listed(api, "skills")["places"]}
+    servers = {place["profile_id"]: place for place in listed(api, "mcp")["places"]}
+
+    assert skills[CLAUDE]["items"] == ["notes", "review"]
+    assert skills[CODEX]["items"] == ["local", "review"], "not the one built into Codex"
+    assert skills[CODEX]["agent_name"] == "Codex"
+    assert skills[ANTIGRAVITY]["items"] == []
+    assert servers[CLAUDE]["items"] == ["docs", "files", "web"]
+    assert listed(api, "mcp")["groups"] == []
+
+
+def test_a_group_is_saved_shown_with_its_drift_and_removed(api: Api) -> None:
+    body = {"items": ["files", "docs"], "profiles": PLACES, "source": CLAUDE}
+
+    made = api.client.put("/api/sync/mcp/core", json=body)
+
+    assert made.status_code == 200, made.text
+    [group] = listed(api, "mcp")["groups"]
+    assert group == made.json()
+    assert (group["name"], group["source"], group["off"]) == ("core", CLAUDE, 3)
+    assert [row["item"] for row in group["rows"]] == ["files", "docs"]
+    assert group["rows"][0]["cells"][CODEX] == {"state": "differs", "reason": None}
+    assert CLAUDE_KEY not in made.text
+    assert CODEX_KEY not in made.text
+    assert "[[sync.mcp]]" in api.services.data.config_file.read_text()
+    assert listed(api, "skills")["groups"] == []
+
+    assert api.client.delete("/api/sync/mcp/core").status_code == 204
+    assert listed(api, "mcp")["groups"] == []
+    assert api.client.delete("/api/sync/mcp/core").status_code == 404
+
+
+@pytest.mark.parametrize(
+    ("body", "said"),
+    [
+        ({"items": ["gone"], "profiles": PLACES, "source": CLAUDE}, "does not have it"),
+        ({"items": ["files"], "profiles": [CLAUDE], "source": CLAUDE}, "profiles"),
+        ({"items": ["files"], "profiles": PLACES, "source": "claude:~/other"}, "source"),
+        ({"items": [], "profiles": PLACES, "source": CLAUDE}, "items"),
+    ],
+)
+def test_a_group_that_cannot_work_is_not_saved(api: Api, body: dict[str, Any], said: str) -> None:
+    answer = api.client.put("/api/sync/mcp/core", json=body)
+
+    assert answer.status_code == 422, answer.text
+    assert said in answer.json()["detail"]
+    assert listed(api, "mcp")["groups"] == []
+
+
+def test_a_broken_config_file_is_said_and_not_written_over(api: Api) -> None:
+    api.services.data.config_file.write_text("[[sync.mcp]]\nname = \n")
+    body = {"items": ["files"], "profiles": PLACES, "source": CLAUDE}
+
+    assert "config.toml" in api.client.get("/api/sync", params={"kind": "mcp"}).json()["detail"]
+    assert api.client.put("/api/sync/mcp/core", json=body).status_code == 422
+    assert api.services.data.config_file.read_text() == "[[sync.mcp]]\nname = \n"
+
+
+def test_read_only_mode_saves_and_removes_nothing(api: Api) -> None:
+    api.services.settings.read_only = True
+    body = {"items": ["files"], "profiles": PLACES, "source": CLAUDE}
+
+    saved_answer = api.client.put("/api/sync/mcp/core", json=body)
+
+    assert saved_answer.json()["code"] == "READ_ONLY_MODE"
+    assert api.client.delete("/api/sync/mcp/core").json()["code"] == "READ_ONLY_MODE"
+    assert api.client.get("/api/sync", params={"kind": "mcp"}).status_code == 200

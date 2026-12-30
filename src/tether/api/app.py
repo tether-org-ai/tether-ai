@@ -22,6 +22,7 @@ from tether.api import (
     security,
     sessions,
     sharing,
+    sync,
     system,
 )
 from tether.api import auth as auth_routes
@@ -122,6 +123,8 @@ def create_app(
     app.include_router(handoff.sends, prefix="/api")
     app.include_router(search.router, prefix="/api")
     app.include_router(extensions.router, prefix="/api")
+    app.include_router(sync.router, prefix="/api")
+    app.include_router(sync.changes, prefix="/api")
     app.include_router(accounts.router, prefix="/api")
     app.include_router(sharing.router, prefix="/api")
     app.include_router(sharing.downloads, prefix="/api")

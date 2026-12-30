@@ -27,8 +27,8 @@ class SyncGroup(Model):
     @classmethod
     def _a_name(cls, value: str) -> str:
         name = value.strip()
-        if not name or len(name) > 64 or not name.isprintable():
-            raise ValueError("a group needs a name of 1 to 64 printable characters")
+        if not name or len(name) > 64 or not name.isprintable() or "/" in name or name in (".", ".."):
+            raise ValueError("a group needs a name of 1 to 64 printable characters, without “/”")
         return name
 
     @field_validator("items", "profiles")
