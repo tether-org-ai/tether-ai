@@ -70,7 +70,7 @@ class FileAction(Model):
             raise ValueError(f"a {self.kind} action needs {', '.join(missing)}")
         if self.content is not None and hashlib.sha256(self.content).hexdigest() != self.content_hash:
             raise ValueError("content_hash is not the hash of content")
-        for path in (self.path, self.target):
+        for path in (self.path, None if self.kind == "symlink" else self.target):  # a link may be relative
             if path is not None and not path.is_absolute():
                 raise ValueError(f"{path} is not an absolute path")
         return self

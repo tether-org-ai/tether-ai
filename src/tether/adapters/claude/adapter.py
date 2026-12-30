@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from tether.adapters.claude import accounts, extensions, importer
+from tether.adapters.claude import accounts, extensions, history, importer
 from tether.adapters.claude.accounts import CopyDraft
 from tether.adapters.claude.desktop import Pointer, earlier_parts, read_pointers
 from tether.adapters.claude.fork import edit_text, fork_transcript
@@ -23,6 +23,7 @@ from tether.adapters.claude.sessions import (
     transcripts,
 )
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused, rewrite_lines
+from tether.adapters.sdk.history import HistoryDraft
 from tether.adapters.sdk.live import pid_alive
 from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.sdk.shell import command_line
@@ -448,6 +449,9 @@ class Adapter:
     def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
         """The file changes that set or delete servers in this profile's config (FR-MCP-04 to 08)."""
         return extensions.plan_mcp(profile, self.home, data_dir_of(profile, self.home, self.platform), changes)
+
+    def plan_share_history(self, profiles: list[Profile], shared: str | None) -> HistoryDraft:
+        return history.draft(profiles, history.shared_folder(self.home, shared), self.detect())
 
     def linked_folders(self, profile: Profile) -> list[Path]:
         shared = linked_history(profile.root) if profile.kind == "config-dir" else None

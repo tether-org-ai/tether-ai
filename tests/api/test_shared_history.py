@@ -11,6 +11,9 @@ import pytest
 from tests.api.conftest import Api, signed_in_api
 from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
 from tether.adapters.registry import LoadedAdapter, Registry
+from tether.domain.operations import Operation, WritePlan
+from tether.engine.guards import PlanRefused
+from tether.services import history_plans
 from tether.services.watcher import route, targets_of
 
 pytestmark = pytest.mark.usefixtures("gate_open")
@@ -121,3 +124,143 @@ def test_a_change_in_the_shared_folder_is_noticed_for_every_profile_that_links_t
     affected = route({(2, str(changed))}, targets)
 
     assert len(affected) == 2, affected
+
+
+A, B = "claude:~/.claude", "claude:~/.claude-work"
+PROJECT = "-home-me-code"
+
+
+@pytest.fixture
+def api(home: Path, tmp_path: Path) -> Iterator[Api]:
+    yield from app(home, tmp_path)
+
+
+def shared_of(home: Path) -> Path:
+    return home / ".claude-shared" / "projects"
+
+
+def built(api: Api, **params: object) -> WritePlan:
+    return api.services.writes.build("history_share", {"profiles": [A, B], **params})
+
+
+def shared_now(api: Api) -> Operation:
+    done = api.services.writes.apply_now(built(api))
+    assert done.status == "applied", done.error
+    return done
+
+
+def note(home: Path, profile: str, text: str) -> Path:
+    path = home / profile / "projects" / PROJECT / "memory" / "MEMORY.md"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+    os.utime(path, (OLD, OLD))
+    return path
+
+
+def test_two_profiles_come_to_share_one_history(api: Api) -> None:
+    plan = built(api)
+    assert not shared_of(api.home).exists()
+
+    done = api.services.writes.apply_now(plan)
+
+    assert done.status == "applied", done.error
+    shared = shared_of(api.home)
+    assert sorted(p.stem for p in (shared / PROJECT).glob("*.jsonl")) == [FIRST, SECOND]
+    for name in (".claude", ".claude-work"):
+        link = api.home / name / "projects"
+        assert link.resolve() == shared
+        assert not link.readlink().is_absolute(), "it works where the home folder is mounted elsewhere"
+    assert any("cleanupPeriodDays" in warning for warning in plan.warnings)
+    assert [item.path.name for item in plan.preview] == ["projects", "projects"]
+    assert "1 file" in plan.preview[0].summary
+
+
+def test_a_copy_that_another_profile_has_is_set_aside(api: Api) -> None:
+    mine = api.home / ".claude" / "projects" / PROJECT / f"{FIRST}.jsonl"
+    theirs = api.home / ".claude-work" / "projects" / PROJECT / mine.name
+    theirs.write_bytes(mine.read_bytes())
+    os.utime(theirs, (OLD, OLD))
+
+    shared_now(api)
+
+    aside = api.home / ".claude-shared" / "projects-set-aside" / ".claude-work" / PROJECT / mine.name
+    assert aside.read_bytes() == (shared_of(api.home) / PROJECT / mine.name).read_bytes()
+
+
+def test_two_versions_of_one_session_stop_the_setup_and_are_named(api: Api) -> None:
+    transcript(api.home / ".claude-work" / "projects" / PROJECT, FIRST, "Another question")
+
+    with pytest.raises(PlanRefused, match=FIRST):
+        built(api)
+
+
+def test_a_memory_file_that_differs_is_set_aside_and_said(api: Api) -> None:
+    note(api.home, ".claude", "mine\n")
+    note(api.home, ".claude-work", "theirs\n")
+
+    plan = built(api)
+    api.services.writes.apply_now(plan)
+
+    assert any("MEMORY.md" in caution for caution in plan.cautions)
+    assert (shared_of(api.home) / PROJECT / "memory" / "MEMORY.md").read_text() == "mine\n"
+    aside = api.home / ".claude-shared" / "projects-set-aside" / ".claude-work" / PROJECT / "memory" / "MEMORY.md"
+    assert aside.read_text() == "theirs\n"
+
+
+def test_a_third_profile_can_join_later(api: Api) -> None:
+    shared_now(api)
+    transcript(api.home / ".claude-old" / "projects" / PROJECT, "33333333-3333-4333-8333-333333333333", "Old")
+    (api.home / ".claude-old" / "settings.json").write_text("{}\n")
+
+    done = api.services.writes.apply_now(built(api, profiles=[A, B, "claude:~/.claude-old"]))
+
+    assert done.status == "applied", done.error
+    assert (api.home / ".claude-old" / "projects").resolve() == shared_of(api.home)
+    assert len(list((shared_of(api.home) / PROJECT).glob("*.jsonl"))) == 3
+
+
+def refusal(api: Api, **params: object) -> str:
+    with pytest.raises(PlanRefused) as refused:
+        built(api, **params)
+    assert not shared_of(api.home).exists()
+    return str(refused.value)
+
+
+def test_it_is_refused_while_claude_code_runs(api: Api) -> None:
+    (api.home / ".claude-work" / "sessions").mkdir()
+    (api.home / ".claude-work" / "sessions" / "1.json").write_text(json.dumps({"pid": os.getpid()}))
+
+    assert "Claude Code is running" in refusal(api)
+
+
+def test_it_is_refused_from_a_container(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TETHER_CONTAINER", "1")
+
+    assert "Docker" in refusal(api)
+
+
+def test_it_is_refused_across_two_file_systems(api: Api, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(history_plans, "device_of", lambda path: 2 if ".claude-work" in path.parts else 1)
+
+    assert "file system" in refusal(api)
+
+
+@pytest.mark.parametrize(
+    ("params", "said"),
+    [
+        ({"profiles": [A]}, "two"),
+        ({"profiles": [A, A]}, "two"),
+        ({"shared": "~/.claude/projects/all"}, "inside"),
+        ({"shared": "relative/folder"}, "full path"),
+    ],
+)
+def test_what_cannot_work_is_refused(api: Api, params: dict[str, object], said: str) -> None:
+    assert said in refusal(api, **params)
+
+
+def test_a_profile_linked_somewhere_else_is_refused(api: Api, tmp_path: Path) -> None:
+    elsewhere = tmp_path / "elsewhere"
+    (api.home / ".claude-work" / "projects").rename(elsewhere)
+    (api.home / ".claude-work" / "projects").symlink_to(elsewhere)
+
+    assert "already a link" in refusal(api)

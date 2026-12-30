@@ -243,7 +243,7 @@ class SnapshotStore:
 
 def _refuse_credentials(action: FileAction) -> None:
     """A plan that touches a credential file is refused whole, before anything is copied (FR-SAFE-09)."""
-    for path in (action.path, action.target):
+    for path in (action.path, action.target and action.path.parent / action.target):  # a link may be relative
         if path is None:
             continue
         inside = list(walk(path)) if path.is_dir() and not path.is_symlink() else []
