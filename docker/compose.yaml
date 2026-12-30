@@ -64,6 +64,7 @@ services:
       # - ${HOME}/.config/Claude-3p:/host-home/.config/Claude-3p
       # Codex (the CLI and the ChatGPT desktop app share this folder)
       - ${HOME}/.codex:/host-home/.codex
+      # Cursor and the Cursor CLI are only read, which the home above already allows
       # OpenCode, if you use it (it can be read without these lines; they let Tether.ai change its sessions and settings):
       # - ${HOME}/.local/share/opencode:/host-home/.local/share/opencode
       # - ${HOME}/.config/opencode:/host-home/.config/opencode

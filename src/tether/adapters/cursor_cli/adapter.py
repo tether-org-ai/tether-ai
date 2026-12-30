@@ -6,7 +6,7 @@ import shlex
 from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 
-from tether.adapters.cursor_cli import store
+from tether.adapters.cursor_cli import extensions, store
 from tether.adapters.cursor_cli.profiles import AGENT, find_profiles, usual_folder
 from tether.adapters.cursor_cli.sessions import UNKNOWN_TIME, SessionList
 from tether.adapters.sdk.cursor_blobs import when
@@ -23,7 +23,7 @@ from tether.domain.uir import UIRSession, UIRSource
 class Adapter:
     id = AGENT
     tested_versions = ["2.0.21"]  # noqa: RUF012 - the protocol declares a plain list attribute
-    capabilities = {"sessions.read"}  # noqa: RUF012
+    capabilities = {"sessions.read", "skills.read", "mcp.read", "accounts"}  # noqa: RUF012
 
     def __init__(
         self,
@@ -131,10 +131,10 @@ class Adapter:
         return command_line(folder, words, self._env(profile))
 
     def list_skills(self, profile: Profile) -> list[Skill]:
-        return []
+        return extensions.list_skills(profile, self.home, self.id)
 
     def read_mcp(self, profile: Profile) -> list[McpEntry]:
-        return []
+        return extensions.read_mcp(profile, self.home, self.id, self.mcp_key)
 
     def config_sources(self, profile: Profile) -> list[Path]:
-        return []
+        return extensions.config_sources(profile, self.home)

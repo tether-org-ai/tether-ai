@@ -39,6 +39,8 @@ def find_profiles(home: Path, env: Mapping[str, str], extra: Iterable[Path] = ()
         if database.file_of(folder).is_file():
             found.setdefault(folder.resolve(), folder)
     return [
-        Profile(id=f"{AGENT}:{short_path(root, home)}", agent=AGENT, kind="config-dir", root=root)
+        Profile(
+            id=f"{AGENT}:{short_path(root, home)}", agent=AGENT, kind="config-dir", root=root, account=account_of(root)
+        )
         for root in found.values()
     ]

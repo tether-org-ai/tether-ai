@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -43,7 +43,8 @@ export async function waitForScan(page: Page): Promise<void> {
  * The sessions in a home folder, counted without the server: one Claude Code transcript per session, at
  * `.claude/projects/<project>/<session>.jsonl` (subagent transcripts sit deeper and are not sessions), and one Codex
  * rollout per session under `.codex/sessions`. OpenCode's are rows of its database: those with a message that no other
- * session started.
+ * session started. Cursor's chats are rows of its database that have a name and are no helper's, and the CLI's are its
+ * session folders whose `meta.json` has a title, which a helper's has not.
  */
 export function diskSessionCount(home: string): number {
   const projects = join(home, ".claude", "projects");
@@ -51,18 +52,19 @@ export function diskSessionCount(home: string): number {
     .map((name) => join(projects, name))
     .filter((path) => statSync(path).isDirectory())
     .flatMap((path) => readdirSync(path).filter((name) => name.endsWith(".jsonl")));
-  return claude.length + rollouts(home).length + openCodeSessionCount(home);
+  return (
+    claude.length + rollouts(home).length + openCodeSessionCount(home) + cursorChats(home) + cursorCliSessions(home)
+  );
 }
 
-/** The rows a query finds in a home folder's OpenCode database, read from a copy so that nothing is left beside it. */
-export function openCodeRows(home: string, query: string, ...values: string[]): Record<string, unknown>[] {
+/** The rows a query finds in a database, read from a copy so that nothing is left beside it. */
+function rowsOf(database: string, query: string, values: string[]): Record<string, unknown>[] {
   const folder = mkdtempSync(join(tmpdir(), "tether-accept-db-"));
   try {
-    for (const name of ["opencode.db", "opencode.db-wal"]) {
-      const from = join(home, ".local", "share", "opencode", name);
-      if (existsSync(from)) copyFileSync(from, join(folder, name));
+    for (const suffix of ["", "-wal"]) {
+      if (existsSync(database + suffix)) copyFileSync(database + suffix, join(folder, `copy.db${suffix}`));
     }
-    const db = new DatabaseSync(join(folder, "opencode.db"));
+    const db = new DatabaseSync(join(folder, "copy.db"));
     try {
       return db.prepare(query).all(...values);
     } finally {
@@ -71,6 +73,27 @@ export function openCodeRows(home: string, query: string, ...values: string[]): 
   } finally {
     rmSync(folder, { recursive: true });
   }
+}
+
+/** The rows a query finds in a home folder's OpenCode database. */
+export function openCodeRows(home: string, query: string, ...values: string[]): Record<string, unknown>[] {
+  return rowsOf(join(home, ".local", "share", "opencode", "opencode.db"), query, values);
+}
+
+export function cursorChats(home: string): number {
+  return rowsOf(
+    join(home, ".config", "Cursor", "User", "globalStorage", "state.vscdb"),
+    "SELECT composerId FROM composerHeaders WHERE isSubagent = 0 AND json_extract(value, '$.name') IS NOT NULL",
+    [],
+  ).length;
+}
+
+export function cursorCliSessions(home: string): number {
+  const folder = join(home, ".grok", "agent-host", "sessions");
+  return readdirSync(folder).filter((name) => {
+    const meta = JSON.parse(readFileSync(join(folder, name, "meta.json"), "utf8")) as { title?: string };
+    return Boolean(meta.title);
+  }).length;
 }
 
 export function openCodeSessionCount(home: string): number {
@@ -105,8 +128,8 @@ export function transcriptPath(home: string, sessionId: string): string {
   return found;
 }
 
-/** The key Tether.ai gives a session, found among what the API says of each: the name of its transcript file, or for
- * an OpenCode session its id in the command that opens it. */
+/** The key Tether.ai gives a session, found among what the API says of each: the name of its transcript file or
+ * folder, or for an OpenCode session its id in the command that opens it. */
 export async function sessionKeyOf(page: Page, sessionId: string): Promise<string> {
   const list = (await (await page.request.get("/api/sessions?archived=true")).json()) as {
     items: { key: string }[];
@@ -117,7 +140,10 @@ export async function sessionKeyOf(page: Page, sessionId: string): Promise<strin
       resume_command: string | null;
     };
     if (detail.resume_command?.endsWith(`opencode --session ${sessionId}`)) return key;
-    const named = (path: string) => path.endsWith(`/${sessionId}.jsonl`) || path.endsWith(`-${sessionId}.jsonl`);
+    const named = (path: string) =>
+      path.endsWith(`/${sessionId}.jsonl`) ||
+      path.endsWith(`-${sessionId}.jsonl`) ||
+      path.endsWith(`/${sessionId}/session.sqlite`);
     if (detail.sources.some((source) => named(source.path))) return key;
   }
   throw new Error(`no session is ${sessionId}`);
@@ -181,7 +207,7 @@ export async function accountLabels(page: Page): Promise<Set<string>> {
 
 /**
  * AC-1: every session on disk is indexed, and every one that is not archived in its agent is listed, with its agent
- * (Claude, Codex or OpenCode) and an account that `/accounts` names.
+ * and an account that `/accounts` names.
  */
 export async function expectFixtureSessionsListed(page: Page): Promise<void> {
   await signIn(page);
@@ -200,8 +226,11 @@ export async function expectFixtureSessionsListed(page: Page): Promise<void> {
   expect(rows).toHaveLength(all.items.filter((session) => !session.archived).length);
   expect(rows.filter((row) => row.agent === "Codex")).toHaveLength(2);
   expect(rows.filter((row) => row.agent === "OpenCode")).toHaveLength(openCodeSessionCount(env("TETHER_E2E_HOME")) - 1);
+  // one chat and one CLI session of the Cursor fixtures are archived
+  expect(rows.filter((row) => row.agent === "Cursor")).toHaveLength(cursorChats(env("TETHER_E2E_HOME")) - 1);
+  expect(rows.filter((row) => row.agent === "Cursor CLI")).toHaveLength(cursorCliSessions(env("TETHER_E2E_HOME")) - 1);
   for (const row of rows) {
-    expect(["Claude", "Codex", "OpenCode"], `agent of "${row.title}"`).toContain(row.agent);
+    expect(["Claude", "Codex", "OpenCode", "Cursor", "Cursor CLI"], `agent of "${row.title}"`).toContain(row.agent);
     expect(labels, `account "${row.account}" of "${row.title}" is on /accounts`).toContain(row.account);
   }
 }

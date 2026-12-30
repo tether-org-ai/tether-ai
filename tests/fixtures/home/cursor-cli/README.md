@@ -9,4 +9,6 @@ Cursor's own prompts were replaced by short texts and the paths changed, and eve
 describes them. One chat's messages are missing on purpose (only its text mirror is left), one is archived, one was never
 used, and one is a sub-agent.
 
+The CLI's `auth.json` is built too, in the shape of a sign-in through Cursor.
+
 Every secret is a planted value. Do not edit the databases by hand.

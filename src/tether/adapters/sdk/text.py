@@ -5,6 +5,7 @@ import time
 from collections.abc import Iterable
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import unquote, urlparse
 
 TITLE_LENGTH = 80
 RECENT_SECONDS = 10.0
@@ -33,6 +34,14 @@ def short_path(path: Path, home: Path) -> str:
         return "~/" + path.relative_to(home).as_posix()
     except ValueError:
         return str(path)
+
+
+def file_uri_path(value: object) -> str | None:
+    """The path of a `file://` address, or None for anything else, such as a folder on another machine."""
+    if not isinstance(value, str):
+        return None
+    address = urlparse(value)
+    return unquote(address.path) if address.scheme == "file" and address.path else None
 
 
 def any_written_recently(paths: Iterable[Path], now: float | None = None, window: float = RECENT_SECONDS) -> bool:

@@ -13,11 +13,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlparse
 
 from tether.adapters.cursor import database, mirror
+from tether.adapters.cursor.extensions import workspace_folder
 from tether.adapters.sdk.cursor_blobs import Blobs, Conversation, read_conversation, stored_blobs, when
-from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.text import clean_title
 from tether.domain.identity import Profile, SessionRef
 from tether.domain.session import FileStamp, RowStamp, SessionMeta, SessionSource, fingerprint
@@ -67,12 +66,8 @@ def folder_of(root: Path, workspace: str | None, header: dict[str, Any]) -> str 
     """The folder of the window a chat belongs to: what its workspace says, else what the chat's row says."""
     if workspace and Path(workspace).name == workspace:
         path = root / "User" / "workspaceStorage" / workspace / "workspace.json"
-        try:
-            uri = urlparse(str(json.loads(check_readable(path).read_text(encoding="utf-8")).get("folder") or ""))
-        except (OSError, ValueError, AttributeError):
-            uri = urlparse("")
-        if uri.scheme == "file" and uri.path:
-            return unquote(uri.path)
+        if found := workspace_folder(path):
+            return found
     identifier = header.get("workspaceIdentifier")
     given = identifier.get("uri") if isinstance(identifier, dict) else None
     path_of = given.get("fsPath") if isinstance(given, dict) else None

@@ -1,5 +1,6 @@
 /**
- * Facts about the fixture home (`tests/fixtures/home/claude/2.1.339`, `codex/0.177.4` and `opencode/2.5.1` in one folder) and the overlay `scripts/accept.sh` adds to its
+ * Facts about the fixture home (`claude/2.1.339`, `codex/0.177.4`, `opencode/2.5.1`, `cursor/3.35.11` and
+ * `cursor-cli/2.0.21` of `tests/fixtures/home` in one folder) and the overlay `scripts/accept.sh` adds to its
  * copy (`fixture-overlay.json`), as the acceptance specs need them. How each was found:
  *
  * - UNIQUE_PHRASE: every word of 11 letters or more across the six transcripts was counted; "ommaldoariu" is the only
@@ -43,3 +44,18 @@ export const OPENCODE_SESSION = "ses_16ae46d3bsgm1jp0p2hjwikuwa";
 /** In `.config/opencode/opencode.jsonc`, and the one skill under `.config/opencode/skills` (named as Codex's is). */
 export const OPENCODE_MCP_SERVER = "tickets";
 export const OPENCODE_SKILL_NAME = "release-notes";
+
+/** A Cursor chat with a text mirror, which the export is checked against. */
+export const CURSOR_CHAT = "c0000001-0000-4000-8000-000000000001";
+export const CURSOR_CHAT_TITLE = "What a greeting is";
+/** A Cursor CLI session, and what was said in it. */
+export const CURSOR_CLI_SESSION = "00000001-0000-4000-8000-000000000001";
+export const CURSOR_CLI_TEXTS = [
+  "Explain in one plain sentence what a greeting is",
+  "A greeting is a short message.",
+  "thanks again",
+  "You are welcome.",
+] as const;
+/** In `.cursor/mcp.json`, and the one skill under `.cursor/skills` (named as Codex's is). */
+export const CURSOR_MCP_SERVER = "tracker";
+export const CURSOR_SKILL_NAME = "release-notes";

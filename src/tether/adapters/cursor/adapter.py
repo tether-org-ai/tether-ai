@@ -7,8 +7,8 @@ from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
-from tether.adapters.cursor import database
-from tether.adapters.cursor.profiles import AGENT, account_of, find_profiles
+from tether.adapters.cursor import database, extensions
+from tether.adapters.cursor.profiles import AGENT, find_profiles
 from tether.adapters.cursor.sessions import UNKNOWN_TIME, SessionList, conversation, folder_of
 from tether.adapters.sdk.cursor_blobs import when
 from tether.adapters.sdk.guard import check_readable
@@ -28,7 +28,7 @@ PRODUCT_FILES = (
 class Adapter:
     id = AGENT
     tested_versions = ["3.35.11"]  # noqa: RUF012 - the protocol declares a plain list attribute
-    capabilities = {"sessions.read", "accounts"}  # noqa: RUF012
+    capabilities = {"sessions.read", "skills.read", "mcp.read", "accounts"}  # noqa: RUF012
 
     def __init__(
         self,
@@ -44,8 +44,7 @@ class Adapter:
         self._lists: dict[Path, SessionList] = {}
 
     def detect(self) -> list[Profile]:
-        found = find_profiles(self.home, self.env, self.extra_profiles)
-        return [p.model_copy(update={"account": account_of(p.root)}) for p in found]
+        return find_profiles(self.home, self.env, self.extra_profiles)
 
     def account(self, profile: Profile) -> AccountInfo | None:
         return profile.account
@@ -147,10 +146,10 @@ class Adapter:
         return None
 
     def list_skills(self, profile: Profile) -> list[Skill]:
-        return []
+        return extensions.list_skills(profile, self.home, self.id)
 
     def read_mcp(self, profile: Profile) -> list[McpEntry]:
-        return []
+        return extensions.read_mcp(profile, self.home, self.id, self.mcp_key)
 
     def config_sources(self, profile: Profile) -> list[Path]:
-        return []
+        return extensions.config_sources(self.home)

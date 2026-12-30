@@ -1,4 +1,4 @@
-"""The agents together behind the API (tasks 10.2.6 and 22.2.5): one list, filters by agent, one
+"""The agents together behind the API (tasks 10.2.6, 22.2.5 and 23.2.5): one list, filters by agent, one
 matrix for each kind."""
 
 from collections.abc import Callable, Iterator
@@ -11,6 +11,8 @@ from tests.api.conftest import Api, signed_in_api
 from tether.adapters.base import AgentAdapter
 from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
 from tether.adapters.codex.adapter import Adapter as CodexAdapter
+from tether.adapters.cursor.adapter import Adapter as CursorAdapter
+from tether.adapters.cursor_cli.adapter import Adapter as CursorCliAdapter
 from tether.adapters.opencode.adapter import Adapter as OpenCodeAdapter
 from tether.adapters.registry import LoadedAdapter, Registry
 
@@ -128,3 +130,26 @@ def test_opencode_has_its_columns_in_both_matrices(three: Api) -> None:
     skill = next(r for r in skills["rows"] if r["name"] == "release-notes")
     assert skill["cells"][column(skills, "/.config/opencode/skills")]["state"] != "absent"
     assert "planted" not in str(servers)
+
+
+# --- with Cursor --------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def cursors(fixture_home: Callable[..., Path], tmp_path: Path) -> Iterator[Api]:
+    home = fixture_home("cursor/3.35.11", "cursor-cli/2.0.21")
+    adapters: list[AgentAdapter] = [CursorAdapter(home=home, env={}), CursorCliAdapter(home=home, env={})]
+    registry = Registry(adapters={a.id: LoadedAdapter(a.id, a, set(a.capabilities)) for a in adapters})
+    with signed_in_api(registry, tmp_path, home) as api:
+        yield api
+
+
+def test_cursor_and_its_cli_share_the_columns_they_both_read(cursors: Api) -> None:
+    counts = {f["value"]: f["count"] for f in get(cursors, "/api/sessions/facets")["agents"]}
+    both = ["cursor", "cursor-cli"]
+
+    assert counts == {"cursor": 4, "cursor-cli": 6}, "the archived ones are left out"
+    for matrix, end in (("/api/mcp", ".cursor/mcp.json"), ("/api/skills", ".cursor/skills")):
+        (column,) = [c for c in get(cursors, matrix)["columns"] if c["path"].endswith(end)]
+        assert column["agents"] == both
+        assert column["label"].startswith("Cursor + Cursor CLI")
