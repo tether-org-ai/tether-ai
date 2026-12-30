@@ -8,11 +8,15 @@ export type AgentText = {
   limits: string[];
 };
 
+const skillsAndServers = "انسخ المهارات وخوادم MCP واحذفها من الطرفية (تجريبي)";
+
 const writes = [
   "احذف المحادثات وقلّمها وفرِّعها وعدّلها، ولكل منها لقطة يمكن التراجع إليها",
   "أرسل محادثة إلى وكيل آخر، أو استقبل واحدة",
-  "انسخ المهارات وخوادم MCP واحذفها من الطرفية (تجريبي)",
+  skillsAndServers,
 ];
+
+const deleteAndRename = ["احذف المحادثات وأعد تسميتها، ولكل منها لقطة يمكن التراجع إليها", skillsAndServers];
 
 export const agentsAr: Record<string, AgentText> = {
   claude: {
@@ -47,8 +51,9 @@ export const agentsAr: Record<string, AgentText> = {
   cursor: {
     about: "محرر Cursor.",
     reads: ["قائمة المحادثات ورسائلها من قواعد بيانات Cursor", "المهارات من .cursor/skills", "خوادم MCP من .cursor/mcp.json"],
-    changes: writes,
+    changes: [skillsAndServers],
     limits: [
+      "المحادثات للقراءة فقط: سلّم إحداها إلى وكيل آخر لتتابعها هناك",
       "تخزين رسائل Cursor موثَّق جزئيًا فقط: المحادثة التي لا يمكن قراءتها تُعرض بعنوانها وتواريخها، مع علامة أنها غير مدعومة بعد",
       "تُعاد المحادثات إلى الفتح داخل Cursor، ولا يوجد أمر لاستئنافها",
     ],
@@ -71,8 +76,9 @@ export const agentsAr: Record<string, AgentText> = {
   antigravity: {
     about: "تطبيق Antigravity لسطح المكتب.",
     reads: ["المحادثات وسجلاتها", "المهارات وخوادم MCP من .gemini/config"],
-    changes: writes,
+    changes: deleteAndRename,
     limits: [
+      "يمكن إرسال محادثة أو تسليمها إلى وكيل آخر، ولا يمكن إرسال محادثة إلى هنا",
       "المحادثة التي بلا سجل تُعرض مع علامة أنها غير مدعومة بعد",
       "يتشارك تطبيق سطح المكتب وسطر الأوامر المهارات وخوادم MCP وحساب Google واحدًا",
       "تُعاد المحادثات إلى الفتح داخل Antigravity، ولا يوجد أمر لاستئنافها",
@@ -81,8 +87,9 @@ export const agentsAr: Record<string, AgentText> = {
   "antigravity-cli": {
     about: "سطر الأوامر agy.",
     reads: ["المحادثات وسجلاتها", "المهارات وخوادم MCP من .gemini/config"],
-    changes: writes,
+    changes: deleteAndRename,
     limits: [
+      "يمكن إرسال محادثة أو تسليمها إلى وكيل آخر، ولا يمكن إرسال محادثة إلى هنا",
       "المحادثة التي بلا سجل تُعرض مع علامة أنها غير مدعومة بعد",
       "يتشارك تطبيق سطح المكتب وسطر الأوامر المهارات وخوادم MCP وحساب Google واحدًا",
       "محادثات سطح المكتب مخزن منفصل عن مخزن سطر الأوامر",

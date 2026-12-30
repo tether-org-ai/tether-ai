@@ -40,8 +40,19 @@ export default function Accounts() {
           المحادثة، وإلا فالحساب المسجَّل في المحادثة نفسها، وإلا فحساب المجلد نفسه.
         </p>
       </Section>
+      <Section id="shared-history" title="سجل واحد مشترك">
+        <p>
+          يمكن لعدة ملفات شخصية في Claude Code أن تحفظ محادثاتها في مجلد واحد، فيرى كل منها محادثات الجميع. أغلق Claude Code
+          فيها، ثم اختر <strong lang="en">Share history</strong>. تنتقل المحادثات إلى <Path>~/.claude-shared/projects</Path>{" "}
+          أو إلى مجلد تختاره، ويحتفظ كل ملف شخصي بتسجيل دخوله وإعداداته ومهاراته. ويعيد التراجع إلى كل ملف شخصي محادثاته.
+          وهذا غير متاح في Docker.
+        </p>
+      </Section>
       <Section id="terminal" title="في الطرفية">
-        <CodeBlock code="tether accounts list" lang="shell" />
+        <CodeBlock
+          code={"tether accounts list\ntether accounts share-history ~/.claude ~/.claude-work --dry-run"}
+          lang="shell"
+        />
       </Section>
     </DocPage>
   );

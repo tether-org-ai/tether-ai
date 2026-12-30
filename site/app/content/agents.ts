@@ -23,11 +23,16 @@ const profile = (...names: string[]) => names.map((name) => `%USERPROFILE%\\${na
 /** The same folders under the home directory on all three systems. */
 const inHome = (...names: string[]) => ({ linux: home(...names), macos: home(...names), windows: profile(...names) });
 
+const skillsAndServers = "Copy and delete skills and MCP servers, from the terminal (beta)";
+
 const writes = [
   "Delete, prune, fork and edit sessions, each with a snapshot you can undo",
   "Send a session to another agent, or receive one",
-  "Copy and delete skills and MCP servers, from the terminal (beta)",
+  skillsAndServers,
 ];
+
+/** Antigravity's own database is only partly understood, so no conversation is written into it. */
+const deleteAndRename = ["Delete and rename conversations, each with a snapshot you can undo", skillsAndServers];
 
 export const agents: readonly Agent[] = [
   {
@@ -88,8 +93,9 @@ export const agents: readonly Agent[] = [
       "Skills from .cursor/skills",
       "MCP servers from .cursor/mcp.json",
     ],
-    changes: writes,
+    changes: [skillsAndServers],
     limits: [
+      "Chats are read-only: hand one over to another agent to go on with it there",
       "Cursor's message storage is only partly documented: a chat that cannot be read is listed with its title and dates, marked as not supported yet",
       "Sessions are reopened inside Cursor; there is no command to resume them",
     ],
@@ -138,8 +144,9 @@ export const agents: readonly Agent[] = [
       "Conversations and their transcripts",
       "Skills and MCP servers from .gemini/config",
     ],
-    changes: writes,
+    changes: deleteAndRename,
     limits: [
+      "A conversation can be sent or handed over to another agent, but none can be sent here",
       "A conversation without a transcript is listed, marked as not supported yet",
       "The desktop app and the command line share skills, MCP servers and one Google account",
       "Sessions are reopened inside Antigravity; there is no command to resume them",
@@ -155,9 +162,10 @@ export const agents: readonly Agent[] = [
       "Conversations and their transcripts",
       "Skills and MCP servers from .gemini/config",
     ],
-    changes: writes,
+    changes: deleteAndRename,
     resume: "agy --conversation <id>",
     limits: [
+      "A conversation can be sent or handed over to another agent, but none can be sent here",
       "A conversation without a transcript is listed, marked as not supported yet",
       "The desktop app and the command line share skills, MCP servers and one Google account",
       "Desktop conversations are a separate store from the command line's",

@@ -70,6 +70,6 @@ describe("what the site says about skills and MCP servers", () => {
 
   it("names only commands that the app has", () => {
     const files = ["guides/skills", "guides/mcp-servers", "reference/cli"].flatMap((f) => [`routes/docs/${f}.tsx`, `routes/docs-ar/${f}.tsx`]);
-    for (const file of files) expect(source(file), file).not.toMatch(/tether skills sync|tether mcp check|\|sync|\|check|<Code>check/);
+    for (const file of files) expect(source(file), file).not.toMatch(/tether mcp check|\|check|<Code>check/);
   });
 });

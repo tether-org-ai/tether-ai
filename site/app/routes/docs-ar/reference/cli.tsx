@@ -49,7 +49,8 @@ export default function Cli() {
           ["tether show <key>", "يطبع محادثة"],
           ["tether export <key> --format md|uir", "يصدّر بصيغة Markdown أو JSON"],
           ["tether fork|prune|delete|rename <key>", "يغيّر محادثة"],
-          ["tether transfer <key> --to <agent>[:profile]", "يرسل إلى وكيل آخر. الخيارات: --mode raw|handoff و--cwd PATH"],
+          ["tether transfer <key> --to <agent>[:profile]", "يرسل إلى وكيل آخر. الخيارات: --cwd PATH و--title"],
+          ["tether handoff <key> --to <agent>", "يبدأ محادثة جديدة هناك من موجز قصير. الخيارات: --file يكتب HANDOFF.md بدلًا من ذلك، و--print يعرضه فقط، و--model"],
           ["tether share <key>", "يكتب حزمة .tether. الخيارات: -o FILE و--by NAME و--note TEXT و--hide TEXT (يمكن تكراره) و--hide-from FILE و--yes و--force"],
           ["tether open <file>", "يفحص حزمة أرسلها إليك أحدهم، ويطبع معرّفها"],
           ["tether import <id> --to <agent>", "يضيف حزمة مفتوحة إلى وكيل. الخيارات: --cwd PATH، وهو مجلدك لها؛ و--title"],
@@ -57,9 +58,10 @@ export default function Cli() {
       </Section>
       <Section id="more" title="المهارات وMCP والحسابات والسجل">
         {commands("أوامر المهارات وMCP والحسابات والسجل", [
-          ["tether skills list|show|copy|delete", "العمل مع المهارات (تجريبي)"],
-          ["tether mcp list|show|copy|edit|enable|disable|delete", "العمل مع خوادم MCP (تجريبي)"],
+          ["tether skills list|show|copy|delete|sync", "العمل مع المهارات، وإصلاح الاختلاف في مجموعة مزامنة (تجريبي)"],
+          ["tether mcp list|show|copy|edit|enable|disable|delete|sync", "العمل مع خوادم MCP، وإصلاح الاختلاف في مجموعة مزامنة (تجريبي)"],
           ["tether accounts list|move|copy", "حساباتك، ونقل المحادثات أو نسخها بين حسابات Claude Desktop"],
+          ["tether accounts share-history <folder> <folder>", "يجعل ملفات Claude Code الشخصية تتشارك سجلًا واحدًا"],
           ["tether history", "كل تغيير أُجري"],
           ["tether undo <op-id>", "يتراجع عن تغيير"],
           ["tether gc", "يزيل اللقطات التي تجاوزت حدودها"],
@@ -72,7 +74,7 @@ export default function Cli() {
         <p>
           يطبع <Code>--json</Code> ناتجًا للسكربتات. وكل تغيير يطبع خطته ويسأل أولًا: يتخطى <Code>--yes</Code> السؤال،
           ويتوقف <Code>--dry-run</Code> بعد الخطة. ويمكن اختصار مفتاح المحادثة إلى أي بداية فريدة منه من ستة أحرف
-          فأكثر.
+          فأكثر. وتقبل <Code>delete</Code> و<Code>transfer</Code> و<Code>handoff</Code> و<Code>export</Code> عدة مفاتيح.
         </p>
         <Table
           label="رموز الخروج"

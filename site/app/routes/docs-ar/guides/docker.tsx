@@ -42,11 +42,19 @@ export default function Docker() {
       - \${HOME}/.claude:/host-home/.claude
       - \${HOME}/.config/Claude:/host-home/.config/Claude
       - \${HOME}/.codex:/host-home/.codex
+      # The other agents can be read without these lines, and changed only with them:
+      # - \${HOME}/.local/share/opencode:/host-home/.local/share/opencode
+      # - \${HOME}/.config/opencode:/host-home/.config/opencode
+      # - \${HOME}/.grok:/host-home/.grok
+      # - \${HOME}/.cursor:/host-home/.cursor
+      # - \${HOME}/.gemini:/host-home/.gemini
     restart: unless-stopped`}
         />
         <p>
-          احذف ربط أي وكيل ليس عندك: كان Docker سينشئ المجلد مملوكًا للمستخدم root. وأضف ربطًا لكل وكيل آخر تستخدمه؛
-          ومجلداتهم في <Link to={h("agents")}>صفحات الوكلاء</Link>.
+          احذف ربط أي وكيل ليس عندك: كان Docker سينشئ المجلد مملوكًا للمستخدم root. وللوكلاء الآخرين
+          الذين تستخدمهم، احذف <Code>#</Code> قبل مجلداتهم: لـ OpenCode مجلدان، وCursor CLI في <Path>.grok</Path>، وإعدادات
+          Cursor وCursor CLI في <Path>.cursor</Path>، وتطبيقا Antigravity في <Path>.gemini</Path>. انظر{" "}
+          <Link to={h("agents")}>صفحات الوكلاء</Link>.
         </p>
       </Section>
       <Section id="ids" title="من يملك الملفات">

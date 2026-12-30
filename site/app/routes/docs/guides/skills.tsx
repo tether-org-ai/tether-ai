@@ -14,7 +14,7 @@ export default function Skills() {
         A skill is a folder with a <Path>SKILL.md</Path> file. The <strong>Skills</strong> screen shows which of your
         agents has which skill, including the ones that come with Claude and Codex plugins.
       </p>
-      <Note>This screen is a beta, and read-only for now: you can look at everything and change nothing from it.</Note>
+      <Note>This screen is a beta, and read-only for now. Only a sync group (below) changes files from it.</Note>
       <Section id="matrix" title="Compare">
         <p>
           Each row is a skill and each column a profile. A cell says installed, differs or not installed, so copies that
@@ -27,6 +27,14 @@ export default function Skills() {
           alt="The Skills screen, marked Beta and read-only: a row per skill and a column per profile, showing installed, differs or not installed, with the selected skill's files on the right"
           caption="A row per skill and a column per profile. A filled dot is the same as the others, a ring means the contents differ, and a dashed dot means not installed."
         />
+      </Section>
+      <Section id="sync" title="Keep them the same">
+        <p>
+          A sync group is a list of skills that should be the same in several places, with one place as the source. Choose{" "}
+          <strong>Add a group</strong> to make one. The screen then shows what differs, and <strong>Fix drift</strong> shows
+          the change before you apply it. Nothing runs by itself and nothing is deleted.
+        </p>
+        <CodeBlock code="tether skills sync --dry-run" lang="shell" />
       </Section>
       <Section id="terminal" title="Copy and delete, in the terminal">
         <CodeBlock
