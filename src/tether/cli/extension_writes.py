@@ -1,10 +1,12 @@
 """The commands that change MCP servers, skills and accounts (SDD 12.1): `tether mcp copy|delete|enable|disable|edit`,
-`tether skills copy|delete` and `tether accounts move|copy` (FR-MCP-04 to 08, FR-SKL-04 to 06, FR-ACC-04, FR-ACC-07).
+`tether skills copy|delete` and `tether accounts move|copy|share-history` (FR-MCP-04 to 08, FR-SKL-04 to 06, FR-ACC-04,
+FR-ACC-05, FR-ACC-07).
 
 Each builds a plan and hands it to `run_plan`, so the preview (secrets masked), the question, `--dry-run` and `--json`
 work as they do for sessions."""
 
 import json
+from pathlib import Path
 from typing import Annotated
 
 import typer
@@ -221,6 +223,48 @@ def accounts_copy(
 ) -> None:
     """Copy a Claude Desktop session to another account as its own session. The first one stays as it is."""
     _account_plan("account_copy", key, to, source, yes, dry_run, as_json)
+
+
+def claude_profile(services: Services, text: str) -> str:
+    """A profile id, or the folder of a Claude Code profile as a person types it: `~/.claude-work`, a full path, or
+    `.claude-work` for the one in the home folder."""
+    profiles = services.writes.context().profiles()
+    home = services.settings.agents_home
+    folders = [home / text[2:] if text.startswith("~/") else Path(typed_path(text))]
+    if "/" not in text:
+        folders.append(home / text)
+    for profile in profiles:
+        if profile.id == text or (
+            profile.agent == "claude" and profile.kind == "config-dir" and profile.root in folders
+        ):
+            return profile.id
+    fail(f"No Claude Code profile is called {text!r}. `tether accounts list` shows the profiles.", EXIT_USAGE)
+
+
+@accounts_app.command("share-history")
+def accounts_share_history(
+    profiles: Annotated[
+        list[str],
+        typer.Argument(
+            help="Claude Code profiles: folders such as ~/.claude-work, or ids from `tether accounts list`."
+        ),
+    ],
+    shared: Annotated[
+        str | None,
+        typer.Option("--shared", help="Where to keep the shared history. ~/.claude-shared/projects by default."),
+    ] = None,
+    yes: Yes = False,
+    dry_run: DryRun = False,
+    as_json: JsonOption = False,
+) -> None:
+    """Let Claude Code profiles share one history, so each sees the sessions of all. Close Claude Code in them first.
+    `tether undo` gives each its own back."""
+    services = ready_services()
+    require_writes(services)
+    params: dict[str, object] = {"profiles": [claude_profile(services, text) for text in profiles]}
+    if shared:
+        params["shared"] = typed_path(shared)
+    build_and_run(services, "history_share", params, yes, dry_run, as_json)
 
 
 def import_package(
