@@ -192,7 +192,7 @@ Goal: two agents with two stores and one message format. The CLI comes first: ea
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 23.4.1 | [ ] Delete and rename | 🤖 | after undo everything is identical; the fault suite passes |
+| 23.4.1 | [x] Delete and rename | 🤖 | after undo everything is identical; the fault suite passes |
 | 23.4.2 | [ ] Fork, prune, edit text | 🤖 | the same |
 | 23.4.3 | [ ] Transfer both ways, share and add, with tool maps | 🤖 | AC-8 for each pair |
 | 23.4.4 | [ ] `~/.cursor/mcp.json` and the skills folder, one column for both agents | 🤖 | AC-9 for Cursor |

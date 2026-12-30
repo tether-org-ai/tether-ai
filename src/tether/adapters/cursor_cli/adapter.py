@@ -1,4 +1,4 @@
-"""The Cursor CLI adapter: the sessions of the `agent` command. It only reads for now (ADR-18)."""
+"""The Cursor CLI adapter: the sessions of the `agent` command."""
 
 import json
 import os
@@ -6,7 +6,7 @@ import shlex
 from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 
-from tether.adapters.cursor_cli import extensions, store
+from tether.adapters.cursor_cli import extensions, store, writing
 from tether.adapters.cursor_cli.profiles import AGENT, find_profiles, usual_folder
 from tether.adapters.cursor_cli.sessions import UNKNOWN_TIME, SessionList
 from tether.adapters.sdk.cursor_blobs import when
@@ -15,7 +15,7 @@ from tether.adapters.sdk.shell import command_line
 from tether.adapters.sdk.text import any_written_recently, clean_title
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
-from tether.domain.operations import LiveStatus
+from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession, UIRSource
 
@@ -23,7 +23,9 @@ from tether.domain.uir import UIRSession, UIRSource
 class Adapter:
     id = AGENT
     tested_versions = ["2.0.21"]  # noqa: RUF012 - the protocol declares a plain list attribute
-    capabilities = {"sessions.read", "skills.read", "mcp.read", "accounts"}  # noqa: RUF012
+    capabilities = {  # noqa: RUF012
+        "sessions.read", "sessions.write", "skills.read", "mcp.read", "accounts",
+    }  # fmt: skip
 
     def __init__(
         self,
@@ -114,6 +116,30 @@ class Adapter:
             messages=read.messages,
             passthrough=read.others,
         )
+
+    # --- changes ----------------------------------------------------------------------------------
+
+    def _folder(self, meta: SessionMeta) -> store.Folder:
+        folder = store.folder_of(self._profile(meta.ref).root, meta.ref.native_id)
+        if folder is None:
+            raise FileNotFoundError(f"no Cursor CLI session {meta.ref.native_id}")
+        return folder
+
+    def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
+        """The sessions and their sub-agents, as `agent sessions delete` removes them."""
+        if not metas:
+            return []
+        root = self._profile(metas[0].ref).root
+        children: dict[str, list[str]] = {}
+        for child, parent in store.parents(root).items():
+            children.setdefault(parent, []).append(child)
+        mine = [m.ref.native_id for m in metas]
+        for native in mine:  # grows as helpers of helpers are found
+            mine.extend(c for c in children.get(native, []) if c not in mine)
+        return writing.delete(root, mine)
+
+    def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
+        return writing.rename(self._folder(meta), title)
 
     def _env(self, profile: Profile) -> dict[str, Path | str]:
         return {} if profile.root == self.home / ".grok" else {"GROK_HOME": profile.root}
