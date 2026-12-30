@@ -56,7 +56,7 @@ def _writer(context: "WriteContext", agent: str) -> SkillWriter:
     return cast(SkillWriter, adapter)
 
 
-def _plan(
+def assemble(
     kind: str,
     title: str,
     context: "WriteContext",
@@ -108,7 +108,7 @@ def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         profiles.append(profile)
     names = ", ".join(sorted({s.name for s in skills}))
     projects = [s.project for s in skills if s.project is not None]
-    return _plan("skill_delete", f"Delete {names}", context, actions, preview, profiles, warnings, projects)
+    return assemble("skill_delete", f"Delete {names}", context, actions, preview, profiles, warnings, projects)
 
 
 def _also_read_by(context: "WriteContext", skill: _Skill) -> dict[str, Profile]:
@@ -203,7 +203,7 @@ def plan_copy(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     if not preview:
         raise PlanRefused("UNSUPPORTED", " ".join(warnings) or "Nothing could be copied.")
     names = ", ".join(sorted({s.name for s in skills}))
-    return _plan("skill_copy", f"Copy {names}", context, actions, preview, profiles, warnings, projects)
+    return assemble("skill_copy", f"Copy {names}", context, actions, preview, profiles, warnings, projects)
 
 
 def register(builders: "dict[str, PlanBuilder]") -> None:

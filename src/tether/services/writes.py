@@ -33,6 +33,7 @@ from tether.services import (
     mcp_plans,
     session_plans,
     skill_plans,
+    sync_plans,
     transfer_plans,
     transfers,
 )
@@ -109,6 +110,7 @@ class WriteService:
         session_plans.register(self.builders)
         mcp_plans.register(self.builders)
         skill_plans.register(self.builders)
+        sync_plans.register(self.builders)
         account_plans.register(self.builders)
         import_plans.register(self.builders)
         transfer_plans.register(self.builders)

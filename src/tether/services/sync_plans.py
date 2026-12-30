@@ -1,4 +1,4 @@
-"""Sync groups (SDD 10.3, FR-SKL-07, FR-MCP-09): what differs from each group's source.
+"""Sync groups (SDD 10.3, FR-SKL-07, FR-MCP-09): what differs from each group's source, and one plan that fixes it.
 
 The source wins and nothing is deleted. Every place is read through its adapter when asked, so the answer is what the
 files say now. Secrets are not compared, and a place keeps the ones it has."""
@@ -7,19 +7,24 @@ import re
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, Literal, cast
 
 from tether.adapters.base import McpWriter, SkillWriter
 from tether.adapters.sdk.mcp_write import McpChange, UnsupportedChange
 from tether.domain.extensions import MASK, McpEntry, McpServer, Skill, mask_args, mask_url
 from tether.domain.identity import AGENT_NAMES, Profile
-from tether.domain.sync import CellState, SyncGroup
+from tether.domain.operations import FileAction, PreviewItem, WritePlan
+from tether.domain.sync import CellState, SyncGroup, SyncKind
+from tether.engine.guards import PlanRefused
+from tether.infra import sync_store
+from tether.infra.fingerprint import state_of
 from tether.services import mcp_plans, skill_plans
 
 if TYPE_CHECKING:
-    from tether.services.writes import WriteContext
+    from tether.services.writes import PlanBuilder, WriteContext
 
 _MASKED = re.compile(re.escape(MASK) + r"[^\s&=@]*")
+_NOUN: dict[SyncKind, str] = {"skills": "skill", "mcp": "MCP server"}
 
 
 @dataclass(frozen=True)
@@ -299,10 +304,112 @@ def _mcp_drift(context: "WriteContext", group: SyncGroup) -> tuple[GroupDrift, l
     return GroupDrift(group, places.listed, rows), fixes
 
 
-# --- drift -------------------------------------------------------------------------------
+# --- drift and plans -------------------------------------------------------------------------------
 
 
 def drift(context: "WriteContext", group: SyncGroup) -> GroupDrift:
     """Each item in each place: same, differs, missing, or not possible with the reason."""
     found, _ = _skill_drift(context, group) if group.kind == "skills" else _mcp_drift(context, group)
     return found
+
+
+def _groups(context: "WriteContext", kind: SyncKind, params: dict[str, Any]) -> list[SyncGroup]:
+    try:
+        groups = [g for g in sync_store.load(context.services.data.config_file) if g.kind == kind]
+    except sync_store.SyncConfigError as error:
+        raise PlanRefused("INVALID_REQUEST", str(error)) from None
+    name = params.get("group")
+    if name is not None:
+        groups = [g for g in groups if g.name == name]
+    if not groups:
+        which = f" called {name!r}." if name is not None else ". Add one first."
+        raise PlanRefused("NOT_FOUND", f"There is no {_NOUN[kind]} group{which}")
+    return groups
+
+
+def _left_out(found: GroupDrift) -> list[str]:
+    return [
+        f"“{item}” is not synced to {_label(ref)}: {cell.reason}"
+        for item, row in found.rows.items()
+        for ref, cell in row.items()
+        if cell.state == "impossible" and ref != found.group.source
+    ]
+
+
+def _title(groups: list[SyncGroup]) -> str:
+    return "Fix drift in " + ", ".join(sorted({g.name for g in groups}))
+
+
+def _nothing(warnings: list[str]) -> PlanRefused:
+    return PlanRefused("UNSUPPORTED", " ".join(["Nothing differs that can be fixed.", *dict.fromkeys(warnings)]))
+
+
+def plan_skill_sync(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
+    """One plan for every skill that differs or is missing, in one group (`{"group": <name>}`) or in all of them."""
+    groups = _groups(context, "skills", params)
+    actions: list[FileAction] = []
+    preview: list[PreviewItem] = []
+    profiles: list[Profile] = []
+    warnings: list[str] = []
+    taken: dict[Path, Path] = {}
+    for group in groups:
+        found, fixes = _skill_drift(context, group)
+        warnings += _left_out(found)
+        for fix in fixes:
+            if fix.destination in taken:  # two places share a folder, or two groups name the skill
+                if taken[fix.destination] != fix.source:
+                    warnings.append(f"Two groups want another “{fix.name}” in one place; the first one wins.")
+                continue
+            taken[fix.destination] = fix.source
+            label = AGENT_NAMES.get(fix.profile.agent, fix.profile.agent)
+            change: Literal["create", "change"] = "create"
+            if fix.destination.exists() or fix.destination.is_symlink():
+                change = "change"
+                actions.append(FileAction(kind="delete", path=fix.destination, expected_hash=state_of(fix.destination)))
+            actions.append(FileAction(kind="copytree", path=fix.destination, target=fix.source))
+            what = f"{'Replace' if change == 'change' else 'Add'} the skill “{fix.name}” in {label}"
+            preview.append(PreviewItem(path=fix.destination, change=change, summary=what))
+            warnings += [f"“{fix.name}”: {label} does not read `{field}`." for field in fix.unread]
+            profiles.append(fix.profile)
+    if not actions:
+        raise _nothing(warnings)
+    return skill_plans.assemble(
+        "skill_sync", _title(groups), context, actions, preview, profiles, list(dict.fromkeys(warnings)), []
+    )
+
+
+def plan_mcp_sync(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
+    """One plan for every server that differs or is missing, in one group or in all of them."""
+    groups = _groups(context, "mcp", params)
+    by_profile: dict[str, tuple[Profile, list[McpChange]]] = {}
+    writers: dict[Path, str] = {}
+    taken: dict[tuple[Path, str], McpServer | None] = {}
+    diffs: dict[Path, list[str]] = {}
+    servers: list[McpServer] = []
+    warnings: list[str] = []
+    for group in groups:
+        found, fixes = _mcp_drift(context, group)
+        warnings += _left_out(found)
+        for fix in fixes:
+            key = (fix.path, fix.change.name)
+            if key in taken:
+                other = taken[key]
+                if other is not None and fix.change.server is not None and _shape(other) != _shape(fix.change.server):
+                    warnings.append(f"Two groups want another “{fix.change.name}” in one file; the first one wins.")
+                continue
+            taken[key] = fix.change.server
+            # one action for each file: the changes of places that share it go through one of them
+            owner = writers.setdefault(fix.path, fix.profile.id)
+            by_profile.setdefault(owner, (context.profile(owner), []))[1].append(fix.change)
+            diffs.setdefault(fix.path, []).append(mcp_plans.diff_of(fix.change.name, fix.before, fix.change.server))
+            if fix.change.server is not None:
+                servers.append(fix.change.server)
+    if not by_profile:
+        raise _nothing(warnings)
+    return mcp_plans.assemble(
+        "mcp_sync", _title(groups), context, by_profile, diffs, servers, list(dict.fromkeys(warnings))
+    )
+
+
+def register(builders: "dict[str, PlanBuilder]") -> None:
+    builders.update({"skill_sync": plan_skill_sync, "mcp_sync": plan_mcp_sync})

@@ -1,9 +1,12 @@
-"""Sync groups (SDD 10.3, FR-SKL-07, FR-MCP-09): the drift of every place from the source. Claude Code is the source
-here; Codex and Antigravity are compared with it."""
+"""Sync groups (SDD 10.3, FR-SKL-07, FR-MCP-09): the drift of every place from the source, and one plan that fixes it,
+with one undo. Claude Code is the source here; Codex and Antigravity are made like it."""
 
 import json
+import os
+import tomllib
 from collections.abc import Iterator
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -13,9 +16,13 @@ from tether.adapters.base import AgentAdapter
 from tether.adapters.claude.adapter import Adapter as ClaudeAdapter
 from tether.adapters.codex.adapter import Adapter as CodexAdapter
 from tether.adapters.registry import LoadedAdapter, Registry
+from tether.domain.operations import WritePlan
 from tether.domain.sync import SyncGroup, SyncKind
+from tether.engine.guards import PlanRefused
 from tether.infra import sync_store
 from tether.services import sync_plans
+
+pytestmark = pytest.mark.usefixtures("gate_open")
 
 CLAUDE_KEY = "planted-of-claude" * 2
 CODEX_KEY = "planted-of-codex-" * 2
@@ -83,6 +90,26 @@ def reason(api: Api, group: SyncGroup, item: str, place: str) -> str:
     return sync_plans.drift(api.services.writes.context(), group).rows[item][place].reason or ""
 
 
+def files(home: Path) -> dict[str, bytes | None]:
+    return {str(p.relative_to(home)): p.read_bytes() if p.is_file() else None for p in home.rglob("*")}
+
+
+def applied(api: Api, kind: str, **params: Any) -> tuple[WritePlan, Any]:
+    for path in (api.home / ".claude.json", api.home / ".codex" / "config.toml"):
+        os.utime(path, (1_798_000_000, 1_798_000_000))
+    before = files(api.home)
+    plan = api.services.writes.build(kind, params)
+    assert files(api.home) == before
+    done = api.services.writes.apply_now(plan)
+    assert done.status == "applied", done.error
+
+    def undo() -> None:
+        api.services.writes.undo_now(done.id)
+        assert files(api.home) == before
+
+    return plan, undo
+
+
 def test_each_skill_is_the_same_differs_is_missing_or_cannot_be(api: Api) -> None:
     group = saved(api, "skills", ["review", "notes", "ghost"])
 
@@ -105,11 +132,73 @@ def test_each_server_is_compared_without_its_secrets(api: Api) -> None:
     assert "cannot run it" in reason(api, group, "web", CODEX)
 
 
+def test_one_plan_fixes_the_skills_and_one_undo_takes_it_back(api: Api) -> None:
+    group = saved(api, "skills", ["review", "notes"])
+
+    plan, undo = applied(api, "skill_sync", group="core")
+
+    for base in (".codex/skills", ".gemini/config/skills"):
+        assert (api.home / base / "review" / "SKILL.md").read_text() == SKILL
+        assert (api.home / base / "notes" / "SKILL.md").is_file()
+    assert (api.home / ".codex" / "skills" / "local" / "SKILL.md").is_file(), "nothing is deleted"
+    assert len(plan.preview) == 4
+    assert states(api, group)["review"] == {CLAUDE: "source", CODEX: "same", ANTIGRAVITY: "same"}
+    undo()
+
+
+def test_one_plan_fixes_the_servers_and_a_place_keeps_its_secrets(api: Api) -> None:
+    group = saved(api, "mcp", ["files", "docs", "web"])
+
+    plan, undo = applied(api, "mcp_sync", group="core")
+
+    text = (api.home / ".codex" / "config.toml").read_text()
+    codex = tomllib.loads(text)["mcp_servers"]
+    assert codex["files"] == {"command": "npx", "args": ["-y", "files"], "env": {"API_KEY": CODEX_KEY, "DEBUG": "1"}}
+    assert codex["docs"]["args"] == ["--token", CODEX_KEY]
+    assert "mine" in codex
+    assert "web" not in codex
+    assert "# keep the key" in text
+    there = json.loads((api.home / ".gemini" / "config" / "mcp_config.json").read_text())["mcpServers"]
+    assert there["files"]["env"] == {"API_KEY": CLAUDE_KEY, "DEBUG": "1"}, "it had none of its own"
+    assert there["web"]["serverUrl"] == "https://web.example.com/mcp"
+    shown = plan.model_dump_json(include={"preview", "warnings", "title"})
+    assert CLAUDE_KEY not in shown
+    assert CODEX_KEY not in shown
+    assert any("web" in warning and "Codex" in warning for warning in plan.warnings)
+    after = states(api, group)
+    assert {state for row in after.values() for state in row.values()} == {"source", "same", "impossible"}
+    undo()
+
+
+def test_two_groups_are_fixed_by_one_plan_and_a_shared_file_is_written_once(api: Api) -> None:
+    saved(api, "mcp", ["files"], name="one")
+    saved(api, "mcp", ["files", "docs"], [CLAUDE, ANTIGRAVITY], name="two")
+
+    plan, undo = applied(api, "mcp_sync")
+
+    assert sorted(a.path.name for a in plan.actions) == ["config.toml", "mcp_config.json"]
+    undo()
+
+
+def test_nothing_to_fix_and_an_unknown_group_are_said(api: Api) -> None:
+    saved(api, "mcp", ["docs"], [CLAUDE, CODEX])
+
+    with pytest.raises(PlanRefused, match="Nothing differs"):
+        api.services.writes.build("mcp_sync", {"group": "core"})
+    with pytest.raises(PlanRefused, match="no MCP server group"):
+        api.services.writes.build("mcp_sync", {"group": "gone"})
+    with pytest.raises(PlanRefused, match="no skill group"):
+        api.services.writes.build("skill_sync", {})
+
+
 def test_a_place_that_is_not_here_is_said_and_left_alone(api: Api) -> None:
     group = saved(api, "skills", ["notes"], [CLAUDE, "codex:~/elsewhere", ANTIGRAVITY])
 
     assert states(api, group)["notes"]["codex:~/elsewhere"] == "impossible"
     assert "not on this computer" in reason(api, group, "notes", "codex:~/elsewhere")
+    plan = api.services.writes.build("skill_sync", {"group": "core"})
+
+    assert [a.path.name for a in plan.actions] == ["notes"]
 
 
 def test_a_skill_that_comes_with_an_agent_cannot_be_synced(api: Api) -> None:

@@ -248,7 +248,7 @@ Goal: chosen skills and MCP servers stay the same in chosen places, and nothing 
 |---|---|---|---|
 | 26.1 | [x] Groups in `config.toml`: read, save, remove; comments and other settings kept | 🤖 | round-trip tests |
 | 26.2 | [x] Drift for each cell: same, differs, missing, not possible with the reason | 🤖 | table-driven tests, a remote server for Codex included |
-| 26.3 | [ ] "Fix drift" as one plan for skills and one for MCP servers; a place keeps the secrets it has | 🤖 | undo restores every file; a planted key is masked in the preview |
+| 26.3 | [x] "Fix drift" as one plan for skills and one for MCP servers; a place keeps the secrets it has | 🤖 | undo restores every file; a planted key is masked in the preview |
 | 26.4 | [ ] `tether skills sync` and `tether mcp sync`: show the drift, fix it | 🤖 | CLI tests, `--dry-run` included |
 | 26.5 | [ ] Web: groups on the Skills and MCP servers screens; the other buttons stay off (D4) | 🤖 | web tests; a flow in `make accept` |
 | 26.6 | [ ] A synced skill and a synced server work in the real agents | 🧑 | every line ticked |
