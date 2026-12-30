@@ -26,12 +26,12 @@
 
 ## Why
 
-If you use more than one coding agent, your work is scattered: Claude Code sessions in one folder, Codex rollouts in another, Cursor chats inside a database, MCP servers and skills configured separately in each tool. Tether.ai puts them in one web app that runs locally (Claude and Codex so far):
+If you use more than one coding agent, your work is scattered: Claude Code sessions in one folder, Codex rollouts in another, Cursor chats inside a database, MCP servers and skills configured separately in each tool. Tether.ai puts them in one web app that runs locally (Claude, Codex, OpenCode and Cursor so far):
 
 - **Find anything.** Full-text search across every agent's sessions, with filters for agent, project, account and date.
 - **Read sessions the same way.** One viewer for every agent, with tool calls, thinking and images.
 - **See every MCP server and skill** *(beta, read-only)*. A matrix shows what each agent has, plugins included, what differs and what is missing.
-- **Know which account owns what.** Claude Desktop accounts, Claude Code profiles, Codex homes and OpenCode credentials, mapped to their sessions.
+- **Know which account owns what.** Claude Desktop accounts, Claude Code profiles, Codex homes, OpenCode credentials and Cursor logins, mapped to their sessions.
 - **Move work between agents.** Send a session from Claude Code to Codex, or back, and resume it there; copy or move a session to another Claude Desktop account; share a session with a teammate as a `.tether` file, with any text you choose hidden everywhere in it.
 - **Tidy up sessions.** Delete, rename or edit one, or fork it with messages left out and long tool outputs shortened.
 
@@ -44,8 +44,8 @@ Every change is planned, previewed, snapshotted and undoable. Nothing leaves you
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Claude_Symbol_0.svg" width="20" alt=""> | **Claude** | Claude Code CLI, Claude Desktop | v0.1 | v0.2 |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/OpenAI_Symbol_dark.svg" width="20" alt=""> | **Codex** | Codex CLI, ChatGPT desktop app | 0.1.2 | v0.2 |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/OpenCode_Symbol_0.svg" width="20" alt=""> | **OpenCode** | CLI, desktop app | v0.3 | v0.3 |
-| <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Cursor_Symbol_dark.svg" width="20" alt=""> | **Cursor** | Desktop app | Planned | Later |
-| <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Cursor_Symbol_dark.svg" width="20" alt=""> | **Cursor CLI** | `agent` command | Planned | Later |
+| <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Cursor_Symbol_dark.svg" width="20" alt=""> | **Cursor** | Desktop app | v0.3 | Later |
+| <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Cursor_Symbol_dark.svg" width="20" alt=""> | **Cursor CLI** | `agent` command | v0.3 | v0.3 |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Google_Antigravity_Symbol_0.svg" width="20" alt=""> | **Antigravity** | Desktop app | Planned | Later |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/Google_Antigravity_Symbol_0.svg" width="20" alt=""> | **Antigravity CLI** | `agy` command | Planned | Later |
 | <img src="https://raw.githubusercontent.com/tether-org-ai/tether-ai/main/docs/design/brand/GitHub_Copilot_Symbol_dark.svg" width="20" alt=""> | **Copilot CLI** | `copilot` command, GitHub Copilot app, the VS Code Copilot agent host | Planned | Later |

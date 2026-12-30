@@ -155,7 +155,7 @@ def system_status(request: Request, services: ServicesDep, conn: IndexDep) -> Sy
                 version=installed(loaded.adapter),
                 tested_versions=list(loaded.adapter.tested_versions),
                 capabilities=sorted(loaded.capabilities),
-                writable=bool(loaded.capabilities & {"sessions.write", "skills.write", "mcp.write"}),
+                writable="sessions.write" in loaded.capabilities,
                 profiles=counts.by_agent.get(adapter_id, 0),
                 warnings=list(loaded.warnings),
             )

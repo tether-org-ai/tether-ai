@@ -76,6 +76,8 @@ class SessionDetail(SessionSummary):
     changes: list[str]
     """What can be done to this session in its agent: `delete`, `rename`, `edit`, `fork`. Empty for an agent that
     Tether.ai can only read."""
+    read_only_why: str | None = None
+    """Why nothing can be changed, when the agent says more than that it is only read."""
 
 
 def summary_of(item: Listed) -> SessionSummary:
@@ -204,6 +206,7 @@ def detail_of(item: Listed, services: Services) -> SessionDetail:
         resume_command=services.settings.shown_text(resume) if resume else None,
         sources=[SourceFile(role=s.role, path=Path(services.settings.shown(s.path))) for s in meta.sources],
         changes=services.registry.session_changes(meta.ref.agent),
+        read_only_why=services.registry.read_only_why(meta.ref.agent),
     )
 
 

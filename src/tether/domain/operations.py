@@ -122,6 +122,8 @@ class McpCheck(Model):
     exists: bool = True
     transport: str | None = None
     enabled: bool | None = None
+    source: Path | None = None
+    """The file that was changed, when another one the agent reads may have a server of this name."""
 
 
 class VerifySpec(Model):

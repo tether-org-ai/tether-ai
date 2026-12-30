@@ -1,0 +1,20 @@
+{
+  "mcpServers": {
+    "tracker": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "tracker-mcp"
+      ],
+      "env": {
+        "TRACKER_KEY": "planted-planted-planted-planted"
+      }
+    },
+    "docs": {
+      "url": "https://docs.example.com/mcp",
+      "headers": {
+        "Authorization": "Bearer planted-planted-planted-planted"
+      }
+    }
+  }
+}

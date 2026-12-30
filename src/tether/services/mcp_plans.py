@@ -8,6 +8,7 @@ and the check that reads the servers back after the write.
 import difflib
 import json
 import re
+import sqlite3
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, cast
 
@@ -45,6 +46,8 @@ def _entry(context: "WriteContext", key: str) -> tuple[Profile, McpEntry]:
     """The server a key names, read from its config file with its secrets (the index is masked)."""
     with context.services.index() as conn:
         row = conn.execute("SELECT * FROM mcp_entries WHERE key = ?", (key,)).fetchone()
+        if row is not None:
+            row = _owners(context, conn, row)
     if row is None:
         raise PlanRefused("NOT_FOUND", "There is no MCP server with this key.")
     profile = context.profile(row["profile_id"])
@@ -57,6 +60,18 @@ def _entry(context: "WriteContext", key: str) -> tuple[Profile, McpEntry]:
         ):
             return profile, entry
     raise PlanRefused("NOT_FOUND", "The server is no longer in its config file.")
+
+
+def _owners(context: "WriteContext", conn: sqlite3.Connection, row: sqlite3.Row) -> sqlite3.Row:
+    """The same server as the agent its file belongs to lists it. Two agents may read one file (the Cursor CLI reads
+    Claude Code's), and only the one whose file it is knows how to change it: the first of `AGENT_NAMES`."""
+    same = conn.execute(
+        "SELECT * FROM mcp_entries WHERE name = ? AND scope = ? AND source = ? AND project IS ?",
+        (row["name"], row["scope"], row["source"], row["project"]),
+    ).fetchall()
+    order = list(AGENT_NAMES)
+    able = [other for other in same if context.can(other["agent"], "mcp.write")]
+    return min(able, key=lambda other: order.index(other["agent"]), default=row)
 
 
 def _own_scope(entry: McpEntry) -> Scope:
@@ -152,6 +167,7 @@ def _checks(entry_for: list[tuple[Profile, McpChange]]) -> list[McpCheck]:
             exists=change.server is not None,
             transport=change.server.transport if change.server else None,
             enabled=change.server.enabled if change.server else None,
+            source=change.source,
         )
         for profile, change in entry_for
     ]
@@ -267,8 +283,8 @@ def plan_edit(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         raise PlanRefused("UNSUPPORTED", f"{AGENT_NAMES[profile.agent]} cannot run a {server.transport} server.")
     changes = []
     if server.name != entry.server.name:
-        changes.append(McpChange(scope, entry.project, entry.server.name, None))
-    changes.append(McpChange(scope, entry.project, server.name, server))
+        changes.append(McpChange(scope, entry.project, entry.server.name, None, entry.source))
+    changes.append(McpChange(scope, entry.project, server.name, server, entry.source))
     diffs = {entry.source: [_diff(server.name, entry.server, server)]}
     return _plan(
         "mcp_edit",
@@ -290,7 +306,7 @@ def plan_delete(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
     for key in _keys(params):
         profile, entry = _entry(context, key)
         by_profile.setdefault(profile.id, (profile, []))[1].append(
-            McpChange(_own_scope(entry), entry.project, entry.server.name, None)
+            McpChange(_own_scope(entry), entry.project, entry.server.name, None, entry.source)
         )
         diffs.setdefault(entry.source, []).append(_diff(entry.server.name, entry.server, None))
         names.append(f"{entry.server.name} ({AGENT_NAMES.get(profile.agent, profile.agent)})")
@@ -310,12 +326,20 @@ def plan_enable(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         profile, entry = _entry(context, key)
         server = entry.server.model_copy(update={"enabled": enabled})
         by_profile.setdefault(profile.id, (profile, []))[1].append(
-            McpChange(_own_scope(entry), entry.project, server.name, server)
+            McpChange(_own_scope(entry), entry.project, server.name, server, entry.source)
         )
         diffs.setdefault(entry.source, []).append(_diff(server.name, entry.server, server))
         names.append(server.name)
     verb = "Switch on" if enabled else "Switch off"
     return _plan("mcp_enable", f"{verb} {', '.join(names)}", context, by_profile, diffs, [], [])
+
+
+def _in_its_own_file(writer: McpWriter, profile: Profile, removal: McpChange) -> bool:
+    """Whether a server is in a file the agent's writer changes: then there is something to remove."""
+    try:
+        return bool(writer.plan_mcp(profile, [removal]))
+    except UnsupportedChange:
+        return True  # it cannot say, so it is taken to be there
 
 
 def _targets(context: "WriteContext", params: dict[str, Any]) -> list[tuple[Profile, Scope, Path | None]]:
@@ -368,7 +392,10 @@ def plan_copy(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
             if not NAME.match(server.name):
                 warnings.append(f"“{server.name}” has a name {where} would not accept, so it was not copied.")
                 continue
-            if (found := existing.get((server.name, scope, project))) is not None:
+            found = existing.get((server.name, scope, project))
+            if found is not None and not _in_its_own_file(writer, target, McpChange(scope, project, server.name, None)):
+                found = None  # it only reads it, from another agent's file
+            if found is not None:
                 if found.spec_hash == source.spec_hash:
                     warnings.append(f"“{server.name}” is already in {where}.")
                     continue

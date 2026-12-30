@@ -106,6 +106,15 @@ def _file_plan(context: "WriteContext", meta: SessionMeta, params: dict[str, Any
     lines = difflib.unified_diff(
         content.decode(errors="replace").splitlines(), text.splitlines(), FILE_NAME, FILE_NAME, lineterm=""
     )
+    start = None
+    if target is not None:
+        start = _start(context, target, folder, f"Read {FILE_NAME} and go on with the work it describes.")
+    by_hand = []
+    if target is not None and start is None:
+        name = destinations.name_of(target)
+        by_hand = [
+            f"{name} has no command that starts a chat. Open the folder in {name} and ask it to read {FILE_NAME}."
+        ]
     action = FileAction(
         kind="replace" if there else "create",
         path=path,
@@ -129,11 +138,10 @@ def _file_plan(context: "WriteContext", meta: SessionMeta, params: dict[str, Any
         ],
         warnings=[
             f"Git sees {FILE_NAME} as a file of the project. Delete it, or undo this, when the work goes on.",
+            *by_hand,
             "The original session stays as it is.",
         ],
-        next_command=_start(context, target, folder, f"Read {FILE_NAME} and go on with the work it describes.")
-        if target is not None
-        else None,
+        next_command=start,
         projects=[Path(folder)],
         provenance={"source_key": meta.key},
         created_at=meta.updated_at,

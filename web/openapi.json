@@ -2481,6 +2481,17 @@
             "title": "Profile Id",
             "type": "string"
           },
+          "read_only_why": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Read Only Why"
+          },
           "resume_command": {
             "anyOf": [
               {

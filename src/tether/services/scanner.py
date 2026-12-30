@@ -17,7 +17,6 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from tether.adapters.base import WRITE_CAPABILITIES
 from tether.adapters.registry import LoadedAdapter, Registry
 from tether.domain.identity import Profile
 from tether.domain.session import SessionMeta
@@ -148,7 +147,7 @@ class Scanner:
         self.repo.upsert_profile(
             profile,
             agent_version=version,
-            writable=bool(loaded.capabilities & WRITE_CAPABILITIES),
+            writable="sessions.write" in loaded.capabilities,  # what the account is shown by
             now=self.clock(),
         )
         report.profiles += 1

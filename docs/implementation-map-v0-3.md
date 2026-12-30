@@ -168,35 +168,35 @@ Goal: two agents with two stores and one message format. The CLI comes first: ea
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 23.1.1 | [ ] Inspect the new sessions and update [cursor.md](formats/cursor.md): tool calls and results, images, the protobuf fields a session needs, what a delete removes | 🤖 | no open item left that blocks reading |
-| 23.1.2 | [ ] Scrubbed fixtures for both, without encryption keys or logins | 🤖 | the leftover check passes |
+| 23.1.1 | [x] Inspect the new sessions and update [cursor.md](formats/cursor.md): tool calls and results, images, the protobuf fields a session needs, what a delete removes | 🤖 | no open item left that blocks reading |
+| 23.1.2 | [x] Scrubbed fixtures for both, without encryption keys or logins | 🤖 | the leftover check passes |
 
 ### Phase 23.2 · Readers
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 23.2.1 | [ ] A shared reader for message blobs and their protobuf list; unknown fields are ignored | 🤖 | expected UIR matches; a damaged blob hides only its own message |
-| 23.2.2 | [ ] Cursor CLI: list from `meta.json`, read, label, resume command | 🤖 | contract tests pass |
-| 23.2.3 | [ ] Cursor: list from `composerHeaders`, folder from the workspace, archived; the text mirror when the blobs can't be read | 🤖 | contract tests pass |
-| 23.2.4 | [ ] The keys the report forbids can't be read: `cursorAuth/*`, `secret://*`, `mcpOAuth.*`, the encryption keys | 🤖 | planted values are in no output, index or log |
-| 23.2.5 | [ ] Skills, MCP servers and account labels; register both; Compose mounts; README | 🤖 | AC-1 to AC-5 pass |
+| 23.2.1 | [x] A shared reader for message blobs and their protobuf list; unknown fields are ignored | 🤖 | expected UIR matches; a damaged blob hides only its own message |
+| 23.2.2 | [x] Cursor CLI: list from `meta.json`, read, label, resume command | 🤖 | contract tests pass |
+| 23.2.3 | [x] Cursor: list from `composerHeaders`, folder from the workspace, archived; the text mirror when the blobs can't be read | 🤖 | contract tests pass |
+| 23.2.4 | [x] The keys the report forbids can't be read: `cursorAuth/*`, `secret://*`, `mcpOAuth.*`, the encryption keys | 🤖 | planted values are in no output, index or log |
+| 23.2.5 | [x] Skills, MCP servers and account labels; register both; Compose mounts; README | 🤖 | AC-1 to AC-5 pass |
 
 ### Phase 23.3 · Spikes
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 23.3.1 | [ ] Cursor CLI: write a copied session into a sandbox `GROK_HOME`, list it, open it, continue it | 🤖 🧑 | go or no-go in the report |
+| 23.3.1 | [x] Cursor CLI: write a copied session into a sandbox `GROK_HOME`, list it, open it, continue it | 🤖 🧑 | go or no-go in the report |
 | 23.3.2 | [ ] Cursor: the same in a separate user data folder, with the app open and closed; does it write over the change? | 🤖 🧑 | go or no-go in the report |
 
 ### Phase 23.4 · Writers (only for a "go")
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 23.4.1 | [ ] Delete and rename | 🤖 | after undo everything is identical; the fault suite passes |
-| 23.4.2 | [ ] Fork, prune, edit text | 🤖 | the same |
-| 23.4.3 | [ ] Transfer both ways, share and add, with tool maps | 🤖 | AC-8 for each pair |
-| 23.4.4 | [ ] `~/.cursor/mcp.json` and the skills folder, one column for both agents | 🤖 | AC-9 for Cursor |
-| 23.4.5 | [ ] For a "no-go": writes aren't offered, the screen says why, and Send to offers the brief | 🤖 | tests; AC-17 in its second form |
+| 23.4.1 | [x] Delete and rename | 🤖 | after undo everything is identical; the fault suite passes |
+| 23.4.2 | [x] Fork, prune, edit text | 🤖 | the same |
+| 23.4.3 | [x] Transfer both ways, share and add, with tool maps | 🤖 | AC-8 for each pair |
+| 23.4.4 | [x] `~/.cursor/mcp.json` and the skills folder, one column for both agents | 🤖 | AC-9 for Cursor |
+| 23.4.5 | [x] For a "no-go": writes aren't offered, the screen says why, and Send to offers the brief | 🤖 | tests; AC-17 in its second form |
 | 23.4.6 | [ ] The same checks as 22.3.7, in the real Cursor and Cursor CLI | 🧑 | every line ticked |
 
 ## Tier 24 · Antigravity and Antigravity CLI

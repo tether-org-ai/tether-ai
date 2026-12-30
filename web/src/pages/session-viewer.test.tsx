@@ -121,6 +121,19 @@ describe("the session viewer", () => {
     expect(screen.getByRole("button", { name: "Send to another agent" })).toBeDisabled();
   });
 
+  it("says why an agent that is only read cannot be changed, and still sends its sessions on", async () => {
+    const why = "Tether.ai reads Cursor's chats and does not change them. Send to another agent to go on.";
+    server({
+      "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),
+      "/api/sessions/abc123": () => json({ ...DETAIL, agent_name: "Cursor", changes: [], read_only_why: why }),
+    });
+    renderApp("/sessions/abc123");
+    const title = await screen.findByRole("heading", { level: 1, name: "Fix the login bug" });
+    expect(await within(must(title.closest("header"))).findByText(why)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveAttribute("title", why);
+    expect(screen.getByRole("button", { name: "Send to another agent" })).toBeEnabled();
+  });
+
   it("offers only the changes this agent supports, and says why the others are off", async () => {
     server({
       "/api/system/status": () => json({ ...STATUS, writes_enabled: true }),

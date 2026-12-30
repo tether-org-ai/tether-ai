@@ -406,6 +406,7 @@ class WriteService:
                         e
                         for e in adapter.read_mcp(profile)
                         if (e.server.name, e.scope, e.project) == (expected.name, expected.scope, expected.project)
+                        and (expected.source is None or e.source == expected.source)
                     ),
                     None,
                 )

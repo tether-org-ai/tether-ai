@@ -1,9 +1,18 @@
 import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { CODEX_SESSION, EXPORT_SESSIONS, OPENCODE_SESSION } from "./fixture-facts";
-import { env, openCodeRows, rolloutPath, sessionKeyOf, signIn, transcriptPath } from "./helpers";
+import {
+  CODEX_SESSION,
+  CURSOR_CHAT,
+  CURSOR_CHAT_TITLE,
+  CURSOR_CLI_SESSION,
+  CURSOR_CLI_TEXTS,
+  EXPORT_SESSIONS,
+  OPENCODE_SESSION,
+} from "./fixture-facts";
+import { env, openCodeRows, rolloutPath, sessionKeyOf, sessions, signIn, transcriptPath } from "./helpers";
 
 /**
  * AC-3 (SRS section 13): export three sessions to Markdown. Every user and assistant message is present, in order.
@@ -149,5 +158,40 @@ test("AC-3: an OpenCode session exports with its prompts and replies, in order",
     const at = markdown.indexOf(text, from);
     expect(at, `part ${String(index + 1)} of ${String(expected.length)} is there`).toBeGreaterThanOrEqual(0);
     from = at + text.length;
+  }
+});
+
+/** The prompts and replies of a Cursor chat, from the text mirror the app keeps of it (docs/formats/cursor.md). */
+function expectedCursorTexts(home: string, chat: string): string[] {
+  const mirror = join(home, ".cursor", "projects", "home-user-p", "agent-transcripts", chat, `${chat}.jsonl`);
+  return readFileSync(mirror, "utf8")
+    .split("\n")
+    .filter((line) => line.trim())
+    .map((line) => JSON.parse(line) as { message?: { content: { text?: string }[] } })
+    .flatMap(({ message }) => message?.content.map((part) => part.text ?? "") ?? [])
+    .map((text) => text.replace(/<\/?user_query>/g, "").trim())
+    .filter(Boolean);
+}
+
+test("AC-3: a Cursor chat and a Cursor CLI session export with their prompts and replies, in order", async ({
+  page,
+}) => {
+  await signIn(page);
+  const chats = await sessions(page, { agent: "cursor" });
+  const chat = chats.find((session) => session.title === CURSOR_CHAT_TITLE);
+  expect(chat, "the chat is listed").toBeDefined();
+  const expected = [
+    { key: chat?.key ?? "", texts: expectedCursorTexts(env("TETHER_E2E_HOME"), CURSOR_CHAT) },
+    { key: await sessionKeyOf(page, CURSOR_CLI_SESSION), texts: [...CURSOR_CLI_TEXTS] },
+  ];
+  for (const { key, texts } of expected) {
+    expect(texts.length, "there is text to export").toBeGreaterThan(1);
+    const markdown = await exportMarkdown(page, key);
+    let from = 0;
+    for (const text of texts) {
+      const at = markdown.indexOf(text, from);
+      expect(at, `"${text}" is there, after the one before`).toBeGreaterThanOrEqual(0);
+      from = at + text.length;
+    }
   }
 });

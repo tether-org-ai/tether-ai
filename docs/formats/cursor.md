@@ -9,7 +9,7 @@
 - Desktop and CLI do not share a session store on this machine: different roots, different ids, different login files. They share only the on-disk concepts: `~/.cursor/` rules, skills and `mcp.json` (CLI reads them via compat flags), and a similar `agent-transcripts/<id>/<id>.jsonl` text mirror under `projects/<slug>/` in both trees.
 - Accounts: desktop login lives in `state.vscdb` `cursorAuth/*` keys (email and plan are in `cachedEmail` and `stripeMembershipType`). CLI login lives in `~/.grok/auth.json` (not read). One account per profile; no VS Code profiles exist here.
 - Data here is thin: 3 desktop chats (1 with a folder, 2 in `empty-window`, 1 of those archived) plus a draft, and 1 CLI session whose turn failed. Anything not seen is marked TBV.
-- Biggest risks: the legacy desktop schema (`conversationMap`, `bubbleId` text) was not observed; the protobuf root-blob layout is only partly decoded; tool-call blob shapes were not observed (no tool use in any session).
+- Biggest risks: the legacy desktop schema (`conversationMap`, `bubbleId` text) was not observed; the protobuf layout is read without a `.proto` file; no desktop chat with a tool call has been seen.
 
 ## Environment inspected
 
@@ -130,14 +130,43 @@ ORDER BY recency DESC;
 - First `user` blob (context): `content` is a big string (about 39 KB: environment, rules, skills, git status) and `providerOptions.cursor.requestContextCompleteness{rules,env,repositoryInfo,customSubagents,agentSkills,gitRepos,gitStatus,mcp,mcpFileSystem}` plus `userInfoRenderedWorkspaceFolders[]`, `userInfoPublishedCursorTools[]`. Skip it in a transcript view.
 - Real `user` blob: `content` is `[{type:"text", text}]`, `providerOptions.cursor.requestId`. The text is wrapped (a `<user_query>`-style tag, TBV exact tag).
 - `assistant` blob: `content` is an array of parts. Observed part types: `reasoning` (`{type, text, signature, providerOptions.cursor.modelName}`; `text` was empty, `signature` holds the opaque thinking payload) and `text`. Model name is in `providerOptions.cursor.modelName`.
-- Tool calls and results: not observed (no session used tools). Expected part types `tool-call` and role `tool` with `tool-result` follow the AI-SDK shape, but this is TBV.
-- Attachments and images: `bubbleId` records carry `images[]`, `attachedCodeChunks[]`, `attachedFolders[]`, `selectedImages` in `composerData.context`. All empty here. TBV.
+- Tool calls: an `assistant` part `{type:"tool-call", toolCallId, toolName, args{}}`. A result is a message of its own: `{role:"tool", id:"<toolCallId>", content:[{type:"tool-result", toolCallId, toolName, result:"<text>", experimental_content[]}], providerOptions.cursor.highLevelToolCallResult{output|outputDigest, isError}}`. `isError` was `false` even for a missing file and for a command that exited with 3: whether a call failed is in the turn's step (below).
+- Images: a `user` part `{type:"image", image:{"__type":"Uint8Array","hex":"<bytes as hex>"}, mimeType}`, followed by a text part `<image_files>…` that Cursor adds. An image under 512 pixels is dropped, with a `<system-reminder>` in its place.
+- Cursor adds text parts of its own: `<system_reminder>`, `<system-reminder>`, `<image_files>`. What the person typed is the part in `<user_query>\n…\n</user_query>`.
+- Desktop attachments (`images[]`, `attachedCodeChunks[]` and `attachedFolders[]` in `bubbleId`, `selectedImages` in `composerData.context`) were all empty here. TBV.
 
-### Protobuf pieces (partly decoded)
+### Protobuf pieces
 
-- Conversation root (`conversationState`, and the CLI `latestRootBlobIdHex` blob): field 1 repeated sha256 (message blobs, ordered); field 5 `{1: tokensUsed, 2: tokenLimit}` (desktop only); field 8 sha256 (pointer to the previous or next state blob); fields 9, 22, 27, 38, 39, 46 are small strings/flags; field 26 epoch ms; field 52 sub-message `{1: uuid, 2, 3: epoch-ms, 5, 1000: epoch-us}`.
-- Turn blob (CLI, hash referenced by root field 8): `{1: message{1: hash, 3: uuid, 5: count, 9*: tool names (15 strings), 10: uuid, 1000: ...}}`. The repeated field 9 looks like the tool name list for the turn.
-- Field numbers were read with a generic wire-format walker, no `.proto` file; treat as best effort. Keep the parser tolerant: ignore unknown fields.
+Read with a generic wire-format walker, without a `.proto` file, from sessions made for this purpose (see [Recorded sessions](#recorded-sessions-2026-12-29)). Unknown fields must be ignored. The CLI and the desktop app have the same layout.
+
+**Conversation root** (`conversationState` on desktop, the `latestRootBlobIdHex` blob in the CLI):
+
+| Field | Meaning |
+|---|---|
+| 1, repeated | sha256 of the message blobs the **model** gets next, in order |
+| 5 | `{1: tokens used, 2: token limit, 3: breakdown by category, 4: tools}` |
+| 6 | sha256 of the compaction record; only after a compaction |
+| 8, repeated | sha256 of the turn blobs, in order: what the **person** sees |
+| 9, 21 | folder as a `file://` URL; folder as a path |
+| 10, 22, 26, 27, 39, 46, 52 | mode, client (`ide`), start in ms, time zone, flags |
+| 15, 18 | files changed `{1: path, 2: {1: hash before, 2: hash after}}`; files read |
+| 38, repeated | the turns' request ids |
+
+**A compaction changes only field 1**: it becomes system prompt, context, a `[Previous conversation summary]: …` user message, and what follows. Field 8 keeps every turn, and the old message blobs stay in the store. A reader must follow field 8, not field 1.
+
+**Turn blob:** `{1: {1: hash of the user blob, 2 (repeated): hashes of the step blobs, 3: request id, 10: message id, 17: {3: start ms, 4: end ms}, 1000: {2: model, 3: tokens}}}`.
+
+**User blob:** `{1: text without the <user_query> tag, 2: message id, 4: mode, 25: sent at, in ms}`.
+
+**Step blob**, exactly one of:
+
+| Field | Step | Content |
+|---|---|---|
+| 1 | text | `{1: text, 2: start ms, 3: end ms}` |
+| 2 | tool call | `{<kind>: {1: arguments, 2: result}, 57: toolCallId, 59: start ms, 60: end ms}` |
+| 3 | thinking | `{1: text, 2: duration, 3: start ms, 4: end ms}` |
+
+Tool kinds seen: 1 shell, 4 glob, 5 grep, 8 read, 12 edit and write, 19 sub-agent. In a result, field 1 is success and field 2 is failure (a shell command that exits with 3 has `2: {1: command, 2: folder, 3: exit code, 6: stderr}`; a missing file has `2: {1: "File not found"}`). The name, arguments and result text of a call are easier to take from the JSON messages, joined by `toolCallId`. Steps of one answer that ran in parallel are stored in the order they finished.
 
 ### Text mirror (both desktop and CLI)
 
@@ -190,7 +219,8 @@ Older Grok (non-unified) layout is documented in `~/.grok/docs/user-guide/17-ses
 
 - Desktop checkpoints: `checkpointId:<composerId>:<uuid>` rows (file snapshots) and `composerData.originalFileStates{}`, `conversationCheckpointLastUpdatedAt`, `composerHeaders.checkpointAt`. Content with real edits was not observed.
 - CLI: `agentHost:fileCheckpointsFromFirstTurn`; docs also mention `rewind_points.jsonl` for the older layout.
-- Deletion: `agent sessions delete` "permanently deletes a session from history" (help text, not run). Desktop archive sets `composerHeaders.isArchived = 1` (seen on one chat); a hard delete in the UI is TBV (probably removes the `composerHeaders` row and `composerData`/`bubbleId` keys; blobs may stay because they are content-addressed). The CLI `.agent-data-cleanup-<date>` marker files suggest one-time migrations, not per-session deletion.
+- Deletion in the CLI (`agent sessions delete <id>`, compared before and after). Removed: `sessions/<id>/`, the same folder of each of its sub-agents, their `projects/<slug>/agent-transcripts/<id>/`, `session-leases/<id>.lock` and `grok-task-depths/<sub-agent id>`. From `data.sqlite`: `agentHostDaemon:announcedSkills:<id>`, `execConfig:<id>`, `requestedModel:<id>`, `subagentChild:<id>:<call>` and `subagentInvocation:<id>:…`, and the sub-agents' own `execConfig` and `requestedModel`. Added: an empty file `deleted-sessions/<id>`. Kept: `~/.grok/sessions/<folder>/prompt_history.jsonl` and the logs.
+- Deletion on desktop: archive sets `composerHeaders.isArchived = 1` (seen on one chat); a hard delete in the UI is TBV (probably removes the `composerHeaders` row and `composerData`/`bubbleId` keys; blobs may stay because they are content-addressed). The CLI `.agent-data-cleanup-<date>` marker files suggest one-time migrations, not per-session deletion.
 
 ### Counts found
 
@@ -241,6 +271,12 @@ Facts, each with evidence:
 Desktop AI usage also shows up in the CLI-style tracking DB `~/.cursor/ai-tracking/ai-code-tracking.db` and `~/.grok/ai-tracking/ai-code-tracking.db` (separate files, same schema family).
 
 ## MCP, rules and skills
+
+**What Tether.ai writes** (the two Cursor agents alike): `mcpServers` in `~/.cursor/mcp.json` or a project's
+`.cursor/mcp.json`, and skills under `.cursor/skills`. A server is written as Cursor documents it (`type: "stdio"` with
+`command`, `args`, `env`; `url` and `headers` for a remote one, with `type: "sse"` for the older kind; checked against
+Cursor's docs on 2026-12-30, not in the running app). No switch for a server is documented, so none can be switched off.
+`~/.claude.json` and the CLI's `config.toml`, which the CLI also reads, are not written for Cursor.
 
 ### Where MCP servers come from on this machine
 
@@ -313,15 +349,59 @@ Gate an adapter on: desktop `composerData._v` and presence of `agentKv:blob` plu
 9. MCP and skills: read `~/.cursor/projects/<slug>/mcps/*/SERVER_METADATA.json` and `STATUS.md`, `~/.cursor/mcp.json` and `<project>/.cursor/mcp.json` if present (mask `env` and `headers` values), `~/.cursor/skills-cursor`, `.cursor/rules`, and the customize snapshots in `workspaceStorage/empty-window/state.vscdb`.
 10. Be tolerant: unknown fields ignored, missing tables mean "feature not present", errors per session not per scan.
 
+## Recorded sessions (2026-12-29)
+
+CLI 2.0.21 in a container without a network, with an empty home of its own and a scripted model on `127.0.0.1` (`[model.<name>] base_url` in `config.toml`). No login and no quota were used. Recorded: a plain answer with thinking; a session with read, edit, glob, shell, write and grep, continued later; a failed command and a missing file; a sub-agent; a to-do list; an image; a second model; a fork; a compaction.
+
+- A **sub-agent** is a session folder of its own, without a `title` in `meta.json`. `agent sessions list` leaves it out. The parent is in `data.sqlite`: `agentHostDaemon:subagentChild:<parent id>:<call id>` holds the child's id.
+- A **fork** (`--fork-session`) has `origin: "migrated-from-renderer-cas"`, a new id, and the same blobs.
+- `agent -r <id>` continues a session. When it is reopened, the CLI adds a `<system_reminder>` user message.
+- A session without a system prompt gets one when it is continued.
+- In these runs (`agent -p`) only the sub-agent got a text mirror under `projects/<slug>/agent-transcripts/`. The CLI's mirror is no fallback for reading.
+
+## Spike: writing a session (23.3)
+
+### Cursor CLI: go (2026-12-30, CLI 2.0.21)
+
+Sessions written by hand into a throwaway `GROK_HOME` in the container, with no network and a scripted model. Each was
+listed by `agent sessions list`, and continued with `agent -r <id>`: the model received exactly the history that root
+field 1 lists, including a tool call under the name of another agent's tool and a picture.
+
+What a written session needs:
+
+| Where | What | Without it |
+|---|---|---|
+| `sessions/<id>/meta.json` | the record described above, `latestRootBlobIdHex` naming the root | the session is not listed |
+| `session.sqlite` `cursorDiskKV` | the message blobs, the root, and for every turn a turn blob with its user and step blobs (root field 8) | it continues, but `agent export` says it has no conversation and the screen shows none |
+| `session.sqlite` `ItemTable` | `agentHost:sessionManifest`, `agentHost:listingProjection`, `agentHost:owningClientInstanceId` (`"grok-tui"`) | |
+| `agent-host/data.sqlite` `ItemTable` | `agentHostDaemon:execConfig:<id>` = `{workspacePaths, projectDir, owningClientInstanceId}` | the CLI says its service has no record that it owns the session, and **denies every tool** |
+
+Every turn needs a user blob. With one turn that has none, the CLI loads nothing of the session ("the session
+checkpoint contains an empty reference to a required user message record"), so a reply that was kept or carried over
+without its prompt gets an empty one (an id and `4: 1`). Tether.ai shows no message for it.
+
+The sessions its writer makes (a transfer, a fork with a trimmed output and a removed turn, a pruned fork, a rename, a
+delete) were then read by the CLI in the same way: listed, exported, continued with tools, and opened on the screen.
+
+A step for a tool may be only its call id (field 57) and times: the CLI shows it as a tool without a name. `-s <id>` does
+not open a written session; `-r <id>` does. The screen was opened with `--trust`, the folder having been new.
+
+Not tried: the real CLI signed in (🧑), a newer version.
+
+### Cursor desktop: not run
+
+Writing into the app's database can only be judged in the running app, signed in, with a person looking (open and closed:
+does it write over the change?). Until that is done Tether.ai offers no writes for Cursor's chats; they can be handed off.
+
 ## Unverified (TBV) and open questions
 
 1. Legacy desktop message format (`conversationMap`, `fullConversationHeadersOnly`, `bubbleId` with `text`, `toolFormerData`): not observed; this install only has the new blob format. Older Cursor builds may need a second reader.
-2. Tool calls, tool results, images and attachments in message blobs and root protobuf: no session used tools, so part types, role names and blob shapes are unverified. Capture a tool-using session in a throwaway project and re-run the same inspection.
-3. How a desktop bubble (`composerConvHeaders.bubbleId`) maps to a message blob hash. Order and counts differ (6 headers vs 4 messages); the root protobuf field numbers 8, 9, 38, 52 are only guessed.
+2. Tool calls, results and images: settled for the CLI ([Recorded sessions](#recorded-sessions-2026-12-29)). On desktop the blobs and turns have the same layout, but no desktop chat with a tool call or an attachment has been seen.
+3. How a desktop bubble (`composerConvHeaders.bubbleId`) maps to a message blob. The counts agree with the turns' steps (2 turns of one user message, one thinking step and one text step make 6), so reading does not need it.
 4. Whether the desktop will store chats under `~/.grok/agent-host` or another path once the `cursor_agent_host` gate is enabled, and whether `~/.config/Cursor/agent-harness` then appears.
 5. Exact `status` enum, `unifiedMode` values, `agentLocation.type` values, `origin` values other than `host-native`, `stripeMembershipType` domain.
 6. CLI account shape (`auth.json` was not read), whether this CLI login is a Cursor login or an xAI login, and whether `agent whoami` is safe to run from an adapter.
-7. Hard-delete behavior on desktop (which keys vanish) and what `agent sessions delete` removes (including blobs in `session.sqlite`, `projects/*/agent-transcripts`).
+7. Hard-delete behavior on desktop (which keys vanish).
 8. Multi-root workspaces (`workspace.json` with `workspace` key), remote (SSH) workspaces, worktree chats (`isWorktree`), cloud agents (`remoteAgentHeaders`, `conversation-search.db` `source='cloud-cache'`).
 9. MCP enable/disable state on desktop (likely `ItemTable['anysphere.cursor-mcp']` or settings), and the shape of `~/.cursor/mcp.json` here (file does not exist).
 10. Whether a custom `--user-data-dir` or `GROK_HOME` is in use on other machines; the only discovery route is process args or env at run time.
