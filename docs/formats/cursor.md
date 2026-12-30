@@ -272,6 +272,12 @@ Desktop AI usage also shows up in the CLI-style tracking DB `~/.cursor/ai-tracki
 
 ## MCP, rules and skills
 
+**What Tether.ai writes** (the two Cursor agents alike): `mcpServers` in `~/.cursor/mcp.json` or a project's
+`.cursor/mcp.json`, and skills under `.cursor/skills`. A server is written as Cursor documents it (`type: "stdio"` with
+`command`, `args`, `env`; `url` and `headers` for a remote one, with `type: "sse"` for the older kind; checked against
+Cursor's docs on 2026-12-30, not in the running app). No switch for a server is documented, so none can be switched off.
+`~/.claude.json` and the CLI's `config.toml`, which the CLI also reads, are not written for Cursor.
+
 ### Where MCP servers come from on this machine
 
 | Source | Path | Notes |

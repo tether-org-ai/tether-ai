@@ -28,6 +28,8 @@ class McpChange:
     project: Path | None
     name: str
     server: McpServer | None
+    source: Path | None = None
+    """The file the server is in now, for a change to one that is there. None when it is copied in."""
 
 
 @dataclass(frozen=True)
@@ -90,7 +92,7 @@ def plan_changes(
                 texts[file] = json_set(body if body.strip() else "{}\n", keys, wanted)
     actions: list[FileAction] = []
     for file, text in texts.items():
-        if text == start[file] and first[file] != ABSENT:
+        if text == start[file] and (first[file] != ABSENT or not text):  # removing what is not there makes no file
             continue
         if first[file] == ABSENT:
             actions.append(FileAction(kind="create", path=file, content=text.encode()))

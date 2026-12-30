@@ -11,9 +11,11 @@ from pathlib import Path
 from tether.adapters.cursor_cli import extensions, history, importer, store, writing
 from tether.adapters.cursor_cli.profiles import AGENT, find_profiles, usual_folder
 from tether.adapters.cursor_cli.sessions import UNKNOWN_TIME, SessionList
+from tether.adapters.sdk import cursor_extensions
 from tether.adapters.sdk.cursor_blobs import when
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
 from tether.adapters.sdk.guard import check_readable
+from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.sdk.shell import command_line
 from tether.adapters.sdk.sqlite import read_tables
 from tether.adapters.sdk.text import any_written_recently, clean_title
@@ -29,7 +31,7 @@ class Adapter:
     id = AGENT
     tested_versions = ["2.0.21"]  # noqa: RUF012 - the protocol declares a plain list attribute
     capabilities = {  # noqa: RUF012
-        "sessions.read", "sessions.write", "skills.read", "mcp.read", "accounts",
+        "sessions.read", "sessions.write", "skills.read", "mcp.read", "accounts", "skills.write", "mcp.write",
     }  # fmt: skip
 
     def __init__(
@@ -268,6 +270,17 @@ class Adapter:
         if prompt:
             words += ["--", prompt] if prompt.startswith("-") else [prompt]
         return command_line(folder, words, self._env(profile))
+
+    mcp_transports = cursor_extensions.TRANSPORTS
+    skill_fields = cursor_extensions.SKILL_FIELDS
+
+    def skills_dir(self, profile: Profile, scope: str, project: Path | None) -> Path | None:
+        return cursor_extensions.skills_dir(self.home, scope, project)
+
+    def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
+        """As the desktop app's, in the file both read. A name the CLI's own config has would win over it."""
+        extensions.check_own(profile.root, changes)
+        return cursor_extensions.plan_mcp(self.home, changes)
 
     def list_skills(self, profile: Profile) -> list[Skill]:
         return extensions.list_skills(profile, self.home, self.id)

@@ -2,7 +2,8 @@
 
 Both read `~/.cursor/mcp.json` and `~/.cursor/skills`, so those are one column for the two. The CLI also reads its own
 `config.toml` and Claude Code's files. A skill is a folder with a SKILL.md; a server is an entry of `mcpServers` in a
-JSON file or of `mcp_servers` in a TOML one.
+JSON file or of `mcp_servers` in a TOML one. Tether.ai writes `mcp.json` and the skills folder of `~/.cursor`, or of a
+project's `.cursor`, and no other file.
 """
 
 import tomllib
@@ -13,11 +14,16 @@ from typing import Any, Literal
 from tether.adapters.sdk import jsonc
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.mcp import entries, secrets
+from tether.adapters.sdk.mcp_write import McpChange, Place, UnsupportedChange, plan_changes, secret_values
 from tether.adapters.sdk.skills import skills_in
 from tether.domain.extensions import McpEntry, McpServer, Skill
 from tether.domain.identity import AgentId, Profile
+from tether.domain.operations import FileAction
 
 KNOWN_KEYS = {"type", "command", "args", "env", "url", "headers", "enabled", "disabled"}
+TRANSPORTS = frozenset({"stdio", "http", "sse"})
+SKILL_FIELDS = frozenset({"name", "description", "license", "metadata", "disable-model-invocation"})
+"""Front-matter fields Cursor reads."""
 
 
 def toml_of(path: Path) -> dict[str, Any]:
@@ -116,3 +122,44 @@ def existing(folders: Iterable[str | None]) -> list[Path]:
     """The absolute folders among these that are still there, once each."""
     found = dict.fromkeys(Path(name) for name in folders if name)
     return sorted(folder for folder in found if folder.is_absolute() and folder.is_dir())
+
+
+def skills_dir(home: Path, scope: str, project: Path | None) -> Path | None:
+    base = home if scope == "global" else project
+    return None if base is None else base / ".cursor" / "skills"
+
+
+def native_server(server: McpServer) -> dict[str, Any]:
+    """A server as Cursor writes it. A remote one says its kind only when it is the older SSE."""
+    out: dict[str, Any] = {}
+    if server.transport == "stdio":
+        out = {"type": "stdio", "command": server.command}
+        if server.args:
+            out["args"] = list(server.args)
+        if server.env:
+            out["env"] = secret_values(server.env)
+    else:
+        out = {"type": "sse"} if server.transport == "sse" else {}
+        out["url"] = server.url
+        if server.headers:
+            out["headers"] = secret_values(server.headers)
+    return out | server.extra
+
+
+def plan_mcp(home: Path, changes: list[McpChange]) -> list[FileAction]:
+    """The changes to `mcp.json`. A server kept in another file is refused: that file is not Cursor's alone."""
+
+    def place(change: McpChange) -> Place:
+        base = home if change.scope == "user" else change.project if change.scope == "project" else None
+        if base is None:
+            raise UnsupportedChange("Cursor has user servers and project servers only.")
+        path = base / ".cursor" / "mcp.json"
+        if change.source is not None and change.source != path:
+            raise UnsupportedChange(
+                f"“{change.name}” is kept in {change.source.name}. Tether.ai changes Cursor's mcp.json only."
+            )
+        if change.server is not None and not change.server.enabled:
+            raise UnsupportedChange("Cursor's mcp.json has no switch for a server. Delete it to stop it being used.")
+        return Place(path, "jsonc", ("mcpServers",))
+
+    return plan_changes(changes, place, native_server)

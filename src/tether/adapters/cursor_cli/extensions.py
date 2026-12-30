@@ -5,6 +5,7 @@ from pathlib import Path
 
 from tether.adapters.cursor_cli import store
 from tether.adapters.sdk import cursor_extensions as shared
+from tether.adapters.sdk.mcp_write import McpChange, UnsupportedChange
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AgentId, Profile
 
@@ -48,3 +49,17 @@ def read_mcp(profile: Profile, home: Path, agent: AgentId, key: bytes) -> list[M
 
 def config_sources(profile: Profile, home: Path) -> list[Path]:
     return [*user_files(profile.root, home), profile.root / "skills", home / ".cursor" / "skills"]
+
+
+def check_own(root: Path, changes: list[McpChange]) -> None:
+    """Refuse to set a server whose name the CLI's own `config.toml` has, or has switched off: the CLI goes by that
+    file, so what was written would not be what runs."""
+    for change in changes:
+        if change.server is None:
+            continue
+        folder = change.project / ".grok" if change.project is not None else root
+        own = shared.toml_of(folder / "config.toml").get("mcp_servers")
+        if (isinstance(own, dict) and change.name in own) or change.name in shared.disabled_names(root / "config.toml"):
+            raise UnsupportedChange(
+                f"The Cursor CLI's config.toml has its own say on “{change.name}”. Change it there."
+            )

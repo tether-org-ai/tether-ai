@@ -10,12 +10,14 @@ from typing import Any
 from tether.adapters.cursor import database, extensions
 from tether.adapters.cursor.profiles import AGENT, find_profiles
 from tether.adapters.cursor.sessions import UNKNOWN_TIME, SessionList, conversation, folder_of
+from tether.adapters.sdk import cursor_extensions
 from tether.adapters.sdk.cursor_blobs import when
 from tether.adapters.sdk.guard import check_readable
+from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.sdk.text import any_written_recently, clean_title
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
-from tether.domain.operations import LiveStatus
+from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession, UIRSource
 
@@ -28,7 +30,9 @@ PRODUCT_FILES = (
 class Adapter:
     id = AGENT
     tested_versions = ["3.35.11"]  # noqa: RUF012 - the protocol declares a plain list attribute
-    capabilities = {"sessions.read", "skills.read", "mcp.read", "accounts"}  # noqa: RUF012
+    capabilities = {  # noqa: RUF012
+        "sessions.read", "skills.read", "mcp.read", "accounts", "skills.write", "mcp.write",
+    }  # fmt: skip
 
     def __init__(
         self,
@@ -144,6 +148,16 @@ class Adapter:
         self, profile: Profile, folder: str, *, session: str | None = None, prompt: str | None = None
     ) -> str | None:
         return None
+
+    mcp_transports = cursor_extensions.TRANSPORTS
+    skill_fields = cursor_extensions.SKILL_FIELDS
+
+    def skills_dir(self, profile: Profile, scope: str, project: Path | None) -> Path | None:
+        return cursor_extensions.skills_dir(self.home, scope, project)
+
+    def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
+        """The file changes that set or delete servers in Cursor's `mcp.json` (FR-MCP-04 to 08)."""
+        return cursor_extensions.plan_mcp(self.home, changes)
 
     def list_skills(self, profile: Profile) -> list[Skill]:
         return extensions.list_skills(profile, self.home, self.id)
