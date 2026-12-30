@@ -1,7 +1,7 @@
 """index.db schema (SDD 7.1). It is a cache: a version mismatch deletes the file and rebuilds it, so there are
 no migrations."""
 
-SCHEMA_VERSION = 10  # 10: the preview is the latest message; 9: no live flag; 8: skills of plugins
+SCHEMA_VERSION = 11  # 11: shared history; 10: the preview is the latest message; 9: no live flag; 8: skills of plugins
 
 PRAGMAS = (
     "PRAGMA busy_timeout = 30000",  # the scan, the watcher and requests share the file; wait for each other. First,
@@ -26,6 +26,7 @@ TABLES = (
       surfaces TEXT NOT NULL,     -- JSON array, in order of first use
       account_uuid TEXT, archived INTEGER NOT NULL DEFAULT 0,
       listed_in TEXT NOT NULL,    -- JSON array of profile ids (Desktop accounts that list the session)
+      history_profiles TEXT NOT NULL DEFAULT '[]',  -- JSON array of profile ids that share the history it is in
       sources TEXT NOT NULL,      -- JSON array of SessionSource
       fingerprint TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0,
       shared_by TEXT, shared_at TEXT,

@@ -187,7 +187,7 @@ def facets(conn: sqlite3.Connection) -> Facets:
             "GROUP BY agent ORDER BY n DESC, agent LIMIT ?"
         ),
         accounts=counted(
-            f"SELECT value, count(*) AS n, max(name) AS name FROM ({ACCOUNT_FACETS}) "  # noqa: S608 - fixed fragments
+            f"SELECT value, count(DISTINCT key) AS n, max(name) AS name FROM ({ACCOUNT_FACETS}) "  # noqa: S608 - fixed fragments
             "GROUP BY value ORDER BY n DESC, value LIMIT ?"
         ),
         projects=counted(
@@ -231,4 +231,5 @@ def get_many(conn: sqlite3.Connection, keys: list[str]) -> dict[str, Listed]:
 
 
 def get_listed(conn: sqlite3.Connection, key: str) -> Listed | None:
+    key = Repo(conn).current_key(key)
     return get_many(conn, [key]).get(key)

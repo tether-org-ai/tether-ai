@@ -29,6 +29,7 @@ const found = (key: string, title: string | null) => ({
     started_in: "cli",
     archived: false,
     listed_in: [],
+    history_profiles: [],
     live: false,
   },
   hits: [],

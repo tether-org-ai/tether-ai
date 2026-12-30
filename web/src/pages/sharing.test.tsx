@@ -31,6 +31,7 @@ const DETAIL = {
   started_in: "cli",
   archived: false,
   listed_in: [],
+  history_profiles: [],
   live: false,
   resume_command: null,
   sources: [{ path: "/home/me/.claude/projects/-work-tether/abc123.jsonl", role: "transcript" }],

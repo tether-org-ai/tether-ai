@@ -80,6 +80,11 @@ export function formatTokens(tokens: number | null): string {
   return `${(tokens / 1_000_000).toFixed(1)}M`;
 }
 
+/** A profile id without its agent: "claude:~/.claude-work" is "~/.claude-work". */
+export function folderOf(profileId: string): string {
+  return profileId.replace(/^[a-z-]+:/, "");
+}
+
 /** A folder with the home folder written as `~`, on any system: `/home/me/code/api` is `~/code/api`. */
 export function shortPath(cwd: string | null): string {
   if (cwd === null) return "";

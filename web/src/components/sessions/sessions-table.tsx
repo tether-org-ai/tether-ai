@@ -3,7 +3,7 @@ import { ArrowDown, ArrowUp } from "lucide-react";
 
 import { agentName } from "../../lib/agents";
 import { cn } from "../../lib/cn";
-import { formatMoment, formatTokens, projectName, relativeShort } from "../../lib/format";
+import { folderOf, formatMoment, formatTokens, projectName, relativeShort } from "../../lib/format";
 import { DEFAULT_SORT, type Order, type SessionSummary, type Sort } from "../../lib/sessions";
 import { AgentMark } from "../agent-mark";
 import { Badge } from "../ui/badge";
@@ -208,6 +208,14 @@ export function SessionsTable({
               </div>
               <div role="cell" className="truncate px-4 whitespace-nowrap">
                 {accountOf(row)}
+                {row.history_profiles.length > 0 && (
+                  <span
+                    title={`One history, shared by ${row.history_profiles.map(folderOf).join(" and ")}`}
+                    className="ml-2 rounded-[10px] bg-rule px-2 py-0.5 text-[12px] leading-4 text-body-2"
+                  >
+                    {row.history_profiles.length} profiles
+                  </span>
+                )}
               </div>
               <div
                 role="cell"

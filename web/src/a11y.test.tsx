@@ -38,6 +38,7 @@ const session = {
   started_in: "cli",
   archived: false,
   listed_in: [],
+  history_profiles: [],
   live: false,
 };
 

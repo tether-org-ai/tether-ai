@@ -44,9 +44,10 @@ def check_plan(
     allowed = [root.resolve() for root in (*roots, *plan.projects)]
     single = {f.resolve() for f in files}
     outside = [
-        a.path
+        path
         for a in plan.actions
-        if not (_inside(_real_path(a), allowed) or _real_path(a) in single or _on_the_way(a, allowed))
+        for path, real in _places(a)
+        if not (_inside(real, allowed) or real in single or _on_the_way(a, allowed))
     ]
     if outside:
         raise PlanRefused("PATH_NOT_ALLOWED", "The plan writes outside the folders Tether.ai may change.", outside)
@@ -64,7 +65,7 @@ def check_plan(
     for action in plan.actions:
         if _changed_since_planned(action, cleared):
             changed.append(action.path)
-        if action.kind == "delete":
+        if action.kind in ("delete", "rmdir", "move"):  # nothing is at this path once it ran
             cleared.add(action.path)
     if changed:
         raise PlanRefused("HASH_CONFLICT", "A file changed after the plan was built. Build it again.", changed)
@@ -74,8 +75,7 @@ def _unwritable(actions: Sequence[FileAction]) -> list[Path]:
     """The folders the plan writes in that cannot be written: a read-only mount, or one that is not ours. Found now so
     that the preview says so, instead of the write failing halfway."""
     found: list[Path] = []
-    for action in actions:
-        folder = _real_path(action).parent
+    for folder in (real.parent for action in actions for _, real in _places(action)):
         while not folder.exists() and folder != folder.parent:  # a folder the write makes is judged by where it starts
             folder = folder.parent
         if not os.access(folder, os.W_OK | os.X_OK) and folder not in found:
@@ -83,9 +83,17 @@ def _unwritable(actions: Sequence[FileAction]) -> list[Path]:
     return found
 
 
+def _places(action: FileAction) -> list[tuple[Path, Path]]:
+    """Each path the action changes, as planned and as it really lands. A move changes two."""
+    places = [(action.path, _real_path(action))]
+    if action.kind == "move" and action.target is not None:
+        places.append((action.target, action.target.parent.resolve() / action.target.name))
+    return places
+
+
 def _real_path(action: FileAction) -> Path:
     """Where the action really lands, with every link on the way resolved (a deleted link counts where it lies)."""
-    if action.kind in ("delete", "mkdir", "symlink", "copytree"):
+    if action.kind in ("delete", "mkdir", "symlink", "copytree", "move", "rmdir"):
         return action.path.parent.resolve() / action.path.name
     return written_path(action).resolve()
 
@@ -104,9 +112,16 @@ def _on_the_way(action: FileAction, roots: Sequence[Path]) -> bool:
 
 
 def _changed_since_planned(action: FileAction, cleared: set[Path]) -> bool:
-    """`cleared`: paths an earlier action of the plan deletes. Putting something there is how a replace is made."""
+    """`cleared`: paths an earlier action of the plan deletes or moves away. Putting something there is how a replace is
+    made."""
     if action.kind == "sqlite":
         return False  # a database changes all the time; its statements run in one transaction
+    if action.kind == "rmdir":  # what is in it may change; it has to be empty by the time it is removed
+        return action.path.is_symlink() or not action.path.is_dir()
+    if action.kind == "move" and action.target is not None:
+        # nothing is lost by a move, so the content may change; the place it goes to has to be free
+        taken = os.path.lexists(action.target) and not any(action.target.is_relative_to(path) for path in cleared)
+        return not os.path.lexists(action.path) or taken
     current = state_of(written_path(action))
     if action.kind in _MAKES_ITS_PATH:
         if action.path in cleared:

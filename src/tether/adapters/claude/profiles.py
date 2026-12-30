@@ -60,13 +60,29 @@ def config_dirs(home: Path, env: Mapping[str, str], extra: Iterable[Path] = ()) 
         found.append(path)
 
     add(home / ".claude", require_marker=False)
+    named = len(found)
     for path in sorted(home.glob(".claude-*")):
         add(path, require_marker=True)
+    globbed = len(found)
     if env.get("CLAUDE_CONFIG_DIR"):
         add(Path(env["CLAUDE_CONFIG_DIR"]).expanduser(), require_marker=False)
     for path in extra:
         add(path.expanduser(), require_marker=False)
-    return found
+    return [p for i, p in enumerate(found) if not (named <= i < globbed and _only_holds_shared_history(p, found))]
+
+
+def linked_history(root: Path) -> Path | None:
+    """The folder `projects/` leads to when it is a link: a history that profiles share (SDD 10.4)."""
+    projects = root / "projects"
+    return projects.resolve() if projects.is_symlink() and projects.is_dir() else None
+
+
+def _only_holds_shared_history(folder: Path, profiles: list[Path]) -> bool:
+    """A folder such as `~/.claude-shared`: nothing marks it as a profile but the `projects/` that others link to."""
+    projects = folder / "projects"
+    if projects.is_symlink() or any((folder / marker).exists() for marker in CONFIG_MARKERS if marker != "projects"):
+        return False
+    return projects.resolve() in {linked_history(other) for other in profiles}
 
 
 def desktop_account_dirs(data_dir: Path) -> list[tuple[str, str, Path]]:

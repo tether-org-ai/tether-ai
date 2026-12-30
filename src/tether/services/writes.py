@@ -14,20 +14,21 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from tether.adapters.base import AgentAdapter, SkillWriter, live_status_of
+from tether.adapters.base import AgentAdapter, LinkFollower, SkillWriter, live_status_of
 from tether.domain.identity import AGENT_NAMES, Profile
 from tether.domain.operations import GuardSpec, LiveStatus, Operation, WritePlan
 from tether.domain.session import SessionMeta
 from tether.engine.engine import Engine
 from tether.engine.executor import WriteLockBusy
 from tether.engine.guards import PlanRefused
-from tether.engine.journal import Journal, new_id
+from tether.engine.journal import Journal, JournalError, new_id
 from tether.engine.snapshot import SnapshotStore
 from tether.index.repo import Repo
 from tether.infra.logs import get_logger
 from tether.services import (
     account_plans,
     handoff_plans,
+    history_plans,
     import_plans,
     imports,
     mcp_plans,
@@ -115,6 +116,7 @@ class WriteService:
         import_plans.register(self.builders)
         transfer_plans.register(self.builders)
         handoff_plans.register(self.builders)
+        history_plans.register(self.builders)
         self._plans: dict[str, WritePlan] = {}
         self._lock = threading.Lock()
 
@@ -199,6 +201,7 @@ class WriteService:
 
     def undo_now(self, op_id: str, *, force: bool = False, refresh: bool = True) -> Operation:
         with self._engine() as engine:
+            self._refuse_shared_since(engine, op_id)
             try:
                 operation = engine.undo(op_id, force=force)
             except WriteLockBusy as busy:
@@ -209,6 +212,31 @@ class WriteService:
         if refresh:
             self.refresh(operation.plan.guards)
         return operation
+
+    def _refuse_shared_since(self, engine: Engine, op_id: str) -> None:
+        """Undoing the change that made a shared history moves out of it everything added since. A profile that came to
+        share it later would lose its history to the others, so that one has to be taken out first."""
+        try:
+            operation = engine.journal.get(op_id)
+        except JournalError:
+            return  # the engine says what is wrong with the id
+        gather = operation.plan.gather
+        if gather is None or operation.status != "applied":
+            return
+        context = WriteContext(self.services)
+        own = {guard.profile_id for guard in operation.plan.guards}
+        folder = gather.folder.resolve()
+        later: list[str] = []
+        for profile in context.profiles():
+            adapter = context.adapter(profile.agent)
+            links = adapter.linked_folders(profile) if isinstance(adapter, LinkFollower) else []
+            if profile.id not in own and folder in (linked.resolve() for linked in links):
+                later.append(self.services.settings.shown(profile.root))
+        if later:
+            raise PlanRefused(
+                "UNSUPPORTED",
+                f"{', '.join(later)} shares this history too, since a later change. Undo that change first.",
+            )
 
     def _remember_transfer(self, operation: Operation) -> None:
         """Keep which session a transfer made, so sending the same session again updates it."""
@@ -263,6 +291,7 @@ class WriteService:
     def check_undo(self, op_id: str, *, force: bool = False) -> Operation:
         """The operation, if it can be undone now; otherwise PlanRefused says why (and which files changed)."""
         with self._engine() as engine:
+            self._refuse_shared_since(engine, op_id)
             original, _manifest = engine.check_undo(op_id, force=force)
         return original
 
@@ -307,7 +336,11 @@ class WriteService:
         with self.services.history() as conn:
             data = self.services.data
             context = WriteContext(self.services)
-            roots = [*(profile.root for profile in context.profiles()), *self._skill_folders(context)]
+            roots = [
+                *(profile.root for profile in context.profiles()),
+                *self._skill_folders(context),
+                *self._linked_folders(context),
+            ]
             yield Engine(
                 journal=Journal(conn),
                 snapshots=SnapshotStore(data.snapshots),
@@ -326,6 +359,15 @@ class WriteService:
         for profile in context.profiles():
             adapter = context.adapter(profile.agent)
             found += [p for p in adapter.config_sources(profile) if p.suffix in {".json", ".jsonc", ".toml"}]
+        return found
+
+    def _linked_folders(self, context: "WriteContext") -> list[Path]:
+        """Folders the agents' profiles reach through a link, such as a shared history."""
+        found: list[Path] = []
+        for profile in context.profiles():
+            adapter = context.adapter(profile.agent)
+            if isinstance(adapter, LinkFollower):
+                found += adapter.linked_folders(profile)
         return found
 
     def _skill_folders(self, context: "WriteContext") -> list[Path]:

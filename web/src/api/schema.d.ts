@@ -1733,6 +1733,8 @@ export interface components {
             cwd: string | null;
             /** Est Tokens */
             est_tokens: number | null;
+            /** History Profiles */
+            history_profiles: string[];
             /** Key */
             key: string;
             /** Listed In */
@@ -1804,6 +1806,8 @@ export interface components {
             cwd: string | null;
             /** Est Tokens */
             est_tokens: number | null;
+            /** History Profiles */
+            history_profiles: string[];
             /** Key */
             key: string;
             /** Listed In */

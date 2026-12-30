@@ -16,12 +16,12 @@ from tether.domain.identity import AgentId, SessionRef
 
 PLAN_LIFETIME = timedelta(minutes=10)
 
-ActionKind = Literal["create", "replace", "delete", "mkdir", "symlink", "copytree", "sqlite"]
+ActionKind = Literal["create", "replace", "delete", "mkdir", "symlink", "copytree", "sqlite", "move", "rmdir"]
 OperationStatus = Literal["applying", "applied", "failed", "rolled_back", "undone"]
 
 _NEEDS_CONTENT = ("create", "replace")
 _NEEDS_EXPECTED_HASH = ("replace", "delete")  # nothing is overwritten or removed without saying what was there
-_NEEDS_TARGET = ("symlink", "copytree")
+_NEEDS_TARGET = ("symlink", "copytree", "move")
 
 
 class FileAction(Model):
@@ -38,7 +38,7 @@ class FileAction(Model):
     expected_hash: str | None = None
     """SHA-256 the file had when the plan was built (replace and delete)."""
     target: Path | None = None
-    """What a symlink points at, or the folder a copytree copies."""
+    """What a symlink points at, the folder a copytree copies, or where a move puts `path` (ADR-21)."""
     sql: list[tuple[str, tuple[Any, ...]]] | None = None
     """Statements for one SQLite database, run in one transaction."""
     log: bool = False
@@ -70,7 +70,7 @@ class FileAction(Model):
             raise ValueError(f"a {self.kind} action needs {', '.join(missing)}")
         if self.content is not None and hashlib.sha256(self.content).hexdigest() != self.content_hash:
             raise ValueError("content_hash is not the hash of content")
-        for path in (self.path, self.target):
+        for path in (self.path, None if self.kind == "symlink" else self.target):  # a link may be relative
             if path is not None and not path.is_absolute():
                 raise ValueError(f"{path} is not an absolute path")
         return self
@@ -135,6 +135,20 @@ class VerifySpec(Model):
     """Profiles whose MCP servers and skills must still parse."""
 
 
+class Gather(Model):
+    """A folder the change leaves in use, such as a shared history: what is added to it later is in no snapshot, and
+    undo moves it out (SDD 10.4)."""
+
+    folder: Path
+    into: Path
+    """Where an added file goes, at the same place inside."""
+    follow: dict[str, Path] = Field(default_factory=dict)
+    """Folders inside `folder` whose added files go elsewhere: the output of a session goes where the session came
+    from."""
+    keep: list[str] = Field(default_factory=list)
+    """What was in the folder before the change, as paths inside it. It stays."""
+
+
 class PreviewItem(Model):
     """What the plan does to one file, for a person to read before confirming."""
 
@@ -160,6 +174,8 @@ class WritePlan(Model):
     """The shell command that goes on from here once the plan is applied, for the person to copy."""
     snapshot_bytes: int = 0
     """How much disk space the copy for undo takes, as the guards found it."""
+    gather: Gather | None = None
+    """What undo does with files added after the change to a folder the change leaves in use."""
     projects: list[Path] = Field(default_factory=list)
     """Project folders the plan may write in, besides profile roots and the data folder."""
     provenance: dict[str, str] = Field(default_factory=dict)

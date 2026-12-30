@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft
+from tether.adapters.sdk.history import HistoryDraft
 from tether.adapters.sdk.mcp_write import McpChange
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
@@ -211,6 +212,24 @@ class FileLister(Protocol):
 
     def watched_files(self, profile: Profile) -> list[Path]:
         """The files that change when a session does. They need not exist yet."""
+        ...
+
+
+@runtime_checkable
+class LinkFollower(Protocol):
+    """An adapter whose profile may keep a folder somewhere else, behind a link (optional): a shared history."""
+
+    def linked_folders(self, profile: Profile) -> list[Path]:
+        """The real folders the profile's links lead to. They are watched, and written like the profile's own."""
+        ...
+
+
+@runtime_checkable
+class HistorySharer(Protocol):
+    """An adapter whose profiles can keep one history between them (optional, SDD 10.4)."""
+
+    def plan_share_history(self, profiles: list[Profile], shared: str | None) -> HistoryDraft:
+        """What it takes for the profiles to share the folder `shared`, or the default one. Raises HistoryRefused."""
         ...
 
 

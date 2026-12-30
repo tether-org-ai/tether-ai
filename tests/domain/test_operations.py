@@ -11,6 +11,7 @@ from pydantic import ValidationError
 from tether.domain.identity import SessionRef
 from tether.domain.operations import (
     PLAN_LIFETIME,
+    ActionKind,
     FileAction,
     GuardSpec,
     Operation,
@@ -72,12 +73,18 @@ def test_an_action_without_what_its_kind_needs_is_refused(fields: dict[str, Any]
         FileAction(path=ROOT / "a", **fields)
 
 
-@pytest.mark.parametrize("field", ["path", "target"])
-def test_a_relative_path_is_refused(field: str) -> None:
+@pytest.mark.parametrize(("kind", "field"), [("symlink", "path"), ("move", "path"), ("move", "target")])
+def test_a_relative_path_is_refused(kind: ActionKind, field: str) -> None:
     fields: dict[str, Any] = {"path": ROOT / "a", "target": ROOT / "b", field: Path("relative/file")}
 
     with pytest.raises(ValidationError):
-        FileAction(kind="symlink", **fields)
+        FileAction(kind=kind, expected_hash="0" * 64, **fields)
+
+
+def test_a_link_may_point_at_a_relative_place() -> None:
+    link = FileAction(kind="symlink", path=ROOT / "a", target=Path("../b"))
+
+    assert link.target == Path("../b")
 
 
 def test_a_plan_expires_ten_minutes_after_it_was_built() -> None:

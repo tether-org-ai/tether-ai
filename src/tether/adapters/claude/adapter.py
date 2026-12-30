@@ -9,11 +9,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from tether.adapters.claude import accounts, extensions, importer
+from tether.adapters.claude import accounts, extensions, history, importer
 from tether.adapters.claude.accounts import CopyDraft
 from tether.adapters.claude.desktop import Pointer, earlier_parts, read_pointers
 from tether.adapters.claude.fork import edit_text, fork_transcript
-from tether.adapters.claude.profiles import AGENT, data_dir_of, find_profiles
+from tether.adapters.claude.profiles import AGENT, data_dir_of, find_profiles, linked_history
 from tether.adapters.claude.reader import read_transcript
 from tether.adapters.claude.sessions import (
     claimed_pids,
@@ -23,6 +23,7 @@ from tether.adapters.claude.sessions import (
     transcripts,
 )
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused, rewrite_lines
+from tether.adapters.sdk.history import HistoryDraft
 from tether.adapters.sdk.live import pid_alive
 from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.sdk.shell import command_line
@@ -145,6 +146,9 @@ class Adapter:
         """
         profiles = self.detect()
         pointers = self._pointers(profiles)
+        shared_by = history.sharing(profile, profiles)
+        if shared_by and shared_by[0] != profile.id:
+            return  # a shared session is listed once, by the first profile that shares it
         if profile.kind == "config-dir":
             paths = list(transcripts(profile.root))
         else:
@@ -170,6 +174,7 @@ class Adapter:
                     self.id,
                     pointers=by_transcript.get(path.stem, ()),
                     earlier=parts.get(path.stem, ()),
+                    history_profiles=shared_by,
                 )
                 if meta is not None:
                     shown.add(path.stem)
@@ -448,6 +453,13 @@ class Adapter:
     def plan_mcp(self, profile: Profile, changes: list[McpChange]) -> list[FileAction]:
         """The file changes that set or delete servers in this profile's config (FR-MCP-04 to 08)."""
         return extensions.plan_mcp(profile, self.home, data_dir_of(profile, self.home, self.platform), changes)
+
+    def plan_share_history(self, profiles: list[Profile], shared: str | None) -> HistoryDraft:
+        return history.draft(profiles, history.shared_folder(self.home, shared), self.detect())
+
+    def linked_folders(self, profile: Profile) -> list[Path]:
+        shared = linked_history(profile.root) if profile.kind == "config-dir" else None
+        return [] if shared is None else [shared]
 
     def config_sources(self, profile: Profile) -> list[Path]:
         return extensions.config_sources(profile, self.home, data_dir_of(profile, self.home, self.platform))

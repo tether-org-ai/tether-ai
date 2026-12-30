@@ -30,6 +30,7 @@ function row(index: number, extra: Record<string, unknown> = {}) {
     started_in: "cli",
     archived: false,
     listed_in: [],
+    history_profiles: [],
     live: false,
     ...extra,
   };
@@ -123,6 +124,17 @@ describe("the sessions screen", () => {
     const second = within(nth(rows, 2));
     expect(second.getByRole("link", { name: "Untitled session" })).toBeInTheDocument();
     expect(second.queryByText("In use")).not.toBeInTheDocument();
+  });
+
+  it("says when a session's history is shared by several profiles", async () => {
+    server(() => page([row(1, { history_profiles: ["claude:~/.claude", "claude:~/.claude-work"] })]));
+    renderApp("/");
+    const table = await screen.findByRole("table", { name: "Sessions" });
+
+    expect(within(table).getByText("2 profiles")).toHaveAttribute(
+      "title",
+      "One history, shared by ~/.claude and ~/.claude-work",
+    );
   });
 
   it("puts the tag on and takes it off as sessions change, without loading the list again", async () => {

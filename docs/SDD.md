@@ -187,12 +187,12 @@ class McpEntry(Model):           # a server as found in one agent
 
 ```python
 class FileAction(Model):         # one atomic step for the engine
-    kind: Literal["create", "replace", "delete", "mkdir", "symlink", "move",  # move: R3
-                  "copytree", "sqlite"]
+    kind: Literal["create", "replace", "delete", "mkdir", "symlink", "move",  # move, rmdir: R3
+                  "rmdir", "copytree", "sqlite"]
     path: Path
     content: bytes | None = None            # create / replace
     expected_hash: str | None = None        # optimistic concurrency check
-    target: Path | None = None              # symlink / copytree source
+    target: Path | None = None              # symlink / copytree source, move destination
     sql: list[tuple[str, tuple]] | None = None   # sqlite statements
 
 class WritePlan(Model):
@@ -533,7 +533,7 @@ Run once when the plan is built, and again just before apply:
 - **Rows** (`engine/rows.py`). An agent writes to its database all the time, so the whole file is not what goes back. The statements are first run on a temporary copy, and the rows they change (table, key, before, after) are kept in the entry's `rows`. Rollback and undo touch only these: a deleted row is inserted again, an added one is deleted, and of a changed one only the columns the change set are written. A row or column the agent changed again since is a conflict. The full copy is still taken; it goes back whole only when `rows` is null (an older snapshot, or statements that could not be tried) or when the database is gone.
 - **Databases with credentials** (R3, ADR-19). The adapter marks the file, and the engine keeps `rows` and no full copy. If the rows cannot be worked out, the change is refused.
 - **Rows that others use** (R3). A session written into a new folder also adds the row of its project. Such a row is added only if it is missing (`INSERT OR IGNORE`), and undo leaves it when other sessions have come to use it. A row the change made itself counts as changed when the agent has added rows to it since: the person went on with the session, so undo asks first, as it does for a transcript.
-- **Moves** (R3, ADR-21). A `move` action renames a file or folder on the same file system. Nothing is copied: the manifest keeps both paths, and undo renames it back.
+- **Moves** (R3, ADR-21). A `move` action renames a file on the same file system, and `rmdir` removes a folder only if it is empty. Nothing is copied: the manifest keeps both paths of a move, and undo makes the folders again and renames the files back. Undo of such a change never removes a folder that holds a file.
 - **A database the write made.** A change made to it later, and undone, leaves its rows in other bytes. Undo compares such a file by what it holds, so the change that made it can still be undone.
 - **Logs** (`FileAction.log`). Codex adds lines to the end of `session_index.jsonl`. When such a file still starts with what the write left there, undo puts back the old content and keeps the lines added since.
 - The snapshot folder and its manifest are written and flushed before step 4 starts. `sha256_after` is filled in at commit and used by undo.
@@ -793,7 +793,7 @@ People with several Claude Code profiles (`~/.claude`, `~/.claude-work`) can let
 2. **Check.** Claude Code must be closed: this changes whole profiles, so a running agent is a refusal and not a caution. The folders have to be on one file system. A session that two profiles hold with different content is named, and the setup stops there.
 3. **Preview and apply.** The transcripts move into the shared folder (`move`, ADR-21), then each `projects/` becomes a link. Nothing is copied, so the size of the history does not matter.
 4. **Afterwards** a session no longer belongs to one profile. It is listed once and shows every profile that shares it.
-5. **Undo** moves each transcript back to the profile it came from. Sessions made since then go to the first profile chosen, and the preview says so.
+5. **Undo** moves each transcript back to the profile it came from. Sessions made since then go to the first profile chosen (the output of a moved session follows that session), and the preview says so. While a profile that joined later still shares the folder, the first setup cannot be undone.
 
 Two parts of the app have to follow the link: the path check of section 8.1, which would refuse a transcript outside the profile's folder, and the watcher, which does not follow links by itself. From a container the setup is refused with the reason, because the shared folder is not mounted there.
 

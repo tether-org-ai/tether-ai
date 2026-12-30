@@ -29,6 +29,7 @@ const DETAIL = {
   started_in: "cli",
   archived: false,
   listed_in: [],
+  history_profiles: [],
   live: false,
   resume_command: "claude --resume abc123",
   sources: [{ path: "/home/me/.claude/projects/-work-tether/abc123.jsonl", role: "transcript" }],
@@ -531,6 +532,17 @@ describe("the session viewer", () => {
     const list = must(within(details).getByRole("heading", { name: "Details" }).parentElement);
     expect(within(list).getByText("Also in").nextElementSibling).toHaveTextContent(/^Claude CLI$/);
     expect(details).not.toHaveTextContent("claude:desktop");
+  });
+
+  it("names the profiles that share the history of a session", async () => {
+    server({
+      "/api/sessions/abc123": () =>
+        json({ ...DETAIL, history_profiles: ["claude:~/.claude", "claude:~/.claude-work"] }),
+    });
+    renderApp("/sessions/abc123");
+    const list = await screen.findByRole("complementary", { name: "Session details" });
+
+    expect(within(list).getByText("Profiles").nextElementSibling).toHaveTextContent("~/.claude, ~/.claude-work");
   });
 
   it("shows the resume command and copies it", async () => {

@@ -381,6 +381,7 @@ const summary = (row: Row, index: number): Summary => ({
   started_in: row.surface,
   surfaces: [row.surface],
   listed_in: [row.surface],
+  history_profiles: [],
   models: [],
   archived: false,
   live: row.live === true,

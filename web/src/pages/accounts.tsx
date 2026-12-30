@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 
 import { AgentMark } from "../components/agent-mark";
 import { ProfileRow } from "../components/accounts/profile-row";
+import { ShareHistory } from "../components/accounts/share-history";
 import { Page } from "../components/shell/page";
 import { Button } from "../components/ui/button";
 import { Spinner } from "../components/ui/spinner";
@@ -57,7 +58,12 @@ export function AccountsPage() {
           ? undefined
           : `${String(count)} ${count === 1 ? "profile" : "profiles"} on this computer. Each is named by its own account.`
       }
-      actions={<Button releaseTwo>Add a profile folder</Button>}
+      actions={
+        <>
+          <ShareHistory accounts={accounts.data ?? []} />
+          <Button releaseTwo>Add a profile folder</Button>
+        </>
+      }
     >
       {accounts.isPending && <Spinner label="Reading the accounts" />}
       {accounts.isError && (
