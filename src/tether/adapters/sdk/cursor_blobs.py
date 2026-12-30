@@ -217,7 +217,9 @@ def _turn(name: str, calls: _Calls, blobs: Blobs) -> tuple[list[UIRMessage], boo
     damaged = False
     for user_blob in hashes(turn, 1):
         try:
-            messages.append(_asked(user_blob, record, blobs))
+            asked = _asked(user_blob, record, blobs)
+            if asked.blocks:  # a turn of replies only has a prompt with nothing in it
+                messages.append(asked)
         except (KeyError, ValueError):
             damaged = True
     blocks: list[Block] = []

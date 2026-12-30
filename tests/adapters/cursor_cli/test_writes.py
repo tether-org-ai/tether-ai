@@ -13,12 +13,15 @@ from typing import Any
 import pytest
 
 from tests.api.conftest import Api
-from tests.api.write_contract import WriteContract, held_in
+from tests.api.write_contract import WriteContract, held_in, said
 from tether.adapters.base import AgentAdapter
 from tether.adapters.cursor_cli.adapter import Adapter
 from tether.adapters.sdk import protobuf
+from tether.adapters.sdk.forking import PLACEHOLDER
 from tether.domain.identity import Profile
 from tether.domain.session import SessionMeta
+from tether.domain.uir import TextBlock, ToolResultBlock
+from tether.engine.guards import PlanRefused
 
 FIXTURE = "cursor-cli/2.0.21"
 SECRET = "planted-planted"
@@ -43,13 +46,24 @@ def items(database: Path) -> dict[str, str]:
         }
 
 
+def everything(folder: Path) -> str:
+    """All that a session folder holds, its database as text."""
+    found = []
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file() or path.name.endswith(("-wal", "-shm")):
+            continue
+        if path.name.endswith(".sqlite"):
+            with closing(sqlite3.connect(path)) as db:
+                rows = db.execute("SELECT value FROM cursorDiskKV UNION ALL SELECT value FROM ItemTable")
+                found += [v if isinstance(v, str) else v.decode("utf-8", errors="replace") for (v,) in rows]
+        else:
+            found.append(path.read_text(encoding="utf-8", errors="replace"))
+    return "\n".join(found)
+
+
 class TestWrites(WriteContract):
     SECRETS = (SECRET,)
     # the contract's tests of what comes with a later task
-    test_an_edited_message_changes_and_no_other_does = None  # type: ignore[assignment]
-    test_a_fork_is_a_second_session_with_the_same_words = None  # type: ignore[assignment]
-    test_a_fork_leaves_out_what_was_removed = None  # type: ignore[assignment]
-    test_a_fork_into_another_folder_belongs_there = None  # type: ignore[assignment]
     test_a_brief_starts_a_fresh_session_in_the_same_agent = None  # type: ignore[assignment]
     test_a_claude_session_arrives_and_is_updated_when_it_is_sent_again = None  # type: ignore[assignment]
     test_a_sent_session_leaves_nothing_after_undo = None  # type: ignore[assignment]
@@ -87,6 +101,12 @@ class TestWrites(WriteContract):
     def one(self, api: Api, native: str) -> SessionMeta:
         return next(m for m in self.listed(api, "cursor-cli") if m.ref.native_id == native)
 
+    def forked(self, api: Api, native: str, **params: Any) -> SessionMeta:
+        known = {m.key for m in self.listed(api, "cursor-cli")}
+        self.apply(api, "fork", {"session": self.one(api, native).key, "title": "The fork", **params})
+        (new,) = [m for m in self.listed(api, "cursor-cli") if m.key not in known]
+        return new
+
     def test_a_delete_takes_the_sub_agents_and_leaves_the_clis_marker(self, api: Api, profile: Profile) -> None:
         before = held_in(profile.root)
 
@@ -109,3 +129,60 @@ class TestWrites(WriteContract):
         assert (folder / "grok-manual-title").read_bytes() == b"Hand renamed"
         assert meta_of(profile.root, TOOLS)["title"] == "Hand renamed"
         assert json.loads(items(folder / "session.sqlite")["agentHost:listingProjection"])["title"] == "Hand renamed"
+
+    def test_a_new_session_is_one_the_cli_owns(self, api: Api, profile: Profile) -> None:
+        new = self.forked(api, TOOLS)
+
+        native = new.ref.native_id
+        owned = json.loads(items(profile.root / "agent-host" / "data.sqlite")[f"agentHostDaemon:execConfig:{native}"])
+        assert owned["owningClientInstanceId"] == "grok-tui"
+        assert owned["workspacePaths"] == [str(new.cwd)]
+        assert Path(owned["projectDir"]).parent.name == "projects"
+        inside = items(session_dir(profile.root, native) / "session.sqlite")
+        assert json.loads(inside["agentHost:owningClientInstanceId"]) == "grok-tui"
+        root = meta_of(profile.root, native)["latestRootBlobIdHex"]
+        assert json.loads(inside["agentHost:sessionManifest"])["latestRootBlobIdHex"] == root
+
+    def test_what_a_fork_leaves_out_is_nowhere_in_it(self, api: Api, profile: Profile) -> None:
+        meta = self.one(api, TOOLS)
+        was = self.read(api, meta)
+        prompt = next(m for m in was.messages if m.role == "user")
+        reply = was.messages[was.messages.index(prompt) + 1]
+        texts = [b.text for m in (prompt, reply) for b in m.blocks if isinstance(b, TextBlock)]
+
+        new = self.forked(api, TOOLS, remove=[prompt.id, reply.id])
+
+        held = everything(session_dir(profile.root, new.ref.native_id))
+        assert not [text for text in texts if text in held]
+        assert ("user", "thanks a lot") in said(self.read(api, new))
+
+    def test_a_trimmed_output_is_nowhere_in_the_fork(self, api: Api, profile: Profile) -> None:
+        was = self.read(api, self.one(api, TOOLS))
+        result = next(
+            b for m in was.messages for b in m.blocks if isinstance(b, ToolResultBlock) and "hello" in b.output
+        )
+
+        new = self.forked(api, TOOLS, trim_outputs=[result.call_id])
+
+        outputs = {
+            b.call_id: b.output
+            for m in self.read(api, new).messages
+            for b in m.blocks
+            if isinstance(b, ToolResultBlock)
+        }
+        assert outputs[result.call_id] == PLACEHOLDER
+        assert str(result.output) not in everything(session_dir(profile.root, new.ref.native_id))
+
+    def test_a_message_the_cli_changed_since_the_plan_is_not_edited(
+        self, api: Api, profile: Profile, continue_session: Callable[[SessionMeta], None]
+    ) -> None:
+        meta = self.one(api, TOOLS)
+        message = next(m for m in self.read(api, meta).messages if m.role == "user")
+        plan = api.services.writes.build("edit", {"session": meta.key, "message": message.id, "text": "mine"})
+        continue_session(meta)
+        api.services.settings.safety.live_window_seconds = 0
+
+        with pytest.raises(PlanRefused) as refused:
+            api.services.writes.apply_now(plan)
+
+        assert refused.value.code == "HASH_CONFLICT"

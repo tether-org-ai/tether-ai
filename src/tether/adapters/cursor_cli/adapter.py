@@ -3,19 +3,24 @@
 import json
 import os
 import shlex
+import sqlite3
+import time
 from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 
-from tether.adapters.cursor_cli import extensions, store, writing
+from tether.adapters.cursor_cli import extensions, history, store, writing
 from tether.adapters.cursor_cli.profiles import AGENT, find_profiles, usual_folder
 from tether.adapters.cursor_cli.sessions import UNKNOWN_TIME, SessionList
 from tether.adapters.sdk.cursor_blobs import when
+from tether.adapters.sdk.forking import ForkDraft, ImportRefused
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.shell import command_line
+from tether.adapters.sdk.sqlite import read_tables
 from tether.adapters.sdk.text import any_written_recently, clean_title
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
 from tether.domain.operations import FileAction, LiveStatus
+from tether.domain.paths import PathRewrite
 from tether.domain.session import SessionMeta
 from tether.domain.uir import UIRSession, UIRSource
 
@@ -125,6 +130,21 @@ class Adapter:
             raise FileNotFoundError(f"no Cursor CLI session {meta.ref.native_id}")
         return folder
 
+    def _conversation(self, folder: store.Folder) -> tuple[bytes, dict[str, bytes]]:
+        """The session's root and all of its blobs."""
+
+        def look(db: sqlite3.Connection) -> tuple[bytes, dict[str, bytes]]:
+            blobs = {}
+            for row in db.execute("SELECT key, value FROM cursorDiskKV"):
+                key, value = str(row["key"]), row["value"]
+                if key.startswith("agentKv:blob:"):
+                    blobs[key.removeprefix("agentKv:blob:")] = value.encode() if isinstance(value, str) else value
+            return blobs.get(str(folder.meta.get("latestRootBlobIdHex")), b""), blobs
+
+        if folder.meta.get("schemaVersion") != store.SCHEMA:
+            raise ImportRefused("This session is in a version of the Cursor CLI's format that Tether.ai can't change.")
+        return read_tables(folder.database, {"cursorDiskKV": ("key", "value")}, look)
+
     def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
         """The sessions and their sub-agents, as `agent sessions delete` removes them."""
         if not metas:
@@ -140,6 +160,48 @@ class Adapter:
 
     def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
         return writing.rename(self._folder(meta), title)
+
+    def plan_edit(self, meta: SessionMeta, message: str, text: str, block: int) -> tuple[list[FileAction], str]:
+        folder = self._folder(meta)
+        root, blobs = self._conversation(folder)
+        name, new, role = history.edit(root, blobs, message, text, block)
+        return writing.rewritten(folder, name, new, time.time_ns() // 1_000_000), role
+
+    def plan_fork(
+        self,
+        meta: SessionMeta,
+        new_id: str,
+        remove: set[str],
+        trim: set[str],
+        title: str | None,
+        rewrite: PathRewrite | None = None,
+    ) -> ForkDraft:
+        """A second session with blobs of its own. Its sub-agents and the CLI's copies of files stay with the
+        original."""
+        folder, now = self._folder(meta), time.time_ns() // 1_000_000
+        root, blobs = self._conversation(folder)
+        forked = history.fork(root, blobs, (meta.ref.native_id, new_id), remove, trim, rewrite)
+        paths = folder.meta.get("workspacePaths")
+        cwd = rewrite.new if rewrite is not None else str(paths[0]) if isinstance(paths, list) and paths else ""
+        actions = writing.new_session(
+            self._profile(meta.ref).root,
+            new_id,
+            forked.root,
+            forked.blobs,
+            cwd=cwd,
+            title=title or meta.title,
+            created=now,
+            now=now,
+        )
+        return ForkDraft(
+            new_id,
+            actions,
+            forked.removed_messages,
+            forked.trimmed_outputs,
+            forked.tokens_before,
+            forked.tokens_after,
+            forked.words,
+        )
 
     def _env(self, profile: Profile) -> dict[str, Path | str]:
         return {} if profile.root == self.home / ".grok" else {"GROK_HOME": profile.root}
