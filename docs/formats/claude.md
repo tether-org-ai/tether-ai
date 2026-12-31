@@ -187,13 +187,25 @@ Parse all lines, keep `user`, `assistant`, `attachment` and `system` records, bu
 - `CLAUDE_CONFIG_DIR` layout on a machine with several profiles (documented, not seen here).
 - Whether `session-owner` is written by all Claude Code versions from a given release (present in 5 of 23 transcripts).
 
-## Records the interface does not show (read 20 December 2026; not tried against a running Claude Code)
+## Records the interface does not show (read 20 December 2026, tried on 31 December 2026)
+
+Tried with Claude Code 2.1.358 in an empty home, against a local stand-in for the API that kept each request: a transcript
+written by hand was continued and also opened on the screen.
 
 - `isMeta: true` appears only on `user` records (the `<local-command-caveat>` note, pasted image paths) and on `system`
-  records; the model gets them and the chat does not show them. `isVisibleInTranscriptOnly` is on the compaction summary
+  records. The model gets the text and the terminal does not show it. The code of the Desktop app reads the same flag and does
+  not count such a record as something the person sent. `isVisibleInTranscriptOnly` is on the compaction summary
   (`isCompactSummary`), also a `user` record.
-- No `assistant` record carries such a flag in any transcript on this machine. So a transfer into Claude Code cannot keep
-  tool calls out of the conversation as assistant content. Claude Code shows a real `tool_use` as its own tool line, so a
-  shell call stays a `Bash` call with its result; any other call and its output is assistant text, and the plan says that
-  Claude Code shows it. Hiding it with `isMeta` would make it a user-role record, which the rule for transfers forbids, and
-  it could not be tried here without a login.
+- No `assistant` record carries such a flag, so assistant text is always shown.
+- A `tool_use` is sent to the model as it is also when Claude Code has no tool of that name (`GetDynamicTools`, `read_file`),
+  with its `tool_result`. The terminal shows the known ones folded ("Read 1 file, listed 1 directory") and shows nothing for the
+  unknown ones.
+- Claude Code sends the ids of the calls as they are. Cursor's have a line break in them, which the API does not take
+  (`^[a-zA-Z0-9_-]+$`).
+
+So a session from another agent keeps every tool call as a call with its result right after it: under Claude Code's own name and
+arguments where it has the same tool, else under the name it had. Ids are replaced where the API would refuse them or has seen
+them. What an agent was told by its program is the result of a call named `earlier_context`: an
+`isMeta` record would hide it too, but under the user's role, and a session someone shared must not speak as the user. Nothing of
+it is assistant text. Up to 0.2.1, every call
+but a shell command was assistant text, which the chat showed; a session sent then stays that way until it is sent again.

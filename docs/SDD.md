@@ -624,6 +624,8 @@ class TransferRequest(Model):
 
 *Times.* A session written here is new in the target: its own time is the time of the write, so it is listed first. Codex: the rollout's `session_meta` timestamp, and the `threads` row's `created_at`, `updated_at` and `recency_at` (a send again moves `updated_at` and `recency_at`, not `created_at`), which Codex lists by. Claude Code: a last `system`/`turn_duration` record carrying the write time, the record Claude Code itself ends a turn with, and the file time. The messages keep their own times, which are history.
 
+*What is shown.* A tool call and its result are never text in the conversation. Claude Code, OpenCode, Antigravity and the Cursor CLI get each call they can hold as a real call, which they show in their own folded way or not at all; Codex, which keeps nothing it cannot run, gets it as context that only the model reads. What the agent was told by its program is context of the same kind (in Claude Code the result of a call named `earlier_context`, never a message under the user's role). The findings are in `docs/formats/`.
+
 ### 9.3 Handoff (R3, FR-SES-12)
 
 A handoff replaces the long history with one short brief. It is the better choice for very long sessions, for agents with small context windows, and the only one for agents Tether.ai can't write to.
