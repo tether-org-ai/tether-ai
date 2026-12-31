@@ -82,7 +82,7 @@ function server(routes: Record<string, (request: Request) => Response | Promise<
   stubApi({
     "/api/auth/status": () => authStatus(false, "me"),
     "/api/system/status": () => json({ ...STATUS, writes_enabled: writes }),
-    "/api/sessions/facets": () => json({ agents: [], accounts: [], projects: [], models: [] }),
+    "/api/sessions/facets": () => json({ agents: [], accounts: [], projects: [], models: [], newest: null, shared: 0 }),
     "/api/sessions/in-use": () => json({ keys: [] }),
     "/api/sessions": () => json({ items: [row(1), row(2), row(3, "codex")], total: 3, next_cursor: null }),
     "/api/accounts": () => json({ accounts: [account("claude"), account("codex")] }),

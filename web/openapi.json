@@ -644,7 +644,7 @@
         "type": "object"
       },
       "FacetsBody": {
-        "description": "What each filter of the session list can be, with counts over the sessions it shows (the commonest values\nof each).",
+        "description": "What each filter of the session list can be, with counts over the sessions the other filters leave (the\ncommonest values of each).",
         "properties": {
           "accounts": {
             "items": {
@@ -667,19 +667,37 @@
             "title": "Models",
             "type": "array"
           },
+          "newest": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Newest"
+          },
           "projects": {
             "items": {
               "$ref": "#/components/schemas/FacetValue"
             },
             "title": "Projects",
             "type": "array"
+          },
+          "shared": {
+            "title": "Shared",
+            "type": "integer"
           }
         },
         "required": [
           "agents",
           "accounts",
           "projects",
-          "models"
+          "models",
+          "newest",
+          "shared"
         ],
         "title": "FacetsBody",
         "type": "object"
@@ -4948,6 +4966,77 @@
         "operationId": "list_sessions_api_sessions_get",
         "parameters": [
           {
+            "description": "Also the sessions archived in their agent",
+            "in": "query",
+            "name": "archived",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Also the sessions archived in their agent",
+              "title": "Archived",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "updated",
+              "enum": [
+                "updated",
+                "created",
+                "messages",
+                "size",
+                "title"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
             "description": "Only these agents; repeat for several",
             "in": "query",
             "name": "agent",
@@ -5080,77 +5169,6 @@
               "title": "Shared",
               "type": "boolean"
             }
-          },
-          {
-            "description": "Also the sessions archived in their agent",
-            "in": "query",
-            "name": "archived",
-            "required": false,
-            "schema": {
-              "default": false,
-              "description": "Also the sessions archived in their agent",
-              "title": "Archived",
-              "type": "boolean"
-            }
-          },
-          {
-            "in": "query",
-            "name": "sort",
-            "required": false,
-            "schema": {
-              "default": "updated",
-              "enum": [
-                "updated",
-                "created",
-                "messages",
-                "size",
-                "title"
-              ],
-              "title": "Sort",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "order",
-            "required": false,
-            "schema": {
-              "default": "desc",
-              "enum": [
-                "asc",
-                "desc"
-              ],
-              "title": "Order",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "cursor",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Cursor"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 100,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
           }
         ],
         "responses": {
@@ -5221,7 +5239,144 @@
     },
     "/api/sessions/facets": {
       "get": {
+        "description": "The values each filter offers. It takes the list's own filters: each is counted without itself.",
         "operationId": "session_facets_api_sessions_facets_get",
+        "parameters": [
+          {
+            "description": "Only these agents; repeat for several",
+            "in": "query",
+            "name": "agent",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only these agents; repeat for several",
+              "title": "Agent"
+            }
+          },
+          {
+            "description": "Account e-mail, name, label or id contains",
+            "in": "query",
+            "name": "account",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Account e-mail, name, label or id contains",
+              "title": "Account"
+            }
+          },
+          {
+            "description": "Project folder contains",
+            "in": "query",
+            "name": "project",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Project folder contains",
+              "title": "Project"
+            }
+          },
+          {
+            "description": "A model used in the session contains",
+            "in": "query",
+            "name": "model",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "type": "string"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A model used in the session contains",
+              "title": "Model"
+            }
+          },
+          {
+            "description": "Last active on or after this day",
+            "in": "query",
+            "name": "after",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last active on or after this day",
+              "title": "After"
+            }
+          },
+          {
+            "description": "Last active on or before this day",
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Last active on or before this day",
+              "title": "Before"
+            }
+          },
+          {
+            "description": "Only sessions added from a package someone shared",
+            "in": "query",
+            "name": "shared",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only sessions added from a package someone shared",
+              "title": "Shared",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -5232,6 +5387,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Session Facets",

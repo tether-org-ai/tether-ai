@@ -41,7 +41,7 @@ export const STATUS = {
 export const EMPTY_SESSIONS = {
   "/api/sessions": () => json({ items: [], total: 0, next_cursor: null }),
   "/api/sessions/in-use": () => json({ keys: [] }),
-  "/api/sessions/facets": () => json({ agents: [], accounts: [], projects: [], models: [] }),
+  "/api/sessions/facets": () => json({ agents: [], accounts: [], projects: [], models: [], newest: null, shared: 0 }),
 };
 
 export function authStatus(setupRequired: boolean, username: string | null): Response {

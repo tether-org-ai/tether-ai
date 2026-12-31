@@ -27,7 +27,7 @@ from tether.adapters.opencode.adapter import Adapter as OpenCodeAdapter
 from tether.adapters.registry import LoadedAdapter, Registry
 from tether.domain.operations import WritePlan
 from tether.domain.transfer import user_words
-from tether.domain.uir import ToolCallBlock, ToolResultBlock, UIRSession
+from tether.domain.uir import TextBlock, ToolCallBlock, ToolResultBlock, UIRSession
 from tether.domain.uir_rules import problems
 from tether.index.repo import Repo
 
@@ -116,7 +116,10 @@ def test_an_opencode_shell_call_is_a_bash_call_in_claude(three: Api) -> None:
     _, key, _ = send(three, "opencode", "claude")
 
     there = read(three, key)
-    assert [(c.name, c.input["command"]) for c in calls(there)] == [("Bash", command) for command in ran]
+    assert [c.input["command"] for c in calls(there) if c.name == "Bash"] == ran
+    assert not [
+        b for m in there.messages for b in m.blocks if isinstance(b, TextBlock) and b.text.startswith("I called")
+    ]
     results = [b for m in there.messages for b in m.blocks if isinstance(b, ToolResultBlock)]
     assert [r.call_id for r in results] == [c.call_id for c in calls(there)]
 

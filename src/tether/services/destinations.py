@@ -2,6 +2,7 @@
 from another agent (FR-SES-11). A Claude session lives in Claude Code's folder and shows in Claude Desktop only when an
 account there has a pointer to it, so the plans say which of the two the person picked."""
 
+import json
 from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -63,9 +64,13 @@ COMPRESSED_COPY = "Remove the compressed copy it replaces"
 
 
 def sidebar_summary(action: FileAction) -> str | None:
-    """What the preview says for a pointer, the file that lists the session in a Desktop account."""
+    """What the preview says for a file that only lists the session: a pointer of a Desktop account, or a project of
+    Antigravity."""
     if action.kind == "create" and action.path.suffix == ".json" and action.path.name.startswith("local_"):
         return "List the new session in the sidebar of this Claude Desktop account"
+    if action.kind == "create" and action.path.parent.parts[-2:] == ("config", "projects"):
+        name = json.loads(action.content or b"{}").get("name")
+        return f"Add the project “{name}” to Antigravity, so the session is listed under it"
     return None
 
 

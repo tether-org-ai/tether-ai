@@ -229,6 +229,8 @@ export const FACETS = {
     facet("~/research/churn", 160),
   ],
   models: [facet("claude-opus-4-6", 600), facet("gpt-5", 374)],
+  newest: ago(1),
+  shared: 1,
 } satisfies S["FacetsBody"];
 
 interface Row {

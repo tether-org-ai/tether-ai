@@ -228,8 +228,8 @@ def test_a_session_shows_the_title_of_its_account(api_over_fixtures: Api) -> Non
     assert {i["account_name"] for i in listing(api_over_fixtures.client)["items"]} == {"Work"}
 
 
-def facets(client: TestClient) -> dict[str, Any]:
-    response = client.get("/api/sessions/facets")
+def facets(client: TestClient, **params: Any) -> dict[str, Any]:
+    response = client.get("/api/sessions/facets", params=params)
     assert response.status_code == 200, response.text
     body: dict[str, Any] = response.json()
     return body
@@ -325,6 +325,76 @@ def test_facets_of_a_second_agent_and_account(api_over_fixtures: Api) -> None:
     body = facets(api_over_fixtures.client)
     assert {a["value"]: a["name"] for a in body["agents"]} == {"claude": "Claude", "codex": "Codex"}
     assert {a["value"] for a in body["accounts"]} == {*LISTED, "Work"}
+
+
+def _two_agents(api: Api) -> None:
+    """Besides the fixture's Claude sessions: two of Codex, in one folder each, with a model Claude does not have."""
+    with api.services.index() as conn:
+        conn.execute(
+            "INSERT INTO profiles (id, agent, kind, root, display_name, detected_at) "
+            "VALUES ('codex:~/.codex', 'codex', 'cli', '/c', 'Work', '2026-01-01T00:00:00Z')"
+        )
+        Repo(conn).refresh_titles()
+    for name, model in (("x1", "gpt-a"), ("x2", "gpt-b")):
+        _add(api, name, agent="codex", profile_id="codex:~/.codex", cwd=Path(f"/work/{name}"), models=[model])
+
+
+def values(body: dict[str, Any], kind: str) -> dict[str, int]:
+    return {facet["value"]: facet["count"] for facet in body[kind]}
+
+
+def test_a_filter_offers_only_what_fits_the_other_filters(api_over_fixtures: Api) -> None:
+    _two_agents(api_over_fixtures)
+    client = api_over_fixtures.client
+
+    codex = facets(client, agent="codex")
+    assert values(codex, "accounts") == {"Work": 2}
+    assert values(codex, "projects") == {"/work/x1": 1, "/work/x2": 1}
+    assert values(codex, "models") == {"gpt-a": 1, "gpt-b": 1}
+    assert values(facets(client, agent="claude"), "accounts") == LISTED
+
+    narrower = facets(client, agent="codex", project="/work/x1")
+    assert values(narrower, "models") == {"gpt-a": 1}
+    by_model = facets(client, model="gpt-b")
+    assert (values(by_model, "agents"), values(by_model, "projects")) == ({"codex": 1}, {"/work/x2": 1})
+
+
+def test_a_filter_keeps_offering_its_own_other_values(api_over_fixtures: Api) -> None:
+    """Several values of one filter can be chosen, so what is chosen in it does not narrow it."""
+    _two_agents(api_over_fixtures)
+    client = api_over_fixtures.client
+    everything = facets(client)
+    for kind, param in (("agents", "agent"), ("accounts", "account"), ("projects", "project"), ("models", "model")):
+        for facet in everything[kind]:
+            assert facets(client, **{param: facet["value"]})[kind] == everything[kind], (kind, facet)
+
+
+def test_each_count_is_what_the_list_shows_when_the_value_is_added(api_over_fixtures: Api) -> None:
+    _two_agents(api_over_fixtures)
+    client = api_over_fixtures.client
+    for chosen in ({"agent": "claude"}, {"account": SECOND}, {"model": "claude-sonnet-5-5"}, {"before": "2026-12-15"}):
+        body = facets(client, **chosen)
+        for kind, param in (("agents", "agent"), ("accounts", "account"), ("projects", "project"), ("models", "model")):
+            for facet in body[kind] if param not in chosen else []:
+                total = listing(client, **{**chosen, param: facet["value"]})["total"]
+                assert total == facet["count"] > 0, (chosen, kind, facet)
+
+
+def test_the_facets_say_how_new_and_how_shared_the_sessions_are(api_over_fixtures: Api) -> None:
+    _two_agents(api_over_fixtures)
+    client = api_over_fixtures.client
+    with api_over_fixtures.services.index() as conn:
+        conn.execute(
+            "UPDATE sessions SET shared_by = 'Dana', shared_at = '2026-12-16T00:00:00Z' WHERE native_id = 'x1'"
+        )
+
+    codex = facets(client, agent="codex", after="2030-01-01")
+    assert codex["newest"].startswith("2026-12-16T00:00:00"), "the period does not narrow itself"
+    assert codex["shared"] == 0, "but it narrows the rest"
+    assert facets(client, agent="codex")["shared"] == 1
+    assert facets(client, agent="claude")["shared"] == 0
+    assert values(facets(client, shared=True), "agents") == {"codex": 1}
+    assert facets(client, agent="nobody")["newest"] is None
 
 
 def test_every_row_carries_a_preview_of_the_latest_message(api_over_fixtures: Api) -> None:

@@ -1,6 +1,7 @@
 """Antigravity's and agy's conversations change like those of any agent, and one goes to another agent and comes back
 (AC-7, AC-8, AC-17)."""
 
+import json
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -88,3 +89,20 @@ def test_a_brief_to_go_on_with_says_how(api: Api, agent: str, command: str | Non
     else:
         assert plan.next_command is not None
         assert command in plan.next_command
+
+
+def test_a_session_sent_to_the_app_is_listed_under_its_folder_and_undo_takes_the_project_away(api: Api) -> None:
+    folder = Path(local_folder(api))
+    records = api.home / ".gemini" / "config" / "projects"
+    before = set(records.iterdir())
+    params = {"session": conversation(api, "claude"), "target": profile_of(api, "antigravity"), "cwd": str(folder)}
+
+    plan = api.services.writes.build("transfer", params)
+    done = api.services.writes.apply_now(plan)
+
+    (made,) = set(records.iterdir()) - before
+    assert json.loads(made.read_text())["name"] == folder.name
+    (said,) = [p.summary for p in plan.preview if p.path == made]
+    assert said == f"Add the project “{folder.name}” to Antigravity, so the session is listed under it"
+    api.services.writes.undo_now(done.id)
+    assert set(records.iterdir()) == before

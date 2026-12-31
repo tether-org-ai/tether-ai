@@ -11,6 +11,7 @@ read, for the address that signed in last. The engine's `daemon/` folder and `pl
 
 import hashlib
 import json
+import os
 import re
 import shlex
 import sqlite3
@@ -26,6 +27,7 @@ from typing import Any
 from tether.adapters.sdk import antigravity_extensions as extensions
 from tether.adapters.sdk import antigravity_history as history
 from tether.adapters.sdk import antigravity_importer as importer
+from tether.adapters.sdk import antigravity_projects as projects
 from tether.adapters.sdk import antigravity_steps as steps
 from tether.adapters.sdk import antigravity_transcript as transcript
 from tether.adapters.sdk import antigravity_writes as writes
@@ -58,8 +60,10 @@ _COLUMNS = (
     "parent_conversation_id",
 )
 _TABLES = {"steps": {"idx", "metadata"}, "trajectory_metadata_blob": {"data"}}
-DEFAULT_PROJECT = "default-cli-project"
-"""The project of a conversation in a folder that belongs to none."""
+STAYS = (
+    "Antigravity keeps this conversation under “CLI Project”, where it first listed it. To have it under its folder, "
+    "delete it and send the session again."
+)
 _SETTINGS = (
     Path(".config") / "Antigravity" / "app_storage.json",
     Path("Library") / "Application Support" / "Antigravity" / "app_storage.json",
@@ -165,26 +169,6 @@ def annotation(app: Path, native_id: str) -> tuple[str | None, bool]:
     return title or None, bool(_ARCHIVED.search(writes.TITLE.sub("", said)))
 
 
-def _project_folder(gemini: Path, project: str | None) -> Path | None:
-    """The first folder of the project the conversation belongs to."""
-    if not project or Path(project).name != project:
-        return None
-    try:
-        path = check_readable(gemini / "config" / "projects" / f"{project}.json")
-        found = json.loads(path.read_text(encoding="utf-8"))["projectResources"]["resources"]
-        return next((f for r in found if (f := extensions.folder_of(r.get("gitFolder", {}).get("folderUri")))), None)
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
-        return None
-
-
-def _project_of(gemini: Path, folder: str) -> str:
-    """The project that has this folder."""
-    for path in sorted((gemini / "config" / "projects").glob("*.json")):
-        if _project_folder(gemini, path.stem) == Path(folder):
-            return path.stem
-    return DEFAULT_PROJECT
-
-
 def _when(text: object) -> datetime | None:
     """A time of the summaries database: Go's, to the nanosecond."""
     if not isinstance(text, str):
@@ -199,7 +183,7 @@ def _when(text: object) -> datetime | None:
 def _first_workspace(row: Mapping[str, Any]) -> Path | None:
     try:
         uris = json.loads(row.get("workspace_uris") or "[]")
-        return next((f for uri in uris if (f := extensions.folder_of(uri))), None)
+        return next((f for uri in uris if (f := projects.folder_of(uri))), None)
     except (ValueError, TypeError):
         return None
 
@@ -274,7 +258,7 @@ class AntigravityAdapter:
     """One of the two agents. A subclass says which: its id, its folder under `~/.gemini` and how it is started."""
 
     home: Path = field(default_factory=Path.home)
-    env: Mapping[str, str] = field(default_factory=dict)
+    env: Mapping[str, str] = field(default_factory=lambda: os.environ)
     extra_profiles: list[Path] = field(default_factory=list)
     mcp_key: bytes = b""
     _known: dict[tuple[Path, str], _Read] = field(default_factory=dict)
@@ -435,10 +419,11 @@ class AntigravityAdapter:
         forked = history.fork(rows, said, self._said(app, native), remove, trim, rewrite)
         cwd = rewrite.new if rewrite is not None else str(meta.cwd) if meta.cwd else None
         project = facts(database).project if rewrite is None else None
-        content = self._new_database(new_id, forked.rows, cwd, project)
+        place = projects.Place(project) if project else self._place(cwd)
+        content = self._new_database(new_id, forked.rows, cwd, place.project)
         return ForkDraft(
             new_id,
-            writes.new(app, new_id, content, forked.transcripts, title or meta.title),
+            [*writes.new(app, new_id, content, forked.transcripts, title or meta.title), *place.actions],
             len(remove),
             len(trim),
             forked.tokens_before,
@@ -447,9 +432,20 @@ class AntigravityAdapter:
             self._added(),
         )
 
-    def _new_database(self, native: str, rows: list[steps.Row], cwd: str | None, project: str | None) -> bytes:
+    def _place(self, cwd: str | None) -> projects.Place:
+        """`agy` keeps its conversations in a project of its own; the app lists each under its folder's."""
+        if cwd is None:
+            return projects.Place(projects.CLI_PROJECT)
+        if self.surface != "desktop":
+            return projects.Place(projects.known(self.gemini, cwd) or projects.CLI_PROJECT)
+        return projects.place(self.gemini, cwd, self.env)
+
+    def linked_folders(self, profile: Profile) -> list[Path]:
+        """The projects are beside the profile, where both programs find them."""
+        return [projects.folder(self.gemini)]
+
+    def _new_database(self, native: str, rows: list[steps.Row], cwd: str | None, project: str) -> bytes:
         now, inner = time.time_ns() // 1_000_000, str(uuid.uuid4())
-        project = project or (_project_of(self.gemini, cwd) if cwd else DEFAULT_PROJECT)
         placed = steps.placed(rows, inner, native, now)
         return steps.database(native, inner, self.source, placed, steps.about(native, cwd, project, now))
 
@@ -463,9 +459,10 @@ class AntigravityAdapter:
         closing_note: str | None = None,
     ) -> ImportDraft:
         built = importer.rebuild(session, time.time_ns() // 1_000_000, closing_note)
-        content = self._new_database(new_id, built.rows, cwd, None)
+        place = self._place(cwd)
+        content = self._new_database(new_id, built.rows, cwd, place.project)
         actions = writes.new(profile.root, new_id, content, built.transcripts, title or session.title)
-        return ImportDraft(new_id, actions, [*built.notes, *self._added()])
+        return ImportDraft(new_id, [*actions, *place.actions], [*built.notes, *self._added()])
 
     def plan_reimport(
         self,
@@ -479,10 +476,13 @@ class AntigravityAdapter:
         native, database, now = existing.ref.native_id, self._database(existing), time.time_ns() // 1_000_000
         inner, _rows = steps.read(database)
         built = importer.rebuild(session, now, closing_note)
-        about = steps.about(native, cwd, _project_of(self.gemini, cwd), now)
+        listed = _summaries(profile.root).get(native, {}).get("project_id")
+        place = projects.Place(listed) if listed else self._place(cwd)
+        about = steps.about(native, cwd, place.project, now)
         placed = steps.placed(built.rows, inner, native, now)
         actions = writes.rewritten(profile.root, native, database, placed, about, built.transcripts)
-        return ImportDraft(native, actions, [*built.notes, *self._added()])
+        stays = [STAYS] if listed == projects.CLI_PROJECT and self.surface == "desktop" else []
+        return ImportDraft(native, [*actions, *place.actions], [*built.notes, *stays, *self._added()])
 
     def _meta(
         self, profile: Profile, database: Path, one: _Read, row: Mapping[str, Any], own: list[_Read]
@@ -494,8 +494,8 @@ class AntigravityAdapter:
         updated = _when(row.get("last_modified_time")) or one.facts.updated or created
         cwd = (
             _first_workspace(row)
-            or extensions.folder_of(one.facts.folder)
-            or _project_folder(self.gemini, row.get("project_id") or one.facts.project)
+            or projects.folder_of(one.facts.folder)
+            or projects.first_folder(self.gemini, row.get("project_id") or one.facts.project)
         )
         stamps = [stamp for each in own for stamp in each.stamps]
         said = json.dumps(dict(sorted(row.items())), default=str)

@@ -3,8 +3,8 @@
 import json
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlsplit
 
+from tether.adapters.sdk import antigravity_projects as projects
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.mcp import entries, secrets
 from tether.adapters.sdk.mcp_write import McpChange, Place, UnsupportedChange, plan_changes, secret_values
@@ -42,14 +42,6 @@ def _json(path: Path) -> dict[str, Any]:
     return found if isinstance(found, dict) else {}
 
 
-def folder_of(uri: object) -> Path | None:
-    """The folder a `file://` address names, as both programs write workspaces."""
-    if not isinstance(uri, str):
-        return None
-    parts = urlsplit(uri)
-    return Path(unquote(parts.path)) if parts.scheme == "file" and parts.path else None
-
-
 def parse_server(name: str, raw: object) -> McpServer | None:
     if not isinstance(raw, dict):
         return None
@@ -77,17 +69,7 @@ def read_mcp(agent: AgentId, profile: Profile, key: bytes, gemini: Path) -> list
 
 def project_folders(gemini: Path) -> list[Path]:
     """The folders of the projects both programs know, those that are still there."""
-    found: dict[Path, None] = {}
-    for record in sorted((gemini / "config" / "projects").glob("*.json")):
-        resources = _json(record).get("projectResources")
-        listed = resources.get("resources") if isinstance(resources, dict) else None
-        for resource in listed if isinstance(listed, list) else []:
-            git = resource.get("gitFolder") if isinstance(resource, dict) else None
-            uri = git.get("folderUri") if isinstance(git, dict) else None
-            folder = folder_of(uri)
-            if folder is not None and folder.is_dir():
-                found[folder] = None
-    return list(found)
+    return [folder for folder in projects.every_folder(gemini) if folder.is_dir()]
 
 
 def list_skills(agent: AgentId, profile: Profile, gemini: Path) -> list[Skill]:

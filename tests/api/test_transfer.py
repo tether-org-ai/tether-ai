@@ -435,19 +435,13 @@ def test_a_codex_shell_call_becomes_a_bash_call_and_other_calls_become_assistant
     parts = [p for t in turns for p in t.parts]
     assert Call("c1", "Bash", {"command": "python3 hello.py", "description": "Run a shell command"}) in parts
     assert Result("c1", "bye\n") in parts
-    assert any(isinstance(p, Text) and "update_plan" in p.text for p in parts)
-    # the call and its output that Claude Code cannot run again are assistant text; its result record is a user's
-    # tool_result and nothing else is said by the user
+    assert any(isinstance(p, Call) and p.name == "update_plan" for p in parts), "also one Claude Code has no tool for"
     assert [(t.role, [type(p).__name__ for p in t.parts]) for t in turns] == [
         ("user", ["Text"]),
-        ("assistant", ["Call", "Text"]),
-        ("user", ["Result"]),
-        ("assistant", ["Text"]),
+        ("assistant", ["Call", "Call"]),
+        ("user", ["Result", "Result"]),
     ]
-    assert any(isinstance(p, Text) and p.hidden and p.text == "Output:\nok" for p in parts)
-    assert not any(isinstance(p, Text) and "It printed" in p.text for p in parts)
-    assert report.lines()[-1].endswith("(it has no way to hide them).")
-    assert (report.calls_kept, report.calls_as_context) == (1, 1)
+    assert (report.calls_kept, report.calls_as_context) == (2, 0)
     to_codex, codex_report = turns_of(session, target=CODEX)
     assert not [p for t in to_codex for p in t.parts if isinstance(p, (Call, Result))]
     assert [t.role for t in to_codex] == ["user", "assistant"]  # the outputs are not another message from the user

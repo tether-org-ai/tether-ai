@@ -22,6 +22,7 @@ export function Chip({
       {...rest}
       className={cn(
         "inline-flex h-[34px] items-center gap-1.5 rounded-full border px-3 text-meta whitespace-nowrap",
+        "disabled:cursor-not-allowed disabled:opacity-60",
         selected ? "border-ink bg-ink text-on-ink" : "border-control-edge bg-surface text-ink hover:bg-hover",
         className,
       )}

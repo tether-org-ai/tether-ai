@@ -13,21 +13,36 @@ import { Dialog } from "../ui/dialog";
 import { Field } from "../ui/field";
 
 type Facet = components["schemas"]["FacetValue"];
+type Facets = components["schemas"]["FacetsBody"];
 type Kind = "agent" | "account" | "project" | "model";
 
 interface FilterChipsProps {
   search: SessionSearch;
-  facets: { agents: Facet[]; accounts: Facet[]; projects: Facet[]; models: Facet[] } | undefined;
+  /** What each filter can be, given the other filters that are on. */
+  facets: Facets | undefined;
+  /** What each filter can be when none is on: the names of chosen values that no longer fit. */
+  everything: Facets | undefined;
   onChange: (next: SessionSearch) => void;
 }
 
 const ITEM =
   "flex cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-body outline-none data-[highlighted]:bg-hover";
 
-/** The facet's values with the ones already chosen (from the address) added, so a shared link shows its own filters. */
-function withSelected(values: readonly Facet[], selected: readonly string[]): Facet[] {
-  const known = new Set(values.map((facet) => facet.value));
-  return [...values, ...selected.filter((value) => !known.has(value)).map((value) => ({ value, count: 0 }))];
+/**
+ * The values that fit the other filters, and the chosen ones that do not (another filter changed, or a shared link had
+ * them), so they can be taken off.
+ */
+function withSelected(
+  selected: readonly string[],
+  fitting: readonly Facet[] = [],
+  all: readonly Facet[] = [],
+): Facet[] {
+  const known = new Set(fitting.map((facet) => facet.value));
+  const others = selected.filter((value) => !known.has(value));
+  return [
+    ...fitting,
+    ...others.map((value) => ({ value, count: 0, name: all.find((facet) => facet.value === value)?.name ?? null })),
+  ];
 }
 
 /** What a chip says: its "any" wording when nothing is chosen, the value when one is, a count when several. */
@@ -84,14 +99,24 @@ function FacetItems({
   selected,
   label,
   mark,
+  empty,
   onToggle,
 }: {
   facets: readonly Facet[];
   selected: readonly string[];
   label: (facet: Facet) => string;
   mark?: (facet: Facet) => ReactNode;
+  /** What the menu says when there is nothing to tick. */
+  empty: string;
   onToggle: (value: string) => void;
 }) {
+  if (facets.length === 0) {
+    return (
+      <Menu.Item disabled className="px-2 py-1.5 text-body text-quiet outline-none">
+        {empty}
+      </Menu.Item>
+    );
+  }
   return facets.map((facet) => (
     <Menu.CheckboxItem
       key={facet.value}
@@ -117,8 +142,11 @@ function FacetItems({
   ));
 }
 
-/** The filters of the sessions screen as the design's row of chips: agent, account, project, period and model. */
-export function FilterChips({ search, facets, onChange }: FilterChipsProps) {
+/**
+ * The filters of the sessions screen as the design's row of chips: agent, account, project, period and model. Each
+ * offers only what the other filters leave something of.
+ */
+export function FilterChips({ search, facets, everything, onChange }: FilterChipsProps) {
   const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [rangeOpen, setRangeOpen] = useState(false);
   const [draft, setDraft] = useState<{ after: string; before: string }>({ after: "", before: "" });
@@ -127,10 +155,10 @@ export function FilterChips({ search, facets, onChange }: FilterChipsProps) {
     const current = search[kind];
     onChange({ ...search, [kind]: current.includes(value) ? current.filter((v) => v !== value) : [...current, value] });
   };
-  const agents = withSelected(facets?.agents ?? [], search.agent);
-  const accounts = withSelected(facets?.accounts ?? [], search.account);
-  const projects = withSelected(facets?.projects ?? [], search.project);
-  const models = withSelected(facets?.models ?? [], search.model);
+  const agents = withSelected(search.agent, facets?.agents, everything?.agents);
+  const accounts = withSelected(search.account, facets?.accounts, everything?.accounts);
+  const projects = withSelected(search.project, facets?.projects, everything?.projects);
+  const models = withSelected(search.model, facets?.models, everything?.models);
   const nameOf = (facet: Facet) => facet.name ?? agentName(facet.value);
   const period =
     search.before === undefined && search.after === undefined
@@ -138,6 +166,16 @@ export function FilterChips({ search, facets, onChange }: FilterChipsProps) {
       : search.before === undefined
         ? String(RANGE_PRESETS.find((days) => daysAgo(days) === search.after) ?? "custom")
         : "custom";
+  const empty =
+    facets === undefined
+      ? "Loading…"
+      : activeFilterCount(search) > 0
+        ? "Nothing fits the other filters"
+        : "Nothing to choose from";
+  const newest = facets?.newest?.slice(0, 10) ?? "";
+  const presets = RANGE_PRESETS.filter(
+    (days) => facets === undefined || daysAgo(days) <= newest || period === String(days),
+  );
 
   function openRange() {
     setDraft({ after: search.after ?? "", before: search.before ?? "" });
@@ -168,6 +206,7 @@ export function FilterChips({ search, facets, onChange }: FilterChipsProps) {
           selected={search.agent}
           label={nameOf}
           mark={(facet) => <AgentMark agent={facet.value} />}
+          empty={empty}
           onToggle={toggle("agent")}
         />
       </MenuChip>
@@ -185,6 +224,7 @@ export function FilterChips({ search, facets, onChange }: FilterChipsProps) {
           facets={accounts}
           selected={search.account}
           label={(facet) => facet.name ?? facet.value}
+          empty={empty}
           onToggle={toggle("account")}
         />
       </MenuChip>
@@ -197,6 +237,7 @@ export function FilterChips({ search, facets, onChange }: FilterChipsProps) {
           facets={projects}
           selected={search.project}
           label={(facet) => projectName(facet.value)}
+          empty={empty}
           onToggle={toggle("project")}
         />
       </MenuChip>
@@ -212,7 +253,7 @@ export function FilterChips({ search, facets, onChange }: FilterChipsProps) {
             <RadioMark />
             Any time
           </Menu.RadioItem>
-          {RANGE_PRESETS.map((days) => (
+          {presets.map((days) => (
             <Menu.RadioItem key={days} value={String(days)} className={ITEM}>
               <RadioMark />
               Last {days} days
@@ -230,10 +271,17 @@ export function FilterChips({ search, facets, onChange }: FilterChipsProps) {
         filtered={search.model.length > 0}
         host={host}
       >
-        <FacetItems facets={models} selected={search.model} label={(facet) => facet.value} onToggle={toggle("model")} />
+        <FacetItems
+          facets={models}
+          selected={search.model}
+          label={(facet) => facet.value}
+          empty={empty}
+          onToggle={toggle("model")}
+        />
       </MenuChip>
       <Chip
         selected={search.shared === true}
+        disabled={facets?.shared === 0 && search.shared !== true}
         onClick={() => {
           onChange({ ...search, shared: search.shared === true ? undefined : true });
         }}

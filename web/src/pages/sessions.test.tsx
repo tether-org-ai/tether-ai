@@ -47,19 +47,30 @@ const FACETS = {
   ],
   projects: [{ value: "/work/tether", count: 9, name: null }],
   models: [{ value: "claude-opus-5-5", count: 10, name: null }],
+  newest: "2026-12-10T10:00:00Z",
+  shared: 1,
 };
 
 interface Calls {
   lists: URLSearchParams[];
+  facets: URLSearchParams[];
 }
 
-/** A signed-in server whose list is `list(params)` and records every list request. */
-function server(list: (params: URLSearchParams) => Response | Promise<Response>): Calls {
-  const calls: Calls = { lists: [] };
+/** A signed-in server whose list is `list(params)` and records every list request. `facets` says what the
+ * filters offer for the filters that are on. */
+function server(
+  list: (params: URLSearchParams) => Response | Promise<Response>,
+  facets: (params: URLSearchParams) => unknown = () => FACETS,
+): Calls {
+  const calls: Calls = { lists: [], facets: [] };
   stubApi({
     "/api/auth/status": () => authStatus(false, "yasser"),
     "/api/system/status": () => json(STATUS),
-    "/api/sessions/facets": () => json(FACETS),
+    "/api/sessions/facets": (request) => {
+      const { searchParams } = new URL(request.url);
+      calls.facets.push(searchParams);
+      return json(facets(searchParams));
+    },
     "/api/sessions": (request) => {
       const { searchParams } = new URL(request.url);
       calls.lists.push(searchParams);
@@ -297,6 +308,71 @@ describe("the sessions screen", () => {
       expect(calls.lists.at(-1)?.getAll("account")).toEqual(["claude:desktop/a1b2c3d4-0000/o1"]);
     });
     expect(chip("Desktop account a1b2c3d4")).toBeInTheDocument();
+  });
+
+  it("offers in each filter only what fits the other filters, and keeps the heading about everything", async () => {
+    const codex = {
+      ...FACETS,
+      accounts: [{ value: "work@example.com", count: 2, name: "Work" }],
+      models: [],
+      newest: null,
+      shared: 0,
+    };
+    const calls = server(
+      () => page([row(1)]),
+      (params) => (params.has("agent") ? codex : FACETS),
+    );
+    renderApp("/");
+    await screen.findByRole("table", { name: "Sessions" });
+    expect(chip("Shared with me")).toBeEnabled();
+    await userEvent.click(chip("All agents"));
+    await userEvent.click(await entry("menuitemcheckbox", "Codex"));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => {
+      expect(calls.facets.at(-1)?.getAll("agent")).toEqual(["codex"]);
+    });
+    await waitFor(() => {
+      expect(chip("Shared with me")).toBeDisabled();
+    });
+
+    await userEvent.click(chip("Any account"));
+    expect(await entry("menuitemcheckbox", "Work")).toBeInTheDocument();
+    expect(screen.getAllByRole("menuitemcheckbox")).toHaveLength(1);
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(chip("Any model"));
+    expect(await screen.findByText("Nothing fits the other filters")).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(chip("Any time"));
+    expect(await entry("menuitemradio", "Any time")).toBeInTheDocument();
+    expect(screen.getAllByRole("menuitemradio")).toHaveLength(1);
+    expect(screen.getByText("6 conversations from 2 agents and 3 profiles on this computer")).toBeInTheDocument();
+  });
+
+  it("offers only the periods that reach a session", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.parse("2026-12-31T15:00:00Z")); // the newest is 21 days old
+    server(() => page([row(1)]));
+    renderApp("/");
+    await screen.findByRole("table", { name: "Sessions" });
+    await userEvent.click(chip("Any time"));
+    await entry("menuitemradio", "Last 30 days");
+    expect(screen.getAllByRole("menuitemradio").map((item) => item.textContent)).toEqual([
+      "Any time",
+      "Last 30 days",
+      "Last 90 days",
+    ]);
+  });
+
+  it("keeps a chosen value that no longer fits, by its name, so it can be taken off", async () => {
+    server(
+      () => page([]),
+      (params) => (params.has("agent") ? { ...FACETS, accounts: [] } : FACETS),
+    );
+    renderApp(
+      `/?agent=${encodeURIComponent('["codex"]')}&account=${encodeURIComponent('["claude:desktop/a1b2c3d4-0000/o1"]')}`,
+    );
+    await userEvent.click(await screen.findByRole("button", { name: "Desktop account a1b2c3d4" }));
+    expect(await entry("menuitemcheckbox", "Desktop account a1b2c3d4")).toHaveAttribute("aria-checked", "true");
   });
 
   it("opens a shared link with its filters on, even for values the facets do not list", async () => {
