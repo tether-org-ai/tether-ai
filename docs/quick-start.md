@@ -1,6 +1,6 @@
 # Quick start
 
-Tether.ai puts the sessions, skills and MCP servers of your AI coding agents in one place, on your own machine. It reads and changes the sessions of **Claude Code, Claude Desktop** and **Codex** (the CLI and the ChatGPT desktop app), and from version 0.3 also those of **OpenCode** (the CLI and the desktop app) and the **Cursor CLI**. It reads the chats of the **Cursor** desktop app and does not change them. It reads the conversations of **Antigravity** and its `agy` command, and can delete and rename them. Every change is shown first and can be undone. The Skills and MCP servers screens are a read-only beta. GitHub Copilot follows in a later release.
+Tether.ai puts the sessions, skills and MCP servers of your AI coding agents in one place, on your own machine. It reads and changes the sessions of **Claude Code, Claude Desktop** and **Codex** (the CLI and the ChatGPT desktop app), and from version 0.3 also those of **OpenCode** (the CLI and the desktop app), the **Cursor CLI**, and **Antigravity** with its `agy` command. It reads the chats of the **Cursor** desktop app and does not change them. Every change is shown first and can be undone. The Skills and MCP servers screens are a read-only beta. GitHub Copilot follows in a later release.
 
 You need Linux or macOS, and [uv](https://docs.astral.sh/uv/) (or pipx). To run it with Docker instead, go to [step 5](#5-run-it-with-docker).
 

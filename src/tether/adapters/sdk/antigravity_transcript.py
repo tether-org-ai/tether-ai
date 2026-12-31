@@ -5,6 +5,7 @@ A result carries no id. It answers the oldest call of the planner response befor
 """
 
 from collections import deque
+from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -24,19 +25,34 @@ from tether.domain.uir import (
 RECORD = "antigravity-step"
 NAMES = ("transcript_full.jsonl", "transcript.jsonl")
 """The second cuts long texts short."""
-_OPEN, _CLOSE = "<USER_REQUEST>", "</USER_REQUEST>"
+OPEN, CLOSE = "<USER_REQUEST>", "</USER_REQUEST>"
+
+
+@dataclass
+class Conversation:
+    """The messages, and which steps each of them is made of: a reply holds the results of its calls as well."""
+
+    messages: list[UIRMessage] = field(default_factory=list)
+    steps: dict[str, list[int]] = field(default_factory=dict)
+    """By message id, the step that opens it first."""
+    results: dict[str, int] = field(default_factory=dict)
+    """By call id, the step with its result."""
+
+
+def logs_of(app: Path, native_id: str) -> Path:
+    return app / "brain" / native_id / ".system_generated" / "logs"
 
 
 def path_of(app: Path, native_id: str) -> Path | None:
     """The conversation's transcript, or None when Antigravity wrote none."""
-    logs = app / "brain" / native_id / ".system_generated" / "logs"
+    logs = logs_of(app, native_id)
     return next((logs / name for name in NAMES if (logs / name).is_file()), None)
 
 
 def typed(content: str) -> str:
     """What the person typed: the app puts its own notes around it."""
-    start, end = content.find(_OPEN), content.rfind(_CLOSE)
-    return content[start + len(_OPEN) : end].strip() if 0 <= start < end else content
+    start, end = content.find(OPEN), content.rfind(CLOSE)
+    return content[start + len(OPEN) : end].strip() if 0 <= start < end else content
 
 
 def _when(record: dict[str, Any]) -> datetime | None:
@@ -85,9 +101,12 @@ def _planned(record: dict[str, Any], step: str, waiting: deque[str]) -> list[Blo
 def read(app: Path, native_id: str) -> list[UIRMessage] | None:
     """The messages, or None when there is no transcript to read them from."""
     path = path_of(app, native_id)
-    if path is None:
-        return None
-    messages: list[UIRMessage] = []
+    return None if path is None else conversation(path).messages
+
+
+def conversation(path: Path) -> Conversation:
+    found = Conversation()
+    messages = found.messages
     waiting: deque[str] = deque()  # calls with no result yet
     planner = -1  # the message that made them
     for line in read_jsonl(path):
@@ -95,7 +114,9 @@ def read(app: Path, native_id: str) -> list[UIRMessage] | None:
         if record is None:
             continue
         kind, source = _text(record, "type"), _text(record, "source")
-        step = f"step-{record.get('step_index', line.line_no)}"
+        index = record.get("step_index", line.line_no)
+        step = f"step-{index}"
+        before = len(messages)
         native = RawRecord(format=RECORD, data=record, line=line.line_no)
         content = _text(record, "content")
         common: dict[str, Any] = {"id": step, "timestamp": _when(record), "native": native}
@@ -116,10 +137,14 @@ def read(app: Path, native_id: str) -> list[UIRMessage] | None:
             result = ToolResultBlock(
                 call_id=waiting.popleft(), output=content, is_error=_text(record, "status") == "ERROR"
             )
+            found.steps[messages[planner].id].append(index)
+            found.results[result.call_id] = index
             blocks = [*messages[planner].blocks, result]
             messages[planner] = messages[planner].model_copy(update={"blocks": blocks})
         elif content:
             messages.append(UIRMessage(role="system", blocks=[TextBlock(text=content)], **common))
+        if len(messages) > before:
+            found.steps[step] = [index]
     for at in range(1, len(messages)):  # one conversation, in order
         messages[at] = messages[at].model_copy(update={"parent_id": messages[at - 1].id})
-    return messages
+    return found

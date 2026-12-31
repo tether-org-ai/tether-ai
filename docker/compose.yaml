@@ -67,8 +67,8 @@ services:
       # Cursor's chats are only read, which the home above already allows. This line lets Tether.ai change the MCP servers
       # and skills that Cursor and the Cursor CLI share:
       # - ${HOME}/.cursor:/host-home/.cursor
-      # Antigravity and agy, if you use them (they can be read without this line, which lets Tether.ai delete and rename
-      # their conversations and change their MCP servers and skills):
+      # Antigravity and agy, if you use them (they can be read without this line, which lets Tether.ai change their
+      # conversations, MCP servers and skills):
       # - ${HOME}/.gemini:/host-home/.gemini
       # Cursor CLI, if you use it (it can be read without this line, which lets Tether.ai change its sessions):
       # - ${HOME}/.grok:/host-home/.grok

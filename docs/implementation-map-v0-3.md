@@ -207,16 +207,16 @@ Goal: two agents that share one reader. Reading is safe to plan; writing is the 
 | 24.1.2 | [x] Scrubbed fixtures for both | 🤖 | the leftover check passes |
 | 24.1.3 | [x] List from the summaries database, each conversation once, under the app that owns it; without that database, from the conversation files | 🤖 | expected metadata matches, both ways |
 | 24.1.4 | [x] Messages from the transcript; without one, "content not supported yet" | 🤖 | expected UIR matches |
-| 24.1.5 | [x] Skills, MCP servers, account label; `~/.config/Antigravity`, the keyring and `plugin-secrets.json` are never opened | 🤖 | reading a denied file raises |
+| 24.1.5 | [x] Skills, MCP servers, account label (the address in `~/.config/Antigravity/app_storage.json`, allowed on 2026-12-30); the keyring and `plugin-secrets.json` are never opened | 🤖 | reading a denied file raises |
 | 24.1.6 | [x] Register both; Compose mounts; README | 🤖 | AC-1 to AC-5 pass |
 
 ### Phase 24.2 · Spike and writers
 
 | ID | Task | Owner | Done when |
 |---|---|---|---|
-| 24.2.1 | [ ] Spike: a conversation copied under a new id, then one built from another agent's session, in a sandbox `--gemini-dir` | 🤖 🧑 | go or no-go in the report, one answer for each |
+| 24.2.1 | [x] Spike: a conversation copied under a new id, then one built from another agent's session, in a sandbox `--gemini-dir` | 🤖 🧑 | go or no-go in the report, one answer for each |
 | 24.2.2 | [x] Delete and rename; the summaries database is never written | 🤖 | undo restores every file; the app's list is right after a restart |
-| 24.2.3 | [ ] For a "go": fork, transfer both ways, share and add | 🤖 | AC-7 and AC-8 |
+| 24.2.3 | [x] For a "go": fork, transfer both ways, share and add | 🤖 | AC-7 and AC-8 |
 | 24.2.4 | [x] For a "no-go": as 23.4.5 | 🤖 | AC-17 in its second form |
 | 24.2.5 | [x] `~/.gemini/config/mcp_config.json` and its skills folder, one column for both agents | 🤖 | AC-9 for Antigravity |
 | 24.2.6 | [ ] The same checks as 22.3.7, in the real app and `agy` | 🧑 | every line ticked |

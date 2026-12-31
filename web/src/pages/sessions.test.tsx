@@ -300,6 +300,8 @@ describe("the sessions screen", () => {
   });
 
   it("opens a shared link with its filters on, even for values the facets do not list", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); // 30 days after the shared date it would be called "Last 30 days"
+    vi.setSystemTime(Date.parse("2026-12-16T15:00:00Z"));
     const calls = server(() => page([row(1)]));
     renderApp(
       `/?agent=${encodeURIComponent('["claude"]')}&project=${encodeURIComponent('["/elsewhere"]')}&after=2026-12-01&sort=size&order=asc`,

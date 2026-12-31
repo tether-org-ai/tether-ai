@@ -4,13 +4,17 @@ Nothing here knows what a field means. A reader takes the numbers it knows and p
 agent adds later changes nothing.
 """
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 
 VARINT, FIXED64, BYTES, FIXED32 = 0, 1, 2, 5
 
 Value = int | bytes
 Field = tuple[int, Value]
 """A field number with its value: an int for a varint, otherwise its bytes."""
+
+
+class Fixed(bytes):
+    """The 4 or 8 bytes of a number of fixed width, so that it is written back as one."""
 
 
 def _varint(data: bytes, at: int) -> tuple[int, int]:
@@ -46,7 +50,8 @@ def fields(data: bytes) -> list[Field]:
                 raise ValueError(f"not protobuf: wire type {wire}")
             if at + size > len(data):
                 raise ValueError("not protobuf: a field runs past the end")
-            value, at = data[at : at + size], at + size
+            part = data[at : at + size]
+            value, at = part if wire == BYTES else Fixed(part), at + size
         found.append((number, value))
     return found
 
@@ -94,6 +99,37 @@ def encode(message: Iterable[Field]) -> bytes:
     for number, value in message:
         if isinstance(value, int):
             out += _encoded(number << 3 | VARINT) + _encoded(value)
+        elif isinstance(value, Fixed):
+            out += _encoded(number << 3 | (FIXED64 if len(value) == 8 else FIXED32)) + value
         else:
             out += _encoded(number << 3 | BYTES) + _encoded(len(value)) + value
     return bytes(out)
+
+
+def message(data: bytes) -> list[Field] | None:
+    """The fields of bytes that are a message and nothing else. Text that only looks like one does not come out the
+    same when it is written again."""
+    try:
+        found = fields(data)
+    except ValueError:
+        return None
+    if not found or any(number > 2000 for number, _ in found) or encode(found) != data:
+        return None
+    return found
+
+
+def replaced(message: Iterable[Field], number: int, value: Value) -> list[Field]:
+    """The message with another value for this field, wherever it has it."""
+    return [(found, value if found == number else old) for found, old in message]
+
+
+def map_text(data: bytes, change: Callable[[str], str]) -> bytes:
+    """A message with `change` made to every text in it, however deep. Bytes that are no text stay."""
+    if (inside := message(data)) is not None:
+        out = [(n, v if isinstance(v, (int, Fixed)) else map_text(v, change)) for n, v in inside]
+        return data if out == inside else encode(out)
+    try:
+        text = data.decode()
+    except UnicodeDecodeError:
+        return data
+    return change(text).encode()

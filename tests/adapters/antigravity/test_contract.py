@@ -160,3 +160,29 @@ def test_a_folder_moved_elsewhere_can_be_added(home: Path, tmp_path: Path) -> No
     (profile,) = Adapter(home=home, extra_profiles=[moved]).detect()
 
     assert profile.root == moved
+
+
+@pytest.mark.parametrize(
+    "folder", [".config/Antigravity", "Library/Application Support/Antigravity", "AppData/Roaming/Antigravity"]
+)
+def test_the_account_is_the_one_that_signed_in_last(home: Path, tmp_path: Path, folder: str) -> None:
+    settings = home / ".config" / "Antigravity" / "app_storage.json"
+    there = home / folder / "app_storage.json"
+    there.parent.mkdir(parents=True, exist_ok=True)
+    settings.replace(there)
+
+    for adapter in (Adapter(home=home), CliAdapter(home=home)):
+        (profile,) = adapter.detect()
+        assert profile.account is not None
+        assert profile.account == adapter.account(profile)
+        assert (profile.account.email, profile.account.display_name) == ("dana@example.com", "dana@example.com")
+        assert "planted" not in profile.model_dump_json(), "nothing else of the file is kept"
+
+
+@pytest.mark.parametrize(
+    "content", ["{", "[]", "{}", '{"agy.onboarding.lastLoginUsername": ""}', '{"agy.onboarding.lastLoginUsername": 5}']
+)
+def test_without_a_name_there_is_no_account(home: Path, content: str) -> None:
+    (home / ".config" / "Antigravity" / "app_storage.json").write_text(content)
+
+    assert Adapter(home=home).detect()[0].account is None

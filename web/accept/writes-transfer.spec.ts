@@ -1,6 +1,12 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { CODEX_SESSION, CURSOR_CLI_SESSION, EXPORT_SESSIONS, OPENCODE_SESSION } from "./fixture-facts";
+import {
+  ANTIGRAVITY_SESSION,
+  CODEX_SESSION,
+  CURSOR_CLI_SESSION,
+  EXPORT_SESSIONS,
+  OPENCODE_SESSION,
+} from "./fixture-facts";
 import { change, env, homeState, messages, post, profileOf, sessionKeyOf, sessions, signIn, undo } from "./helpers";
 
 /** What the person and the agent said, without tool calls and thinking. */
@@ -12,7 +18,7 @@ async function said(page: Page, key: string): Promise<string[]> {
 
 /**
  * AC-8 and AC-17 (SRS section 13): send three sessions from Claude Code to Codex, and one back; then one each way for
- * OpenCode and the Cursor CLI. The target lists each one with
+ * OpenCode, the Cursor CLI and Antigravity. The target lists each one with
  * what was said, and the preview says what is left out. That it resumes and remembers needs the agents, so it is on the
  * manual list.
  */
@@ -23,6 +29,9 @@ for (const [criterion, from, to, id] of [
   ["AC-17", "claude", "cursor-cli", EXPORT_SESSIONS[1]] as const,
   ["AC-17", "opencode", "claude", OPENCODE_SESSION] as const,
   ["AC-17", "cursor-cli", "claude", CURSOR_CLI_SESSION] as const,
+  ["AC-17", "claude", "antigravity", EXPORT_SESSIONS[1]] as const,
+  ["AC-17", "claude", "antigravity-cli", EXPORT_SESSIONS[1]] as const,
+  ["AC-17", "antigravity", "claude", ANTIGRAVITY_SESSION] as const,
 ]) {
   test(`${criterion}: session ${id.slice(0, 8)} goes from ${from} to ${to} and undo takes it back`, async ({
     page,

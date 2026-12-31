@@ -5,8 +5,8 @@ A conversation is a file in `conversations/`. The list takes its titles and time
 and from the conversation's own files where that database has no row or cannot be read. The database also names
 conversations of the other app, and keeps rows of deleted ones, so the files decide what exists. It is never written.
 
-The engine's `daemon/` folder, the Electron folders under `~/.config`, the keyring and `plugin-secrets.json` are never
-opened.
+The login itself is in the OS keyring, which is never opened. Of the desktop app's own folder only its settings file is
+read, for the address that signed in last. The engine's `daemon/` folder and `plugin-secrets.json` are never opened.
 """
 
 import hashlib
@@ -14,6 +14,8 @@ import json
 import re
 import shlex
 import sqlite3
+import time
+import uuid
 from collections import defaultdict
 from collections.abc import Collection, Iterator, Mapping
 from dataclasses import dataclass, field
@@ -22,9 +24,13 @@ from pathlib import Path
 from typing import Any
 
 from tether.adapters.sdk import antigravity_extensions as extensions
+from tether.adapters.sdk import antigravity_history as history
+from tether.adapters.sdk import antigravity_importer as importer
+from tether.adapters.sdk import antigravity_steps as steps
 from tether.adapters.sdk import antigravity_transcript as transcript
 from tether.adapters.sdk import antigravity_writes as writes
 from tether.adapters.sdk import protobuf
+from tether.adapters.sdk.forking import ForkDraft, ImportDraft
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.sdk.shell import command_line
@@ -33,6 +39,7 @@ from tether.adapters.sdk.text import any_written_recently, clean_title, short_pa
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, AgentId, Profile, SessionRef, Surface
 from tether.domain.operations import FileAction, LiveStatus
+from tether.domain.paths import PathRewrite
 from tether.domain.session import FileStamp, SessionMeta, SessionSource, fingerprint
 from tether.domain.uir import TextBlock, UIRMessage, UIRSession, UIRSource
 
@@ -51,6 +58,14 @@ _COLUMNS = (
     "parent_conversation_id",
 )
 _TABLES = {"steps": {"idx", "metadata"}, "trajectory_metadata_blob": {"data"}}
+DEFAULT_PROJECT = "default-cli-project"
+"""The project of a conversation in a folder that belongs to none."""
+_SETTINGS = (
+    Path(".config") / "Antigravity" / "app_storage.json",
+    Path("Library") / "Application Support" / "Antigravity" / "app_storage.json",
+    Path("AppData") / "Roaming" / "Antigravity" / "app_storage.json",
+)
+"""The desktop app's settings on Linux, macOS and Windows."""
 _ARCHIVED = re.compile(r"(?:^|\s)archived:\s*true\b")
 
 
@@ -63,6 +78,19 @@ class Facts:
     folder: str | None = None
     project: str | None = None
     parent: str | None = None
+
+
+def account_from_login(home: Path) -> AccountInfo | None:
+    """Who signed in last, from the desktop app's settings. Both programs share that one Google login. This is the one
+    place the file is opened, and nothing but the address is kept."""
+    for path in _SETTINGS:
+        try:
+            address = json.loads((home / path).read_text(encoding="utf-8"))["agy.onboarding.lastLoginUsername"]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if isinstance(address, str) and address:
+            return AccountInfo(email=address, display_name=address)
+    return None
 
 
 def conversations(app: Path) -> dict[str, Path]:
@@ -147,6 +175,14 @@ def _project_folder(gemini: Path, project: str | None) -> Path | None:
         return next((f for r in found if (f := extensions.folder_of(r.get("gitFolder", {}).get("folderUri")))), None)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return None
+
+
+def _project_of(gemini: Path, folder: str) -> str:
+    """The project that has this folder."""
+    for path in sorted((gemini / "config" / "projects").glob("*.json")):
+        if _project_folder(gemini, path.stem) == Path(folder):
+            return path.stem
+    return DEFAULT_PROJECT
 
 
 def _when(text: object) -> datetime | None:
@@ -246,6 +282,8 @@ class AntigravityAdapter:
     id: AgentId = "antigravity"
     folder: str = "antigravity"
     surface: Surface = "desktop"
+    source: int = 1
+    """The number the program gives to the conversations it makes."""
 
     @property
     def gemini(self) -> Path:
@@ -256,14 +294,20 @@ class AntigravityAdapter:
         for app in (self.gemini / self.folder, *(p.expanduser() for p in self.extra_profiles)):
             if (app / "conversations").is_dir() and app.name == self.folder:
                 found.setdefault(app.resolve(), app)
+        account = account_from_login(self.home) if found else None
         return [
-            Profile(id=f"{self.id}:{short_path(app, self.home)}", agent=self.id, kind="config-dir", root=app)
+            Profile(
+                id=f"{self.id}:{short_path(app, self.home)}",
+                agent=self.id,
+                kind="config-dir",
+                root=app,
+                account=account,
+            )
             for app in found.values()
         ]
 
     def account(self, profile: Profile) -> AccountInfo | None:
-        """None: the one Google login is in the OS keyring, which is never opened."""
-        return None
+        return profile.account
 
     def installed_version(self) -> str | None:
         """None: asking either program can start its engine, and the files that name a version hold secrets."""
@@ -332,13 +376,6 @@ class AntigravityAdapter:
             own = [family.read[n] for n in family.with_helpers([native])]
             yield self._meta(profile, database, family.read[native], family.summaries.get(native, {}), own)
 
-    @property
-    def read_only_why(self) -> str:
-        return (
-            f"Tether.ai deletes and renames {self.name} conversations. It does not edit, copy or add them: "
-            "that has not been tried with a signed-in program. Use Send to another agent to go on elsewhere."
-        )
-
     mcp_transports = extensions.TRANSPORTS
     skill_fields = extensions.SKILL_FIELDS
 
@@ -358,6 +395,94 @@ class AntigravityAdapter:
 
     def plan_rename(self, meta: SessionMeta, title: str) -> list[FileAction]:
         return writes.rename(self._profile(meta.ref).root, meta.ref.native_id, title)
+
+    def _database(self, meta: SessionMeta) -> Path:
+        path = conversations(self._profile(meta.ref).root).get(meta.ref.native_id)
+        if path is None:
+            raise FileNotFoundError(f"no {self.name} conversation {meta.ref.native_id}")
+        return path
+
+    def _said(self, app: Path, native_id: str) -> transcript.Conversation:
+        path = transcript.path_of(app, native_id)
+        return transcript.Conversation() if path is None else transcript.conversation(path)
+
+    def _added(self) -> list[str]:
+        """The desktop app lists what it found when it started."""
+        if self.surface != "desktop":
+            return []
+        return [f"If {self.name} is open, restart it to see the conversation."]
+
+    def plan_edit(self, meta: SessionMeta, message: str, text: str, block: int) -> tuple[list[FileAction], str]:
+        app, native, database = self._profile(meta.ref).root, meta.ref.native_id, self._database(meta)
+        _inner, rows = steps.read(database)
+        new = history.edit(rows, self._said(app, native), message, text, block)
+        return writes.edit(app, native, database, new.index, new.row, new.line), new.role
+
+    def plan_fork(
+        self,
+        meta: SessionMeta,
+        new_id: str,
+        remove: set[str],
+        trim: set[str],
+        title: str | None,
+        rewrite: PathRewrite | None = None,
+    ) -> ForkDraft:
+        """A second conversation. Its sub-agents and the files the program made for it stay with the original."""
+        app, native, database = self._profile(meta.ref).root, meta.ref.native_id, self._database(meta)
+        _inner, rows = steps.read(database)
+        logs = transcript.logs_of(app, native)
+        said = {name: history.records(logs / name) for name in transcript.NAMES if (logs / name).is_file()}
+        forked = history.fork(rows, said, self._said(app, native), remove, trim, rewrite)
+        cwd = rewrite.new if rewrite is not None else str(meta.cwd) if meta.cwd else None
+        project = facts(database).project if rewrite is None else None
+        content = self._new_database(new_id, forked.rows, cwd, project)
+        return ForkDraft(
+            new_id,
+            writes.new(app, new_id, content, forked.transcripts, title or meta.title),
+            len(remove),
+            len(trim),
+            forked.tokens_before,
+            forked.tokens_after,
+            forked.words,
+            self._added(),
+        )
+
+    def _new_database(self, native: str, rows: list[steps.Row], cwd: str | None, project: str | None) -> bytes:
+        now, inner = time.time_ns() // 1_000_000, str(uuid.uuid4())
+        project = project or (_project_of(self.gemini, cwd) if cwd else DEFAULT_PROJECT)
+        placed = steps.placed(rows, inner, native, now)
+        return steps.database(native, inner, self.source, placed, steps.about(native, cwd, project, now))
+
+    def plan_import(
+        self,
+        session: UIRSession,
+        profile: Profile,
+        cwd: str,
+        new_id: str,
+        title: str | None,
+        closing_note: str | None = None,
+    ) -> ImportDraft:
+        built = importer.rebuild(session, time.time_ns() // 1_000_000, closing_note)
+        content = self._new_database(new_id, built.rows, cwd, None)
+        actions = writes.new(profile.root, new_id, content, built.transcripts, title or session.title)
+        return ImportDraft(new_id, actions, [*built.notes, *self._added()])
+
+    def plan_reimport(
+        self,
+        session: UIRSession,
+        profile: Profile,
+        existing: SessionMeta,
+        cwd: str,
+        closing_note: str | None = None,
+    ) -> ImportDraft:
+        """The conversation written again into the same one."""
+        native, database, now = existing.ref.native_id, self._database(existing), time.time_ns() // 1_000_000
+        inner, _rows = steps.read(database)
+        built = importer.rebuild(session, now, closing_note)
+        about = steps.about(native, cwd, _project_of(self.gemini, cwd), now)
+        placed = steps.placed(built.rows, inner, native, now)
+        actions = writes.rewritten(profile.root, native, database, placed, about, built.transcripts)
+        return ImportDraft(native, actions, [*built.notes, *self._added()])
 
     def _meta(
         self, profile: Profile, database: Path, one: _Read, row: Mapping[str, Any], own: list[_Read]

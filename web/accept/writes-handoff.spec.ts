@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { EXPORT_SESSIONS } from "./fixture-facts";
 import { hashTree } from "./hash-tree";
-import { env, messages, sessionKeyOf, sessions, signIn } from "./helpers";
+import { env, messages, profileOf, sessionKeyOf, sessions, signIn } from "./helpers";
 
 /**
  * FR-SES-12: a session is handed over with a short brief, from the page to the new session and back. The brief is
@@ -17,6 +17,7 @@ test("a short brief starts a new session, and undo removes it", async ({ page })
 
   await page.getByRole("button", { name: "Send to another agent" }).click();
   await page.getByRole("radio", { name: "Short brief" }).check();
+  await page.getByRole("combobox", { name: "Send to" }).selectOption(await profileOf(page, "codex"));
   const brief = page.getByLabel("Brief", { exact: true });
   await expect(brief).toHaveValue(/^# Handoff/);
   await brief.fill("Go on with the accepted work.");

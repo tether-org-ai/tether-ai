@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { hashTree } from "./hash-tree";
-import { env, finish, post, sessions, showAllRows, signIn } from "./helpers";
+import { env, finish, post, profileOf, sessions, showAllRows, signIn } from "./helpers";
 
 /** Tick three Claude sessions of the list, with the keyboard, and give the bar with what can be done with them. */
 async function tickThree(page: Page) {
@@ -52,7 +52,7 @@ test("several sessions are sent together, each with its result, and undone toget
   const bar = await tickThree(page);
   await bar.getByRole("button", { name: "Send to another agent" }).click();
   const chooser = page.getByRole("dialog", { name: "Send these sessions to another agent" });
-  await expect(chooser.getByRole("combobox", { name: "Send to" })).toHaveValue(/codex/);
+  await chooser.getByRole("combobox", { name: "Send to" }).selectOption(await profileOf(page, "codex"));
   await chooser.getByRole("button", { name: "Preview" }).click();
   await expect(page.getByText("Will be sent", { exact: true })).toHaveCount(3);
   expect(await hashTree(home), "a preview writes nothing").toEqual(before);
