@@ -3,13 +3,14 @@
 ## Summary
 
 - Desktop (Cursor 3.34.14, VS Code 1.147.0) keeps agent chats in `~/.config/Cursor/User/globalStorage/state.vscdb` (SQLite, WAL). A chat is a `composerData:<id>` row plus a content-addressed message store (`agentKv:blob:<sha256>`) that holds the real messages as JSON.
+- **Since 3.35.11 the desktop app keeps its chats in `~/.grok/agent-host-daemon/sessions/<id>/`**, one folder per chat, as the CLI does in `~/.grok/agent-host`. It moves the chats of `state.vscdb` there and leaves the old copy; a new chat is only in the new store. See [the newer desktop store](#desktop-the-newer-store-2026-12-31).
 - Chat-to-project linkage is `composerHeaders.workspaceId`, which equals a `workspaceStorage/<hash>` folder name (that folder has `workspace.json` with the project path), or the literal `empty-window` for chats with no folder.
 - `~/.local/bin/cursor-agent` and `~/.local/bin/agent` are symlinks to `agent-host`, a 333 MB binary that prints `grok 2.0.21 ... [unified]`. It is the "Grok Build" CLI (xAI), with Cursor compatibility. It is not the old Node-based cursor-agent.
 - That CLI stores everything under `~/.grok/` (not `~/.cursor`). Sessions are `~/.grok/agent-host/sessions/<uuid>/session.sqlite` (same two-table KV schema and same blob design as desktop) plus `meta.json`.
 - Desktop and CLI do not share a session store on this machine: different roots, different ids, different login files. They share only the on-disk concepts: `~/.cursor/` rules, skills and `mcp.json` (CLI reads them via compat flags), and a similar `agent-transcripts/<id>/<id>.jsonl` text mirror under `projects/<slug>/` in both trees.
 - Accounts: desktop login lives in `state.vscdb` `cursorAuth/*` keys (email and plan are in `cachedEmail` and `stripeMembershipType`). CLI login lives in `~/.grok/auth.json` (not read). One account per profile; no VS Code profiles exist here.
 - Data here is thin: 3 desktop chats (1 with a folder, 2 in `empty-window`, 1 of those archived) plus a draft, and 1 CLI session whose turn failed. Anything not seen is marked TBV.
-- Biggest risks: the legacy desktop schema (`conversationMap`, `bubbleId` text) was not observed; the protobuf layout is read without a `.proto` file; no desktop chat with a tool call has been seen.
+- Biggest risks: the legacy desktop schema (`conversationMap`, `bubbleId` text) was not observed; the protobuf layout is read without a `.proto` file; the newer desktop store has been seen on one machine, with two chats.
 
 ## Environment inspected
 
@@ -168,6 +169,30 @@ Read with a generic wire-format walker, without a `.proto` file, from sessions m
 
 Tool kinds seen: 1 shell, 4 glob, 5 grep, 8 read, 12 edit and write, 19 sub-agent. In a result, field 1 is success and field 2 is failure (a shell command that exits with 3 has `2: {1: command, 2: folder, 3: exit code, 6: stderr}`; a missing file has `2: {1: "File not found"}`). The name, arguments and result text of a call are easier to take from the JSON messages, joined by `toolCallId`. Steps of one answer that ran in parallel are stored in the order they finished.
 
+### Desktop: the newer store (2026-12-31)
+
+Read from two real chats of 3.35.11, one moved from `state.vscdb` and one new, and checked against the code of the background service the app ships (`agent-host-daemon`). `~/.grok/agent-host-daemon/` has the shape of the CLI's `~/.grok/agent-host/`: `sessions/<id>/{meta.json,session.sqlite}`, `data.sqlite`, and `projects/<slug>/agent-transcripts/`. The app looks for it in the home folder whatever `GROK_HOME` says. The CLI and the app each list only their own folder, so neither shows the other's sessions.
+
+What differs from the CLI's folders:
+
+- `agentHost:sessionManifest` has `manifestVersion: 2`, `listHeads{turns, prompt, archives}` and `latestStructureIdHex`. `meta.json` still has `schemaVersion: 1`. `origin` is `migrated-from-renderer-cas` for a moved chat (with `agentHost:legacyMigration`) and `host-native` for a new one. There are no `grok-*` files.
+- **The root is split.** The blob that `latestRootBlobIdHex` names is a 4-byte little-endian length, a JSON header of that length, and the older root without its lists:
+
+| Header | Meaning |
+|---|---|
+| `version` | 1 |
+| `promptPrefix[]`, `summarySlot[]` | hashes of the system prompt and context, and of the summary after a compaction |
+| `body: [from, to]` | the rows `agentHost:prompt:<12 digits>` of `cursorDiskKV` that count, `to` not included; each holds the 32-byte hash of a message blob |
+| `turns: [from, to]`, `lastTurn` | the same for `agentHost:turns:<12 digits>`, and the hash of the last turn, which has no row yet |
+| `archives: [from, to]` | the compaction records (root field 13) |
+| `structureId`, `epoch` | the hash of the whole older root, which is not stored; a counter |
+
+Root field 1 is `promptPrefix + summarySlot + body` and field 8 is `turns + lastTurn`: this is how Cursor puts the root together itself, and Tether.ai does the same (`adapters/sdk/cursor_root.py`). The message, turn, user and step blobs are the ones described above. A turn has no field 1000, so the model is not known.
+
+A chat can be in both stores under one id. Tether.ai lists it once, from the store where it was used last. Nothing says which user data folder a chat of the new store is from, so with several of them the chats are listed under the usual one.
+
+Not seen: a compaction, a sub-agent, an image or a deleted chat in the new store; `agent-host-daemon-*` folders, which the app's code names for its other release channels.
+
 ### Text mirror (both desktop and CLI)
 
 `~/.cursor/projects/<slug>/agent-transcripts/<composerId>/<composerId>.jsonl` (desktop) and `~/.grok/agent-host/projects/<slug>/agent-transcripts/<sessionId>/<sessionId>.jsonl` (CLI). One JSON object per line:
@@ -260,9 +285,9 @@ Facts, each with evidence:
 | What does "unified" mean? | The update channel: `~/.grok/config.toml` has `[cli] channel = "unified"`, `binary = "agent-host"`, sources `x.ai/cli/unified`. One binary unifies the old Grok CLI and the Cursor CLI | `config.toml`, `agent-host-version.json` `{version:"2.0.21"}`, `unified-install-counted` |
 | Separate product from desktop agent? | Yes in storage and login; the desktop ships its own copy of the older Node `cursor-agent` (`2026.12.10-bbb5732`) as a worker, and `/usr/share/cursor/bin/grok-build` is only a VS Code style launcher script | file listing above |
 | Update mechanism | CLI: `agent update`, a `~/.grok/downloads/agent-host-<ver>-linux-x86_64` download, check state in `agent-host-version.json`. Desktop: deb package; also an `AgentHostUpdater` polling `downloads.cursor.com/agent-host-harness/channels/stable/latest.json` every 300 s, installing to `~/.config/Cursor/agent-harness` (dir not created yet) | `~/.config/Cursor/logs/<ts>/sharedprocess.log` |
-| Shared session store? | No. Desktop: `state.vscdb`. CLI: `~/.grok/agent-host/sessions`. Different ids | Both stores inspected; the desktop log `LocalAgentStorage: Scanned 1 recent databases ... found 0 agent headers` shows it scans for local agent DBs but found none from the CLI |
+| Shared session store? | No. Desktop: `state.vscdb`, since 3.35.11 `~/.grok/agent-host-daemon/sessions`. CLI: `~/.grok/agent-host/sessions`. Different ids | Both stores inspected; the desktop log `LocalAgentStorage: Scanned 1 recent databases ... found 0 agent headers` shows it scans for local agent DBs but found none from the CLI |
 | Same data design? | Yes: both use `ItemTable`/`cursorDiskKV`, `agentKv:blob:<sha256>` JSON message blobs and a protobuf root blob. This is the Cursor "agent" format that the desktop uses when its agent-host is on | Schemas above |
-| Why does desktop not use agent-host here? | Desktop log: `cursor_agent_host gate is disabled`. If it were enabled, desktop sessions might move to a daemon store (path TBV) | `CursorAgentHostEnablementService` log line |
+| Does desktop use agent-host? | Not on 2026-12-13 (desktop log: `cursor_agent_host gate is disabled`). Since 2026-12-31 it does, with a service and a folder of its own | `CursorAgentHostEnablementService` log line |
 | Can a session be resumed across them? | CLI docs say `agent --resume <id>` also finds "a session an earlier Grok or the Cursor CLI saved" in the same folder; the unified build can import sessions with `features.unified_session_import`. Desktop chats are not in the CLI list. No evidence of desktop reading CLI sessions | `17-sessions.md`, `26-config-reference.md` |
 | Shared login? | No file in common. CLI config says a Cursor login can be used (`CURSOR_AUTH_TOKEN`, `sign_in_chooser`), but the token is stored in `~/.grok/auth.json`, not in `state.vscdb` | docs, file layout |
 | Shared MCP, rules, skills? | Partly. CLI reads `~/.cursor/mcp.json`, `<project>/.cursor/mcp.json`, `.cursor/rules/`, `.cursorrules`, `.cursor/skills`, commands and hooks when the `[compat.cursor]` flags are on (default yes). It also reads `~/.claude/...`. Config precedence for MCP: `config.toml` > Claude > Cursor > `.mcp.json` | `12-project-rules.md`, `07-mcp-servers.md`, `08-skills.md`, `26-config-reference.md` |
@@ -394,14 +419,14 @@ Tried on 2026-12-30 with 3.35.11 in a separate, empty data folder. The app opens
 no chat before a sign-in, so nothing could be judged. Copying the login of the real folder was not done: it is a token.
 
 Still to do, with a person signed in to that folder: is a written chat listed, opened and continued, and does the open app
-write over the change? Until then Tether.ai offers no writes for Cursor's chats; they can be handed off.
+write over the change? The test has to be made in the newer store, with a root of the newer form. Until then Tether.ai offers no writes for Cursor's chats; they can be handed off.
 
 ## Unverified (TBV) and open questions
 
 1. Legacy desktop message format (`conversationMap`, `fullConversationHeadersOnly`, `bubbleId` with `text`, `toolFormerData`): not observed; this install only has the new blob format. Older Cursor builds may need a second reader.
-2. Tool calls, results and images: settled for the CLI ([Recorded sessions](#recorded-sessions-2026-12-29)). On desktop the blobs and turns have the same layout, but no desktop chat with a tool call or an attachment has been seen.
+2. Tool calls, results and images: settled for the CLI ([Recorded sessions](#recorded-sessions-2026-12-29)). Tool calls are settled for the desktop app too, from its newer store. No desktop chat with an attachment has been seen.
 3. How a desktop bubble (`composerConvHeaders.bubbleId`) maps to a message blob. The counts agree with the turns' steps (2 turns of one user message, one thinking step and one text step make 6), so reading does not need it.
-4. Whether the desktop will store chats under `~/.grok/agent-host` or another path once the `cursor_agent_host` gate is enabled, and whether `~/.config/Cursor/agent-harness` then appears.
+4. Settled: the desktop app stores its chats under `~/.grok/agent-host-daemon` ([the newer store](#desktop-the-newer-store-2026-12-31)).
 5. Exact `status` enum, `unifiedMode` values, `agentLocation.type` values, `origin` values other than `host-native`, `stripeMembershipType` domain.
 6. CLI account shape (`auth.json` was not read), whether this CLI login is a Cursor login or an xAI login, and whether `agent whoami` is safe to run from an adapter.
 7. Hard-delete behavior on desktop (which keys vanish).

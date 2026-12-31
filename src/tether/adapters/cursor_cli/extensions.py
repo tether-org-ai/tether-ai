@@ -3,8 +3,9 @@
 
 from pathlib import Path
 
-from tether.adapters.cursor_cli import store
+from tether.adapters.cursor_cli.profiles import host_of
 from tether.adapters.sdk import cursor_extensions as shared
+from tether.adapters.sdk import cursor_host
 from tether.adapters.sdk.mcp_write import McpChange, UnsupportedChange
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AgentId, Profile
@@ -16,7 +17,7 @@ PROJECT_FILES = (".grok/config.toml", ".cursor/mcp.json", ".mcp.json")
 def project_folders(root: Path) -> list[Path]:
     """The folders the CLI has had sessions in that are still there."""
     found: list[str | None] = []
-    for folder in store.folders(root):
+    for folder in cursor_host.folders(host_of(root)):
         paths = folder.meta.get("workspacePaths")
         found += [p for p in paths if isinstance(p, str)] if isinstance(paths, list) else []
     return shared.existing(found)

@@ -12,7 +12,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from tether.adapters.cursor_cli import store
+from tether.adapters.cursor_cli.profiles import host_of
+from tether.adapters.sdk import cursor_host
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.sqlite import Statement, read_tables
 from tether.domain.operations import FileAction
@@ -38,7 +39,7 @@ def as_json(value: Any) -> str:
 
 def daemon(root: Path) -> Path:
     """The database of the CLI's background service."""
-    return root / "agent-host" / "data.sqlite"
+    return cursor_host.database_of(host_of(root))
 
 
 def _replace(path: Path, content: bytes) -> FileAction:
@@ -71,7 +72,7 @@ def _add_blob(name: str, data: bytes) -> Statement:
 
 def _meta_json(native: str, title: str | None, cwd: str, root: str, created: int, updated: int) -> dict[str, Any]:
     return {
-        "schemaVersion": store.SCHEMA,
+        "schemaVersion": cursor_host.SCHEMA,
         "sessionId": native,
         "origin": "host-native",
         "createdAtMs": created,
@@ -119,7 +120,7 @@ def _database(native: str, root: str, blobs: Mapping[str, bytes], title: str | N
 def _project_dir(path: Path, root: Path, cwd: str) -> str:
     """Where the CLI keeps what belongs to a folder. The folder the service already names is taken, since it is the
     host's path even when Tether.ai runs in a container."""
-    base = root / "agent-host" / "projects"
+    base = host_of(root) / "projects"
     for key, value in _items(path).items():
         if key.startswith(_CONFIG):
             try:
@@ -142,7 +143,7 @@ def new_session(
     now: int,
 ) -> list[FileAction]:
     """The folder of a new session, and the service's record that the CLI owns it."""
-    folder = store.sessions_dir(root_dir) / native
+    folder = cursor_host.sessions_dir(host_of(root_dir)) / native
     service = daemon(root_dir)
     owned = {
         "workspacePaths": [cwd],
@@ -161,7 +162,7 @@ def new_session(
     ]
 
 
-def rename(folder: store.Folder, title: str) -> list[FileAction]:
+def rename(folder: cursor_host.Folder, title: str) -> list[FileAction]:
     """The three places the CLI's own rename changes."""
     meta = {**folder.meta, "title": title}
     items = _items(folder.database)
@@ -178,7 +179,7 @@ def rename(folder: store.Folder, title: str) -> list[FileAction]:
 
 
 def rewritten(
-    folder: store.Folder, root: str, blobs: Mapping[str, bytes], now: int, *, only: bool = False
+    folder: cursor_host.Folder, root: str, blobs: Mapping[str, bytes], now: int, *, only: bool = False
 ) -> list[FileAction]:
     """The session with another root. `only`: the new blobs are all it has, as when it is written again."""
     meta = {**folder.meta, "latestRootBlobIdHex": root, "updatedAtMs": now}
@@ -197,12 +198,12 @@ def delete(root_dir: Path, natives: Sequence[str]) -> list[FileAction]:
     """What `agent sessions delete` does: the folder goes, an empty marker stays and the service's rows go."""
     actions: list[FileAction] = []
     for native in natives:
-        folder = store.sessions_dir(root_dir) / native
+        folder = cursor_host.sessions_dir(host_of(root_dir)) / native
         if not folder.is_dir():
             continue
         check_readable(folder / "meta.json")
         actions.append(FileAction(kind="delete", path=folder, expected_hash=state_of(folder)))
-        marker = root_dir / "agent-host" / "deleted-sessions" / native
+        marker = host_of(root_dir) / "deleted-sessions" / native
         if not marker.exists():
             actions.append(FileAction(kind="create", path=marker, content=b""))
     service = daemon(root_dir)

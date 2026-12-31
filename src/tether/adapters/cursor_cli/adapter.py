@@ -8,23 +8,22 @@ import time
 from collections.abc import Collection, Iterator, Mapping
 from pathlib import Path
 
-from tether.adapters.cursor_cli import extensions, history, importer, store, writing
-from tether.adapters.cursor_cli.profiles import AGENT, find_profiles, usual_folder
-from tether.adapters.cursor_cli.sessions import UNKNOWN_TIME, SessionList
-from tether.adapters.sdk import cursor_extensions
-from tether.adapters.sdk.cursor_blobs import when
+from tether.adapters.cursor_cli import extensions, history, importer, writing
+from tether.adapters.cursor_cli.profiles import AGENT, find_profiles, host_of, usual_folder
+from tether.adapters.sdk import cursor_extensions, cursor_host, cursor_root
+from tether.adapters.sdk.cursor_host_list import SessionList
 from tether.adapters.sdk.forking import ForkDraft, ImportDraft, ImportRefused
 from tether.adapters.sdk.guard import check_readable
 from tether.adapters.sdk.mcp_write import McpChange
 from tether.adapters.sdk.shell import command_line
 from tether.adapters.sdk.sqlite import read_tables
-from tether.adapters.sdk.text import any_written_recently, clean_title
+from tether.adapters.sdk.text import any_written_recently
 from tether.domain.extensions import McpEntry, Skill
 from tether.domain.identity import AccountInfo, Profile, SessionRef
 from tether.domain.operations import FileAction, LiveStatus
 from tether.domain.paths import PathRewrite
 from tether.domain.session import SessionMeta
-from tether.domain.uir import UIRSession, UIRSource
+from tether.domain.uir import UIRSession
 
 
 class Adapter:
@@ -77,9 +76,9 @@ class Adapter:
         """Whether a session was written to a moment ago. The CLI's lock files stay after it ends, so they say
         nothing."""
         chosen = (
-            store.folders(profile.root)
+            cursor_host.folders(host_of(profile.root))
             if sessions is None
-            else [f for native in sessions if (f := store.folder_of(profile.root, native)) is not None]
+            else [f for native in sessions if (f := cursor_host.folder_of(host_of(profile.root), native)) is not None]
         )
         changed = [path for folder in chosen for path in folder.files if path not in ignore]
         reasons = []
@@ -89,7 +88,7 @@ class Adapter:
 
     def watched_files(self, profile: Profile) -> list[Path]:
         """The sessions. The folder also holds the program's downloads and its logs."""
-        return [store.sessions_dir(profile.root), profile.root / "agent-host" / "data.sqlite"]
+        return [cursor_host.sessions_dir(host_of(profile.root)), writing.daemon(profile.root)]
 
     def _profile(self, ref: SessionRef) -> Profile:
         profile = next((p for p in self.detect() if p.id == ref.profile_id), None)
@@ -98,41 +97,23 @@ class Adapter:
         return profile
 
     def list_sessions(self, profile: Profile) -> Iterator[SessionMeta]:
-        yield from self._lists.setdefault(profile.root, SessionList(profile.root)).sessions(profile)
+        yield from self._lists.setdefault(profile.root, SessionList(host_of(profile.root), "cli")).sessions(profile)
 
     def read_session(self, ref: SessionRef) -> UIRSession:
-        folder = store.folder_of(self._profile(ref).root, ref.native_id)
+        folder = cursor_host.folder_of(host_of(self._profile(ref).root), ref.native_id)
         if folder is None:
             raise FileNotFoundError(f"no Cursor CLI session {ref.native_id}")
-        read = store.conversation(folder)
-        meta = folder.meta
-        created = when(meta.get("createdAtMs")) or UNKNOWN_TIME
-        title, paths = meta.get("title"), meta.get("workspacePaths")
-        return UIRSession(
-            id=ref.key,
-            source=UIRSource(
-                agent=self.id,
-                agent_version=self.installed_version(),
-                native_id=ref.native_id,
-                paths=[folder.database],
-            ),
-            title=clean_title(title) if isinstance(title, str) and title else None,
-            cwd=paths[0] if isinstance(paths, list) and paths and isinstance(paths[0], str) else None,
-            created_at=created,
-            updated_at=when(meta.get("updatedAtMs")) or created,
-            messages=read.messages,
-            passthrough=read.others,
-        )
+        return cursor_host.session_of(folder, cursor_host.conversation(folder), ref, self.installed_version())
 
     # --- changes ----------------------------------------------------------------------------------
 
-    def _folder(self, meta: SessionMeta) -> store.Folder:
-        folder = store.folder_of(self._profile(meta.ref).root, meta.ref.native_id)
+    def _folder(self, meta: SessionMeta) -> cursor_host.Folder:
+        folder = cursor_host.folder_of(host_of(self._profile(meta.ref).root), meta.ref.native_id)
         if folder is None:
             raise FileNotFoundError(f"no Cursor CLI session {meta.ref.native_id}")
         return folder
 
-    def _conversation(self, folder: store.Folder) -> tuple[bytes, dict[str, bytes]]:
+    def _conversation(self, folder: cursor_host.Folder) -> tuple[bytes, dict[str, bytes]]:
         """The session's root and all of its blobs."""
 
         def look(db: sqlite3.Connection) -> tuple[bytes, dict[str, bytes]]:
@@ -143,9 +124,13 @@ class Adapter:
                     blobs[key.removeprefix("agentKv:blob:")] = value.encode() if isinstance(value, str) else value
             return blobs.get(str(folder.meta.get("latestRootBlobIdHex")), b""), blobs
 
-        if folder.meta.get("schemaVersion") != store.SCHEMA:
-            raise ImportRefused("This session is in a version of the Cursor CLI's format that Tether.ai can't change.")
-        return read_tables(folder.database, {"cursorDiskKV": ("key", "value")}, look)
+        refused = ImportRefused("This session is in a version of the Cursor CLI's format that Tether.ai can't change.")
+        if folder.meta.get("schemaVersion") != cursor_host.SCHEMA:
+            raise refused
+        root, blobs = read_tables(folder.database, {"cursorDiskKV": ("key", "value")}, look)
+        if cursor_root.header(root) is not None:
+            raise refused
+        return root, blobs
 
     def plan_delete(self, *metas: SessionMeta) -> list[FileAction]:
         """The sessions and their sub-agents, as `agent sessions delete` removes them."""
@@ -153,7 +138,7 @@ class Adapter:
             return []
         root = self._profile(metas[0].ref).root
         children: dict[str, list[str]] = {}
-        for child, parent in store.parents(root).items():
+        for child, parent in cursor_host.parents(host_of(root)).items():
             children.setdefault(parent, []).append(child)
         mine = [m.ref.native_id for m in metas]
         for native in mine:  # grows as helpers of helpers are found
@@ -207,7 +192,7 @@ class Adapter:
 
     def conversation_stamp(self, meta: SessionMeta) -> str | None:
         """The name of the root, which changes with every message."""
-        folder = store.folder_of(self._profile(meta.ref).root, meta.ref.native_id)
+        folder = cursor_host.folder_of(host_of(self._profile(meta.ref).root), meta.ref.native_id)
         return None if folder is None else str(folder.meta.get("latestRootBlobIdHex") or "") or None
 
     def _rebuilt(self, session: UIRSession, now: int, cwd: str, closing_note: str | None) -> importer.Imported:

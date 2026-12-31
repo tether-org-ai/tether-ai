@@ -10,9 +10,8 @@ from tether.domain.uir import Block, RawRecord, TextBlock, UIRMessage
 FORMAT = "cursor-mirror"
 
 
-def find(home: Path, native: str) -> Path | None:
-    """The mirror of one chat, whichever project it is filed under."""
-    projects = home / ".cursor" / "projects"
+def find(projects: Path, native: str) -> Path | None:
+    """The mirror of one chat in this folder of projects, whichever of them it is filed under."""
     if not projects.is_dir() or Path(native).name != native:
         return None
     for project in sorted(projects.iterdir()):

@@ -56,7 +56,7 @@ def conversation(db: sqlite3.Connection, native: str, data: dict[str, Any], home
             read = read_conversation(root, Blobs(get, stored.every))
         except ValueError:
             read = Conversation()
-    if not read.messages and (path := mirror.find(home, native)) is not None:
+    if not read.messages and (path := mirror.find(home / ".cursor" / "projects", native)) is not None:
         messages, note = mirror.read(path, native)
         return Conversation(messages, [note]), path.stat().st_size
     return read, size
