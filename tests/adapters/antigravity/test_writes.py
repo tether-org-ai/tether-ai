@@ -394,7 +394,7 @@ def carry_out(actions: list[FileAction]) -> None:
             action.path.write_bytes(action.content or b"")
 
 
-def written(adapter: Adapter, session: UIRSession, cwd: str = "/home/user/p") -> tuple[Path, str]:
+def written(adapter: Adapter | CliAdapter, session: UIRSession, cwd: str = "/home/user/p") -> tuple[Path, str]:
     """The plan of an import, carried out."""
     (profile,) = adapter.detect()
     native = "f0000000-0000-4000-8000-000000000001"
@@ -470,7 +470,6 @@ def test_what_only_the_model_should_read_is_no_message_of_the_conversation(deskt
     assert said(desktop.read_session(meta.ref)) == [("user", "Hi"), ("assistant", "Hello")]
     assert str(meta.cwd) == "/home/user/else where"
     assert protobuf.text(about(app, native), 7) == "file:///home/user/else%20where"
-    assert protobuf.text(about(app, native), 18) == "default-cli-project"
     assert (datetime.now(tz=UTC) - meta.updated_at).total_seconds() < 60, "it is at the top of the list"
 
 
@@ -503,3 +502,101 @@ def test_agy_conversations_are_changed_the_same_way(fixture_home: Callable[..., 
     with closing(sqlite3.connect(forked.actions[0].path)) as db:
         assert db.execute("SELECT source FROM trajectory_meta").fetchone() == (17,), "agy's own number"
     assert protobuf.text(about(profile.root, forked.native_id), 7) == "", "it had no folder and has none"
+
+
+def projects(home: Path) -> dict[str, Any]:
+    """The project files by the folder's name."""
+    found = [json.loads(f.read_text()) for f in (home / ".gemini" / "config" / "projects").glob("*.json")]
+    return {project["name"]: project for project in found}
+
+
+HELLO = session_of(message(0, "user", TextBlock(text="Hi")), message(1, "assistant", TextBlock(text="Hello")))
+
+
+def test_a_folder_the_app_does_not_know_becomes_a_project(desktop: Adapter, tmp_path: Path) -> None:
+    """Without one the app lists the conversation under "CLI Project"."""
+    work = tmp_path / "my work"
+    (work / ".git" / "refs" / "remotes" / "origin").mkdir(parents=True)
+    (work / ".git" / "refs" / "remotes" / "origin" / "HEAD").write_text("ref: refs/remotes/origin/trunk\n")
+
+    app, native = written(desktop, HELLO, cwd=str(work))
+
+    made = projects(desktop.home)["my work"]
+    assert protobuf.text(about(app, native), 18) == made["id"]
+    assert (desktop.home / ".gemini" / "config" / "projects" / f"{made['id']}.json").is_file()
+    assert made["projectResources"] == {
+        "resources": [{"gitFolder": {"folderUri": work.as_uri(), "defaultBranch": "trunk"}}]
+    }
+
+
+def test_in_a_container_the_project_names_the_folder_of_the_host(fixture_home: Callable[..., Path]) -> None:
+    home = fixture_home(DESKTOP)
+    (home / "code" / "shop" / ".git").mkdir(parents=True)
+    desktop = Adapter(home=home, env={"TETHER_HOME_MAP": f"/home/me={home}"})
+
+    written(desktop, HELLO, cwd="/home/me/code/shop")
+
+    resources = projects(home)["shop"]["projectResources"]["resources"]
+    assert resources == [{"gitFolder": {"folderUri": "file:///home/me/code/shop"}}], "a repository, seen by its mount"
+
+
+def test_the_next_conversation_of_that_folder_joins_its_project(desktop: Adapter, tmp_path: Path) -> None:
+    (tmp_path / "plain").mkdir()
+    app, first = written(desktop, HELLO, cwd=str(tmp_path / "plain"))
+    known = projects(desktop.home)
+    (profile,) = desktop.detect()
+    second = "f0000000-0000-4000-8000-000000000002"
+
+    carry_out(desktop.plan_import(HELLO, profile, str(tmp_path / "plain"), second, "Again").actions)
+
+    assert projects(desktop.home) == known
+    assert known["plain"]["projectResources"] == {"resources": [{"folderUri": (tmp_path / "plain").as_uri()}]}
+    assert protobuf.text(about(app, first), 18) == protobuf.text(about(app, second), 18) == known["plain"]["id"]
+
+
+def test_sent_again_before_the_app_listed_it_a_conversation_leaves_the_cli_project(
+    desktop: Adapter, tmp_path: Path
+) -> None:
+    _app, native = written(desktop, HELLO, cwd=str(tmp_path))
+    (profile,) = desktop.detect()
+    for record in (desktop.home / ".gemini" / "config" / "projects").glob("*.json"):
+        record.unlink()
+    (existing,) = [m for m in desktop.list_sessions(profile) if m.ref.native_id == native]
+
+    actions = desktop.plan_reimport(HELLO, profile, existing, str(tmp_path)).actions
+
+    (made,) = [a for a in actions if a.kind == "create" and a.path.parent.name == "projects"]
+    (change,) = [a for a in actions if a.kind == "sqlite"]
+    assert made.path.stem.encode().hex() in str(change.sql), "the conversation names the new project"
+
+
+def test_sent_again_a_conversation_the_app_has_listed_stays_where_it_is(desktop: Adapter, tmp_path: Path) -> None:
+    """The app remembers the project it listed a conversation under, whatever the conversation says later."""
+    app, native = written(desktop, HELLO, cwd=str(tmp_path))
+    (profile,) = desktop.detect()
+    with closing(sqlite3.connect(app / "conversation_summaries.db")) as db:
+        db.execute(
+            "UPDATE conversation_summaries SET conversation_id = ?, project_id = 'default-cli-project'"
+            " WHERE conversation_id = ?",
+            (native, PLAIN),
+        )
+        db.commit()
+    (existing,) = [m for m in desktop.list_sessions(profile) if m.ref.native_id == native]
+
+    draft = desktop.plan_reimport(HELLO, profile, existing, str(tmp_path))
+
+    assert not [a for a in draft.actions if a.path.parent.name == "projects"]
+    (change,) = [a for a in draft.actions if a.kind == "sqlite"]
+    assert b"default-cli-project".hex() in str(change.sql)
+    assert [n for n in draft.notes if "CLI Project" in n and "delete it" in n]
+
+
+def test_agy_keeps_its_own_project(fixture_home: Callable[..., Path], tmp_path: Path) -> None:
+    """Its own conversations are all in it, whatever their folder."""
+    adapter = CliAdapter(home=fixture_home(CLI_FIXTURE))
+    before = projects(adapter.home)
+
+    app, native = written(adapter, HELLO, cwd=str(tmp_path))
+
+    assert projects(adapter.home) == before
+    assert protobuf.text(about(app, native), 18) == "default-cli-project"

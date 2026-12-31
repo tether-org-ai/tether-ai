@@ -296,7 +296,7 @@ def plan_fork(context: "WriteContext", params: dict[str, Any]) -> WritePlan:
         PreviewItem(
             path=a.path,
             change="create" if a.kind == "create" else "change",
-            summary=summary if i == 0 else "Add the fork to the agent's list",
+            summary=summary if i == 0 else destinations.sidebar_summary(a) or "Add the fork to the agent's list",
         )
         for i, a in enumerate(draft.actions)
     ]

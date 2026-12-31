@@ -227,10 +227,11 @@ class FileLister(Protocol):
 
 @runtime_checkable
 class LinkFollower(Protocol):
-    """An adapter whose profile may keep a folder somewhere else, behind a link (optional): a shared history."""
+    """An adapter whose profile also uses folders outside its own (optional): a shared history behind a link, or the
+    projects Antigravity keeps beside its profiles."""
 
     def linked_folders(self, profile: Profile) -> list[Path]:
-        """The real folders the profile's links lead to. They are watched, and written like the profile's own."""
+        """Those folders, by their real path. They are watched, and written like the profile's own."""
         ...
 
 

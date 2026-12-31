@@ -153,6 +153,9 @@ Fallbacks if the db is missing or stale: `annotations/<id>.pbtxt` (`title:"..."`
 ```
 
 - CLI sessions without a project use `default-cli-project` (`default-cli-project.json`, name "CLI Project", no resources); `cache/default_project_id.txt` stores it. Desktop also has sidecar projects such as `swarm/swarm_board` (`"sidecar":{"sidecarId":...}`).
+- **Tried on 2026-12-31 (desktop 2.39.0, a throwaway home).** The app lists a conversation under the project its database names, not under its folder. It accepts a project file it did not write, and reads it when it starts. A folder without git is `{"folderUri": ...}` in place of `gitFolder`, and `defaultBranch` can be left out. It makes the project of a folder only when a person opens it there, so a session sent to a new folder went to "CLI Project". Tether.ai now writes the project with the session.
+- A conversation whose project file is gone is listed under its folder's name, so undoing a send hides nothing.
+- **The app remembers the first project of a conversation**, in `conversation_summaries.db` and `agyhub_summaries_proto.pb`. Naming another one in the conversation later changes nothing. Tether.ai leaves both files alone: a conversation sent again stays where it was listed, and the preview says so.
 - `cache/last_conversations.json` is a map `{ "<cwd>": "<conversation_id>" }` used by `--continue`.
 
 ### Decoding depth
@@ -313,7 +316,7 @@ Run on 2026-12-30 with a signed-in account: `agy` 1.6.6 with a `--gemini_dir` of
 | Question | `agy` 1.6.6 | Desktop 2.39.0 |
 |---|---|---|
 | A conversation copied under a new id is listed, opened and continued | yes | not tried apart from the next row |
-| One built from nothing, or from another agent's session | yes | yes, listed under its folder's project |
+| One built from nothing, or from another agent's session | yes | yes, listed under its folder's project (one that exists; see Project linkage) |
 | The answer uses what was said before | yes, also for an edited reply, a shortened output and a removed turn | yes |
 | Written while the program is open | the next start reads it | listed only after a restart |
 
