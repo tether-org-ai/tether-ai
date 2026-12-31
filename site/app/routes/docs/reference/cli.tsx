@@ -49,7 +49,8 @@ export default function Cli() {
           ["tether show <key>", "Print a session"],
           ["tether export <key> --format md|uir", "Export as Markdown or JSON"],
           ["tether fork|prune|delete|rename <key>", "Change a session"],
-          ["tether transfer <key> --to <agent>[:profile]", "Send to another agent. Options: --mode raw|handoff, --cwd PATH"],
+          ["tether transfer <key> --to <agent>[:profile]", "Send to another agent. Options: --cwd PATH, --title"],
+          ["tether handoff <key> --to <agent>", "Start a new session there from a short brief. Options: --file writes HANDOFF.md instead, --print only shows it, --model"],
           ["tether share <key>", "Write a .tether package. Options: -o FILE, --by NAME, --note TEXT, --hide TEXT (repeat it), --hide-from FILE, --yes, --force"],
           ["tether open <file>", "Check a package someone sent you, and print its id"],
           ["tether import <id> --to <agent>", "Add an opened package to an agent. Options: --cwd PATH, your folder for it; --title"],
@@ -57,9 +58,10 @@ export default function Cli() {
       </Section>
       <Section id="more" title="Skills, MCP, accounts and history">
         {commands("Skills, MCP, account and history commands", [
-          ["tether skills list|show|copy|delete", "Work with skills (beta)"],
-          ["tether mcp list|show|copy|edit|enable|disable|delete", "Work with MCP servers (beta)"],
+          ["tether skills list|show|copy|delete|sync", "Work with skills, and fix the drift in a sync group (beta)"],
+          ["tether mcp list|show|copy|edit|enable|disable|delete|sync", "Work with MCP servers, and fix the drift in a sync group (beta)"],
           ["tether accounts list|move|copy", "Your accounts, and moving or copying sessions between Claude Desktop accounts"],
+          ["tether accounts share-history <folder> <folder>", "Let Claude Code profiles share one history"],
           ["tether history", "Every change made"],
           ["tether undo <op-id>", "Undo a change"],
           ["tether gc", "Remove snapshots that are past their limits"],
@@ -72,7 +74,8 @@ export default function Cli() {
         <p>
           <Code>--json</Code> prints output for scripts. Every change prints its plan and asks first: <Code>--yes</Code>{" "}
           skips the question, <Code>--dry-run</Code> stops after the plan. A session key can be shortened to any unique
-          start of six characters or more.
+          start of six characters or more. <Code>delete</Code>, <Code>transfer</Code>, <Code>handoff</Code> and{" "}
+          <Code>export</Code> take several keys.
         </p>
         <Table
           label="Exit codes"

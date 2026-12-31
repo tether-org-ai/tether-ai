@@ -41,11 +41,19 @@ export default function Docker() {
       - \${HOME}/.claude:/host-home/.claude
       - \${HOME}/.config/Claude:/host-home/.config/Claude
       - \${HOME}/.codex:/host-home/.codex
+      # The other agents can be read without these lines, and changed only with them:
+      # - \${HOME}/.local/share/opencode:/host-home/.local/share/opencode
+      # - \${HOME}/.config/opencode:/host-home/.config/opencode
+      # - \${HOME}/.grok:/host-home/.grok
+      # - \${HOME}/.cursor:/host-home/.cursor
+      # - \${HOME}/.gemini:/host-home/.gemini
     restart: unless-stopped`}
         />
         <p>
-          Remove the mount of any agent you do not have: Docker would create the folder, owned by root. Add a mount for
-          each other agent you use; their folders are on the <Link to={href("agents")}>agents pages</Link>.
+          Remove the mount of any agent you do not have: Docker would create the folder, owned by root. For the
+          other agents you use, remove the <Code>#</Code> before their folders: OpenCode has two, Cursor CLI is{" "}
+          <Path>.grok</Path>, both Cursors keep their settings in <Path>.cursor</Path>, and both Antigravities are in{" "}
+          <Path>.gemini</Path>. See the <Link to={href("agents")}>agents pages</Link>.
         </p>
       </Section>
       <Section id="ids" title="Who owns the files">

@@ -36,6 +36,12 @@ export default function PruneAndFork() {
         />
         <p>A tool call and its result are kept or removed together, so the agent can still read the session.</p>
       </Section>
+      <Section id="folder" title="Fork into another folder">
+        <p>
+          If you moved a project or cloned it again, choose <strong>Fork</strong> and type the new folder. The paths in the
+          copy then point there, and it resumes from that folder.
+        </p>
+      </Section>
       <Section id="edit" title="Edit, rename and delete">
         <p>
           You can change the text of your own messages (changing the agent's answers works too, with a warning), rename
@@ -44,7 +50,7 @@ export default function PruneAndFork() {
         </p>
       </Section>
       <Section id="terminal" title="In the terminal">
-        <CodeBlock code={"tether prune 3f9a2c\ntether fork 3f9a2c\ntether delete 3f9a2c --dry-run"} lang="shell" />
+        <CodeBlock code={"tether prune 3f9a2c\ntether fork 3f9a2c\ntether fork 3f9a2c --cwd ~/code/shop\ntether delete 3f9a2c --dry-run"} lang="shell" />
         <p>
           Every command that changes something shows the plan and asks first. <Code>--yes</Code> skips the question.
         </p>

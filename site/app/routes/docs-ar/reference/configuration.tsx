@@ -44,7 +44,7 @@ live_window_seconds = 10  # a file changed this recently counts as in use
 
 [handoff]
 summariser = "rules"      # or "model"
-provider = "anthropic"    # anthropic | openai | openai-compatible
+provider = "anthropic"    # anthropic | openai-compatible
 model = ""
 api_key_env = "ANTHROPIC_API_KEY"  # the key itself is never stored
 base_url = ""
@@ -52,7 +52,13 @@ base_url = ""
 [sharing]
 display_name = ""         # empty: git config user.name
 project_roots = ["~/code"]
-max_package_mb = 500`}
+max_package_mb = 500
+
+[[sync.skills]]           # a sync group; the Skills screen writes it for you
+name = "core"
+skills = ["code-review"]
+profiles = ["claude:~/.claude", "codex:~/.codex"]
+source = "claude:~/.claude"`}
         />
       </Section>
       <Section id="environment" title="متغيرات البيئة">

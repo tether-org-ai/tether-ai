@@ -14,7 +14,7 @@ export default function McpServers() {
         The <strong>MCP servers</strong> screen shows every MCP server your agents are set up with, one row per server and one
         column per config file. The servers that come with Claude and Codex plugins are listed too.
       </p>
-      <Note>This screen is a beta, and read-only for now: you can look at everything and change nothing from it.</Note>
+      <Note>This screen is a beta, and read-only for now. Only a sync group (below) changes files from it.</Note>
       <Section id="compare" title="Compare">
         <p>
           A cell says set up, different settings or not set up. Where two agents read the same file, such as Cursor and
@@ -33,6 +33,14 @@ export default function McpServers() {
           Environment values, headers and anything that looks like a key are masked. <strong>Reveal</strong> shows one
           value at a time, read from the agent's own file.
         </p>
+      </Section>
+      <Section id="sync" title="Keep them the same">
+        <p>
+          A sync group is a list of servers that should be the same in several places, with one place as the source. Choose{" "}
+          <strong>Add a group</strong> to make one. The screen then shows what differs, and <strong>Fix drift</strong> shows
+          the change before you apply it. Nothing runs by itself and nothing is deleted. A fix keeps the secret values a place already has.
+        </p>
+        <CodeBlock code="tether mcp sync --dry-run" lang="shell" />
       </Section>
       <Section id="terminal" title="Copy, edit and delete, in the terminal">
         <CodeBlock

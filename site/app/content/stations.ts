@@ -32,7 +32,7 @@ export const stations: readonly Station[] = [
   {
     kind: "sync",
     title: "Compare skills and MCP servers",
-    body: "See which agent has which skill and MCP server, and which are missing or different. Read-only for now: you can look at everything and change nothing.",
+    body: "See which agent has which skill and MCP server, and which are missing or different. Read-only for now, except for a sync group, which keeps the ones you choose the same everywhere.",
     beta: true,
   },
   {

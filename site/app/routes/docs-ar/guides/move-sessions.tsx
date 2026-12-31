@@ -49,6 +49,18 @@ export default function MoveSessions() {
           Tether.ai ما سيُرسل وإلى أين، ويسألك في كل مرة.
         </Note>
       </Section>
+      <Section id="several" title="عدة محادثات معًا">
+        <p>
+          في شاشة <strong lang="en">Sessions</strong> حدّد حتى 100 محادثة لترسلها أو تسلّمها أو تصدّرها أو تحذفها معًا. وإذا
+          تعذّرت إحداها تُنفَّذ البقية، وتُخبَر أيها ولماذا. وتراجع واحد يعيدها كلها.
+        </p>
+      </Section>
+      <Section id="which" title="أي الوكلاء يستقبل محادثة">
+        <p>
+          يستقبلها Claude Code وCodex وOpenCode وCursor CLI وAntigravity وAntigravity CLI. ويمكن إرسال محادثة من محرر Cursor
+          إلى أحدها، ولا يمكن إرسال محادثة إليه. لأجل Cursor اكتب <Code>HANDOFF.md</Code> واطلب من الوكيل أن يقرأه.
+        </p>
+      </Section>
       <Section id="accounts" title="بين حسابات Claude Desktop">
         <p>
           يأخذ <strong lang="en">Move to account</strong> محادثة من الشريط الجانبي لحساب ويضعها في حساب آخر. أما{" "}
@@ -58,7 +70,7 @@ export default function MoveSessions() {
       </Section>
       <Section id="terminal" title="في الطرفية">
         <CodeBlock
-          code={"tether transfer 3f9a2c --to codex --dry-run\ntether transfer 3f9a2c --to codex --mode handoff\ntether accounts move --help"}
+          code={"tether transfer 3f9a2c --to codex --dry-run\ntether transfer 3f9a2c --to codex --cwd ~/code/shop\ntether handoff 3f9a2c --to codex\ntether handoff 3f9a2c --file\ntether accounts move --help"}
           lang="shell"
         />
         <p>

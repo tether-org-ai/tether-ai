@@ -23,10 +23,12 @@ const profile = (...names: string[]) => names.map((name) => `%USERPROFILE%\\${na
 /** The same folders under the home directory on all three systems. */
 const inHome = (...names: string[]) => ({ linux: home(...names), macos: home(...names), windows: profile(...names) });
 
+const skillsAndServers = "Copy and delete skills and MCP servers, from the terminal (beta)";
+
 const writes = [
   "Delete, prune, fork and edit sessions, each with a snapshot you can undo",
   "Send a session to another agent, or receive one",
-  "Copy and delete skills and MCP servers, from the terminal (beta)",
+  skillsAndServers,
 ];
 
 export const agents: readonly Agent[] = [
@@ -88,8 +90,9 @@ export const agents: readonly Agent[] = [
       "Skills from .cursor/skills",
       "MCP servers from .cursor/mcp.json",
     ],
-    changes: writes,
+    changes: [skillsAndServers],
     limits: [
+      "Chats are read-only: hand one over to another agent to go on with it there",
       "Cursor's message storage is only partly documented: a chat that cannot be read is listed with its title and dates, marked as not supported yet",
       "Sessions are reopened inside Cursor; there is no command to resume them",
     ],
@@ -137,9 +140,11 @@ export const agents: readonly Agent[] = [
     reads: [
       "Conversations and their transcripts",
       "Skills and MCP servers from .gemini/config",
+      "The signed-in account's email, where the desktop app records it",
     ],
     changes: writes,
     limits: [
+      "Restart Antigravity to see a conversation that was added while it was open",
       "A conversation without a transcript is listed, marked as not supported yet",
       "The desktop app and the command line share skills, MCP servers and one Google account",
       "Sessions are reopened inside Antigravity; there is no command to resume them",
@@ -154,6 +159,7 @@ export const agents: readonly Agent[] = [
     reads: [
       "Conversations and their transcripts",
       "Skills and MCP servers from .gemini/config",
+      "The signed-in account's email, where the desktop app records it",
     ],
     changes: writes,
     resume: "agy --conversation <id>",

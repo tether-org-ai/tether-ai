@@ -43,8 +43,19 @@ export default function Accounts() {
           account.
         </p>
       </Section>
+      <Section id="shared-history" title="Share one history">
+        <p>
+          Several Claude Code profiles can keep their sessions in one folder, so each sees the sessions of all. Close Claude
+          Code in them, then choose <strong>Share history</strong>. The sessions move to <Path>~/.claude-shared/projects</Path>{" "}
+          or a folder you choose; each profile keeps its own sign-in, settings and skills. Undo gives each profile its own
+          sessions back. It is not available in Docker.
+        </p>
+      </Section>
       <Section id="terminal" title="In the terminal">
-        <CodeBlock code="tether accounts list" lang="shell" />
+        <CodeBlock
+          code={"tether accounts list\ntether accounts share-history ~/.claude ~/.claude-work --dry-run"}
+          lang="shell"
+        />
       </Section>
     </DocPage>
   );

@@ -36,6 +36,12 @@ export default function PruneAndFork() {
         />
         <p>يُحفظ استدعاء الأداة ونتيجته أو يُحذفان معًا، فيظل الوكيل قادرًا على قراءة المحادثة.</p>
       </Section>
+      <Section id="folder" title="فرِّع إلى مجلد آخر">
+        <p>
+          إذا نقلت مشروعًا أو استنسخته من جديد، فاختر <strong lang="en">Fork</strong> واكتب المجلد الجديد. عندها تشير المسارات
+          في النسخة إليه، وتُستأنف من ذلك المجلد.
+        </p>
+      </Section>
       <Section id="edit" title="عدّل وأعد التسمية واحذف">
         <p>
           يمكنك تغيير نص رسائلك أنت (وتغيير إجابات الوكيل ممكن أيضًا، مع تحذير)، وإعادة تسمية المحادثة حيث يخزّن الوكيل
@@ -44,7 +50,7 @@ export default function PruneAndFork() {
         </p>
       </Section>
       <Section id="terminal" title="في الطرفية">
-        <CodeBlock code={"tether prune 3f9a2c\ntether fork 3f9a2c\ntether delete 3f9a2c --dry-run"} lang="shell" />
+        <CodeBlock code={"tether prune 3f9a2c\ntether fork 3f9a2c\ntether fork 3f9a2c --cwd ~/code/shop\ntether delete 3f9a2c --dry-run"} lang="shell" />
         <p>
           كل أمر يغيّر شيئًا يعرض الخطة ويسأل أولًا. ويتخطى <Code>--yes</Code> السؤال.
         </p>

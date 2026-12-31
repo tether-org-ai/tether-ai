@@ -49,6 +49,20 @@ export default function MoveSessions() {
           and key; Tether.ai then shows what will be sent, and where, and asks each time.
         </Note>
       </Section>
+      <Section id="several" title="Several at once">
+        <p>
+          On the <strong>Sessions</strong> screen, tick up to 100 sessions to send, hand over, export or delete them
+          together. If one cannot be done, the others still are, and you are told which one and why. One undo puts them
+          all back.
+        </p>
+      </Section>
+      <Section id="which" title="Which agents take a session">
+        <p>
+          Claude Code, Codex, OpenCode, Cursor CLI, Antigravity and Antigravity CLI do. A chat from the Cursor editor can be
+          sent to one of them, but none can be sent to it. For Cursor, write <Code>HANDOFF.md</Code> and ask the agent to
+          read it.
+        </p>
+      </Section>
       <Section id="accounts" title="Between Claude Desktop accounts">
         <p>
           <strong>Move to account</strong> takes a session out of one account's sidebar and puts it in another's.{" "}
@@ -58,7 +72,7 @@ export default function MoveSessions() {
       </Section>
       <Section id="terminal" title="In the terminal">
         <CodeBlock
-          code={"tether transfer 3f9a2c --to codex --dry-run\ntether transfer 3f9a2c --to codex --mode handoff\ntether accounts move --help"}
+          code={"tether transfer 3f9a2c --to codex --dry-run\ntether transfer 3f9a2c --to codex --cwd ~/code/shop\ntether handoff 3f9a2c --to codex\ntether handoff 3f9a2c --file\ntether accounts move --help"}
           lang="shell"
         />
         <p>

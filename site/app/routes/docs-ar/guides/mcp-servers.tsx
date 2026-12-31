@@ -14,7 +14,7 @@ export default function McpServers() {
         تعرض شاشة <strong lang="en">MCP servers</strong> كل خادم MCP أعدّه وكلاؤك، بصف لكل خادم وعمود لكل ملف إعدادات. وتُسرد أيضًا الخوادم التي تأتي مع
         إضافات Claude وCodex.
       </p>
-      <Note>هذه الشاشة تجريبية وللقراءة فقط حاليًا: ترى كل شيء ولا تغيّر منها شيئًا.</Note>
+      <Note>هذه الشاشة تجريبية وللقراءة فقط حاليًا. ولا يغيّر الملفات منها إلا مجموعة المزامنة (أدناه).</Note>
       <Section id="compare" title="قارن">
         <p>
           تقول الخلية: معدّ، أو بإعدادات مختلفة، أو غير معدّ. وحيث يقرأ وكيلان الملف نفسه، مثل Cursor وCursor CLI،
@@ -33,6 +33,14 @@ export default function McpServers() {
           تُخفى قيم البيئة والترويسات وكل ما يبدو مفتاحًا. ويُظهر <strong lang="en">Reveal</strong> قيمة واحدة في كل مرة، تُقرأ من
           ملف الوكيل نفسه.
         </p>
+      </Section>
+      <Section id="sync" title="أبقها متطابقة">
+        <p>
+          مجموعة المزامنة قائمة من الخوادم التي يجب أن تكون نفسها في عدة أماكن، وأحد هذه الأماكن هو المصدر. اختر{" "}
+          <strong lang="en">Add a group</strong> لتنشئ واحدة. بعدها تعرض الشاشة ما يختلف، ويعرض{" "}
+          <strong lang="en">Fix drift</strong> التغيير قبل أن تطبّقه. لا شيء يعمل من تلقاء نفسه ولا يُحذف شيء. ويُبقي الإصلاح القيم السرية الموجودة في كل مكان.
+        </p>
+        <CodeBlock code="tether mcp sync --dry-run" lang="shell" />
       </Section>
       <Section id="terminal" title="انسخ وعدّل واحذف من الطرفية">
         <CodeBlock
