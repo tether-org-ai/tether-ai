@@ -13,7 +13,14 @@ import { systemStatusQuery } from "../lib/auth";
 import { MOST_AT_ONCE } from "../lib/batches";
 import { formatCount } from "../lib/format";
 import { describeError } from "../lib/problem";
-import { activeFilterCount, facetsQuery, inUseQuery, sessionsQuery, type SessionSearch } from "../lib/sessions";
+import {
+  activeFilterCount,
+  facetsQuery,
+  facetsQueryFor,
+  inUseQuery,
+  sessionsQuery,
+  type SessionSearch,
+} from "../lib/sessions";
 
 interface SessionsProps {
   search: SessionSearch;
@@ -26,6 +33,7 @@ const plural = (n: number, one: string, many: string) => `${formatCount(n)} ${n 
 export function Sessions({ search, onSearch }: SessionsProps) {
   const sessions = useInfiniteQuery(sessionsQuery(search));
   const facets = useQuery(facetsQuery);
+  const fitting = useQuery(facetsQueryFor(search));
   const status = useQuery(systemStatusQuery);
   const inUse = useQuery(inUseQuery);
   const { hasNextPage, isFetchingNextPage, fetchNextPage } = sessions;
@@ -83,7 +91,7 @@ export function Sessions({ search, onSearch }: SessionsProps) {
           </>
         }
       >
-        <FilterChips search={search} facets={facets.data} onChange={onSearch} />
+        <FilterChips search={search} facets={fitting.data} everything={facets.data} onChange={onSearch} />
         {ticked !== null && (
           <SelectionBar
             chosen={chosen}

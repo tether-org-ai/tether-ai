@@ -139,6 +139,8 @@ function world(signedIn = true, setupRequired = false, extra: Record<string, () 
         accounts: [{ value: "me@example.com", count: 1, name: null }],
         projects: [{ value: "/work/tether", count: 1, name: null }],
         models: [{ value: "claude-opus-5-5", count: 1, name: null }],
+        newest: "2026-12-10T10:00:00Z",
+        shared: 0,
       }),
     "/api/sessions/abc123": () =>
       json({ ...session, listed_in: [], resume_command: "claude --resume abc123", sources: [], changes: [] }),

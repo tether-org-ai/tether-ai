@@ -595,7 +595,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Session Facets */
+        /**
+         * Session Facets
+         * @description The values each filter offers. It takes the list's own filters: each is counted without itself.
+         */
         get: operations["session_facets_api_sessions_facets_get"];
         put?: never;
         post?: never;
@@ -1108,8 +1111,8 @@ export interface components {
         };
         /**
          * FacetsBody
-         * @description What each filter of the session list can be, with counts over the sessions it shows (the commonest values
-         *     of each).
+         * @description What each filter of the session list can be, with counts over the sessions the other filters leave (the
+         *     commonest values of each).
          */
         FacetsBody: {
             /** Accounts */
@@ -1118,8 +1121,12 @@ export interface components {
             agents: components["schemas"]["FacetValue"][];
             /** Models */
             models: components["schemas"]["FacetValue"][];
+            /** Newest */
+            newest: string | null;
             /** Projects */
             projects: components["schemas"]["FacetValue"][];
+            /** Shared */
+            shared: number;
         };
         /** FilterChoice */
         FilterChoice: {
@@ -3016,6 +3023,12 @@ export interface operations {
     list_sessions_api_sessions_get: {
         parameters: {
             query?: {
+                /** @description Also the sessions archived in their agent */
+                archived?: boolean;
+                sort?: "updated" | "created" | "messages" | "size" | "title";
+                order?: "asc" | "desc";
+                cursor?: string | null;
+                limit?: number;
                 /** @description Only these agents; repeat for several */
                 agent?: string[] | null;
                 /** @description Account e-mail, name, label or id contains */
@@ -3030,12 +3043,6 @@ export interface operations {
                 before?: string | null;
                 /** @description Only sessions added from a package someone shared */
                 shared?: boolean;
-                /** @description Also the sessions archived in their agent */
-                archived?: boolean;
-                sort?: "updated" | "created" | "messages" | "size" | "title";
-                order?: "asc" | "desc";
-                cursor?: string | null;
-                limit?: number;
             };
             header?: never;
             path?: never;
@@ -3098,7 +3105,22 @@ export interface operations {
     };
     session_facets_api_sessions_facets_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only these agents; repeat for several */
+                agent?: string[] | null;
+                /** @description Account e-mail, name, label or id contains */
+                account?: string[] | null;
+                /** @description Project folder contains */
+                project?: string[] | null;
+                /** @description A model used in the session contains */
+                model?: string[] | null;
+                /** @description Last active on or after this day */
+                after?: string | null;
+                /** @description Last active on or before this day */
+                before?: string | null;
+                /** @description Only sessions added from a package someone shared */
+                shared?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3112,6 +3134,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FacetsBody"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

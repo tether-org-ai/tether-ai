@@ -219,6 +219,8 @@ const FACETS = {
   accounts: [],
   projects: [],
   models: [],
+  newest: null,
+  shared: 0,
 };
 
 function withAgents(status: object = STATUS) {

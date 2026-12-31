@@ -8,7 +8,7 @@ A cursor only works for the sort and direction it was made for.
 import base64
 import json
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, timedelta
 from typing import Any, Literal
 
@@ -78,6 +78,35 @@ def _like(value: str) -> str:
     return "%" + value.lower().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
 
 
+@dataclass(frozen=True)
+class Filters:
+    """What the session list is narrowed by: `query` holds the agents, accounts, projects and first day."""
+
+    query: Query = field(default_factory=Query)
+    models: tuple[str, ...] = ()
+    before: date | None = None
+    shared: bool = False
+
+
+def _matching(filters: Filters, *, archived: bool = False) -> tuple[str, list[object]]:
+    """SQL conditions over `sessions AS s` for the sessions `filters` leaves, with their parameters."""
+    where, params = session_filters(filters.query)
+    if filters.models:
+        any_model = " OR ".join(
+            "EXISTS (SELECT 1 FROM json_each(s.models) WHERE lower(value) LIKE ? ESCAPE '\\')" for _ in filters.models
+        )
+        where = f"{where} AND ({any_model})"
+        params += [_like(m) for m in filters.models]
+    if filters.before:
+        where += " AND s.updated_at < ?"
+        params.append(_day_start(filters.before + timedelta(days=1)))
+    if filters.shared:
+        where += " AND s.shared_by IS NOT NULL"
+    if not archived:
+        where += " AND s.archived = 0"
+    return where, params
+
+
 def list_sessions(
     conn: sqlite3.Connection,
     query: Query,
@@ -93,20 +122,7 @@ def list_sessions(
 ) -> ListPage:
     """One page of sessions matching the filters of `query` (agents, accounts, projects, after) and the extra ones.
     Sessions archived in their agent are left out unless `archived` asks for them too."""
-    where, params = session_filters(query)
-    if models:
-        any_model = " OR ".join(
-            "EXISTS (SELECT 1 FROM json_each(s.models) WHERE lower(value) LIKE ? ESCAPE '\\')" for _ in models
-        )
-        where = f"{where} AND ({any_model})"
-        params += [_like(m) for m in models]
-    if before:
-        where += " AND s.updated_at < ?"
-        params.append(_day_start(before + timedelta(days=1)))
-    if shared:
-        where += " AND s.shared_by IS NOT NULL"
-    if not archived:
-        where += " AND s.archived = 0"
+    where, params = _matching(Filters(query, models, before, shared), archived=archived)
     total = conn.execute(f"SELECT count(*) FROM sessions s WHERE {where}", params).fetchone()[0]  # noqa: S608 - fixed fragments
 
     expression = SORT_EXPRESSIONS[sort]
@@ -143,8 +159,8 @@ def list_sessions(
 
 def active_sessions(conn: sqlite3.Connection) -> list[SessionMeta]:
     """Every session the list shows without filters: not the hidden ones, nor those archived in their agent."""
-    where, params = session_filters(Query())
-    rows = conn.execute(f"SELECT s.* FROM sessions s WHERE {where} AND s.archived = 0 ORDER BY s.key", params)  # noqa: S608 - fixed fragments
+    where, params = _matching(Filters())
+    rows = conn.execute(f"SELECT s.* FROM sessions s WHERE {where} ORDER BY s.key", params)  # noqa: S608 - fixed fragments
     return [Repo._meta(row) for row in rows]
 
 
@@ -164,41 +180,61 @@ class Facets:
     accounts: list[Facet]
     projects: list[Facet]
     models: list[Facet]
+    newest: str | None
+    """When the newest session was last active: a period that ends before it holds nothing."""
+    shared: int
+    """How many were added from a package."""
 
 
 FACET_LIMIT = 50
 """The most values of one kind the filter panel offers: the commonest ones. The text filters reach the rest."""
 
 
-def facets(conn: sqlite3.Connection) -> Facets:
-    """The values the list can be filtered by, with counts over every session the list shows (SDD 13.2's facet
+def facets(conn: sqlite3.Connection, filters: Filters | None = None) -> Facets:
+    """The values the list can be filtered by, with counts over the sessions the list shows (SDD 13.2's facet
     panel): not the hidden ones, and not those archived in their agent.
+
+    Each filter is counted over the sessions the other filters leave, so it offers only what would find something. What
+    is chosen in it does not narrow it, because several of its values can be chosen.
 
     An account is named the way its filter matches it: a Claude Desktop account and a Claude Code folder beside it by
     profile id, others by e-mail, else name, else profile id.
     """
+    chosen = filters or Filters()
+    query = chosen.query
 
-    def counted(sql: str) -> list[Facet]:
-        return [Facet(*row) for row in conn.execute(sql, (FACET_LIMIT,))]
+    def counted(others: Filters, sql: str) -> list[Facet]:
+        where, params = _matching(others)
+        return [Facet(*row) for row in conn.execute(sql.format(where=where), (*params, FACET_LIMIT))]
+
+    def single(others: Filters, value: str) -> Any:
+        where, params = _matching(others)
+        return conn.execute(f"SELECT {value} FROM sessions s WHERE {where}", params).fetchone()[0]  # noqa: S608 - fixed fragments
 
     return Facets(
         agents=counted(
-            "SELECT agent, count(*) AS n FROM sessions WHERE hidden = 0 AND archived = 0 "
-            "GROUP BY agent ORDER BY n DESC, agent LIMIT ?"
+            replace(chosen, query=replace(query, agents=())),
+            "SELECT s.agent, count(*) AS n FROM sessions s WHERE {where} "
+            "GROUP BY s.agent ORDER BY n DESC, s.agent LIMIT ?",
         ),
         accounts=counted(
+            replace(chosen, query=replace(query, accounts=())),
             f"SELECT value, count(DISTINCT key) AS n, max(name) AS name FROM ({ACCOUNT_FACETS}) "  # noqa: S608 - fixed fragments
-            "GROUP BY value ORDER BY n DESC, value LIMIT ?"
+            "WHERE key IN (SELECT s.key FROM sessions s WHERE {where}) "
+            "GROUP BY value ORDER BY n DESC, value LIMIT ?",
         ),
         projects=counted(
-            "SELECT cwd, count(*) AS n FROM sessions "
-            "WHERE hidden = 0 AND archived = 0 AND cwd IS NOT NULL AND cwd != '' "
-            "GROUP BY cwd ORDER BY n DESC, cwd LIMIT ?"
+            replace(chosen, query=replace(query, projects=())),
+            "SELECT s.cwd, count(*) AS n FROM sessions s WHERE {where} AND s.cwd IS NOT NULL AND s.cwd != '' "
+            "GROUP BY s.cwd ORDER BY n DESC, s.cwd LIMIT ?",
         ),
         models=counted(
-            "SELECT m.value, count(*) AS n FROM sessions s, json_each(s.models) m "
-            "WHERE s.hidden = 0 AND s.archived = 0 GROUP BY m.value ORDER BY n DESC, m.value LIMIT ?"
+            replace(chosen, models=()),
+            "SELECT m.value, count(*) AS n FROM sessions s, json_each(s.models) m WHERE {where} "
+            "GROUP BY m.value ORDER BY n DESC, m.value LIMIT ?",
         ),
+        newest=single(replace(chosen, query=replace(query, after=None), before=None), "max(s.updated_at)"),
+        shared=single(replace(chosen, shared=True), "count(*)"),
     )
 
 

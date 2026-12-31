@@ -99,6 +99,11 @@ export function activeFilterCount(search: SessionSearch): number {
 
 export const PAGE_SIZE = 100;
 
+/** The filters alone, without the sort: what the list and the values each filter offers are asked with. */
+function filtersOf({ agent, account, project, model, after, before, shared }: SessionSearch) {
+  return { agent, account, project, model, after, before, shared };
+}
+
 /** Sessions, a page at a time by cursor. Query keys start with `sessions`, so index events refresh them. */
 export function sessionsQuery(search: SessionSearch) {
   return infiniteQueryOptions({
@@ -109,13 +114,7 @@ export function sessionsQuery(search: SessionSearch) {
         await api.GET("/api/sessions", {
           params: {
             query: {
-              agent: search.agent,
-              account: search.account,
-              project: search.project,
-              model: search.model,
-              after: search.after,
-              before: search.before,
-              shared: search.shared,
+              ...filtersOf(search),
               sort: search.sort,
               order: search.order,
               cursor: pageParam,
@@ -131,11 +130,20 @@ export function sessionsQuery(search: SessionSearch) {
   });
 }
 
-export const facetsQuery = queryOptions({
-  queryKey: ["sessions", "facets"],
-  queryFn: async ({ signal }) => unwrap(await api.GET("/api/sessions/facets", { signal })),
-  staleTime: 30_000,
-});
+/** What each filter can be, given the other filters that are on. */
+export function facetsQueryFor(search: SessionSearch) {
+  const query = filtersOf(search);
+  return queryOptions({
+    queryKey: ["sessions", "facets", query],
+    queryFn: async ({ signal }) => unwrap(await api.GET("/api/sessions/facets", { params: { query }, signal })),
+    staleTime: 30_000,
+    // The menu you are ticking values in stays as it is until the new counts arrive.
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** What each filter can be when none is on: everything on this computer. */
+export const facetsQuery = facetsQueryFor(parseSessionSearch({}));
 
 /**
  * The keys of the sessions whose file changed in the last 20 seconds. Asked for every 5 seconds while the page is in

@@ -4,7 +4,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
@@ -111,9 +111,7 @@ def summary_of(item: Listed) -> SessionSummary:
     )
 
 
-@router.get("/sessions")
-def list_sessions(
-    conn: IndexDep,
+def session_filters(
     agent: Annotated[list[str] | None, Query(description="Only these agents; repeat for several")] = None,
     account: Annotated[list[str] | None, Query(description="Account e-mail, name, label or id contains")] = None,
     project: Annotated[list[str] | None, Query(description="Project folder contains")] = None,
@@ -121,25 +119,37 @@ def list_sessions(
     after: Annotated[date | None, Query(description="Last active on or after this day")] = None,
     before: Annotated[date | None, Query(description="Last active on or before this day")] = None,
     shared: Annotated[bool, Query(description="Only sessions added from a package someone shared")] = False,
-    archived: Annotated[bool, Query(description="Also the sessions archived in their agent")] = False,
-    sort: SortKey = "updated",
-    order: Literal["asc", "desc"] = "desc",
-    cursor: str | None = None,
-    limit: Annotated[int, Query(ge=1, le=PAGE_SIZE)] = PAGE_SIZE,
-) -> SessionPage:
+) -> listing.Filters:
+    """The filters of the session list, as the list and the values each filter offers both take them."""
     query = SearchQuery(
         agents=tuple(a.lower() for a in agent or ()),
         accounts=tuple(account or ()),
         projects=tuple(project or ()),
         after=after,
     )
+    return listing.Filters(query=query, models=tuple(model or ()), before=before, shared=shared)
+
+
+FiltersDep = Annotated[listing.Filters, Depends(session_filters)]
+
+
+@router.get("/sessions")
+def list_sessions(
+    conn: IndexDep,
+    filters: FiltersDep,
+    archived: Annotated[bool, Query(description="Also the sessions archived in their agent")] = False,
+    sort: SortKey = "updated",
+    order: Literal["asc", "desc"] = "desc",
+    cursor: str | None = None,
+    limit: Annotated[int, Query(ge=1, le=PAGE_SIZE)] = PAGE_SIZE,
+) -> SessionPage:
     try:
         page = listing.list_sessions(
             conn,
-            query,
-            models=tuple(model or ()),
-            before=before,
-            shared=shared,
+            filters.query,
+            models=filters.models,
+            before=filters.before,
+            shared=filters.shared,
             archived=archived,
             sort=sort,
             descending=order == "desc",
@@ -160,18 +170,23 @@ class FacetValue(BaseModel):
 
 
 class FacetsBody(BaseModel):
-    """What each filter of the session list can be, with counts over the sessions it shows (the commonest values
-    of each)."""
+    """What each filter of the session list can be, with counts over the sessions the other filters leave (the
+    commonest values of each)."""
 
     agents: list[FacetValue]
     accounts: list[FacetValue]
     projects: list[FacetValue]
     models: list[FacetValue]
+    newest: datetime | None
+    """When the newest session was last active, whatever period is chosen; null when no session matches."""
+    shared: int
+    """How many sessions were added from a package someone shared."""
 
 
 @router.get("/sessions/facets")
-def session_facets(conn: IndexDep) -> FacetsBody:
-    found = listing.facets(conn)
+def session_facets(conn: IndexDep, filters: FiltersDep) -> FacetsBody:
+    """The values each filter offers. It takes the list's own filters: each is counted without itself."""
+    found = listing.facets(conn, filters)
 
     def values(items: list[listing.Facet], *, names: dict[str, str] | None = None) -> list[FacetValue]:
         return [FacetValue(value=i.value, count=i.count, name=(names or {}).get(i.value) or i.name) for i in items]
@@ -181,6 +196,8 @@ def session_facets(conn: IndexDep) -> FacetsBody:
         accounts=values(found.accounts),
         projects=values(found.projects),
         models=values(found.models),
+        newest=datetime.fromisoformat(found.newest) if found.newest else None,
+        shared=found.shared,
     )
 
 
