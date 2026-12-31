@@ -1,6 +1,7 @@
 """Chats that the desktop app keeps in its newer store, next to those still in its database."""
 
 import json
+import os
 import shutil
 import sqlite3
 from collections.abc import Callable
@@ -153,9 +154,11 @@ def test_the_new_store_is_watched_and_tells_that_cursor_is_in_use(adapter: Adapt
     store = sessions_of(adapter.home)
     assert {store, store.parent / "data.sqlite"} <= set(adapter.watched_files(profile))
 
+    os.utime(profile.root / "User/globalStorage/state.vscdb", (0, 0))  # else it is as new as the checkout
+
     status = adapter.live_status(profile, window=600)
 
-    assert status.live
+    assert status.reasons == ["a Cursor chat changed in the last 600 seconds"]
     assert not adapter.live_status(profile, window=600, sessions=[PLAIN]).live
 
 
